@@ -86,7 +86,7 @@ export default function TournamentPage() {
         <div className="flex flex-col gap-8">
           {/* Podium — only when at least one match */}
           {data.matches.length > 0 && (
-            <Podium top3={data.leaderboard.slice(0, 3)} />
+            <Podium players={data.leaderboard} />
           )}
 
           {/* Leaderboard */}

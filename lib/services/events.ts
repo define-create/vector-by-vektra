@@ -17,6 +17,7 @@ export interface EventPlayer {
   wins: number;
   losses: number;
   rank: number;
+  tied: boolean; // true when another player shares this rank
 }
 
 export interface EventMatch {
@@ -50,14 +51,14 @@ interface ParticipantRow {
   };
 }
 
-interface MatchRow {
+export interface MatchRow {
   id: string;
   matchDate: Date;
   participants: ParticipantRow[];
   games: GameRow[];
 }
 
-interface PlayerEntry {
+export interface PlayerEntry {
   id: string;
   displayName: string;
   rating: number;
@@ -155,15 +156,17 @@ function breakTie(group: PlayerEntry[], matches: MatchRow[]): PlayerEntry[][] {
  * Assign ranks to all players.
  * Primary sort: wins descending.
  * Tiebreakers: H2H wins → H2H point diff → persistent tie (shared rank).
- * Shared ranks: two tied 2nds means next player is 4th.
+ * Dense ranks: each distinct finishing level is one rank below the level
+ * above it, however many players share that level — three tied 2nds means
+ * the next player is 3rd (1, 2, 2, 2, 3), so the podium always has a Bronze.
  */
-function rankPlayers(players: PlayerEntry[], matches: MatchRow[]): EventPlayer[] {
+export function rankPlayers(players: PlayerEntry[], matches: MatchRow[]): EventPlayer[] {
   if (players.length === 0) return [];
 
   // Sort by wins descending
   const sorted = [...players].sort((a, b) => b.wins - a.wins);
 
-  const result: EventPlayer[] = [];
+  const ranked: Omit<EventPlayer, "tied">[] = [];
   let rank = 1;
   let i = 0;
 
@@ -173,26 +176,22 @@ function rankPlayers(players: PlayerEntry[], matches: MatchRow[]): EventPlayer[]
     while (j < sorted.length && sorted[j]!.wins === sorted[i]!.wins) j++;
     const group = sorted.slice(i, j);
 
-    if (group.length === 1) {
-      result.push({ ...group[0]!, rank });
-      rank++;
-    } else {
-      // Apply H2H tiebreakers
-      const subGroups = breakTie(group, matches);
-      let subRank = rank;
-      for (const subGroup of subGroups) {
-        for (const p of subGroup) {
-          result.push({ ...p, rank: subRank });
-        }
-        subRank += subGroup.length;
+    // Apply H2H tiebreakers; each still-tied sub-group is one finishing level
+    for (const level of breakTie(group, matches)) {
+      for (const p of level) {
+        ranked.push({ ...p, rank });
       }
-      rank += group.length;
+      rank++;
     }
 
     i = j;
   }
 
-  return result;
+  const playersPerRank = new Map<number, number>();
+  for (const p of ranked) {
+    playersPerRank.set(p.rank, (playersPerRank.get(p.rank) ?? 0) + 1);
+  }
+  return ranked.map((p) => ({ ...p, tied: (playersPerRank.get(p.rank) ?? 0) > 1 }));
 }
 
 // ---------------------------------------------------------------------------

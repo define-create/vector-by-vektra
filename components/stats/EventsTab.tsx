@@ -70,7 +70,7 @@ export default function EventsTab({ initialTags }: EventsTabProps) {
       {data && !loading && (
         <div className="flex flex-col gap-8">
           {data.matches.length > 0 && (
-            <Podium top3={data.leaderboard.slice(0, 3)} />
+            <Podium players={data.leaderboard} />
           )}
           <LeaderboardTable players={data.leaderboard} />
           <EventMatchList matches={data.matches} />

@@ -1,11 +1,12 @@
 /**
- * Enter Match — recent-player chips fill slots in reading order.
+ * Enter Match — recent-player chips fill slots in reading order; the event
+ * tag carries over for the rest of the day.
  * @jest-environment jsdom
  */
 
 import "@testing-library/jest-dom";
 import React from "react";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { render, screen, fireEvent, within, waitFor, act } from "@testing-library/react";
 import EnterPage from "./page";
 
 // ---------------------------------------------------------------------------
@@ -20,17 +21,27 @@ jest.mock("next-auth/react", () => ({
   }),
 }));
 
-const recent = ["Alice", "Bob", "Carol", "Dave"].map((name, i) => ({
-  id: `id-${name}`,
-  displayName: name,
-  rating: 1000 + i,
-  claimed: true,
-  matchCount: 20,
-}));
+const players = (...names: string[]) =>
+  names.map((name, i) => ({ id: `id-${name}`, displayName: name, rating: 1000 + i, claimed: true, matchCount: 20 }));
+
+const recent = players("Alice", "Bob", "Carol", "Dave");
+
+/** GET /api/players/recent reply. Tests may replace it. */
+let recentReply: { players: ReturnType<typeof players>; adminPlayers?: ReturnType<typeof players> };
+
+function response(body: unknown) {
+  return { ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response;
+}
 
 function jsonResponse(body: unknown) {
-  return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) } as unknown as Response);
+  return Promise.resolve(response(body));
 }
+
+/** A fetch that never answers — proves the screen doesn't wait for it. */
+const pending = () => new Promise<Response>(() => {});
+
+/** Reply to the n-th GET /api/tags call (0 = on page load). Tests may replace it. */
+let tagsReply: (call: number) => Promise<Response>;
 
 beforeAll(() => {
   // jsdom has no layout; the page scrolls the submit button into view.
@@ -39,9 +50,12 @@ beforeAll(() => {
 
 beforeEach(() => {
   mockRole = "user";
+  recentReply = { players: recent, adminPlayers: recent };
+  tagsReply = () => jsonResponse({ tags: [], todayTag: null });
+  let tagsCalls = 0;
   global.fetch = jest.fn((url: string) => {
-    if (url.startsWith("/api/players/recent")) return jsonResponse({ partners: recent, opponents: [] });
-    if (url.startsWith("/api/tags")) return jsonResponse({ tags: [] });
+    if (url.startsWith("/api/players/recent")) return jsonResponse(recentReply);
+    if (url.startsWith("/api/tags")) return tagsReply(tagsCalls++);
     if (url.startsWith("/api/matches")) return jsonResponse({ ok: true, match: { id: "m1" } });
     return jsonResponse({ players: [] }); // name search: no existing players
   }) as jest.Mock;
@@ -58,6 +72,24 @@ function card(label: string): HTMLElement {
 
 const chip = (name: string) => screen.findByRole("button", { name });
 const emptyInputs = () => screen.getAllByPlaceholderText(/search or type a name/i);
+const tagInput = () => screen.getByPlaceholderText(/winter league/i);
+
+/** The standard default tag for the mocked session user "Me". */
+function standardTag() {
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${mm}/${dd} · Me`;
+}
+
+/** Fill a normal-mode match with chips and a score, submit it, and start the next one. */
+async function submitAndStartNext() {
+  for (const name of ["Alice", "Bob", "Carol"]) fireEvent.click(await chip(name));
+  fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!); // Team 1 wins 11–…
+  fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+  fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Enter another match" }));
+}
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -126,6 +158,42 @@ describe("Enter Match — chip order", () => {
   });
 });
 
+describe("Enter Match — chip strip contents", () => {
+  /** Chip labels in on-screen order. */
+  async function chipLabels(expected: string[]) {
+    await chip(expected[0]!);
+    return screen
+      .getAllByRole("button")
+      .map((b) => b.textContent)
+      .filter((t): t is string => !!t && expected.includes(t));
+  }
+
+  it("shows chips in exactly the order the server sends them", async () => {
+    recentReply = { players: players("Travis", "Almir", "Joel", "Paul", "Stone") };
+    render(<EnterPage />);
+
+    expect(await chipLabels(["Travis", "Almir", "Joel", "Paul", "Stone"])).toEqual([
+      "Travis",
+      "Almir",
+      "Joel",
+      "Paul",
+      "Stone",
+    ]);
+  });
+
+  it("switches to the admin list when entering on behalf of players", async () => {
+    mockRole = "admin";
+    recentReply = { players: recent, adminPlayers: players("Eve", "Finn", "Gus", "Hal") };
+    render(<EnterPage />);
+    await chip("Alice");
+
+    fireEvent.click(screen.getAllByRole("switch")[0]!); // "Enter on behalf of players"
+
+    expect(await chipLabels(["Eve", "Finn", "Gus", "Hal"])).toEqual(["Eve", "Finn", "Gus", "Hal"]);
+    expect(screen.queryByRole("button", { name: "Alice" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Enter Match — next-slot highlight", () => {
   it("marks the slot the next chip will fill, and moves as slots fill", async () => {
     render(<EnterPage />);
@@ -149,5 +217,62 @@ describe("Enter Match — next-slot highlight", () => {
 
     expect(screen.queryAllByPlaceholderText(/search or type a name/i)).toHaveLength(0);
     expect(document.querySelector(".border-dashed")).toBeNull();
+  });
+});
+
+describe("Enter Match — event tag carries over", () => {
+  it("shows the standard default when no match was entered today", async () => {
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue(standardTag()));
+  });
+
+  it("pre-fills today's tag from the server", async () => {
+    tagsReply = () => jsonResponse({ tags: ["fall classic"], todayTag: "fall classic" });
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue("fall classic"));
+  });
+
+  it("replaces the standard default when today's tag arrives after it", async () => {
+    let answer!: (r: Response) => void;
+    tagsReply = () => new Promise<Response>((resolve) => { answer = resolve; });
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue(standardTag()));
+
+    await act(async () => answer(response({ tags: [], todayTag: "fall classic" })));
+
+    await waitFor(() => expect(tagInput()).toHaveValue("fall classic"));
+  });
+
+  it("carries a newly typed tag to the next match without waiting for the server", async () => {
+    tagsReply = (call) => (call === 0 ? jsonResponse({ tags: [], todayTag: null }) : pending());
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue(standardTag()));
+    fireEvent.change(tagInput(), { target: { value: "  Fall   Classic " } });
+
+    await submitAndStartNext();
+
+    await waitFor(() => expect(tagInput()).toHaveValue("Fall Classic"));
+  });
+
+  it("falls back to the standard default after a match submitted with no tag", async () => {
+    tagsReply = (call) => (call === 0 ? jsonResponse({ tags: [], todayTag: "fall classic" }) : pending());
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue("fall classic"));
+    fireEvent.click(screen.getByRole("button", { name: "Clear event" }));
+
+    await submitAndStartNext();
+
+    await waitFor(() => expect(tagInput()).toHaveValue(standardTag()));
+  });
+
+  it("starts empty in admin mode, even with a tag from today", async () => {
+    mockRole = "admin";
+    tagsReply = () => jsonResponse({ tags: [], todayTag: "fall classic" });
+    render(<EnterPage />);
+    await waitFor(() => expect(tagInput()).toHaveValue("fall classic"));
+
+    fireEvent.click(screen.getAllByRole("switch")[0]!); // "Enter on behalf of players"
+
+    await waitFor(() => expect(tagInput()).toHaveValue(""));
   });
 });

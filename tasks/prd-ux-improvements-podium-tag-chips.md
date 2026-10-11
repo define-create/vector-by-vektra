@@ -4,7 +4,9 @@
 
 Three small UX problems, each on a screen players use at every session:
 
-1. **Stats → Events: the podium hides tied players.** The podium shows the first three rows of the leaderboard, and ranks are numbered sports-style (1, 2, 2, 2, 5). At an event on 2026-10-11, three players tied for second. The podium showed Joel (Gold), Paul (Silver), and Stone on the bronze step but labelled "Silver". Travis and Almir did not appear at all.
+1. **Stats → Events: the podium hides tied players.** The podium shows the first three rows of the leaderboard, and ranks are numbered sports-style (1, 2, 2, 2, 5). When players are still tied after the head-to-head tiebreak, a three-way tie for second puts the second tied player on the bronze step labelled "Silver", drops the third tied player, and leaves no Bronze (the next player is 5th).
+
+   *Correction (2026-10-11, after checking the data read-only):* the 2026-10-11 event that prompted this was **not** such a tie. PaulD, Stone and Travis all went 4W-2L, but the existing head-to-head tiebreak separated them: PaulD 3 head-to-head wins (+3 points), Stone 1 (+2), Travis 1 (−2). The podium correctly showed Joel, PaulD and Stone. The user chose to **keep the head-to-head tiebreak** (option C of: same record = tie / same wins = tie / keep head-to-head). So this fix applies only to players head-to-head cannot separate; the 2026-10-11 event looks the same after it.
 2. **Match: the event tag resets after every match.** After "Enter another match", the tag always goes back to the standard default (`10/11 · Almir`). A player who typed a custom event name ("Fall Classic") has to retype it or re-pick it for every match of the evening.
 3. **Match: recent-player chips are not ordered by recency.** The server returns up to 5 recent partners and 5 recent opponents as two separate lists. The screen shows all partners first, then the opponents. So someone you played against an hour ago appears after a partner from three weeks ago. The original redesign PRD ([prd-enter-player-selection-redesign.md](prd-enter-player-selection-redesign.md), requirement 2) already required most-recent-first; the way the two lists are merged broke it.
 
@@ -43,7 +45,7 @@ Three small UX problems, each on a screen players use at every session:
 Ranking today lives in `rankPlayers()` in [lib/services/events.ts](../lib/services/events.ts). The sort and tiebreakers stay exactly as they are (wins → head-to-head wins → head-to-head point difference → shared place). Only the place **numbering** changes.
 
 1. Places **must** use dense numbering: each distinct finishing level is one place higher than the level before it, no matter how many players share the level above.
-   - Example (the 2026-10-11 event): Joel 1, Paul 2, Stone 2, Travis 2, Almir **3** (today Almir gets 5).
+   - Example: Joel 1; Paul, Stone and Travis still tied after head-to-head, so 2, 2, 2; Almir **3** (today Almir gets 5).
    - Example with a tiebreak split: four players tied on wins; the head-to-head tiebreak separates Ann from the other three, who stay tied. If the group starts at place 2, Ann is 2 and the other three are 3. The next group starts at 4.
 2. Each `EventPlayer` **must** carry a new boolean field `tied`: `true` when at least one other player has the same place, otherwise `false`.
 3. The comment above `rankPlayers()` ("two tied 2nds means next player is 4th") **must** be updated to describe dense numbering.
@@ -108,7 +110,7 @@ API: [app/api/players/recent/route.ts](../app/api/players/recent/route.ts). Scre
 
 ## 5. Non-Goals (Out of Scope)
 
-- Changing how event places are decided (the wins → head-to-head → point-difference rules stay as they are).
+- Changing how event places are decided. The wins → head-to-head → point-difference rules stay as they are; the user confirmed on 2026-10-11 to keep the head-to-head tiebreak rather than treat the same record as a tie.
 - Carrying the tag over in admin mode. The admin-mode tag stays empty by default.
 - A "keep no tag" memory: clearing the tag affects only the match being entered (requirement 21).
 - A hint or label on a carried-over tag (e.g. "Same as your last match").
@@ -140,7 +142,8 @@ API: [app/api/players/recent/route.ts](../app/api/players/recent/route.ts). Scre
 ### Tests
 
 - `lib/services/events.test.ts` (new), for `rankPlayers()`:
-  - the 2026-10-11 example: 1, 2, 2, 2, 3, with `tied` true for the three 2s only;
+  - a three-way tie for 2nd that head-to-head cannot separate: 1, 2, 2, 2, 3, with `tied` true for the three 2s only;
+  - players with the same record whom head-to-head does separate (as at the 2026-10-11 event) get distinct places and `tied` false;
   - a tiebreak that splits a group: places stay dense;
   - everyone tied: everyone is place 1 and `tied`;
   - no ties: 1, 2, 3, … and `tied` false for everyone.
@@ -165,7 +168,7 @@ API: [app/api/players/recent/route.ts](../app/api/players/recent/route.ts). Scre
 
 There is no analytics in the app, so success is checked manually after release:
 
-1. On the 2026-10-11 event (Stats → Events), the podium shows Gold Joel; Silver Paul, Stone and Travis; Bronze Almir, and the table shows 1, T2, T2, T2, 3.
+1. On the first event where players stay tied after head-to-head, every tied player appears on their podium step and the table shows `T` ranks with no gaps (e.g. 1, T2, T2, T2, 3). The 2026-10-11 event, where head-to-head separates the 4W-2L players, is unchanged: Joel, PaulD, Stone on the podium and 1, 2, 3, 4 in the table.
 2. At the next session, a player who sets a custom event tag on the first match sees it pre-filled on every following match that day, including after closing and reopening the app.
 3. At the next session, after the first match, the first chips on the Match screen are the players from that match.
 4. All new and updated tests pass; the full `npx jest` suite shows no new failures; `npm run build` passes.

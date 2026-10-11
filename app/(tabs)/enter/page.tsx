@@ -55,9 +55,9 @@ export default function EnterPage() {
     { gameOrder: 1, team1Score: "", team2Score: "" },
   ]);
 
-  // Recent players for chip strip
-  const [recentPartners, setRecentPartners] = useState<Player[]>([]);
-  const [recentOpponents, setRecentOpponents] = useState<Player[]>([]);
+  // Recent players for chip strip, most recent first (admin list: admins only)
+  const [recentPlayers, setRecentPlayers] = useState<Player[]>([]);
+  const [recentAdminPlayers, setRecentAdminPlayers] = useState<Player[]>([]);
 
   // Tag state
   const [tag, setTag] = useState("");
@@ -65,22 +65,27 @@ export default function EnterPage() {
   const [tagExpanded, setTagExpanded] = useState(true);
   const [tagTouched, setTagTouched] = useState(false);
   const tagFocusedOnce = useRef(false);
+  // Tag of the last match you entered today (from /api/tags) — carries over.
+  const [todayTag, setTodayTag] = useState<string | null>(null);
 
-  // Default tag: "MM/DD · <displayName>" — skipped in admin mode.
-  // Computed once per render; the prefill effect below sets it on mount and
-  // after submit reset, but only when the user hasn't touched the field.
+  // Default tag — skipped in admin mode. Today's tag when there is one,
+  // otherwise "MM/DD · <displayName>".
   const defaultTag = useMemo(() => {
     if (adminMode) return "";
+    if (todayTag) return todayTag;
     const name = session?.user?.name?.trim();
     if (!name) return "";
     const now = new Date();
     const mm = String(now.getMonth() + 1).padStart(2, "0");
     const dd = String(now.getDate()).padStart(2, "0");
     return `${mm}/${dd} · ${name}`;
-  }, [adminMode, session?.user?.name]);
+  }, [adminMode, session?.user?.name, todayTag]);
 
+  // Until the user edits the field, it always shows the current default —
+  // including one that arrives after the page has loaded (todayTag) and after
+  // the submit reset.
   useEffect(() => {
-    if (!tagTouched && !tag && defaultTag) setTag(defaultTag);
+    if (!tagTouched && tag !== defaultTag) setTag(defaultTag);
   }, [defaultTag, tagTouched, tag]);
 
   // Disambiguation ok-flags
@@ -115,9 +120,9 @@ export default function EnterPage() {
   function fetchRecentPlayers() {
     fetch("/api/players/recent")
       .then((r) => r.json())
-      .then((data: { partners: Player[]; opponents: Player[] }) => {
-        setRecentPartners(data.partners ?? []);
-        setRecentOpponents(data.opponents ?? []);
+      .then((data: { players?: Player[]; adminPlayers?: Player[] }) => {
+        setRecentPlayers(data.players ?? []);
+        setRecentAdminPlayers(data.adminPlayers ?? []);
       })
       .catch(() => {});
   }
@@ -129,7 +134,10 @@ export default function EnterPage() {
   function fetchTags() {
     fetch("/api/tags")
       .then((r) => r.json())
-      .then((data: { tags: string[] }) => setTagSuggestions(data.tags ?? []))
+      .then((data: { tags: string[]; todayTag?: string | null }) => {
+        setTagSuggestions(data.tags ?? []);
+        setTodayTag(data.todayTag ?? null);
+      })
       .catch(() => {});
   }
 
@@ -195,7 +203,10 @@ export default function EnterPage() {
     }
     setOutcome(parsedOutcome);
     setGames([{ gameOrder: 1, team1Score: game.team1Score, team2Score: game.team2Score }]);
-    if (parsedTag) setTag(parsedTag);
+    if (parsedTag) {
+      setTag(parsedTag);
+      setTagTouched(true); // keep the parsed tag; don't let the default replace it
+    }
     resetTextMode();
     setEntryMode("manual");
   }
@@ -204,17 +215,8 @@ export default function EnterPage() {
   // Derived values for chip strip
   // ---------------------------------------------------------------------------
 
-  const recentAll = useMemo(() => {
-    const seen = new Set<string>();
-    const merged: Player[] = [];
-    for (const p of [...recentPartners, ...recentOpponents]) {
-      if (!seen.has(p.id)) {
-        seen.add(p.id);
-        merged.push(p);
-      }
-    }
-    return merged.slice(0, 10);
-  }, [recentPartners, recentOpponents]);
+  // Already ordered by recency on the server — no merging or re-sorting here.
+  const recentAll = adminMode ? recentAdminPlayers : recentPlayers;
 
   // ---------------------------------------------------------------------------
   // Validators
@@ -396,6 +398,9 @@ export default function EnterPage() {
         setSubmittedMatchId(data.match?.id ?? null);
         setRatingsDeferred(data.ratingsDeferred ?? false);
         setSuccess(true);
+        // The tag just used becomes today's default right away, sanitized like
+        // the server does, without waiting for the /api/tags re-fetch.
+        if (!adminMode) setTodayTag(tag.trim().replace(/\s+/g, " ") || null);
         fetchTags();
         fetchRecentPlayers();
       }

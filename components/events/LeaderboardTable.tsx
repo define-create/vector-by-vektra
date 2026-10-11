@@ -17,9 +17,9 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
               key={player.id}
               className={`flex items-center gap-3 px-4 py-2.5${i > 0 ? " border-t border-zinc-700/50" : ""}`}
             >
-              {/* Rank */}
-              <span className="text-sm tabular-nums text-zinc-500 w-6 shrink-0 text-right">
-                {player.rank}
+              {/* Rank — "T2" when tied */}
+              <span className="text-sm tabular-nums text-zinc-500 w-8 shrink-0 text-right">
+                {player.tied ? `T${player.rank}` : player.rank}
               </span>
 
               {/* Name */}
