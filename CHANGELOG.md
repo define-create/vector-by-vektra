@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.0.1] - 2026-12-05
+
 ### Changed
 - On-screen wording now matches the project glossary: "unclaimed player" instead of "shadow profile", "projection" instead of "prediction" (including shared links and the opt-out setting), and the admin "Tournament" screen is now "Events". ([#1](https://github.com/define-create/vector-by-vektra/issues/1))
 
@@ -44,5 +46,6 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/define-create/vector-by-vektra/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/define-create/vector-by-vektra/releases/tag/v1.0.0
