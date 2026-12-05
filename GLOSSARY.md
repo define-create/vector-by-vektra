@@ -85,7 +85,7 @@ A named occasion of play, identified by its **Tag**, grouping the **Matches** re
 _Avoid_: tournament, league, session
 
 **Tag**:
-The name of an **Event**, attached to each of its **Matches**.
+The name of an **Event**, unique within the **Club** ignoring case, attached to each of its **Matches**.
 _Avoid_: label, event tag
 
 **Roster**:
