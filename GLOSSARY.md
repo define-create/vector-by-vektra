@@ -81,12 +81,16 @@ _Avoid_: challenge, report, contest
 ### Events
 
 **Event**:
-A set of **Matches** grouped under the same **Tag**. It may span several **Club Days** if the **Tag** is reused.
+A named occasion of play, identified by its **Tag**, grouping the **Matches** recorded under it. It may have a **Roster** before its first **Match**, and may span several **Club Days** if the **Tag** is reused.
 _Avoid_: tournament, league, session
 
 **Tag**:
 The name of an **Event**, attached to each of its **Matches**.
 _Avoid_: label, event tag
+
+**Roster**:
+The **Players** expected or present at an **Event**, offered first when recording its **Matches**.
+_Avoid_: group, list, check-in, pool
 
 **Leaderboard**:
 The **Players** of an **Event** ranked by **Match** wins, with ties broken by **Head-to-Head**. Players still level share a rank.
