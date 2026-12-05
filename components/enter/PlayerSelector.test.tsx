@@ -132,7 +132,7 @@ describe("PlayerSelector — disambiguation warning", () => {
     });
 
     expect(screen.queryByText(/players with this name already exist/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/new player — shadow profile will be created/i)).toBeInTheDocument();
+    expect(screen.getByText(/new player — an unclaimed player will be created/i)).toBeInTheDocument();
     expect(onDisambiguated).toHaveBeenCalledWith(true);
   });
 
@@ -156,7 +156,7 @@ describe("PlayerSelector — disambiguation warning", () => {
     await typeAndWait(input, "ZZZ");
 
     expect(screen.queryByText(/players with this name already exist/i)).not.toBeInTheDocument();
-    expect(screen.getByText(/no match — will create a shadow profile/i)).toBeInTheDocument();
+    expect(screen.getByText(/no match — will create an unclaimed player/i)).toBeInTheDocument();
   });
 
   it("shows match stats in warning block", async () => {

@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
   const optedOut = [p1, p2, p3, p4].find((p) => p.optOutPredictions);
   if (optedOut) {
     return NextResponse.json(
-      { error: `${optedOut.displayName} has opted out of matchup predictions` },
+      { error: `${optedOut.displayName} has opted out of matchup projections` },
       { status: 403 },
     );
   }

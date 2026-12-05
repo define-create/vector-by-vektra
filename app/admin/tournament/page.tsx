@@ -38,7 +38,7 @@ export default function TournamentPage() {
       );
       if (!res.ok) {
         const body = (await res.json()) as { error?: string };
-        setError(body.error ?? "Failed to load tournament data");
+        setError(body.error ?? "Failed to load event data");
         setData(null);
       } else {
         const json = (await res.json()) as EventData;
@@ -55,9 +55,9 @@ export default function TournamentPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
-        <h1 className="text-2xl font-bold text-zinc-50 mb-1">Tournament</h1>
+        <h1 className="text-2xl font-bold text-zinc-50 mb-1">Events</h1>
         <p className="text-sm text-zinc-500">
-          Select an event tag to view standings and match results.
+          Select a tag to view its leaderboard, podium and matches.
         </p>
       </div>
 

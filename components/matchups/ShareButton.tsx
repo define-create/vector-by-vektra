@@ -122,16 +122,16 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
 
       const imgRes = await fetch(ogUrl);
       const blob = await imgRes.blob();
-      const file = new File([blob], "vector-prediction.png", { type: "image/png" });
+      const file = new File([blob], "vector-projection.png", { type: "image/png" });
 
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: "Matchup Prediction",
+          title: "Matchup Projection",
           url: fullUrl,
         });
       } else {
-        await navigator.share({ title: "Matchup Prediction", url: fullUrl });
+        await navigator.share({ title: "Matchup Projection", url: fullUrl });
       }
     } catch (e: unknown) {
       if ((e as Error).name !== "AbortError") {
@@ -151,7 +151,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = blobUrl;
-      a.download = "vector-prediction.png";
+      a.download = "vector-projection.png";
       a.click();
       URL.revokeObjectURL(blobUrl);
     } catch {
@@ -176,7 +176,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       >
         <span className="flex items-center gap-2.5">
           <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
-          <span>{loading ? "Generating…" : "Share this prediction"}</span>
+          <span>{loading ? "Generating…" : "Share this projection"}</span>
         </span>
         <span className="text-zinc-500 text-lg leading-none">›</span>
       </button>
@@ -195,7 +195,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
             {/* Handle */}
             <div className="w-8 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-5" />
 
-            <p className="text-sm font-semibold text-zinc-50 mb-4">Share prediction</p>
+            <p className="text-sm font-semibold text-zinc-50 mb-4">Share projection</p>
 
             {/* Hero card */}
             {snap && pct !== null && teamA && teamB && (() => {

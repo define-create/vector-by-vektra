@@ -3,8 +3,8 @@ import Link from "next/link";
 const LINKS = [
   {
     href: "/admin/tournament",
-    title: "Tournament",
-    description: "View tournament standings, podium, and match results by event tag.",
+    title: "Events",
+    description: "View an event's leaderboard, podium and matches by tag.",
   },
   {
     href: "/admin/matches",

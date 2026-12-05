@@ -120,7 +120,7 @@ function OrphanedShadowsPanel() {
       if (!res.ok) {
         setError(data.error ?? "Delete failed");
       } else {
-        setSuccess(`Deleted ${data.deleted ?? players.length} orphaned shadow profiles.`);
+        setSuccess(`Deleted ${data.deleted ?? players.length} orphaned unclaimed players.`);
         setConfirming(false);
         fetchOrphaned();
       }
@@ -136,7 +136,7 @@ function OrphanedShadowsPanel() {
   return (
     <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-6 flex flex-col gap-5">
       <h2 className="text-lg font-semibold text-zinc-100">
-        Orphaned Shadows{" "}
+        Orphaned Unclaimed Players{" "}
         {players.length > 0 && (
           <span className="ml-2 rounded-full bg-zinc-700 px-2 py-0.5 text-sm text-zinc-300">
             {players.length}
@@ -144,7 +144,7 @@ function OrphanedShadowsPanel() {
         )}
       </h2>
       <p className="text-sm text-zinc-400">
-        Unclaimed shadow profiles with no match history. Safe to delete — these are typically
+        Unclaimed players with no match history. Safe to delete — these are typically
         typos or test entries.
       </p>
 
@@ -181,7 +181,7 @@ function OrphanedShadowsPanel() {
       {confirming && (
         <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3">
           <p className="text-sm text-amber-300">
-            This will soft-delete <strong>{players.length}</strong> shadow profile
+            This will soft-delete <strong>{players.length}</strong> unclaimed player
             {players.length !== 1 ? "s" : ""} with no match history. This cannot be undone from the UI.
           </p>
           <div className="flex gap-3">
@@ -575,7 +575,7 @@ function IdentityEditPanel() {
           {/* Link to user account — only for unclaimed profiles */}
           {!selected.claimed && (
             <div className="flex flex-col gap-3 pt-2 border-t border-zinc-800">
-              <label className="text-sm font-medium text-zinc-400">Link to user account</label>
+              <label className="text-sm font-medium text-zinc-400">Claim for an account</label>
 
               {linkSuccess ? (
                 <p className="rounded-lg bg-emerald-900/30 px-4 py-3 text-sm text-emerald-400">{linkSuccess}</p>

@@ -17,7 +17,7 @@ export const METRIC_INFO = {
   },
   winProb: {
     label: "Next Match Win Probability",
-    body: "An estimate of your chances of winning your next match, based on your rating versus the opponents you've faced recently. For a more precise prediction against a specific lineup, long-press any match in the Recent Matches list, or go to Stats → Matchup and select the teams manually.",
+    body: "An estimate of your chances of winning your next match, based on your rating versus the opponents you've faced recently. For a more precise projection against a specific lineup, long-press any match in the Recent Matches list, or go to Stats → Matchup and select the teams manually.",
   },
 } as const;
 

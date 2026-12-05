@@ -247,7 +247,7 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
           />
           {searching && <p className="text-sm text-zinc-500">Searching…</p>}
           {!searching && debouncedQuery.trim() && results.length === 0 && (
-            <p className="text-sm text-zinc-500">No unclaimed profiles found.</p>
+            <p className="text-sm text-zinc-500">No unclaimed players found.</p>
           )}
           {!searching && results.length > 0 && (
             <ul className="flex flex-col gap-2">

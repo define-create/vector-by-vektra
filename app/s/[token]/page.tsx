@@ -35,13 +35,13 @@ export async function generateMetadata(
   const share = await prisma.matchupShare.findUnique({ where: { tokenHash } });
 
   if (!share) {
-    return { title: "Prediction not found — Vector" };
+    return { title: "Projection not found — Vector" };
   }
 
   const snap = share.snapshotJson as unknown as ShareSnapshot;
   const { p1Name, p2Name, p3Name, p4Name } = snap.players;
   const pct = Math.round(snap.probability * 100);
-  const title = `${p1Name}/${p2Name} vs ${p3Name}/${p4Name} — Vector prediction`;
+  const title = `${p1Name}/${p2Name} vs ${p3Name}/${p4Name} — Vector projection`;
   const rdDisplay = snap.ratingDiff >= 0 ? `+${snap.ratingDiff}` : String(snap.ratingDiff);
   const ogUrl = `/api/og/matchup?p1=${encodeURIComponent(p1Name)}&p2=${encodeURIComponent(p2Name)}&p3=${encodeURIComponent(p3Name)}&p4=${encodeURIComponent(p4Name)}&pct=${pct}&ml=${encodeURIComponent(String(snap.moneyline))}&rd=${encodeURIComponent(rdDisplay)}&mo=${encodeURIComponent(snap.momentum)}&lc=${snap.minConfidence < 0.4 ? "1" : "0"}`;
 
@@ -94,7 +94,7 @@ export default async function SharePage(
           <div className="w-2 h-2 rounded-full bg-emerald-400" />
           <span className="font-mono text-sm font-medium text-zinc-50 tracking-wider">Vector</span>
         </div>
-        <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">Prediction</span>
+        <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">Projection</span>
       </div>
 
       {/* Body */}

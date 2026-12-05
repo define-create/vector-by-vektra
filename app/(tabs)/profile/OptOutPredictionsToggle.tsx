@@ -4,8 +4,8 @@ import { useState } from "react";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 
 const PREDICTION_INFO = {
-  label: "Match Predictions",
-  body: "When enabled, other players can include you in Matchup Predictions to see win probabilities. If you turn this off, your profile will still appear in search results but cannot be added to others' predictions. Your own Command screen projections are unaffected.",
+  label: "Match Projections",
+  body: "When enabled, other players can include you in Matchup Projections to see win probabilities. If you turn this off, you will still appear in search results but cannot be added to others' projections. Your own Home screen projections are unaffected.",
 };
 
 interface Props {
@@ -45,7 +45,7 @@ export function OptOutPredictionsToggle({ optOutPredictions }: Props) {
         htmlFor="predictions-opt-in"
         className="text-sm text-zinc-200 cursor-pointer select-none"
       >
-        Include me in predictions
+        Include me in projections
       </label>
       <MetricInfoSheet metric={PREDICTION_INFO} />
     </div>

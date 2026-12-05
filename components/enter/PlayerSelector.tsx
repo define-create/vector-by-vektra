@@ -272,7 +272,7 @@ export default function PlayerSelector({
             )}
             {!loading && results.length === 0 && (
               <li className="px-4 py-2 text-sm text-zinc-400">
-                No match — will create a shadow profile for "{inputValue}"
+                No match — will create an unclaimed player "{inputValue}"
               </li>
             )}
             {!loading &&
@@ -282,7 +282,7 @@ export default function PlayerSelector({
                     <div className="flex w-full items-center justify-between px-4 py-2 opacity-40 cursor-not-allowed">
                       <span className="flex flex-col">
                         <span className="text-base text-zinc-400">{p.displayName}</span>
-                        <span className="text-xs text-zinc-500">Opted out of predictions</span>
+                        <span className="text-xs text-zinc-500">Opted out of projections</span>
                       </span>
                       <span className="text-sm text-zinc-500">{Math.round(p.rating)}</span>
                     </div>
@@ -347,7 +347,7 @@ export default function PlayerSelector({
 
       {/* New player indicator — shown only after warning dismissed or when no conflict */}
       {value && !value.id && value.name && !showWarning && (
-        <p className="text-sm text-amber-400">New player — shadow profile will be created</p>
+        <p className="text-sm text-amber-400">New player — an unclaimed player will be created</p>
       )}
     </div>
   );
