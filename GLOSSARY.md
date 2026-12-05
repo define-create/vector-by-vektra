@@ -1,0 +1,108 @@
+# Vector by Vektra
+
+Vector tracks doubles pickleball results within one club and turns them into ratings, trajectories and projections for each player.
+
+## Language
+
+### The club
+
+**Club**:
+The single community of players that Vector serves. Every **Player** and **Match** belongs to it.
+
+**Club Day**:
+A calendar day in the **Club**'s own time zone, from midnight to midnight.
+_Avoid_: today (unqualified), UTC day
+
+### People
+
+**Player**:
+A person who plays in **Matches** and has a rating.
+_Avoid_: profile, user
+
+**Account**:
+Someone's sign-in to Vector. An **Account** is linked to at most one **Player**.
+_Avoid_: user, profile, login
+
+**Unclaimed Player**:
+A **Player** with no **Account**, created when someone records a **Match** that includes them.
+_Avoid_: shadow profile, ghost profile, unclaimed profile
+
+**Claim**:
+To attach an **Account** to an **Unclaimed Player**, taking over its name and **Match** history. Done by the person themselves or by an **Admin** on their behalf.
+_Avoid_: link
+
+**Invite**:
+A link that lets its recipient **Claim** one specific **Unclaimed Player**.
+
+**Merge**:
+To combine two **Players** found to be the same person into one, keeping all their **Matches**.
+_Avoid_: dedupe, combine
+
+**Admin**:
+An **Account** allowed to manage other people's **Matches** and **Players**.
+
+**Pro**:
+A paid plan that lets an **Account** see **Projections** involving any **Players**, not only those its **Player** has faced.
+_Avoid_: premium, paid tier
+
+### Play
+
+**Match**:
+A doubles contest between two **Teams**, made of one or more **Games**. The **Team** that wins more **Games** wins the **Match**.
+_Avoid_: game (for the whole contest)
+
+**Team**:
+The two **Players** on one side of a **Match**.
+_Avoid_: pair, side
+
+**Game**:
+One scored game within a **Match**.
+
+**Void**:
+A **Match** that no longer counts toward anything but is kept in history.
+_Avoid_: delete, remove
+
+**Correction**:
+A new **Match** that replaces a **Void** one, used to fix a recorded result.
+_Avoid_: edit
+
+### Events
+
+**Event**:
+A set of **Matches** grouped under the same **Tag**. It may span several **Club Days** if the **Tag** is reused.
+_Avoid_: tournament, league, session
+
+**Tag**:
+The name of an **Event**, attached to each of its **Matches**.
+_Avoid_: label, event tag
+
+**Leaderboard**:
+The **Players** of an **Event** ranked by **Match** wins, with ties broken by **Head-to-Head**. Players still level share a rank.
+_Avoid_: standings, results
+
+**Podium**:
+The top three ranks of a **Leaderboard**. Several **Players** can share a step.
+
+**Head-to-Head**:
+The **Matches** in which given **Players** were on opposite **Teams**.
+_Avoid_: H2H (in prose)
+
+### Ratings
+
+**Rating**:
+A number estimating a **Player**'s playing strength, updated as their **Matches** are counted.
+
+**Trajectory**:
+The path of a **Player**'s **Rating** over time.
+
+### Outlook
+
+**Projection**:
+The expected outcome of a **Match** between two given **Teams**, before it is played.
+_Avoid_: prediction, odds
+
+**Momentum**:
+A **Projection** measure of which **Team**'s **Ratings** have been rising or falling recently.
+
+**Expectation Gap**:
+A **Projection** measure of how far a **Team** has beaten or fallen short of its expected results in past **Head-to-Head** **Matches**.
