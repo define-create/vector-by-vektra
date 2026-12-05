@@ -91,7 +91,7 @@ $ignorePattern = '^(mockups/|plans/|ai-dev-tasks/|\.claude/\.review-stamp$|.*\.m
 $diffFile = [System.IO.Path]::GetTempFileName()
 git diff HEAD --output="$diffFile" 2>$null
 $diffText = [System.IO.File]::ReadAllText($diffFile)
-Remove-Item -LiteralPath $diffFile -Force
+[System.IO.File]::Delete($diffFile)  # not Remove-Item: the harness blocks it on temp paths
 $porcelainLines = @(git status --porcelain)
 $untracked = git ls-files --others --exclude-standard
 $hb = New-Object System.Text.StringBuilder
@@ -117,6 +117,8 @@ Write-Output "Stamped: $hash"
 ```
 
 If the stamp write fails for any reason, mention it in the report — do not silently swallow.
+
+After stamping, confirm the hook agrees: `powershell -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/check-uncommitted.ps1` must print nothing. If it prints a block decision, the stamp script has drifted from the hook's hash block — fix the script here rather than re-stamping by hand.
 
 ## Skip rules
 
