@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE · Entry screen before review</title>
+<!--
+  PROTOTYPE, throwaway. Question: "How should the entry screen look before review: the Event bar and sheet,
+  Roster setup, and starting Quick entry, photo or tapping?" (wayfinder ticket #13 on map #2).
+  Three entry-screen layouts (?variant=E1|E2|E3), four Event states (?scenario=1..4). The Event bar, Event sheet
+  and Roster editing are the same in every variant (their behaviour was decided in #12); the review is variant A
+  from #11. All in memory: no network, no database, made-up names. "Reading" is faked.
+-->
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .phone { width: 390px; height: 800px; border-radius: 36px; border: 1.5px solid #27272a;
+    box-shadow: 0 0 0 6px #0a0a0b, 0 32px 64px rgba(0,0,0,.6); overflow: hidden; background: #09090b;
+    position: relative; display: flex; flex-direction: column; }
+  .scroll { flex: 1; overflow-y: auto; }
+  .scroll::-webkit-scrollbar, .hscroll::-webkit-scrollbar { display: none; }
+  .hscroll { scrollbar-width: none; }
+  .name-flag { border: 1.5px dashed #f59e0b; color: #fcd34d; }
+  .name-new { border: 1.5px solid #38bdf8; color: #7dd3fc; }
+  .pulse { animation: pulse 1.2s ease-in-out 2; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 4px rgba(16,185,129,.45); } }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .spin { animation: spin 1s linear infinite; } @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex items-start justify-center gap-10 py-8">
+
+<div class="w-72 text-sm text-zinc-400 pt-4 space-y-3 hidden lg:block">
+  <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Prototype · throwaway</p>
+  <h1 class="text-lg font-semibold text-zinc-100">Entry screen, before review</h1>
+  <p>Tap the 📍 Event bar for the Event sheet: choose, search, create, copy a Roster, edit the Roster, or "No Event".</p>
+  <div id="variantNote" class="rounded-lg bg-zinc-900 border border-zinc-800 p-3 text-zinc-300"></div>
+  <div id="scenarioNote" class="rounded-lg bg-zinc-900 border border-zinc-800 p-3"></div>
+  <p class="text-xs text-zinc-500">Made-up names. Nothing is sent anywhere. The Recorder is "Alex". Today is Sat 12/05.</p>
+</div>
+
+<div class="phone" id="phone"></div>
+
+<div class="fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-white text-zinc-900 shadow-2xl px-2 py-1.5 text-sm font-semibold z-50">
+  <button id="prevV" class="rounded-full px-3 py-1 hover:bg-zinc-200">←</button>
+  <span id="vLabel" class="min-w-[200px] text-center"></span>
+  <button id="nextV" class="rounded-full px-3 py-1 hover:bg-zinc-200">→</button>
+  <span class="w-px h-5 bg-zinc-300 mx-1"></span>
+  <select id="scenarioSel" class="rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium">
+    <option value="1">1 · Nothing set up for today</option>
+    <option value="2">2 · Event set up yesterday</option>
+    <option value="3">3 · Mid-session</option>
+    <option value="4">4 · Recorded under the default by mistake</option>
+  </select>
+  <button id="resetBtn" class="rounded-full px-3 py-1 text-xs hover:bg-zinc-200">Reset</button>
+</div>
+
+<script>
+// ================================================================ data
+const ME = "Alex";
+const TODAY = "12/05";
+const SOCIAL = ["Avery","Blake","Casey","Devon","Emery","Finley","Harper","Jordan","Kai","Logan","Morgan","Parker"];
+const RECENT = ["Finn R.","Samira","Taylor","Quinn","Riley","Rowan","Skyler"];
+const EVERYONE = Array.from(new Set(SOCIAL.concat(RECENT, ["Drew","Elliot","Hayden","Jamie","Reese","Sage","Toby"]))).sort();
+const VARIANTS = {
+  E1: { name: "Card + composer", note: "<b>E1 · Card + composer.</b> The screen opens on a blank Match card, so recording your own Match works as it does today. Above it, one line takes typed or dictated text, or 📷 a photo, for several Matches at once." },
+  E2: { name: "Tap / Type / Photo", note: "<b>E2 · Three tabs.</b> A switch under the Event bar: <b>Tap</b> (the blank card), <b>Type</b> (a large text box) or <b>Photo</b> (take or choose one). It opens on Tap." },
+  E3: { name: "Event home", note: "<b>E3 · Event home.</b> The screen centres on the Event: the Matches recorded at it today, then three actions: <b>+ Match</b>, <b>Type</b> and <b>Photo</b>. A Recorder's own Match takes one extra tap." },
+};
+const SCEN = {
+  1: "<b>Scenario 1 · Nothing set up for today.</b> Nobody set up an Event, so the bar shows the auto-named <i>12/05 · Alex</i>. Try creating \"Sat Social\" from the sheet, with or without copying a Roster.",
+  2: "<b>Scenario 2 · Set up yesterday.</b> Alex created <i>Sat Social</i> last night and copied a Roster, so it's today's default. No Matches yet.",
+  3: "<b>Scenario 3 · Mid-session.</b> <i>Sat Social</i> has 7 Matches. Two Players joined the Roster automatically by being recorded (●). Record more and watch the Roster grow.",
+  4: "<b>Scenario 4 · Recorded under the default by mistake.</b> Alex recorded 3 Matches under <i>12/05 · Alex</i>, then remembers <i>Sat Social</i>. Switching offers to move them.",
+};
+
+function ev(name, o){ return Object.assign({ name, roster: [], joined: [], matches: 0, todayN: 0, mine: 0, when: "today", by: "you", auto: false, old: false }, o); }
+function makeEvents(sc){
+  const list = [
+    ev("Thu Night Doubles", { when: "Thu", by: "another Recorder", roster: ["Blake","Casey","Harper","Jordan","Kai","Morgan","Quinn","Riley"], matches: 9 }),
+    ev(`12/03 · ${ME}`, { when: "Wed", auto: true, roster: ["Avery","Devon","Emery","Logan","Parker","Samira"], matches: 5 }),
+    ev("Ladder Week 3", { when: "Mon", by: "another Recorder", roster: ["Avery","Blake","Drew","Elliot","Hayden","Jamie","Kai","Reese","Sage","Toby"], matches: 12 }),
+    ev("Ladder Week 2", { old: true, when: "3 weeks ago", by: "another Recorder", roster: ["Drew","Elliot","Hayden"], matches: 11 }),
+    ev("Winter League", { old: true, when: "Jan", by: "another Recorder", roster: ["Jamie","Reese","Sage","Toby"], matches: 30 }),
+  ];
+  const auto = ev(`${TODAY} · ${ME}`, { auto: true });
+  let cur;
+  if (sc == 1) { cur = auto; }
+  if (sc == 2) { cur = ev("Sat Social", { when: "set up yesterday", roster: SOCIAL.slice() }); }
+  if (sc == 3) { cur = ev("Sat Social", { roster: SOCIAL.concat(["Quinn","Riley"]), joined: ["Quinn","Riley"], matches: 7, todayN: 7 }); }
+  if (sc == 4) { cur = Object.assign(auto, { roster: ["Blake","Casey","Devon","Emery","Kai", ME], joined: ["Blake","Casey","Devon","Emery","Kai", ME], matches: 3, todayN: 3, mine: 3 });
+                 list.unshift(ev("Sat Social", { when: "set up yesterday", roster: SOCIAL.slice() })); }
+  if (sc != 4 && sc != 1) list.unshift(auto.matches ? auto : null);
+  return { cur, list: [cur].concat(list.filter(Boolean).filter(e => e !== cur)) };
+}
+function todaysMatches(sc){
+  if (sc == 3) return ["Avery & Blake beat Casey & Devon 11–7","Emery & Finley beat Harper & Jordan 11–9","Kai & Logan lost to Morgan & Parker 8–11","Quinn & Avery beat Riley & Blake 11–6","Casey & Harper lost to Devon & Jordan 9–11","Emery & Kai beat Logan & Morgan 11–5","Parker & Finley beat Quinn & Riley 11–8"];
+  if (sc == 4) return ["Alex & Blake beat Casey & Devon 11–6","Emery & Kai lost to Blake & Casey 7–11","Alex & Devon beat Emery & Kai 11–9"];
+  return [];
+}
+
+// ================================================================ state
+const qs = new URLSearchParams(location.search);
+const S = { variant: VARIANTS[qs.get("variant")] ? qs.get("variant") : "E2", scenario: SCEN[qs.get("scenario")] ? qs.get("scenario") : "1" };
+function load(){
+  const e = makeEvents(S.scenario);
+  Object.assign(S, { event: e.cur, events: e.list, today: todaysMatches(S.scenario), stage: "entry", tab: "tap", text: "", composer: false,
+    sheet: null, matches: [], blank: null, result: null, flash: null, toast: null, nextId: 1, discard: false });
+  S.blank = blankMatch();
+}
+// ================================================================ matches + checks (same as the review prototype)
+function ok(n){ return { raw: n, player: n, status: "ok" }; }
+function unsure(raw, alts){ return { raw, player: null, status: "uncertain", alts }; }
+function unknown(raw, alts){ return { raw, player: null, status: "unknown", alts: alts || [] }; }
+function M(label, t1, t2, s1, s2, x){ return Object.assign({ id: S.nextId++, label, t1, t2, s1, s2, dup: false, dupOk: false, dropped: false }, x || {}); }
+function blankMatch(){ return M("Match", [ok(ME), unknown("")], [unknown(""), unknown("")], null, null, { blank: true }); }
+function roundFromText(){ return [
+  M("Court 1",[ok("Avery"),ok("Blake")],[ok("Casey"),ok("Devon")],11,7),
+  M("Court 2",[ok("Emery"),unsure("finn",["Finley","Finn R."])],[ok("Harper"),ok("Jordan")],11,9),
+  M("Court 3",[ok("Kai"),ok("Logan")],[ok("Morgan"),ok("Parker")],8,11,{ dup: S.scenario == 3 }),
+  M("Court 4",[ok(ME),unknown("sam",["Samira"])],[ok("Taylor"),ok("Jordan")],11,5),
+]; }
+function ownFromText(){ return [ M("Match",[ok(ME),ok("Blake")],[ok("Casey"),ok("Devon")],11,6) ]; }
+function roundFromPhoto(){ return [
+  M("Row 1",[ok("Avery"),ok("Kai")],[ok("Harper"),ok("Logan")],11,4),
+  M("Row 2",[ok("Blake"),unsure("J?rdan",["Jordan"])],[ok("Morgan"),ok("Casey")],9,11),
+  M("Row 3",[ok("Emery"),ok("Parker")],[ok("Devon"),ok("Finley")],11,8),
+  M("Row 4",[ok("Avery"),ok("Harper")],[ok("Kai"),ok("Logan")],11,null),
+]; }
+const slots = m => [...m.t1, ...m.t2];
+const isEmpty = s => !s.player && !s.raw;
+const slotLabel = s => s.player || s.raw || "Player";
+function winner(m){ if (m.s1 == null || m.s2 == null || m.s1 === m.s2) return 0; return m.s1 > m.s2 ? 1 : 2; }
+function issues(m){
+  const out = [];
+  slots(m).forEach((s, i) => {
+    if (s.status === "uncertain") out.push({ kind: "name", slot: i, text: `Check "${s.raw}"` });
+    if (s.status === "unknown") out.push({ kind: "name", slot: i, text: s.raw ? `"${s.raw}" isn't a Player yet` : "Player missing" });
+  });
+  const names = slots(m).filter(s => s.player).map(s => s.player);
+  const d = names.find((n, i) => names.indexOf(n) !== i);
+  if (d) out.push({ kind: "name", slot: slots(m).map(s => s.player).lastIndexOf(d), text: `${d} appears twice` });
+  if (m.s1 == null || m.s2 == null) out.push({ kind: "score", text: "Score missing" });
+  else if (m.s1 === m.s2) out.push({ kind: "score", text: `Tied score ${m.s1}–${m.s2}` });
+  if (m.dup && !m.dupOk) out.push({ kind: "dup", text: "A Match with these Players and this score was recorded today, 3 min ago." });
+  return out;
+}
+function isFillIn(m){ const iss = issues(m); return !!m.blank && iss.length > 0 && iss.every(x => (x.kind === "name" && isEmpty(slots(m)[x.slot])) || (x.kind === "score" && (m.s1 == null || m.s2 == null))); }
+const live = () => S.matches.filter(m => !m.dropped);
+const pending = () => live().filter(m => issues(m).length);
+function findM(id){ return id == S.blank?.id ? S.blank : S.matches.find(m => m.id == id); }
+function sentence(m){ const n = s => slotLabel(s); const w = winner(m); return `${n(m.t1[0])} & ${n(m.t1[1])} ${w === 1 ? "beat" : w === 2 ? "lost to" : "vs"} ${n(m.t2[0])} & ${n(m.t2[1])} ${m.s1 ?? "?"}–${m.s2 ?? "?"}`; }
+const rosterNames = () => S.event ? S.event.roster : [];
+const cap = x => x ? x.charAt(0).toUpperCase() + x.slice(1) : x;
+const norm = x => x.trim().replace(/\s+/g, " ").toLowerCase();
+
+// ================================================================ shared chrome
+function statusbar(){ return `<div class="px-5 pt-3 pb-1 flex justify-between text-[11px] text-zinc-500"><span>9:41</span><span>●●● 4G</span></div>`; }
+function eventBar(){
+  const e = S.event;
+  let inner;
+  if (!e) inner = `<span class="text-zinc-500">📍</span><span class="flex-1 min-w-0 truncate text-sm text-zinc-400">No Event</span><span class="text-zinc-500">▾</span>`;
+  else if (e.auto) inner = `<span class="text-zinc-400">📍</span><span class="flex-1 min-w-0 truncate text-sm"><b class="text-zinc-100">${e.name}</b> <span class="rounded bg-zinc-700 px-1 py-0.5 text-[10px] text-zinc-300">auto</span>${e.todayN ? ` <span class="text-zinc-500">· ${e.todayN} today</span>` : ""}</span><span class="text-xs text-emerald-400 shrink-0">Choose ▾</span>`;
+  else inner = `<span class="text-emerald-400">📍</span><span class="flex-1 min-w-0 truncate text-sm"><b class="text-zinc-100">${e.name}</b> <span class="text-zinc-500">· ${e.roster.length} on Roster${e.todayN ? ` · ${e.todayN} today` : ""}</span></span><span class="text-zinc-500 shrink-0">▾</span>`;
+  return `<div class="px-4 pt-1 pb-3 border-b border-zinc-800/80"><button data-a="openEvent" class="w-full flex items-center gap-2 whitespace-nowrap rounded-xl ${e ? "bg-zinc-800/70" : "border border-dashed border-zinc-700"} px-3 py-2 text-left ${S.flash === "bar" ? "pulse" : ""}">${inner}</button></div>`;
+}
+function tabbar(){ return `<div class="border-t border-zinc-800 grid grid-cols-5 text-[10px] text-zinc-500 py-2">${["Command","Matchups","Enter","Stats","Profile"].map(x => `<div class="text-center ${x === "Enter" ? "text-emerald-400 font-semibold" : ""}">${x}</div>`).join("")}</div>`; }
+const aiNotice = `<p class="text-[11px] text-zinc-500 leading-snug">🔒 To read this, the names of the Roster and your recent Players are sent to an AI service. Nothing is recorded until you check and submit. <span class="underline">More</span></p>`;
+function primary(label, a, enabled = true, tone = "emerald"){ return `<button data-a="${a}" ${enabled ? "" : "disabled"} class="w-full rounded-xl py-3 font-semibold ${enabled ? (tone === "emerald" ? "bg-emerald-500 text-white" : "border border-zinc-600 text-zinc-300") : "bg-zinc-700 text-zinc-500"}">${label}</button>`; }
+
+// ================================================================ the Match card (variant A from the review prototype)
+function nameChip(m, i){
+  const s = slots(m)[i];
+  if (isEmpty(s)) { const next = slots(m).findIndex(isEmpty) === i;
+    return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="shrink-0 rounded-full text-sm px-3 py-0.5 border border-dashed ${next ? "border-emerald-500 text-emerald-300" : "border-zinc-600 text-zinc-500"}">${next ? "Player ↓" : "Player"}</button>`; }
+  const iss = issues(m).find(x => x.kind === "name" && x.slot === i);
+  const cls = iss ? "name-flag bg-amber-950/30" : s.isNew ? "name-new bg-sky-950/30" : "bg-zinc-700/70 text-zinc-100 border border-transparent";
+  return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="min-w-0 truncate rounded-full text-sm px-2 py-0.5 ${cls}">${slotLabel(s)}${iss ? " ?" : ""}${s.isNew ? ' <span class="text-[10px]">new</span>' : ""}${s.player === ME ? ' <span class="text-[10px] text-zinc-400">(you)</span>' : ""}</button>`;
+}
+function card(m, opts = {}){
+  if (m.dropped) return `<div class="rounded-xl border border-zinc-800 px-4 py-2 flex justify-between text-sm text-zinc-500"><span>${m.label} dropped</span><button data-a="undrop" data-m="${m.id}" class="underline">Undo</button></div>`;
+  const iss = issues(m), fill = isFillIn(m), w = winner(m);
+  const scoreBad = iss.some(x => x.kind === "score") && !fill;
+  const row = t => {
+    const st = w === 0 ? "none" : (w === t ? "won" : "lost");
+    const box = st === "won" ? "border-emerald-500/70 bg-emerald-950/20" : st === "lost" ? "border-rose-500/50 bg-rose-950/10" : "border-zinc-700/60";
+    const tag = st === "won" ? `<span class="text-[9px] font-bold uppercase tracking-wider text-emerald-400">Won</span>` : st === "lost" ? `<span class="text-[9px] font-bold uppercase tracking-wider text-rose-400">Lost</span>` : "";
+    const v = t === 1 ? m.s1 : m.s2;
+    return `<div class="rounded-xl border ${box} pl-2 pr-1.5 py-1.5 flex items-center gap-1.5 transition-colors duration-300">
+      <div class="flex-1 min-w-0 flex items-center gap-1 whitespace-nowrap overflow-hidden">${nameChip(m, t === 1 ? 0 : 2)}<span class="text-zinc-600">&</span>${nameChip(m, t === 1 ? 1 : 3)}</div>${tag}
+      <input type="number" inputmode="numeric" data-in="score" data-m="${m.id}" data-t="${t}" value="${v ?? ""}" placeholder="–" class="w-12 h-10 shrink-0 rounded-lg text-center text-xl font-bold bg-zinc-950/60 border ${scoreBad ? "border-amber-500 text-amber-200" : st === "won" ? "border-emerald-600 text-zinc-50" : st === "lost" ? "border-zinc-700 text-zinc-500" : "border-zinc-700 text-zinc-200 placeholder-zinc-600"}" />
+    </div>`;
+  };
+  const used = slots(m).map(x => x.player).filter(Boolean);
+  const ro = rosterNames().filter(n => !used.includes(n)), re = RECENT.concat([ME]).filter(n => !used.includes(n) && !rosterNames().includes(n));
+  const strip = slots(m).some(isEmpty) ? `<div class="flex gap-2 overflow-x-auto hscroll pb-0.5">
+      ${ro.map(n => `<button data-a="chipFill" data-m="${m.id}" data-x="${n}" class="flex-shrink-0 rounded-full bg-zinc-700 px-3 py-1 text-base text-zinc-200">${n}</button>`).join("")}
+      ${re.length ? `<span class="flex-shrink-0 self-center text-[10px] text-zinc-600 px-1">recent</span>` : ""}
+      ${re.map(n => `<button data-a="chipFill" data-m="${m.id}" data-x="${n}" class="flex-shrink-0 rounded-full bg-zinc-800 px-3 py-1 text-base text-zinc-300">${n}</button>`).join("")}</div>` : "";
+  const lines = fill ? ""
+    : iss.map(x => `<div class="rounded-lg bg-amber-900/25 text-amber-300 text-xs px-3 py-2 flex items-center gap-2"><span class="flex-1">⚠ ${x.text}</span>${x.kind === "dup" ? `<button data-a="dupKeep" data-m="${m.id}" class="rounded-md bg-amber-600 text-white px-2 py-1 font-semibold">Keep</button><button data-a="drop" data-m="${m.id}" class="rounded-md border border-amber-700 px-2 py-1">Drop</button>` : ""}</div>`).join("");
+  return `<div id="card-${m.id}" class="rounded-2xl border ${fill ? "border-dashed border-zinc-600" : iss.length ? "border-amber-600/60" : "border-zinc-700/60"} bg-zinc-800/40 px-3 py-3 space-y-2 ${S.flash == m.id ? "pulse" : ""}">
+    ${opts.noHead ? "" : `<div class="flex items-center justify-between text-xs"><span class="font-bold uppercase tracking-widest text-zinc-500">${m.label}</span><button data-a="drop" data-m="${m.id}" class="text-zinc-500">Drop</button></div>`}
+    ${row(1)}${row(2)}${strip}${lines}</div>`;
+}
+
+// ================================================================ entry pieces shared by variants
+function tapPanel(){ return card(S.blank, { noHead: true }); }
+function tapSubmit(){ const p = issues(S.blank).length; return primary(p ? (isFillIn(S.blank) ? "Fill in the Match to submit" : "Fix the Match to submit") : "Submit Match", p ? "noop" : "submitBlank", !p); }
+function typePanel(big){
+  return `<div class="space-y-2">
+    <textarea data-in="text" rows="${big ? 7 : 4}" placeholder="e.g. court 1 avery and blake beat casey devon 11 7, court 2 …" class="w-full rounded-xl border border-zinc-700 bg-zinc-900 px-3 py-2 text-[15px] placeholder-zinc-600">${S.text}</textarea>
+    <div class="flex gap-2 text-xs"><span class="text-zinc-500 self-center">Try:</span>
+      <button data-a="example" data-x="round" class="rounded-full bg-zinc-800 px-2.5 py-1 text-zinc-300">a round of 4 courts</button>
+      <button data-a="example" data-x="own" class="rounded-full bg-zinc-800 px-2.5 py-1 text-zinc-300">just my Match</button></div>
+    <p class="text-[11px] text-zinc-500">🎤 Use your keyboard's microphone to dictate.</p>
+    ${aiNotice}</div>`;
+}
+function photoPanel(){
+  return `<div class="space-y-3">
+    <div class="grid grid-cols-2 gap-3">
+      <button data-a="photo" data-x="camera" class="rounded-2xl bg-zinc-800 border border-zinc-700 py-8 flex flex-col items-center gap-2"><span class="text-3xl">📷</span><span class="text-sm font-semibold">Take a photo</span></button>
+      <button data-a="photo" data-x="library" class="rounded-2xl bg-zinc-800 border border-zinc-700 py-8 flex flex-col items-center gap-2"><span class="text-3xl">🖼️</span><span class="text-sm font-semibold">Choose a photo</span></button>
+    </div>
+    <p class="text-xs text-zinc-500">A score sheet or whiteboard: one Match per line works best. The photo is deleted once it's been read.</p>
+    ${aiNotice}</div>`;
+}
+
+// ================================================================ E1: card + composer
+function E1(){
+  const composer = S.composer
+    ? `<div class="rounded-2xl border border-zinc-700 bg-zinc-900/60 p-3 space-y-2">
+         <div class="flex justify-between text-xs"><span class="text-zinc-400 font-semibold">Several Matches</span><button data-a="composerClose" class="text-zinc-500">Close</button></div>
+         ${typePanel(false)}
+         <div class="flex gap-2"><button data-a="photo" data-x="camera" class="rounded-xl border border-zinc-600 px-3 text-lg">📷</button>
+         <button data-a="read" ${S.text.trim() ? "" : "disabled"} class="flex-1 rounded-xl py-2 text-sm font-semibold ${S.text.trim() ? "bg-emerald-600 text-white" : "bg-zinc-700 text-zinc-500"}">Read into Matches</button></div>
+       </div>`
+    : `<div class="flex gap-2">
+         <button data-a="composerOpen" class="flex-1 text-left rounded-full border border-zinc-700 bg-zinc-900 px-4 py-2 text-sm text-zinc-500">✎ Type or dictate Matches…</button>
+         <button data-a="photo" data-x="camera" class="rounded-full border border-zinc-700 bg-zinc-900 px-3 text-lg">📷</button></div>`;
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-4">${composer}
+    <div class="space-y-2"><p class="text-xs font-medium uppercase tracking-widest text-zinc-500">${S.composer ? "Or tap one Match" : "Record a Match"}</p>${tapPanel()}</div>
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${tapSubmit()}</div>${tabbar()}`;
+}
+// ================================================================ E2: tabs
+function E2(){
+  const t = S.tab;
+  const seg = `<div class="grid grid-cols-3 rounded-xl bg-zinc-800/70 p-1 text-sm">${[["tap","✋ Tap"],["type","✎ Type"],["photo","📷 Photo"]].map(([k, l]) => `<button data-a="tab" data-x="${k}" class="rounded-lg py-1.5 ${t === k ? "bg-zinc-600 text-white font-semibold" : "text-zinc-400"}">${l}</button>`).join("")}</div>`;
+  const body = t === "tap" ? tapPanel() : t === "type" ? typePanel(true) : photoPanel();
+  const foot = t === "tap" ? tapSubmit() : t === "type" ? primary("Read into Matches", "read", !!S.text.trim()) : `<p class="text-center text-xs text-zinc-600 py-3">Take or choose a photo above</p>`;
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-4">${seg}${body}</div>
+  <div class="border-t border-zinc-800 px-4 py-3">${foot}</div>${tabbar()}`;
+}
+// ================================================================ E3: event home
+function E3(){
+  const e = S.event;
+  const list = S.today.length
+    ? `<div class="divide-y divide-zinc-800/80">${S.today.slice().reverse().map((x, i) => `<div class="py-2.5 text-sm flex gap-2"><span class="text-emerald-400">✓</span><span class="flex-1">${x}</span><span class="text-[11px] text-zinc-600">${i === 0 ? "just now" : (i * 9) + " min"}</span></div>`).join("")}</div>`
+    : `<div class="rounded-2xl border border-dashed border-zinc-700 p-6 text-center text-sm text-zinc-500">No Matches yet${e && e.roster.length ? `.<br>${e.roster.length} Players on the Roster.` : "."}</div>`;
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-3">
+    <div class="flex items-baseline justify-between"><h2 class="text-lg font-semibold">${e ? "Today at " + e.name : "Today, no Event"}</h2><span class="text-xs text-zinc-500">${S.today.length} recorded</span></div>
+    ${list}
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3 space-y-2">
+    <button data-a="e3match" class="w-full rounded-xl py-3 font-semibold bg-emerald-500 text-white">+ Match</button>
+    <div class="grid grid-cols-2 gap-2"><button data-a="e3type" class="rounded-xl py-2.5 text-sm font-semibold border border-zinc-600 text-zinc-200">✎ Type Matches</button><button data-a="e3photo" class="rounded-xl py-2.5 text-sm font-semibold border border-zinc-600 text-zinc-200">📷 Photo</button></div>
+  </div>${tabbar()}`;
+}
+function E3Type(){
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-3"><div class="flex items-center gap-3"><button data-a="home" class="text-zinc-400">←</button><h2 class="text-lg font-semibold">Type Matches</h2></div>${typePanel(true)}</div>
+  <div class="border-t border-zinc-800 px-4 py-3">${primary("Read into Matches", "read", !!S.text.trim())}</div>${tabbar()}`;
+}
+function E3Photo(){
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-3"><div class="flex items-center gap-3"><button data-a="home" class="text-zinc-400">←</button><h2 class="text-lg font-semibold">Photo of a score sheet</h2></div>${photoPanel()}</div>${tabbar()}`;
+}
+
+// ================================================================ photo capture, reading, review, success
+function Camera(){
+  const lib = S.cam === "library";
+  return `<div class="flex-1 flex flex-col bg-black">
+    <div class="px-4 pt-4 flex justify-between text-sm"><button data-a="camCancel" class="text-zinc-300">Cancel</button><span class="text-zinc-500">${lib ? "Photos" : "Camera"}</span><span></span></div>
+    <div class="flex-1 flex items-center justify-center p-6">
+      <div class="w-full rounded-lg bg-zinc-100 text-zinc-800 font-mono text-[12px] leading-relaxed p-4 rotate-[-2deg] shadow-2xl ${S.camTaken || lib ? "" : "opacity-80"}">
+        <p class="font-bold mb-1 text-[13px]">SAT SOCIAL, 12/5</p>Avery+Kai 11-4 Harper/Logan<br>Blake J?rdan 9-11 Morgan Casey<br>Emery Parker 11-8 Devon Finley<br>Avery Harper 11-▒ Kai Logan</div>
+    </div>
+    <div class="pb-8 px-6">${S.camTaken || lib
+      ? `<div class="flex gap-3"><button data-a="camRetake" class="flex-1 rounded-xl border border-zinc-600 py-3 text-sm">${lib ? "Choose another" : "Retake"}</button><button data-a="camUse" class="flex-1 rounded-xl bg-emerald-500 py-3 text-sm font-semibold">Use this photo</button></div>`
+      : `<div class="flex justify-center"><button data-a="camShoot" class="w-16 h-16 rounded-full border-4 border-white bg-white/20"></button></div>`}</div>
+  </div>`;
+}
+function Reading(){
+  return `${statusbar()}${eventBar()}<div class="scroll flex flex-col items-center justify-center gap-4 text-center p-8">
+    <div class="w-10 h-10 rounded-full border-4 border-zinc-700 border-t-emerald-400 spin"></div>
+    <p class="text-zinc-300">Reading ${S.reading === "photo" ? "the photo" : "your text"}…</p><p class="text-xs text-zinc-600">Usually 2–5 seconds</p></div>${tabbar()}`;
+}
+function Review(){
+  const L = live(), P = pending(), n = L.length;
+  const btn = P.length
+    ? `<button data-a="gotoFirst" class="w-full rounded-xl py-3 font-semibold border ${P.every(isFillIn) ? "border-zinc-600 text-zinc-400" : "border-amber-600 text-amber-300"}">${P.length === 1 && isFillIn(P[0]) ? "Fill in the Match to submit" : `Fix ${P.length} Match${P.length > 1 ? "es" : ""} to submit`}</button>`
+    : primary(`Submit ${n} Match${n === 1 ? "" : "es"}`, "submitAll", n > 0);
+  return `${statusbar()}${eventBar()}
+  <div class="scroll px-4 py-3 space-y-3">
+    <div class="flex items-center gap-3"><button data-a="back" class="text-zinc-400">←</button><h2 class="flex-1 text-lg font-semibold">${n === 1 ? (P.length && isFillIn(P[0]) ? "New Match" : "Check your Match") : `Check ${n} Matches`}</h2></div>
+    <p class="text-xs text-zinc-500">${S.reading === "photo" ? "From a photo" : S.reading === "text" ? "From Quick entry" : ""}</p>
+    ${S.matches.map(m => card(m)).join("")}
+    <button data-a="addMatch" class="w-full rounded-xl border border-dashed border-zinc-700 py-2 text-sm text-zinc-500">+ Add a Match</button>
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${btn}</div>${tabbar()}
+  ${S.discard ? `<div class="absolute inset-0 bg-black/60 z-20"></div><div class="absolute left-6 right-6 top-1/3 z-30 rounded-2xl bg-zinc-900 border border-zinc-700 p-4 space-y-3"><p class="font-semibold">Discard ${n} Match${n === 1 ? "" : "es"}?</p><p class="text-sm text-zinc-400">Nothing has been recorded yet.</p><div class="flex gap-2"><button data-a="discardNo" class="flex-1 rounded-lg border border-zinc-600 py-2 text-sm">Keep checking</button><button data-a="discardYes" class="flex-1 rounded-lg bg-rose-600 py-2 text-sm font-semibold">Discard</button></div></div>` : ""}`;
+}
+function Success(){
+  const r = S.result;
+  return `${statusbar()}${eventBar()}<div class="scroll flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div class="text-5xl">✓</div><h2 class="text-2xl font-bold">${r.n} Match${r.n === 1 ? "" : "es"} recorded</h2>
+    <p class="text-zinc-400 text-sm">${S.event ? "to " + S.event.name : "with no Event"}. Ratings are updating.</p>
+    ${r.joined.length ? `<p class="text-xs text-zinc-500">Joined the Roster: ${r.joined.join(", ")}</p>` : ""}
+    <p class="text-xs text-zinc-600">(Prototype: nothing was sent.)</p>
+    <button data-a="again" class="rounded-xl bg-zinc-700 px-6 py-3 text-zinc-200">Record more</button></div>${tabbar()}`;
+}
+
+// ================================================================ Event sheet, Roster, Copy Roster, Move offer
+function eventRow(e, sub){
+  const cur = e === S.event;
+  return `<button data-a="pickEvent" data-x="${e.name}" class="w-full text-left rounded-xl ${cur ? "bg-emerald-950/40 border border-emerald-700/60" : "bg-zinc-800"} px-3 py-2.5">
+    <div class="flex justify-between"><span class="font-semibold text-sm">${e.name}${e.auto ? ' <span class="ml-1 rounded bg-zinc-700 px-1 py-0.5 text-[9px] font-normal text-zinc-300">auto</span>' : ""}</span>${cur ? '<span class="text-xs text-emerald-400">current</span>' : ""}</div>
+    <div class="text-[11px] text-zinc-500">${sub || `${e.when} · ${e.roster.length} on Roster · ${e.matches} Match${e.matches === 1 ? "" : "es"} · ${e.by === "you" ? "by you" : "by " + e.by}`}</div></button>`;
+}
+function EventSheet(){
+  const sh = S.sheet, q = sh.q || "";
+  let body;
+  if (sh.step === "copy") {
+    const opts = S.events.filter(e => e.roster.length && !e.old && e.name !== sh.newName);
+    body = `<p class="font-semibold">${sh.fromCreate ? `Created “${sh.newName}”` : `Copy a Roster into “${sh.newName}”`}</p>
+      <p class="text-sm text-zinc-400">Copy a Roster from an earlier Event? You can change it afterwards. Skip it and the Roster fills itself as Matches are recorded.</p>
+      <div class="space-y-2">${opts.map(e => `<button data-a="copyFrom" data-x="${e.name}" class="w-full text-left rounded-xl bg-zinc-800 px-3 py-2.5"><div class="text-sm font-semibold">${e.name} <span class="font-normal text-zinc-500">· ${e.roster.length} Players</span></div><div class="text-[11px] text-zinc-500 truncate">${e.roster.join(", ")}</div></button>`).join("")}</div>
+      <button data-a="copySkip" class="w-full rounded-xl border border-zinc-700 py-2.5 text-sm text-zinc-300">Start with an empty Roster</button>`;
+  } else if (q) {
+    const hits = S.events.filter(e => e.name.toLowerCase().includes(q.toLowerCase()));
+    const exact = S.events.find(e => norm(e.name) === norm(q));
+    body = `${searchBox(q)}
+      <div class="space-y-2">${hits.map(e => eventRow(e)).join("") || ""}</div>
+      ${exact ? `<p class="text-xs text-zinc-500">“${exact.name}” already exists, so choosing it adds to the same Event.</p>`
+              : `<button data-a="create" class="w-full rounded-xl border border-dashed border-emerald-700 py-3 text-sm text-emerald-300">+ Create Event “${q.trim().replace(/\s+/g, " ")}”</button>`}`;
+  } else {
+    const e = S.event;
+    const rec = S.events.filter(x => !x.old && x !== e);
+    body = `${searchBox("")}
+      ${e ? `<div class="rounded-2xl border border-zinc-700 bg-zinc-800/40 p-3 space-y-2">
+          <div class="flex justify-between items-baseline"><span class="text-[11px] uppercase tracking-widest text-zinc-500">Current Event</span><span class="text-xs text-zinc-500">${e.todayN} Match${e.todayN === 1 ? "" : "es"} today</span></div>
+          <p class="font-semibold">${e.name}${e.auto ? ' <span class="ml-1 rounded bg-zinc-700 px-1.5 py-0.5 text-[10px] font-normal text-zinc-300">auto-named</span>' : ""}</p>
+          <div class="flex justify-between items-baseline"><span class="text-[11px] uppercase tracking-widest text-zinc-500">Roster · ${e.roster.length}</span><button data-a="rosterAdd" class="text-xs text-emerald-400">+ Add Players</button></div>
+          ${e.roster.length ? `<div class="flex flex-wrap gap-1.5">${e.roster.map(n => `<span class="inline-flex items-center gap-1 rounded-full bg-zinc-700/80 pl-2.5 pr-1 py-0.5 text-sm">${e.joined.includes(n) ? '<span class="text-emerald-400 text-[9px]" title="joined by being recorded">●</span>' : ""}${n}<button data-a="rosterRemove" data-x="${n}" class="w-5 text-zinc-400">✕</button></span>`).join("")}</div>
+            ${e.joined.length ? `<p class="text-[11px] text-zinc-500"><span class="text-emerald-400">●</span> joined by being recorded</p>` : ""}`
+            : `<p class="text-xs text-zinc-500">No Roster yet. Players join as their Matches are recorded, or <button data-a="rosterAdd" class="underline">add them now</button>${S.events.some(x => x.roster.length && x !== e && !x.old) ? `, or <button data-a="copyStart" class="underline">copy one</button>` : ""}.</p>`}
+        </div>` : `<div class="rounded-xl border border-dashed border-zinc-700 p-3 text-sm text-zinc-500">No Event is set. Matches are recorded without one.</div>`}
+      <div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Recent Events · last 7 days</p><div class="space-y-2">${rec.map(x => eventRow(x)).join("")}</div></div>
+      ${e ? `<button data-a="noEvent" class="w-full rounded-xl border border-zinc-700 py-2.5 text-sm text-zinc-400">No Event</button>` : ""}`;
+  }
+  return sheetWrap(body, sh.step === "copy" ? "" : "Event");
+}
+function searchBox(q){ return `<input data-in="eq" value="${q}" placeholder="Find or create an Event…" class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2.5 text-sm" />`; }
+function sheetWrap(body, title){
+  return `<div class="absolute inset-0 bg-black/60 z-20" data-a="closeSheet"></div>
+  <div class="absolute left-0 right-0 bottom-0 z-30 rounded-t-3xl bg-zinc-900 border-t border-zinc-700 p-4 space-y-3 max-h-[85%] overflow-y-auto hscroll">
+    <div class="flex items-center justify-between"><p class="font-semibold">${title}</p><button data-a="closeSheet" class="text-sm text-emerald-400 font-semibold">Done</button></div>${body}</div>`;
+}
+function RosterAddSheet(){
+  const sh = S.sheet, q = sh.q || "", e = S.event;
+  const pool = EVERYONE.filter(n => !e.roster.includes(n) && (!q || n.toLowerCase().includes(q.toLowerCase())));
+  const isNewName = q.trim() && !EVERYONE.concat([ME]).some(n => n.toLowerCase() === q.trim().toLowerCase());
+  return `<div class="absolute inset-0 bg-black/60 z-20" data-a="rosterBack"></div>
+  <div class="absolute left-0 right-0 bottom-0 z-30 rounded-t-3xl bg-zinc-900 border-t border-zinc-700 p-4 space-y-3 max-h-[85%] overflow-y-auto hscroll">
+    <div class="flex items-center justify-between"><button data-a="rosterBack" class="text-sm text-zinc-500">← Back</button><p class="font-semibold">Add to ${e.name}</p><button data-a="rosterAddDone" class="text-sm font-semibold ${sh.sel.length ? "text-emerald-400" : "text-zinc-600"}">Add ${sh.sel.length || ""}</button></div>
+    <input data-in="rq" value="${q}" placeholder="Search Players…" class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+    <div class="flex flex-wrap gap-2">${pool.map(n => `<button data-a="rosterToggle" data-x="${n}" class="rounded-full px-3 py-1.5 text-sm ${sh.sel.includes(n) ? "bg-emerald-600 text-white" : RECENT.includes(n) || SOCIAL.includes(n) ? "bg-zinc-700 text-zinc-100" : "bg-zinc-800 text-zinc-300"}">${sh.sel.includes(n) ? "✓ " : ""}${n}</button>`).join("")}</div>
+    ${isNewName ? (sh.confirmNew
+      ? `<div class="rounded-xl border border-sky-700 bg-sky-950/40 p-3 space-y-2"><p class="text-sm text-sky-200">Create a new Player called <b>“${cap(q.trim())}”</b>? Only if they aren't already in Vector.</p><div class="flex gap-2"><button data-a="rnewNo" class="flex-1 rounded-lg border border-zinc-600 py-2 text-sm">Cancel</button><button data-a="rnewYes" class="flex-1 rounded-lg bg-sky-600 py-2 text-sm font-semibold">Create</button></div></div>`
+      : `<button data-a="rnewAsk" class="w-full rounded-xl border border-dashed border-zinc-600 py-2.5 text-sm text-zinc-300">+ “${cap(q.trim())}” is a new Player</button>`) : ""}
+  </div>`;
+}
+function MoveSheet(){
+  const sh = S.sheet;
+  return `<div class="absolute inset-0 bg-black/60 z-20"></div>
+  <div class="absolute left-5 right-5 top-1/4 z-30 rounded-2xl bg-zinc-900 border border-zinc-700 p-4 space-y-3">
+    <p class="font-semibold">Move today's ${sh.n} Matches too?</p>
+    <p class="text-sm text-zinc-400">You recorded ${sh.n} Matches today under <b class="text-zinc-200">${sh.from}</b>. Move them to <b class="text-zinc-200">${sh.to}</b>? Their Players join its Roster.</p>
+    <div class="flex flex-col gap-2"><button data-a="moveYes" class="rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold">Move ${sh.n} Matches</button><button data-a="moveNo" class="rounded-lg border border-zinc-600 py-2.5 text-sm">Leave them under ${sh.from}</button></div>
+  </div>`;
+}
+function NameSheet(){
+  const sh = S.sheet, m = findM(sh.m), s = slots(m)[sh.i], q = (sh.q || "").toLowerCase();
+  const filt = a => a.filter(n => !q || n.toLowerCase().includes(q));
+  const raw = s.raw && s.raw !== s.player ? s.raw : (sh.q || "");
+  const canNew = raw && !EVERYONE.concat([ME]).some(n => n.toLowerCase() === raw.toLowerCase());
+  const chip = n => `<button data-a="choose" data-x="${n}" class="rounded-full px-3 py-1.5 text-sm bg-zinc-700 text-zinc-100">${n}</button>`;
+  return `<div class="absolute inset-0 bg-black/60 z-20" data-a="closeSheet"></div>
+  <div class="absolute left-0 right-0 bottom-0 z-30 rounded-t-3xl bg-zinc-900 border-t border-zinc-700 p-4 space-y-3 max-h-[75%] overflow-y-auto hscroll">
+    <div class="flex items-center justify-between"><p class="font-semibold">${s.status === "ok" ? `Change ${slotLabel(s)}` : s.raw ? `Who is “${s.raw}”?` : "Choose a Player"}</p><button data-a="closeSheet" class="text-zinc-500 text-sm">Close</button></div>
+    ${(s.alts || []).length ? `<div class="flex flex-col gap-2">${s.alts.map(n => `<button data-a="choose" data-x="${n}" class="w-full text-left rounded-xl bg-zinc-800 px-4 py-3">${n} <span class="text-xs text-zinc-500">${rosterNames().includes(n) ? "on the Roster" : "recent"}</span></button>`).join("")}</div>` : ""}
+    <input data-in="nq" value="${sh.q || ""}" placeholder="Search Players…" class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+    ${rosterNames().length ? `<div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Roster · ${S.event.name}</p><div class="flex flex-wrap gap-2">${filt(rosterNames()).map(chip).join("")}</div></div>` : ""}
+    <div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Recent</p><div class="flex flex-wrap gap-2">${filt(RECENT.concat([ME]).filter(n => !rosterNames().includes(n))).map(chip).join("")}</div></div>
+    ${q ? `<div class="flex flex-wrap gap-2">${filt(EVERYONE.filter(n => !rosterNames().includes(n) && !RECENT.includes(n))).map(chip).join("")}</div>` : ""}
+    ${canNew ? (sh.confirmNew
+      ? `<div class="rounded-xl border border-sky-700 bg-sky-950/40 p-3 space-y-2"><p class="text-sm text-sky-200">Create a new Player called <b>“${cap(raw)}”</b>?</p><div class="flex gap-2"><button data-a="newNo" class="flex-1 rounded-lg border border-zinc-600 py-2 text-sm">Cancel</button><button data-a="newYes" data-x="${cap(raw)}" class="flex-1 rounded-lg bg-sky-600 py-2 text-sm font-semibold">Create</button></div></div>`
+      : `<button data-a="newAsk" class="w-full rounded-xl border border-dashed border-zinc-600 py-2.5 text-sm text-zinc-300">+ “${cap(raw)}” is a new Player</button>`) : ""}
+  </div>`;
+}
+
+// ================================================================ actions
+function setEvent(e){
+  const prev = S.event;
+  if (prev && prev !== e && prev.mine && e) { S.sheet = { type: "move", n: prev.mine, from: prev.name, to: e.name, target: e }; return; }
+  S.event = e; S.sheet = null; S.flash = "bar"; if (e !== prev) S.today = [];
+}
+function recordMatches(ms){
+  const joined = [];
+  ms.forEach(m => {
+    slots(m).forEach(s => { if (S.event && s.player && !S.event.roster.includes(s.player)) { S.event.roster.push(s.player); S.event.joined.push(s.player); joined.push(s.player); } });
+    S.today.push(sentence(m));
+  });
+  if (S.event) { S.event.matches += ms.length; S.event.todayN += ms.length; S.event.mine += ms.length; }
+  S.result = { n: ms.length, joined }; S.stage = "success";
+}
+function read(kind){
+  S.reading = kind; S.stage = "reading"; render();
+  setTimeout(() => {
+    S.matches = kind === "photo" ? roundFromPhoto() : (/court|round/i.test(S.text) || S.text.length > 70 ? roundFromText() : ownFromText());
+    S.stage = "review"; render();
+  }, 1100);
+}
+const phone = document.getElementById("phone");
+phone.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]"); if (!el) return;
+  const a = el.dataset.a, x = el.dataset.x, m = el.dataset.m && findM(el.dataset.m);
+  switch (a) {
+    case "noop": return;
+    case "openEvent": if (S.stage === "camera") return; S.sheet = { type: "event", q: "" }; break;
+    case "closeSheet": S.sheet = null; break;
+    case "pickEvent": setEvent(S.events.find(v => v.name === x)); break;
+    case "noEvent": setEvent(null); break;
+    case "create": { const name = S.sheet.q.trim().replace(/\s+/g, " "); const ne = ev(name, {}); S.events.unshift(ne); S.sheet = { type: "event", step: "copy", newName: name, fromCreate: true }; S._pending = ne; break; }
+    case "copyStart": S._pending = S.event; S.sheet = { type: "event", step: "copy", newName: S.event.name }; break;
+    case "copyFrom": { const src = S.events.find(v => v.name === x); S._pending.roster = src.roster.slice(); S._pending.joined = []; const t = S._pending; S._pending = null; setEvent(t); if (!S.sheet) S.sheet = { type: "event", q: "" }; break; }
+    case "copySkip": { const t = S._pending; S._pending = null; setEvent(t); if (!S.sheet) S.sheet = { type: "event", q: "" }; break; }
+    case "moveYes": { const sh = S.sheet, from = S.event, t = sh.target;
+                      const newcomers = from.roster.filter(n => !t.roster.includes(n));
+                      t.roster.push(...newcomers); t.joined.push(...newcomers);
+                      t.matches += sh.n; t.todayN += sh.n; t.mine += sh.n; from.matches -= sh.n; from.todayN -= sh.n; from.mine = 0;
+                      S.event = t; S.sheet = null; S.flash = "bar"; S.toast = `Moved ${sh.n} Matches to ${t.name}`; break; }
+    case "moveNo": { const t = S.sheet.target; S.event.mine = 0; S.event = t; S.today = []; S.sheet = null; S.flash = "bar"; break; }
+    case "rosterAdd": S.sheet = { type: "rosterAdd", q: "", sel: [] }; break;
+    case "rosterBack": S.sheet = { type: "event", q: "" }; break;
+    case "rosterToggle": { const s = S.sheet.sel; s.includes(x) ? s.splice(s.indexOf(x), 1) : s.push(x); break; }
+    case "rosterAddDone": S.event.roster.push(...S.sheet.sel); S.sheet = { type: "event", q: "" }; break;
+    case "rnewAsk": S.sheet.confirmNew = true; break;
+    case "rnewNo": S.sheet.confirmNew = false; break;
+    case "rnewYes": { const n = cap(S.sheet.q.trim()); EVERYONE.push(n); S.sheet.sel.push(n); S.sheet.q = ""; S.sheet.confirmNew = false; break; }
+    case "rosterRemove": S.event.roster = S.event.roster.filter(n => n !== x); S.event.joined = S.event.joined.filter(n => n !== x); break;
+    case "pickName": S.sheet = { type: "name", m: m.id, i: +el.dataset.i, q: "" }; break;
+    case "choose": { const t = findM(S.sheet.m); Object.assign(slots(t)[S.sheet.i], { player: x, status: "ok", isNew: false, raw: slots(t)[S.sheet.i].raw || x }); S.sheet = null; break; }
+    case "newAsk": S.sheet.confirmNew = true; break;
+    case "newNo": S.sheet.confirmNew = false; break;
+    case "newYes": { const t = findM(S.sheet.m); EVERYONE.push(x); Object.assign(slots(t)[S.sheet.i], { player: x, status: "ok", isNew: true, raw: x }); S.sheet = null; break; }
+    case "chipFill": { const i = slots(m).findIndex(isEmpty); if (i >= 0) Object.assign(slots(m)[i], { player: x, raw: x, status: "ok" }); break; }
+    case "tab": S.tab = x; break;
+    case "composerOpen": S.composer = true; break;
+    case "composerClose": S.composer = false; break;
+    case "example": S.text = x === "round" ? "court 1 avery and blake beat casey devon 11 7. court 2 emery and finn over harper jordan 11-9. court 3 kai logan lost to morgan parker 8 11. court 4 me and sam beat taylor and jordan 11 5" : "we beat casey and devon 11 6 with blake"; break;
+    case "read": read("text"); return;
+    case "photo": S.stage = "camera"; S.cam = x; S.camTaken = false; break;
+    case "camShoot": S.camTaken = true; break;
+    case "camRetake": S.camTaken = false; break;
+    case "camCancel": S.stage = S.variant === "E3" ? "e3photo" : "entry"; break;
+    case "camUse": read("photo"); return;
+    case "e3match": S.reading = "tap"; S.matches = [blankMatch()]; S.matches[0].label = "New Match"; S.stage = "review"; break;
+    case "e3type": S.stage = "e3type"; break;
+    case "e3photo": S.stage = "e3photo"; break;
+    case "home": S.stage = "entry"; break;
+    case "submitBlank": recordMatches([S.blank]); S.blank = blankMatch(); break;
+    case "submitAll": recordMatches(live()); S.matches = []; S.text = ""; S.composer = false; break;
+    case "drop": m.dropped = true; break;
+    case "undrop": m.dropped = false; break;
+    case "dupKeep": m.dupOk = true; break;
+    case "addMatch": S.matches.push(Object.assign(blankMatch(), { label: `Match ${S.matches.length + 1}`, t1: [unknown(""), unknown("")] })); break;
+    case "gotoFirst": { const f = pending()[0]; if (f) { S.flash = f.id; render(); document.getElementById("card-" + f.id)?.scrollIntoView({ behavior: "smooth", block: "center" }); S.flash = null; } return; }
+    case "back": S.discard = true; break;
+    case "discardNo": S.discard = false; break;
+    case "discardYes": S.discard = false; S.matches = []; S.stage = "entry"; break;
+    case "again": S.stage = "entry"; S.tab = "tap"; break;
+  }
+  render();
+  if (S.flash === "bar") setTimeout(() => { S.flash = null; }, 100);
+  if (S.toast) setTimeout(() => { S.toast = null; render(); }, 2200);
+});
+phone.addEventListener("input", e => {
+  const el = e.target, k = el.dataset.in;
+  if (k === "eq") { S.sheet.q = el.value; render(); return; }
+  if (k === "rq") { S.sheet.q = el.value; S.sheet.confirmNew = false; render(); return; }
+  if (k === "nq") { S.sheet.q = el.value; S.sheet.confirmNew = false; render(); return; }
+  if (k === "text") { const had = !!S.text.trim(); S.text = el.value; if (had !== !!S.text.trim()) render(); return; }
+  if (k === "score") { const m = findM(el.dataset.m); const v = el.value === "" ? null : +el.value; el.dataset.t === "1" ? (m.s1 = v) : (m.s2 = v); render(); }
+});
+
+// ================================================================ render
+function render(){
+  let html;
+  const V = { E1, E2, E3 }[S.variant];
+  if (S.stage === "camera") html = Camera();
+  else if (S.stage === "reading") html = Reading();
+  else if (S.stage === "review") html = Review();
+  else if (S.stage === "success") html = Success();
+  else if (S.stage === "e3type") html = E3Type();
+  else if (S.stage === "e3photo") html = E3Photo();
+  else html = V();
+  if (S.sheet) html += S.sheet.type === "event" ? EventSheet() : S.sheet.type === "rosterAdd" ? RosterAddSheet() : S.sheet.type === "move" ? MoveSheet() : NameSheet();
+  if (S.toast) html += `<div class="absolute left-4 right-4 top-24 z-40 rounded-lg bg-emerald-700 px-3 py-2 text-sm text-center">${S.toast}</div>`;
+  const sc = phone.querySelector(".scroll")?.scrollTop || 0;
+  const sheetSc = phone.querySelector(".z-30")?.scrollTop || 0;
+  const a = document.activeElement, fk = a?.dataset?.in ? [a.dataset.in, a.dataset.m, a.dataset.t] : null;
+  phone.innerHTML = html;
+  const s2 = phone.querySelector(".scroll"); if (s2) s2.scrollTop = sc;
+  const z = phone.querySelector(".z-30"); if (z) z.scrollTop = sheetSc;
+  if (fk) { const el = [...phone.querySelectorAll("[data-in]")].find(x => x.dataset.in === fk[0] && x.dataset.m === fk[1] && x.dataset.t === fk[2]); if (el) { el.focus(); const v = el.value; el.value = ""; el.value = v; } }
+  document.getElementById("vLabel").textContent = `${S.variant} (${VARIANTS[S.variant].name})`;
+  document.getElementById("variantNote").innerHTML = VARIANTS[S.variant].note;
+  document.getElementById("scenarioNote").innerHTML = SCEN[S.scenario];
+  document.getElementById("scenarioSel").value = S.scenario;
+  const u = new URL(location); u.searchParams.set("variant", S.variant); u.searchParams.set("scenario", S.scenario); history.replaceState(null, "", u);
+}
+function cycle(d){ const k = Object.keys(VARIANTS); S.variant = k[(k.indexOf(S.variant) + d + k.length) % k.length]; S.sheet = null; if (S.stage !== "review") S.stage = "entry"; render(); }
+document.getElementById("prevV").onclick = () => cycle(-1);
+document.getElementById("nextV").onclick = () => cycle(1);
+document.getElementById("scenarioSel").onchange = e => { S.scenario = e.target.value; load(); render(); };
+document.getElementById("resetBtn").onclick = () => { load(); render(); };
+document.addEventListener("keydown", e => { if (e.target.closest("input, textarea, select, [contenteditable]")) return; if (e.key === "ArrowLeft") cycle(-1); if (e.key === "ArrowRight") cycle(1); });
+load(); render();
+</script>
+</body>
+</html>
