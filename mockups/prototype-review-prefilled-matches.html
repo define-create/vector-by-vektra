@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PROTOTYPE · Review of pre-filled Matches</title>
+<!--
+  PROTOTYPE, throwaway. Question: "How should the review of several pre-filled Matches look and behave?"
+  (wayfinder ticket #11 on map #2). Three structurally different variants, switchable with ?variant=A|B|C
+  and the floating bar (or ← →). Scenarios via ?scenario=1|2|3. Everything is in memory: no network,
+  no database, made-up names only. Submitting just shows a success screen.
+-->
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .phone { width: 390px; height: 800px; border-radius: 36px; border: 1.5px solid #27272a;
+    box-shadow: 0 0 0 6px #0a0a0b, 0 32px 64px rgba(0,0,0,.6); overflow: hidden; background: #09090b;
+    position: relative; display: flex; flex-direction: column; }
+  .scroll { flex: 1; overflow-y: auto; }
+  .scroll::-webkit-scrollbar, .hscroll::-webkit-scrollbar { display: none; }
+  .hscroll { scrollbar-width: none; }
+  .name-flag { border: 1.5px dashed #f59e0b; color: #fcd34d; }
+  .name-new { border: 1.5px solid #38bdf8; color: #7dd3fc; }
+  .pulse { animation: pulse 1.2s ease-in-out 2; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 4px rgba(245,158,11,.45); } }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+</style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex items-start justify-center gap-10 py-8">
+
+<div class="w-72 text-sm text-zinc-400 pt-4 space-y-3 hidden lg:block">
+  <p class="text-xs uppercase tracking-widest text-amber-400 font-bold">Prototype · throwaway</p>
+  <h1 class="text-lg font-semibold text-zinc-100">Review of pre-filled Matches</h1>
+  <p>What a Recorder sees after Quick entry or a photo has produced several Matches.</p>
+  <div id="variantNote" class="rounded-lg bg-zinc-900 border border-zinc-800 p-3 text-zinc-300"></div>
+  <div id="scenarioNote" class="rounded-lg bg-zinc-900 border border-zinc-800 p-3"></div>
+  <p class="text-xs text-zinc-500">Made-up names. Nothing is sent anywhere. The Recorder is "Alex". The current Event, "Sat Social", has a Roster of 12.</p>
+</div>
+
+<div class="phone" id="phone"></div>
+
+<!-- floating switcher: not part of the design -->
+<div class="fixed bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 rounded-full bg-white text-zinc-900 shadow-2xl px-2 py-1.5 text-sm font-semibold z-50">
+  <button id="prevV" class="rounded-full px-3 py-1 hover:bg-zinc-200">←</button>
+  <span id="vLabel" class="min-w-[210px] text-center"></span>
+  <button id="nextV" class="rounded-full px-3 py-1 hover:bg-zinc-200">→</button>
+  <span class="w-px h-5 bg-zinc-300 mx-1"></span>
+  <select id="scenarioSel" class="rounded-full bg-zinc-100 px-2 py-1 text-xs font-medium">
+    <option value="1">1 · A round of 5 courts (Quick entry)</option>
+    <option value="2">2 · Just my own Match (Quick entry)</option>
+    <option value="3">3 · Photo of a score sheet</option>
+    <option value="4">4 · Starting blank (A)</option>
+  </select>
+  <button id="resetBtn" class="rounded-full px-3 py-1 text-xs hover:bg-zinc-200">Reset</button>
+</div>
+
+<script>
+// ---------------------------------------------------------------- data
+const ME = "Alex";
+const ROSTER = ["Avery","Blake","Casey","Devon","Emery","Finley","Harper","Jordan","Kai","Logan","Morgan","Parker"];
+const RECENT = ["Finn R.","Samira","Taylor","Quinn","Riley","Rowan","Skyler"];
+const EVENT = { name: "Sat Social", roster: ROSTER.length };
+
+const VARIANTS = {
+  A: { name: "Cards", note: "<b>A · Cards.</b> Every Match is a card in one list. Problems show on the card, and you fix them where they are. <b>Submit is all or nothing</b>: it stays locked until every Match is fixed or dropped." },
+  A2: { name: "Compact cards", note: "<b>A2 · Compact cards.</b> A with C's density: two lines per Match, scores edited in place, and the court number and ⋯ (Drop) at the edges. Problems show as one amber line under the card. <b>All or nothing.</b> \"← Back\" asks before discarding the batch." },
+  B: { name: "Fix-first queue", note: "<b>B · Fix-first queue.</b> The screen asks you about one problem at a time, in large type. Ready Matches sit below as short sentences. <b>You can submit the ready ones now</b> and keep the rest as drafts." },
+  C: { name: "Score sheet", note: "<b>C · Score sheet.</b> A dense grid that looks like the paper sheet, with every cell editable in place. Problem cells are tinted. <b>Ready rows are submitted</b> and the others stay as drafts." },
+};
+const SCENARIOS = {
+  1: { label: "A round of 5 courts", source: "text",
+       text: "court 1 avery and blake beat casey devon 11 7. court 2 emery and finn over harper jordan 11-9. court 3 kai logan lost to morgan parker 8 11. court 4 me and sam beat taylor and jordan 11 5. court 5 quinn and casey vs blake and devon 11 11",
+       note: "<b>Scenario 1.</b> Five Matches. Court 1 is clean. Court 2 has an unsure name (\"finn\"). Court 3 looks like a duplicate. Court 4 has an unknown name (\"sam\"). Court 5 has a tied score." },
+  2: { label: "Just my own Match", source: "text",
+       text: "we beat casey and devon 11 6 with blake",
+       note: "<b>Scenario 2.</b> One clean Match of your own. The bar: this can't be slower than today's form." },
+  4: { label: "Starting blank", source: "text",
+       note: "<b>Scenario 4.</b> One blank Match: what \"+ Add a Match\" makes, or what you get when nothing could be read. Chips fill the empty slots in order. Typing the score marks the Teams Won and Lost. (Built for variant A.)" },
+  3: { label: "Photo of a score sheet", source: "photo",
+       note: "<b>Scenario 3.</b> A photo of a whiteboard with six Matches. Photo entry is a draft, so expect more flags: two names it couldn't read clearly and one score it couldn't read." },
+};
+
+function ok(name){ return { raw: name, player: name, status: "ok" }; }
+function unsure(raw, alts){ return { raw, player: null, status: "uncertain", alts }; }
+function unknown(raw, alts){ return { raw, player: null, status: "unknown", alts: alts || [] }; }
+function M(id, label, t1, t2, s1, s2, extra){ return Object.assign({ id, label, t1, t2, s1, s2, dup: false, dupOk: false, dropped: false }, extra || {}); }
+
+function scenarioMatches(n){
+  if (n == 1) return [
+    M(1,"Court 1",[ok("Avery"),ok("Blake")],[ok("Casey"),ok("Devon")],11,7),
+    M(2,"Court 2",[ok("Emery"),unsure("finn",["Finley","Finn R."])],[ok("Harper"),ok("Jordan")],11,9),
+    M(3,"Court 3",[ok("Kai"),ok("Logan")],[ok("Morgan"),ok("Parker")],8,11,{ dup: true }),
+    M(4,"Court 4",[ok(ME),unknown("sam",["Samira"])],[ok("Taylor"),ok("Jordan")],11,5),
+    M(5,"Court 5",[ok("Quinn"),ok("Casey")],[ok("Blake"),ok("Devon")],11,11),
+  ];
+  if (n == 4) return [ M(1,"Match",[unknown(""),unknown("")],[unknown(""),unknown("")],null,null,{ blank: true }) ];
+  if (n == 2) return [ M(1,"Match",[ok(ME),ok("Blake")],[ok("Casey"),ok("Devon")],11,6) ];
+  return [
+    M(1,"Row 1",[ok("Avery"),ok("Kai")],[ok("Harper"),ok("Logan")],11,4),
+    M(2,"Row 2",[ok("Blake"),unsure("J?rdan",["Jordan"])],[ok("Morgan"),ok("Casey")],9,11),
+    M(3,"Row 3",[ok("Emery"),ok("Parker")],[ok("Devon"),ok("Finley")],11,8),
+    M(4,"Row 4",[ok("Avery"),ok("Harper")],[ok("Kai"),ok("Logan")],11,null),
+    M(5,"Row 5",[unsure("Mor…",["Morgan","Rowan"]),ok("Blake")],[ok("Emery"),ok("Devon")],11,6),
+    M(6,"Row 6",[ok("Casey"),ok("Parker")],[ok("Finley"),ok("Harper")],7,11),
+  ];
+}
+
+// ---------------------------------------------------------------- state
+const qs = new URLSearchParams(location.search);
+const S = {
+  variant: VARIANTS[qs.get("variant")] ? qs.get("variant") : "A",
+  scenario: SCENARIOS[qs.get("scenario")] ? qs.get("scenario") : "1",
+  matches: [], sheet: null, showSource: false, submitted: null, flash: null, nextId: 100,
+};
+function load(){ S.matches = scenarioMatches(S.scenario); S.sheet = null; S.submitted = null; S.showSource = false; S.menu = null; S.discard = false; S.discarded = false; }
+load();
+
+// ---------------------------------------------------------------- domain helpers
+function slots(m){ return [...m.t1, ...m.t2]; }
+function slotLabel(s){ return s.player || s.raw || "Choose…"; }
+function winner(m){ if (m.s1 == null || m.s2 == null || m.s1 === m.s2) return 0; return m.s1 > m.s2 ? 1 : 2; }
+function issues(m){
+  const out = [];
+  slots(m).forEach((s, i) => {
+    if (s.status === "uncertain") out.push({ kind: "name", slot: i, text: `Check "${s.raw}"`, long: `Is "${s.raw}" ${s.alts.join(" or ")}?` });
+    if (s.status === "unknown") out.push({ kind: "name", slot: i, text: s.raw ? `"${s.raw}" isn't a Player yet` : "Player missing", long: s.raw ? `No Player called "${s.raw}".` : "Choose a Player." });
+  });
+  const names = slots(m).filter(s => s.player).map(s => s.player);
+  const dupName = names.find((n, i) => names.indexOf(n) !== i);
+  if (dupName) { const i = slots(m).map(s => s.player).lastIndexOf(dupName); out.push({ kind: "name", slot: i, text: `${dupName} appears twice`, long: `${dupName} is in this Match twice.` }); }
+  if (m.s1 == null || m.s2 == null) out.push({ kind: "score", text: "Score missing", long: "The score couldn't be read." });
+  else if (m.s1 === m.s2) out.push({ kind: "score", text: `Tied score ${m.s1}–${m.s2}`, long: `${m.s1}–${m.s2} is a tie. Every Match needs a winner.` });
+  if (m.dup && !m.dupOk) out.push({ kind: "dup", text: "Already recorded today?", long: "A Match with these Players and this score was recorded today, 3 min ago." });
+  return out;
+}
+const live = () => S.matches.filter(m => !m.dropped);
+const ready = () => live().filter(m => issues(m).length === 0);
+const pending = () => live().filter(m => issues(m).length > 0);
+function find(id){ return S.matches.find(m => m.id == id); }
+function setSlot(m, i, patch){ const s = slots(m)[i]; Object.assign(s, patch); }
+
+// ---------------------------------------------------------------- shared pieces (chrome only)
+function header(){
+  return `
+  <div class="px-5 pt-3 pb-1 flex justify-between text-[11px] text-zinc-500"><span>9:41</span><span>●●● 4G</span></div>
+  <div class="px-4 pt-1 pb-3 border-b border-zinc-800/80">
+    <button data-a="noop" class="w-full flex items-center gap-2 rounded-xl bg-zinc-800/70 px-3 py-2 text-left">
+      <span class="text-emerald-400">📍</span>
+      <span class="flex-1 text-sm"><b class="text-zinc-100">${EVENT.name}</b> <span class="text-zinc-500">· ${EVENT.roster} on Roster</span></span>
+      <span class="text-xs text-zinc-500">Change</span>
+    </button>
+  </div>`;
+}
+function tabbar(){
+  const t = ["Command","Matchups","Enter","Stats","Profile"];
+  return `<div class="border-t border-zinc-800 grid grid-cols-5 text-[10px] text-zinc-500 py-2">${t.map(x => `<div class="text-center ${x === "Enter" ? "text-emerald-400 font-semibold" : ""}">${x}</div>`).join("")}</div>`;
+}
+function sourceBlock(){
+  const sc = SCENARIOS[S.scenario];
+  const label = sc.source === "photo" ? "From a photo" : "From Quick entry";
+  return `
+  <div class="flex items-center justify-between text-xs text-zinc-500 mb-2">
+    <span>${label}</span>
+    <button data-a="toggleSource" class="underline">${S.showSource ? "hide" : (sc.source === "photo" ? "show photo" : "show text")}</button>
+  </div>
+  ${S.showSource ? (sc.source === "photo"
+    ? `<div class="mb-3 h-28 rounded-lg bg-zinc-200 text-zinc-700 text-[11px] font-mono p-2 rotate-[-1deg] leading-tight">Avery+Kai  11-4  Harper/Logan<br>Blake J?rdan 9-11 Morgan Casey<br>Emery Parker 11-8 Devon Finley<br>Avery Harper 11-▒ Kai Logan<br>Mor… Blake 11-6 Emery Devon<br>Casey Parker 7-11 Finley Harper</div>`
+    : `<div class="mb-3 rounded-lg bg-zinc-900 border border-zinc-800 p-2 text-xs text-zinc-400 italic">“${sc.text}”</div>`) : ""}`;
+}
+function nameChip(m, i, size){
+  const s = slots(m)[i];
+  const iss = issues(m).find(x => x.kind === "name" && x.slot === i);
+  const big = size === "lg" ? "text-base px-3 py-1" : "text-sm px-2 py-0.5";
+  let cls = "bg-zinc-700/70 text-zinc-100 border border-transparent";
+  if (iss) cls = "name-flag bg-amber-950/30";
+  else if (s.isNew) cls = "name-new bg-sky-950/30";
+  const me = s.player === ME ? ' <span class="text-[10px] text-zinc-400">(you)</span>' : "";
+  return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="rounded-full ${big} ${cls}">${slotLabel(s)}${iss ? " ?" : ""}${s.isNew ? ' <span class="text-[10px]">new</span>' : ""}${me}</button>`;
+}
+
+// ---------------------------------------------------------------- name picker sheet (shared behaviour)
+function nameSheet(){
+  const m = find(S.sheet.m), i = S.sheet.i, s = slots(m)[i];
+  const q = (S.sheet.q || "").toLowerCase();
+  const used = slots(m).map(x => x.player).filter(Boolean);
+  const filt = arr => arr.filter(n => !q || n.toLowerCase().includes(q));
+  const chip = (n, tag) => `<button data-a="choose" data-n="${n}" class="flex-shrink-0 rounded-full px-3 py-1.5 text-sm ${used.includes(n) && n !== s.player ? "bg-zinc-800 text-zinc-500" : "bg-zinc-700 text-zinc-100"}">${n}${tag ? ` <span class="text-[10px] text-zinc-400">${tag}</span>` : ""}</button>`;
+  const alts = (s.alts || []).filter(n => !q || n.toLowerCase().includes(q));
+  const raw = s.raw && s.raw !== s.player ? s.raw : (S.sheet.q || "");
+  const canNew = raw && !ROSTER.concat(RECENT, [ME]).some(n => n.toLowerCase() === raw.toLowerCase());
+  return `
+  <div class="absolute inset-0 bg-black/60 z-20" data-a="closeSheet"></div>
+  <div class="absolute left-0 right-0 bottom-0 z-30 rounded-t-3xl bg-zinc-900 border-t border-zinc-700 p-4 space-y-3 max-h-[75%] overflow-y-auto">
+    <div class="flex items-center justify-between">
+      <p class="font-semibold">${s.status === "ok" ? `Change ${slotLabel(s)}` : s.raw ? `Who is “${s.raw}”?` : "Choose a Player"}</p>
+      <button data-a="closeSheet" class="text-zinc-500 text-sm">Close</button>
+    </div>
+    ${s.status !== "ok" ? `<p class="text-xs text-zinc-500">${m.label}: ${matchSentence(m)}</p>` : ""}
+    ${alts.length ? `<div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Best guesses</p><div class="flex flex-col gap-2">${alts.map(n => `<button data-a="choose" data-n="${n}" class="w-full text-left rounded-xl bg-zinc-800 px-4 py-3 text-base">${n} <span class="text-xs text-zinc-500">${ROSTER.includes(n) ? "on the Roster" : "recent"}</span></button>`).join("")}</div></div>` : ""}
+    <input data-in="q" value="${S.sheet.q || ""}" placeholder="Search Players…" class="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm" />
+    <div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Roster · ${EVENT.name}</p><div class="flex flex-wrap gap-2">${filt(ROSTER).map(n => chip(n)).join("")}</div></div>
+    <div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mb-1.5">Recent</p><div class="flex flex-wrap gap-2">${filt(RECENT.concat([ME])).map(n => chip(n)).join("")}</div></div>
+    ${canNew ? (S.sheet.confirmNew
+      ? `<div class="rounded-xl border border-sky-700 bg-sky-950/40 p-3 space-y-2">
+           <p class="text-sm text-sky-200">Create a new Player called <b>“${cap(raw)}”</b>? Only do this if they aren't already in Vector.</p>
+           <div class="flex gap-2"><button data-a="newCancel" class="flex-1 rounded-lg border border-zinc-600 py-2 text-sm">Cancel</button>
+           <button data-a="newConfirm" data-n="${cap(raw)}" class="flex-1 rounded-lg bg-sky-600 py-2 text-sm font-semibold">Create “${cap(raw)}”</button></div></div>`
+      : `<button data-a="newAsk" class="w-full rounded-xl border border-dashed border-zinc-600 py-2.5 text-sm text-zinc-300">+ “${cap(raw)}” is a new Player</button>`) : ""}
+  </div>`;
+}
+function cap(x){ return x ? x.charAt(0).toUpperCase() + x.slice(1) : x; }
+function matchSentence(m){
+  const n = s => slotLabel(s);
+  const w = winner(m);
+  const sc = `${m.s1 ?? "?"}–${m.s2 ?? "?"}`;
+  const verb = w === 0 ? "vs" : (w === 1 ? "beat" : "lost to");
+  return `${n(m.t1[0])} & ${n(m.t1[1])} ${verb} ${n(m.t2[0])} & ${n(m.t2[1])} ${sc}`;
+}
+
+// ---------------------------------------------------------------- edit sheet (A and B ready list)
+function editSheet(){
+  const m = find(S.sheet.m);
+  return `
+  <div class="absolute inset-0 bg-black/60 z-20" data-a="closeSheet"></div>
+  <div class="absolute left-0 right-0 bottom-0 z-30 rounded-t-3xl bg-zinc-900 border-t border-zinc-700 p-4 space-y-4">
+    <div class="flex items-center justify-between"><p class="font-semibold">Edit ${m.label}</p><button data-a="closeSheet" class="text-sm text-emerald-400 font-semibold">Done</button></div>
+    ${[1,2].map(t => `
+      <div class="rounded-2xl border ${winner(m) === t ? "border-emerald-500/70" : winner(m) ? "border-rose-500/50" : "border-zinc-700/60"} bg-zinc-800/40 px-4 py-3 flex items-center gap-3">
+        <div class="flex-1 flex flex-wrap gap-2">${nameChip(m, t === 1 ? 0 : 2, "lg")}${nameChip(m, t === 1 ? 1 : 3, "lg")}</div>
+        <input type="number" data-in="score" data-m="${m.id}" data-t="${t}" value="${(t === 1 ? m.s1 : m.s2) ?? ""}" class="w-16 rounded-lg bg-zinc-950 border border-zinc-700 text-center text-2xl font-bold py-1" />
+      </div>`).join("")}
+    <p class="text-xs text-zinc-500">The winner follows from the score.</p>
+  </div>`;
+}
+
+// ---------------------------------------------------------------- variant A: cards, all-or-nothing
+// A blank card (from "+ Add a Match", or an entry where nothing could be read) is filled in place:
+// Roster-first chips fill the empty slots strictly in order, and typing the score colours the Teams Won / Lost.
+const isEmpty = s => !s.player && !s.raw;
+function isFillIn(m){ const iss = issues(m); return !!m.blank && iss.length > 0 && iss.every(x => (x.kind === "name" && isEmpty(slots(m)[x.slot])) || (x.kind === "score" && (m.s1 == null || m.s2 == null))); }
+function emptyChip(m, i){
+  const next = slots(m).findIndex(isEmpty) === i;
+  return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="rounded-full text-sm px-3 py-0.5 border border-dashed ${next ? "border-emerald-500 text-emerald-300" : "border-zinc-600 text-zinc-500"}">${next ? "Player ↓" : "Player"}</button>`;
+}
+function VariantA(){
+  const L = live(), P = pending();
+  const cards = S.matches.map(m => {
+    if (m.dropped) return `<div class="rounded-xl border border-zinc-800 px-4 py-2 flex justify-between text-sm text-zinc-500"><span>${m.label} dropped</span><button data-a="undrop" data-m="${m.id}" class="underline">Undo</button></div>`;
+    const iss = issues(m);
+    const fill = isFillIn(m);
+    const w = winner(m);
+    const scoreBad = iss.some(x => x.kind === "score") && !fill;
+    const chipFor = i => isEmpty(slots(m)[i]) ? emptyChip(m, i) : nameChip(m, i);
+    const row = (t) => {
+      const state = w === 0 ? "none" : (w === t ? "won" : "lost");
+      const box = state === "won" ? "border-emerald-500/70 bg-emerald-950/20" : state === "lost" ? "border-rose-500/50 bg-rose-950/10" : "border-zinc-700/60";
+      const tag = state === "won" ? `<span class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Won</span>` : state === "lost" ? `<span class="text-[10px] font-bold uppercase tracking-widest text-rose-400">Lost</span>` : `<span class="text-[10px] uppercase tracking-widest text-zinc-600">Team ${t}</span>`;
+      const v = (t === 1 ? m.s1 : m.s2);
+      return `
+      <div class="rounded-xl border ${box} px-3 py-2 flex items-center gap-2 transition-colors duration-300">
+        <div class="flex-1 space-y-1">
+          ${tag}
+          <div class="flex flex-wrap gap-1.5">${chipFor(t === 1 ? 0 : 2)}<span class="text-zinc-600 self-center">&</span>${chipFor(t === 1 ? 1 : 3)}</div>
+        </div>
+        <input type="number" inputmode="numeric" data-in="score" data-m="${m.id}" data-t="${t}" value="${v ?? ""}" placeholder="–"
+          class="w-14 h-11 rounded-lg text-center text-2xl font-bold bg-zinc-950/60 border ${scoreBad ? "border-amber-500 text-amber-200" : state === "won" ? "border-emerald-600 text-zinc-50" : state === "lost" ? "border-zinc-700 text-zinc-500" : "border-zinc-700 text-zinc-200 placeholder-zinc-600"}" />
+      </div>`;
+    };
+    const used = slots(m).map(x => x.player).filter(Boolean);
+    const strip = slots(m).some(isEmpty) ? `
+      <div class="flex gap-2 overflow-x-auto hscroll pb-0.5">
+        ${ROSTER.filter(n => !used.includes(n)).map(n => `<button data-a="chipFill" data-m="${m.id}" data-n="${n}" class="flex-shrink-0 rounded-full bg-zinc-700 px-3 py-1 text-base text-zinc-200">${n}</button>`).join("")}
+        <span class="flex-shrink-0 self-center text-[10px] text-zinc-600 px-1">recent</span>
+        ${RECENT.concat([ME]).filter(n => !used.includes(n)).map(n => `<button data-a="chipFill" data-m="${m.id}" data-n="${n}" class="flex-shrink-0 rounded-full bg-zinc-800 px-3 py-1 text-base text-zinc-300">${n}</button>`).join("")}
+      </div>` : "";
+    const lines = fill
+      ? `<p class="text-xs text-zinc-500 px-1">${slots(m).some(isEmpty) ? "Tap Players in order: Team 1, then Team 2. Then type the score." : "Type the score: the winning Team turns green."}</p>`
+      : iss.map(x => `
+        <div class="rounded-lg bg-amber-900/25 text-amber-300 text-xs px-3 py-2 flex items-center gap-2">
+          <span class="flex-1">⚠ ${x.kind === "dup" ? x.long : x.text}${x.kind === "name" ? " · tap the name" : x.kind === "score" ? " · fix the score" : ""}</span>
+          ${x.kind === "dup" ? `<button data-a="dupKeep" data-m="${m.id}" class="rounded-md bg-amber-600 text-white px-2 py-1 font-semibold">Keep</button><button data-a="drop" data-m="${m.id}" class="rounded-md border border-amber-700 px-2 py-1">Drop</button>` : ""}
+        </div>`).join("");
+    return `
+    <div id="card-${m.id}" class="rounded-2xl border ${fill ? "border-dashed border-zinc-600" : iss.length ? "border-amber-600/60" : "border-zinc-700/60"} bg-zinc-800/40 px-3 py-3 space-y-2 ${S.flash == m.id ? "pulse" : ""}">
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold uppercase tracking-widest text-zinc-500">${m.label}</span>
+        <span class="flex gap-3 text-zinc-500"><button data-a="drop" data-m="${m.id}">Drop</button></span>
+      </div>
+      ${row(1)}${row(2)}
+      ${strip}
+      ${lines}
+    </div>`;
+  }).join("");
+  const n = L.length;
+  const btnLabel = P.length === 1 && isFillIn(P[0]) ? "Fill in the Match to submit" : P.every(isFillIn) ? `Fill in ${P.length} Matches to submit` : `Fix ${P.length} Match${P.length > 1 ? "es" : ""} to submit`;
+  const btn = P.length
+    ? `<button data-a="gotoFirst" class="w-full rounded-xl py-3 font-semibold border ${P.every(isFillIn) ? "border-zinc-600 text-zinc-400" : "border-amber-600 text-amber-300"}">${btnLabel}</button>`
+    : `<button data-a="submitAll" ${n ? "" : "disabled"} class="w-full rounded-xl py-3 font-semibold ${n ? "bg-emerald-500 text-white" : "bg-zinc-700 text-zinc-500"}">Submit ${n} Match${n === 1 ? "" : "es"}</button>`;
+  return `
+  ${header()}
+  <div class="scroll px-4 py-3 space-y-3">
+    <h2 class="text-lg font-semibold">${n === 1 ? (P.length && isFillIn(P[0]) ? "New Match" : "Check your Match") : `Check ${n} Matches`}</h2>
+    ${S.scenario == 4 ? "" : sourceBlock()}
+    ${cards}
+    <button data-a="addMatch" class="w-full rounded-xl border border-dashed border-zinc-700 py-2 text-sm text-zinc-500">+ Add a Match</button>
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${btn}</div>
+  ${tabbar()}`;
+}
+
+// ---------------------------------------------------------------- variant A2: compact cards (A + C's density), all-or-nothing
+function nameText(m, i){
+  const s = slots(m)[i];
+  const iss = issues(m).find(x => x.kind === "name" && x.slot === i);
+  const cls = iss ? "text-amber-300 underline decoration-dashed decoration-amber-500 underline-offset-4"
+    : s.isNew ? "text-sky-300" : "text-zinc-100";
+  return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="${cls} ${s.player === ME ? "font-semibold" : ""}">${slotLabel(s)}${iss ? "?" : ""}${s.isNew ? '<sup class="text-[9px] ml-0.5">new</sup>' : ""}</button>`;
+}
+function VariantA2(){
+  const L = live(), P = pending();
+  const cards = S.matches.map((m, idx) => {
+    const num = m.label.replace(/^\D+/, "") || idx + 1;
+    if (m.dropped) return `<div class="rounded-xl border border-zinc-800 px-3 py-1.5 flex justify-between text-xs text-zinc-500"><span>${m.label} dropped</span><button data-a="undrop" data-m="${m.id}" class="underline">Undo</button></div>`;
+    const iss = issues(m), w = winner(m);
+    const scoreBad = iss.some(x => x.kind === "score");
+    const line = t => `
+      <div class="flex items-center gap-2 h-8">
+        <span class="w-3 text-emerald-400 text-xs">${w === t ? "✓" : ""}</span>
+        <div class="flex-1 text-[15px] truncate ${w && w !== t ? "opacity-70" : ""}">${nameText(m, t === 1 ? 0 : 2)} <span class="text-zinc-600">&</span> ${nameText(m, t === 1 ? 1 : 3)}</div>
+        <input type="number" data-in="score" data-m="${m.id}" data-t="${t}" value="${(t === 1 ? m.s1 : m.s2) ?? ""}" placeholder="?"
+          class="w-11 h-8 rounded-md text-center text-lg font-bold ${scoreBad ? "bg-amber-500/20 text-amber-200 placeholder-amber-300" : `bg-zinc-900/60 ${w === t ? "text-zinc-50" : "text-zinc-500"}`}" />
+      </div>`;
+    const menuOpen = S.menu == m.id;
+    return `
+    <div id="card-${m.id}" class="relative rounded-xl border ${iss.length ? "border-amber-600/60" : "border-zinc-800"} bg-zinc-800/40 pl-2 pr-1 py-1 ${S.flash == m.id ? "pulse" : ""}">
+      <div class="flex">
+        <span class="w-5 pt-1.5 text-[10px] font-bold text-zinc-600">${num}</span>
+        <div class="flex-1">${line(1)}${line(2)}</div>
+        <button data-a="menu" data-m="${m.id}" class="w-7 self-start pt-1 text-zinc-500">⋯</button>
+      </div>
+      ${menuOpen ? `<div class="absolute right-2 top-8 z-10 rounded-lg bg-zinc-700 shadow-xl text-sm"><button data-a="drop" data-m="${m.id}" class="block px-4 py-2">Drop this Match</button></div>` : ""}
+      ${iss.map(x => `
+        <div class="ml-5 mr-1 mb-1 mt-0.5 flex items-center gap-2 text-xs text-amber-300">
+          <span class="flex-1">⚠ ${x.text}</span>
+          ${x.kind === "dup" ? `<button data-a="dupKeep" data-m="${m.id}" class="rounded-md bg-amber-600 text-white px-2 py-0.5 font-semibold">Keep</button><button data-a="drop" data-m="${m.id}" class="rounded-md border border-amber-700 px-2 py-0.5">Drop</button>` : ""}
+        </div>`).join("")}
+    </div>`;
+  }).join("");
+  const n = L.length;
+  const btn = P.length
+    ? `<button data-a="gotoFirst" class="w-full rounded-xl py-3 font-semibold border border-amber-600 text-amber-300">Fix ${P.length} Match${P.length > 1 ? "es" : ""} to submit</button>`
+    : `<button data-a="submitAll" ${n ? "" : "disabled"} class="w-full rounded-xl py-3 font-semibold ${n ? "bg-emerald-500 text-white" : "bg-zinc-700 text-zinc-500"}">Submit ${n} Match${n === 1 ? "" : "es"}</button>`;
+  const discard = S.discard ? `
+    <div class="absolute inset-0 bg-black/60 z-20"></div>
+    <div class="absolute left-6 right-6 top-1/3 z-30 rounded-2xl bg-zinc-900 border border-zinc-700 p-4 space-y-3">
+      <p class="font-semibold">Discard ${n} Match${n === 1 ? "" : "es"}?</p>
+      <p class="text-sm text-zinc-400">Nothing has been recorded yet.</p>
+      <div class="flex gap-2"><button data-a="discardNo" class="flex-1 rounded-lg border border-zinc-600 py-2 text-sm">Keep reviewing</button>
+      <button data-a="discardYes" class="flex-1 rounded-lg bg-rose-600 py-2 text-sm font-semibold">Discard</button></div>
+    </div>` : "";
+  return `
+  ${header()}
+  <div class="scroll px-3 py-3 space-y-2">
+    <div class="flex items-baseline gap-3 px-1">
+      <button data-a="back" class="text-sm text-zinc-400">←</button>
+      <h2 class="flex-1 text-lg font-semibold">${n === 1 ? "Check your Match" : `Check ${n} Matches`}</h2>
+    </div>
+    <div class="px-1">${sourceBlock()}</div>
+    ${cards}
+    <button data-a="addMatch" class="w-full rounded-xl border border-dashed border-zinc-800 py-1.5 text-xs text-zinc-500">+ Add a Match</button>
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${btn}</div>
+  ${tabbar()}
+  ${discard}`;
+}
+
+// ---------------------------------------------------------------- variant B: fix-first queue, partial submit
+function VariantB(){
+  const L = live(), R = ready(), P = pending();
+  const cur = P[0];
+  let panel = "";
+  if (cur) {
+    const x = issues(cur)[0];
+    let body = "";
+    if (x.kind === "name") {
+      const s = slots(cur)[x.slot];
+      const alts = (s.alts || []);
+      body = `
+        <p class="text-xl font-semibold leading-snug">${s.status === "unknown" ? `Who is “${s.raw}”?` : s.status === "uncertain" ? `“${s.raw}”: who is it?` : `${s.player} is in this Match twice. Who's the other Player?`}</p>
+        <div class="flex flex-col gap-2">
+          ${alts.map(n => `<button data-a="chooseDirect" data-m="${cur.id}" data-i="${x.slot}" data-n="${n}" class="w-full text-left rounded-xl bg-zinc-800 px-4 py-3.5 text-lg">${n} <span class="text-xs text-zinc-500">${ROSTER.includes(n) ? "on the Roster" : "recent"}</span></button>`).join("")}
+          <button data-a="pickName" data-m="${cur.id}" data-i="${x.slot}" class="w-full text-left rounded-xl border border-zinc-700 px-4 py-3 text-base text-zinc-300">Someone else…</button>
+          ${s.status === "unknown" ? `<button data-a="pickNameNew" data-m="${cur.id}" data-i="${x.slot}" class="w-full text-left rounded-xl border border-dashed border-sky-700 px-4 py-3 text-base text-sky-300">+ “${cap(s.raw)}” is a new Player</button>` : ""}
+        </div>`;
+    } else if (x.kind === "score") {
+      body = `
+        <p class="text-xl font-semibold leading-snug">${x.long} What was the score?</p>
+        <div class="flex items-center justify-center gap-4 py-2">
+          <div class="text-center"><p class="text-xs text-zinc-500 mb-1">${slotLabel(cur.t1[0])} & ${slotLabel(cur.t1[1])}</p><input type="number" data-in="score" data-m="${cur.id}" data-t="1" value="${cur.s1 ?? ""}" class="w-20 rounded-xl bg-zinc-950 border border-zinc-600 text-center text-3xl font-bold py-2" /></div>
+          <span class="text-zinc-600 text-2xl mt-5">–</span>
+          <div class="text-center"><p class="text-xs text-zinc-500 mb-1">${slotLabel(cur.t2[0])} & ${slotLabel(cur.t2[1])}</p><input type="number" data-in="score" data-m="${cur.id}" data-t="2" value="${cur.s2 ?? ""}" class="w-20 rounded-xl bg-zinc-950 border border-zinc-600 text-center text-3xl font-bold py-2" /></div>
+        </div>`;
+    } else {
+      body = `
+        <p class="text-xl font-semibold leading-snug">This looks like a Match you recorded 3 min ago.</p>
+        <div class="flex flex-col gap-2">
+          <button data-a="dupKeep" data-m="${cur.id}" class="w-full text-left rounded-xl bg-zinc-800 px-4 py-3.5 text-lg">It's another Match: keep it</button>
+          <button data-a="drop" data-m="${cur.id}" class="w-full text-left rounded-xl bg-zinc-800 px-4 py-3.5 text-lg">Same Match: drop this one</button>
+        </div>`;
+    }
+    panel = `
+    <div class="rounded-2xl bg-zinc-800/60 border border-amber-600/50 p-4 space-y-3">
+      <div class="flex justify-between text-xs text-zinc-500"><span class="uppercase tracking-widest font-bold text-amber-400">${cur.label}</span><span>${P.length} to check</span></div>
+      <p class="text-sm text-zinc-400">${matchSentence(cur)}</p>
+      ${body}
+      <div class="flex justify-between text-xs text-zinc-500 pt-1"><button data-a="drop" data-m="${cur.id}" class="underline">Drop this Match</button>${P.length > 1 ? `<button data-a="later" data-m="${cur.id}" class="underline">Skip for now</button>` : ""}</div>
+    </div>`;
+  }
+  const readyList = R.map(m => `
+    <div class="flex items-center gap-2 py-2.5 border-b border-zinc-800/80">
+      <span class="text-emerald-400">✓</span>
+      <span class="flex-1 text-sm"><span class="text-zinc-500 text-xs">${m.label}</span><br>${matchSentence(m)}</span>
+      <button data-a="edit" data-m="${m.id}" class="text-xs text-zinc-500">Edit</button>
+      <button data-a="drop" data-m="${m.id}" class="text-xs text-zinc-500">✕</button>
+    </div>`).join("");
+  const dropped = S.matches.filter(m => m.dropped).map(m => `<div class="flex justify-between text-xs text-zinc-600 py-1"><span>${m.label} dropped</span><button data-a="undrop" data-m="${m.id}" class="underline">Undo</button></div>`).join("");
+  const footer = P.length
+    ? (R.length ? `<button data-a="submitReady" class="w-full rounded-xl py-3 font-semibold bg-emerald-600/90 text-white">Submit ${R.length} ready · keep ${P.length} as draft${P.length > 1 ? "s" : ""}</button>` : `<button disabled class="w-full rounded-xl py-3 font-semibold bg-zinc-700 text-zinc-500">Nothing ready yet</button>`)
+    : `<button data-a="submitAll" ${L.length ? "" : "disabled"} class="w-full rounded-xl py-3 font-semibold ${L.length ? "bg-emerald-500 text-white" : "bg-zinc-700 text-zinc-500"}">Submit ${L.length} Match${L.length === 1 ? "" : "es"}</button>`;
+  return `
+  ${header()}
+  <div class="scroll px-4 py-3 space-y-3">
+    <div>
+      <div class="flex justify-between text-sm mb-1"><span class="font-semibold">${R.length} of ${L.length} ready</span></div>
+      <div class="h-1.5 rounded-full bg-zinc-800 overflow-hidden"><div class="h-full bg-emerald-500" style="width:${L.length ? (R.length / L.length * 100) : 0}%"></div></div>
+    </div>
+    ${sourceBlock()}
+    ${panel}
+    ${R.length ? `<div><p class="text-[11px] uppercase tracking-widest text-zinc-500 mt-2">Ready</p>${readyList}</div>` : ""}
+    ${dropped}
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${footer}</div>
+  ${tabbar()}`;
+}
+
+// ---------------------------------------------------------------- variant C: score sheet grid, partial submit
+function VariantC(){
+  const L = live(), R = ready(), P = pending();
+  const cell = (m, i) => {
+    const s = slots(m)[i];
+    const iss = issues(m).find(x => x.kind === "name" && x.slot === i);
+    return `<button data-a="pickName" data-m="${m.id}" data-i="${i}" class="block w-full text-left truncate px-1 py-0.5 rounded ${iss ? "bg-amber-500/20 text-amber-200" : s.isNew ? "bg-sky-500/15 text-sky-200" : "text-zinc-100"} ${s.player === ME ? "font-semibold" : ""}">${slotLabel(s)}${iss ? "?" : ""}</button>`;
+  };
+  const rows = S.matches.map((m, idx) => {
+    if (m.dropped) return `<tr class="text-zinc-600 text-xs"><td class="py-2 pl-2">${idx + 1}</td><td colspan="4" class="line-through">${matchSentence(m)}</td><td class="text-right pr-2"><button data-a="undrop" data-m="${m.id}" class="underline">Undo</button></td></tr>`;
+    const iss = issues(m), w = winner(m);
+    const scoreBad = iss.some(x => x.kind === "score");
+    const sc = t => `<input type="number" data-in="score" data-m="${m.id}" data-t="${t}" value="${(t === 1 ? m.s1 : m.s2) ?? ""}" class="w-9 bg-transparent text-center font-bold rounded ${scoreBad ? "bg-amber-500/20 text-amber-200" : (w === t ? "text-emerald-300" : "text-zinc-400")}" />`;
+    return `
+    <tr class="border-b border-zinc-800 align-middle ${m.dup && !m.dupOk ? "bg-amber-950/20" : ""}">
+      <td class="py-2 pl-2 text-xs text-zinc-500">${idx + 1}</td>
+      <td class="py-1 text-sm ${w === 1 ? "" : "opacity-80"}">${cell(m,0)}${cell(m,1)}</td>
+      <td class="text-center whitespace-nowrap">${sc(1)}<span class="text-zinc-600">–</span>${sc(2)}</td>
+      <td class="py-1 text-sm ${w === 2 ? "" : "opacity-80"}">${cell(m,2)}${cell(m,3)}</td>
+      <td class="text-center text-sm">${iss.length ? `<span class="text-amber-400" title="${iss.map(x => x.text).join("; ")}">⚠</span>` : `<span class="text-emerald-400">✓</span>`}</td>
+      <td class="text-right pr-2"><button data-a="drop" data-m="${m.id}" class="text-zinc-600 text-sm">✕</button></td>
+    </tr>`;
+  }).join("");
+  const notes = L.map(m => ({ m, iss: issues(m) })).filter(x => x.iss.length).map(({ m, iss }) => `
+    <div class="flex items-start gap-2 text-xs text-amber-300">
+      <span class="w-5 text-zinc-500">${S.matches.indexOf(m) + 1}</span>
+      <span class="flex-1">${iss.map(x => x.text).join(" · ")}</span>
+      ${iss.some(x => x.kind === "dup") ? `<button data-a="dupKeep" data-m="${m.id}" class="underline">It's another Match</button>` : ""}
+    </div>`).join("");
+  const footer = !L.length ? `<button disabled class="w-full rounded-xl py-3 font-semibold bg-zinc-700 text-zinc-500">Nothing to submit</button>`
+    : P.length
+      ? `<button data-a="submitReady" ${R.length ? "" : "disabled"} class="w-full rounded-xl py-3 font-semibold ${R.length ? "bg-emerald-600/90 text-white" : "bg-zinc-700 text-zinc-500"}">Submit ${R.length} · keep ${P.length} as draft${P.length > 1 ? "s" : ""}</button>`
+      : `<button data-a="submitAll" class="w-full rounded-xl py-3 font-semibold bg-emerald-500 text-white">Submit ${L.length} Match${L.length === 1 ? "" : "es"}</button>`;
+  return `
+  ${header()}
+  <div class="scroll px-3 py-3 space-y-3">
+    <div class="flex items-baseline justify-between px-1"><h2 class="text-lg font-semibold">${L.length} Match${L.length === 1 ? "" : "es"}</h2><span class="text-xs text-zinc-500">tap any cell to change it</span></div>
+    <div class="px-1">${sourceBlock()}</div>
+    <table class="w-full table-fixed border-t border-zinc-800">
+      <colgroup><col class="w-6"><col><col class="w-[84px]"><col><col class="w-6"><col class="w-7"></colgroup>
+      <thead><tr class="text-[10px] uppercase tracking-widest text-zinc-600"><th></th><th class="text-left py-1 pl-1">Team 1</th><th>Score</th><th class="text-left pl-1">Team 2</th><th></th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <button data-a="addMatch" class="w-full text-left text-sm text-zinc-500 px-2">+ Add a row</button>
+    ${notes ? `<div class="rounded-lg bg-zinc-900 border border-zinc-800 p-3 space-y-1.5">${notes}</div>` : ""}
+  </div>
+  <div class="border-t border-zinc-800 px-4 py-3">${footer}</div>
+  ${tabbar()}`;
+}
+
+// ---------------------------------------------------------------- success
+function Success(){
+  const r = S.submitted;
+  return `
+  ${header()}
+  <div class="scroll flex flex-col items-center justify-center gap-4 p-6 text-center">
+    <div class="text-5xl">✓</div>
+    <h2 class="text-2xl font-bold">${r.done} Match${r.done === 1 ? "" : "es"} recorded</h2>
+    <p class="text-zinc-400 text-sm">to ${EVENT.name}. Ratings are updating.</p>
+    <p class="text-zinc-500 text-xs">“Record more” goes back to entry with 📍 ${EVENT.name} still set.</p>
+    ${r.kept ? `<div class="rounded-xl bg-amber-900/25 text-amber-300 text-sm px-4 py-3">${r.kept} kept as draft${r.kept > 1 ? "s" : ""}. They'll be waiting on the Enter screen until you fix or drop them.</div>` : ""}
+    <p class="text-xs text-zinc-600">(Prototype: nothing was sent.)</p>
+    <button data-a="again" class="rounded-xl bg-zinc-700 px-6 py-3 text-zinc-200">Record more</button>
+  </div>
+  ${tabbar()}`;
+}
+
+// ---------------------------------------------------------------- render + events
+const phone = document.getElementById("phone");
+function render(){
+  const V = { A: VariantA, A2: VariantA2, B: VariantB, C: VariantC }[S.variant];
+  let html = S.submitted ? Success() : V();
+  if (S.discarded) { html += `<div class="absolute left-4 right-4 top-24 z-40 rounded-lg bg-zinc-700 px-3 py-2 text-sm text-center">Batch discarded (prototype reloads it)</div>`; S.discarded = false; }
+  if (S.sheet && !S.submitted) html += S.sheet.type === "name" ? nameSheet() : editSheet();
+  const keepScroll = phone.querySelector(".scroll")?.scrollTop || 0;
+  const focusKey = document.activeElement?.dataset?.in ? [document.activeElement.dataset.in, document.activeElement.dataset.m, document.activeElement.dataset.t] : null;
+  phone.innerHTML = html;
+  const sc = phone.querySelector(".scroll"); if (sc) sc.scrollTop = keepScroll;
+  if (focusKey) {
+    const el = [...phone.querySelectorAll("[data-in]")].find(e => e.dataset.in === focusKey[0] && e.dataset.m === focusKey[1] && e.dataset.t === focusKey[2]);
+    if (el) { el.focus(); const v = el.value; el.value = ""; el.value = v; }
+  }
+  document.getElementById("vLabel").textContent = `${S.variant} (${VARIANTS[S.variant].name})`;
+  document.getElementById("variantNote").innerHTML = VARIANTS[S.variant].note;
+  document.getElementById("scenarioNote").innerHTML = SCENARIOS[S.scenario].note;
+  document.getElementById("scenarioSel").value = S.scenario;
+  const u = new URL(location); u.searchParams.set("variant", S.variant); u.searchParams.set("scenario", S.scenario); history.replaceState(null, "", u);
+}
+
+phone.addEventListener("click", e => {
+  const el = e.target.closest("[data-a]"); if (!el) { if (S.menu) { S.menu = null; render(); } return; }
+  const a = el.dataset.a, m = el.dataset.m && find(el.dataset.m);
+  if (a !== "menu") S.menu = null;
+  switch (a) {
+    case "toggleSource": S.showSource = !S.showSource; break;
+    case "pickName": S.sheet = { type: "name", m: m.id, i: +el.dataset.i, q: "", back: S.sheet && S.sheet.type === "edit" ? S.sheet : null }; break;
+    case "pickNameNew": S.sheet = { type: "name", m: m.id, i: +el.dataset.i, q: "", confirmNew: true }; break;
+    case "chooseDirect": setSlot(m, +el.dataset.i, { player: el.dataset.n, status: "ok", isNew: false }); break;
+    case "choose": { const sm = find(S.sheet.m); setSlot(sm, S.sheet.i, { player: el.dataset.n, status: "ok", isNew: false }); S.sheet = S.sheet.back || null; break; }
+    case "newAsk": S.sheet.confirmNew = true; break;
+    case "newCancel": S.sheet.confirmNew = false; break;
+    case "newConfirm": { const sm = find(S.sheet.m); setSlot(sm, S.sheet.i, { player: el.dataset.n, status: "ok", isNew: true }); S.sheet = S.sheet.back || null; break; }
+    case "closeSheet": S.sheet = S.sheet && S.sheet.back ? S.sheet.back : null; break;
+    case "edit": S.sheet = { type: "edit", m: m.id }; break;
+    case "drop": m.dropped = true; break;
+    case "undrop": m.dropped = false; break;
+    case "dupKeep": m.dupOk = true; break;
+    case "later": { const i = S.matches.indexOf(m); S.matches.splice(i, 1); S.matches.push(m); break; }
+    case "gotoFirst": { const f = pending()[0]; if (f) { S.flash = f.id; render(); document.getElementById("card-" + f.id)?.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => { S.flash = null; }, 2500); } return; }
+    case "addMatch": { const id = S.nextId++; S.matches.push(M(id, S.scenario == 3 ? `Row ${S.matches.length + 1}` : `Match ${S.matches.length + 1}`, [unknown(""), unknown("")], [unknown(""), unknown("")], null, null, { blank: true })); S.sheet = (S.variant === "C" || S.variant === "A") ? null : { type: "edit", m: id }; break; }
+    case "chipFill": { const i = slots(m).findIndex(isEmpty); if (i >= 0) setSlot(m, i, { player: el.dataset.n, status: "ok", isNew: false }); break; }
+    case "submitAll": S.submitted = { done: live().length, kept: 0 }; S.sheet = null; break;
+    case "submitReady": S.submitted = { done: ready().length, kept: pending().length }; S.sheet = null; break;
+    case "again": load(); break;
+    case "menu": S.menu = S.menu == m.id ? null : m.id; break;
+    case "back": S.discard = true; break;
+    case "discardNo": S.discard = false; break;
+    case "discardYes": load(); S.discarded = true; break;
+    case "noop": return;
+  }
+  render();
+});
+phone.addEventListener("input", e => {
+  const el = e.target;
+  if (el.dataset.in === "q") { S.sheet.q = el.value; S.sheet.confirmNew = false; render(); return; }
+  if (el.dataset.in === "score") { const m = find(el.dataset.m); const v = el.value === "" ? null : +el.value; if (el.dataset.t === "1") m.s1 = v; else m.s2 = v; render(); }
+});
+
+function cycle(d){ const k = Object.keys(VARIANTS); S.variant = k[(k.indexOf(S.variant) + d + k.length) % k.length]; S.sheet = null; render(); }
+document.getElementById("prevV").onclick = () => cycle(-1);
+document.getElementById("nextV").onclick = () => cycle(1);
+document.getElementById("scenarioSel").onchange = e => { S.scenario = e.target.value; load(); render(); };
+document.getElementById("resetBtn").onclick = () => { load(); render(); };
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input, textarea, select, [contenteditable]")) return;
+  if (e.key === "ArrowLeft") cycle(-1);
+  if (e.key === "ArrowRight") cycle(1);
+});
+render();
+</script>
+</body>
+</html>
