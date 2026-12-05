@@ -41,6 +41,14 @@ _Avoid_: dedupe, combine
 **Admin**:
 An **Account** allowed to manage other people's **Matches** and **Players**.
 
+**Scorekeeper**:
+An **Account** that an **Admin** has allowed to record **Matches** it did not play in.
+_Avoid_: scorer, official, organiser
+
+**Recorder**:
+The **Account** that recorded a given **Match**, whether or not its **Player** played in it.
+_Avoid_: entered by, submitter, reporter
+
 **Pro**:
 A paid plan that lets an **Account** see **Projections** involving any **Players**, not only those its **Player** has faced.
 _Avoid_: premium, paid tier
@@ -65,6 +73,10 @@ _Avoid_: delete, remove
 **Correction**:
 A new **Match** that replaces a **Void** one, used to fix a recorded result.
 _Avoid_: edit
+
+**Dispute**:
+An objection by a **Player** in a **Match** that it was recorded wrongly, together with the result they say is right. The **Match** keeps counting until the **Dispute** is settled.
+_Avoid_: challenge, report, contest
 
 ### Events
 
