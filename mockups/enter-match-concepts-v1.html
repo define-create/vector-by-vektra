@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter Match concepts</title>
+<meta name="claude:search" content="A design comparison of four layouts for a phone screen that records a doubles pickleball match. Each concept is shown on three phone mock-ups: empty, players filled and ready to submit, with a switch between light and dark screens and a tap count for the usual match. Also known as a UI concept board or mobile wireframe comparison.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a design review the owner judges on their own phone, outdoors
+   IDEA a printed concept board: phones pinned in rows, one row per concept
+   PICTURE the phone screens themselves, at real phone size
+   COLOUR page white / near-black; screens in high-contrast light or dark; emerald for actions, red for LOST
+   TYPE Geist throughout (the app's own face)
+   LAYOUT title and tap-count bars on top; each concept a band with three phones; phones snap-scroll sideways on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0c0c0d);--ink:light-dark(#0a0a0a,#f4f4f5);--sub:light-dark(#3f3f46,#c4c4cc);--rule:light-dark(#e4e4e7,#27272a);--em:light-dark(#047857,#34d399)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band+.band{border-top:1px solid var(--rule)}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font-size:26px;line-height:1.1;letter-spacing:-.01em;margin:0}
+.lede{max-width:66ch;margin:0 0 8px;font-size:17px}
+.note{color:var(--sub);font-size:14px;margin:0}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px 48px;align-items:start}
+.sw{display:inline-flex;border:2px solid var(--ink);border-radius:12px;overflow:hidden;margin:16px 0 8px}
+.sw button{font:600 16px Geist,sans-serif;padding:10px 18px;min-height:44px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.sw button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sw button:focus-visible{outline:3px solid var(--em);outline-offset:-3px}
+.bars h3{font-size:17px;margin:0 0 10px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.2em;gap:10px;align-items:center;margin:6px 0;font-size:15px}
+.bar i{display:block;height:22px;border-radius:4px;background:var(--sub)}
+.bar.best i{background:var(--em)}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.hd{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:6px}
+.taps{font-weight:700;color:var(--em);white-space:nowrap}
+.why{max-width:78ch;margin:0 0 18px;color:var(--sub)}
+.why b{color:var(--ink)}
+.row{display:flex;gap:20px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 12px}
+.fr{flex:none;scroll-snap-align:center;margin:0}
+.fr figcaption{font-weight:600;margin-top:10px;text-align:center}
+@media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.row{gap:16px}}
+
+/* phone screens */
+body{--s-bg:#fff;--s-ink:#0a0a0a;--s-sub:#27272a;--s-line:#0a0a0a;--s-soft:#efefec;--s-act:#047857;--s-actink:#fff;--s-won:#047857;--s-wonink:#fff;--s-lost:#b91c1c;--s-lostink:#fff;--s-kb:#cfd2d8;--s-key:#fff}
+body[data-scr=dark]{--s-bg:#000;--s-ink:#fff;--s-sub:#e4e4e7;--s-line:#e4e4e7;--s-soft:#1c1c1f;--s-act:#34d399;--s-actink:#000;--s-won:#34d399;--s-wonink:#000;--s-lost:#f87171;--s-lostink:#000;--s-kb:#2a2a2c;--s-key:#5a5a5e}
+body[data-scr=dark] .base{--s-bg:#09090b;--s-ink:#fafafa;--s-sub:#a1a1aa;--s-line:#3f3f46;--s-soft:#27272a}
+.ph{width:min(350px,calc(100vw - 40px));height:740px;border:10px solid #18181b;border-radius:46px;overflow:hidden;background:var(--s-bg);color:var(--s-ink);display:flex;flex-direction:column;font-size:16px;line-height:1.25;position:relative}
+.sb{display:flex;justify-content:space-between;padding:12px 22px 6px;font:600 15px Geist,sans-serif}
+.sb svg{width:54px;height:14px;fill:currentColor}
+.scr{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px 12px;overflow:hidden}
+.nav{display:flex;justify-content:space-around;border-top:2px solid var(--s-line);padding:10px 0 18px;font-weight:600;font-size:14px;color:var(--s-sub)}
+.nav .on{color:var(--s-act)}
+.grow{flex:1}
+.pin{width:16px;height:16px;flex:none}
+.ev{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;min-height:36px}
+.ev .evn{display:flex;align-items:center;gap:5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tp{border:2px solid var(--s-line);border-radius:999px;padding:5px 11px;font-weight:600;font-size:14px;white-space:nowrap}
+.btn{background:var(--s-act);color:var(--s-actink);font-weight:700;font-size:19px;text-align:center;border-radius:16px;padding:18px}
+.btn.ghost{background:transparent;color:var(--s-ink);border:2px solid var(--s-line)}
+/* concept 0 */
+.bar0{display:flex;align-items:center;gap:6px;border:1px solid var(--s-line);border-radius:12px;padding:10px 12px;font-size:14px;white-space:nowrap;overflow:hidden}
+.bar0 span{overflow:hidden;text-overflow:ellipsis;flex:1}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--s-soft);border-radius:10px;padding:3px;font-size:14px;text-align:center}
+.seg b{padding:7px;border-radius:8px;font-weight:600;color:var(--s-sub)}
+.seg b.on{background:var(--s-bg);color:var(--s-ink)}
+.card0{border:1px solid var(--s-line);border-radius:14px;padding:10px;display:grid;gap:8px}
+.srow{display:flex;align-items:center;gap:5px;font-size:14px}
+.sl{flex:1;border-radius:9px;padding:9px 7px;background:var(--s-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:36px}
+.sl.nx{outline:2px dashed var(--s-act);color:var(--s-act);font-weight:600}
+.amp{color:var(--s-sub)}
+.sbx{width:52px;height:40px;border:1px solid var(--s-line);border-radius:9px;display:grid;place-items:center;font-weight:700;font-size:17px;line-height:1}
+.sbx small{font-size:9px;font-weight:700}
+.sbx.focus{outline:3px solid var(--s-act)}
+.sbx.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
+.sbx.lost{background:var(--s-lost);color:var(--s-lostink);border-color:var(--s-lost)}
+.chips{display:flex;gap:8px;overflow:hidden}
+.chip{flex:none;border-radius:999px;background:var(--s-soft);padding:8px 14px;font-size:15px}
+.kb{background:var(--s-kb);margin:0 -14px -12px;padding:8px 6px 22px;display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.kb span{background:var(--s-key);border-radius:6px;text-align:center;padding:12px 0;font-size:22px}
+.kb span.x{background:transparent}
+/* shared big card (A, C) */
+.card{border:3px solid var(--s-line);border-radius:20px;overflow:hidden}
+.team{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px}
+.team+.team{border-top:2px solid var(--s-line)}
+.nm{flex:1;display:grid;gap:3px;font-size:19px;font-weight:700}
+.nm span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm .nx{color:var(--s-act);border-bottom:3px dashed var(--s-act);justify-self:start}
+.nm .mt{color:var(--s-sub);font-weight:500}
+.sc{width:72px;height:64px;border:2px solid var(--s-line);border-radius:14px;display:grid;place-content:center;text-align:center;font-size:30px;font-weight:800;line-height:1}
+.sc small{font-size:12px;font-weight:800;letter-spacing:.02em}
+.sc.focus{outline:4px solid var(--s-act);outline-offset:-1px}
+.sc.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
+.sc.lost{background:var(--s-lost);color:var(--s-lostink);border-color:var(--s-lost)}
+/* A tray */
+.tray{background:var(--s-soft);margin:0 -14px -12px;padding:14px 14px 14px;border-radius:22px 22px 0 0;display:grid;gap:10px}
+.th{font-weight:700;font-size:17px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.tile{background:var(--s-bg);border:2px solid var(--s-line);border-radius:12px;padding:12px 4px;text-align:center;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.big{padding:15px 6px;font-size:19px}
+.tile.srch{border-style:dashed;color:var(--s-act);font-size:14px;white-space:normal;line-height:1.1;padding:4px;display:grid;place-items:center}
+.tile.q{background:var(--s-act);color:var(--s-actink);border-color:var(--s-act);font-size:21px;font-weight:800}
+.tile.n{font-size:20px;padding:12px 0}
+/* B scoreboard */
+.blk{border:3px solid var(--s-line);border-radius:22px;padding:16px;display:flex;gap:10px;flex:1;max-height:220px}
+.blk .nm{align-content:center;font-size:22px;gap:10px}
+.blk .nm .nx,.blk .nm .mt{border:2px dashed currentColor;border-radius:12px;padding:10px 12px;font-size:18px;justify-self:stretch}
+.big-sc{width:96px;display:grid;place-content:center;text-align:center;font-size:64px;font-weight:800;line-height:1}
+.big-sc small{font-size:14px;font-weight:700;color:var(--s-sub)}
+.blk.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
+.blk.won .big-sc small{color:inherit}
+.blk.lost{border-color:var(--s-lost)}
+.tag{display:inline-block;border-radius:8px;padding:4px 10px;font-size:16px;font-weight:800;letter-spacing:.02em}
+.tag.w{background:var(--s-wonink);color:var(--s-won)}
+.tag.l{background:var(--s-lost);color:var(--s-lostink)}
+.vs{text-align:center;font-weight:700;color:var(--s-sub);margin:-4px 0}
+.strip{display:flex;gap:7px;overflow:hidden;margin-top:-4px}
+.strip span{flex:none;width:46px;border:2px solid var(--s-line);border-radius:10px;text-align:center;padding:9px 0;font-weight:700;font-size:19px}
+.strip span.hl{background:var(--s-act);color:var(--s-actink);border-color:var(--s-act)}
+/* C one at a time */
+.sum{border:2px solid var(--s-line);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:600;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sum i{font-style:normal;color:var(--s-act)}
+.q1{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:4px 0 0}
+.lb{font-weight:700;font-size:16px;margin-bottom:-4px}
+.hint{text-align:center;color:var(--s-sub);font-size:15px}
+/* saved */
+.done{display:grid;place-items:center;text-align:center;gap:10px;padding-top:70px}
+.ok{width:96px;height:96px;border-radius:50%;background:var(--s-won);color:var(--s-wonink);display:grid;place-items:center}
+.ok svg{width:52px;height:52px}
+.done h4{font-size:34px;margin:6px 0 0}
+.done p{margin:0;font-size:18px;font-weight:600}
+.done .s{color:var(--s-sub);font-weight:500;font-size:16px}
+</style>
+</head>
+<body>
+<section class="band top">
+  <div>
+    <h1>Enter Match: four layouts for one Match</h1>
+    <p class="lede">Sam records their own Match at Sat Social: Sam &amp; Jordan beat Riley &amp; Casey 11–7. Each concept shows the screen empty, with Players filled, and ready to submit. Open this on your phone outdoors and switch between light and dark screens.</p>
+    <div class="sw" role="group" aria-label="Phone screens">
+      <button id="scr-light" aria-pressed="true">Light screens</button>
+      <button id="scr-dark" aria-pressed="false">Dark screens</button>
+    </div>
+    <p class="note">All names are made up. Concept 0 in dark shows today's greys.</p>
+  </div>
+  <div class="bars">
+    <h3>Taps for the usual Match (you + three from the Roster, 11–7, Submit)</h3>
+    <div id="bars"></div>
+  </div>
+</section>
+<div id="concepts"></div>
+<section class="band">
+  <div class="hd"><h2>After Submit, in every concept</h2></div>
+  <p class="why">A large "Saved" you can't miss in sun, the result in one line, and the next action under your thumb.</p>
+  <div class="row" id="saved"></div>
+</section>
+<script>
+{
+const R=['Jordan','Riley','Casey','Morgan','Taylor','Avery','Quinn','Drew','Jamie','Parker','Reese'];
+const pin='<svg class="pin" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1a5 5 0 0 0-5 5c0 3.8 5 9 5 9s5-5.2 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>';
+const sb='<div class="sb"><span>9:41</span><svg viewBox="0 0 54 14"><rect x="0" y="9" width="3" height="5"/><rect x="5" y="6" width="3" height="8"/><rect x="10" y="3" width="3" height="11"/><rect x="15" y="0" width="3" height="14"/><rect x="28" y="1" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="31" y="4" width="15" height="6" rx="1"/><rect x="51" y="5" width="2" height="4"/></svg></div>';
+const nav='<div class="nav"><span>Home</span><span class="on">Match</span><span>Stats</span></div>';
+const ph=(inner,opt={})=>`<div class="ph${opt.base?' base':''}">${sb}<div class="scr">${inner}</div>${opt.nav===false?'':nav}</div>`;
+const ev='<div class="ev"><span class="evn">'+pin+'Sat Social · 3 today ▾</span><span class="tp">Type or photo</span></div>';
+const sub=t=>`<div class="btn">${t}</div>`;
+
+/* concept 0: spec #15 (E2) */
+const bar0='<div class="bar0">'+pin+'<span>Sat Social · 12 on Roster · 3 today</span>▾</div><div class="seg"><b class="on">Tap</b><b>Type</b><b>Photo</b></div>';
+const sr=(a,b,s='',cls='')=>`<div class="srow"><span class="sl ${a[1]||''}">${a[0]}</span><span class="amp">&amp;</span><span class="sl ${b[1]||''}">${b[0]}</span><span class="sbx ${cls}">${cls==='won'?'<span><small>WON</small><br>'+s+'</span>':cls==='lost'?'<span><small>LOST</small><br>'+s+'</span>':s}</span></div>`;
+const kb='<div class="kb">'+['1','2','3','4','5','6','7','8','9','','0','⌫'].map(k=>`<span class="${k?'':'x'}">${k}</span>`).join('')+'</div>';
+const c0=[
+  ph(bar0+'<div class="card0">'+sr(['Sam (you)'],['Player ↓','nx'])+sr([''],[''])+'</div><div class="chips">'+R.map(n=>`<span class="chip">${n}</span>`).join('')+'</div><div class="grow"></div>',{base:1}),
+  ph(bar0+'<div class="card0">'+sr(['Sam (you)'],['Jordan'],'1|','focus')+sr(['Riley'],['Casey'])+'</div><div class="grow"></div>'+kb,{base:1,nav:false}),
+  ph(bar0+'<div class="card0">'+sr(['Sam (you)'],['Jordan'],'11','won')+sr(['Riley'],['Casey'],'7','lost')+'</div>'+sub('Submit Match')+'<div class="grow"></div>',{base:1})
+];
+
+/* shared big card */
+const team=(names,sc='–',cls='')=>`<div class="team"><div class="nm">${names.map(n=>`<span class="${n[1]||''}">${n[0]}</span>`).join('')}</div><div class="sc ${cls}">${cls==='won'?'<small>WON</small>'+sc:cls==='lost'?'<small>LOST</small>'+sc:sc}</div></div>`;
+const card=(a,b)=>`<div class="card">${a}${b}</div>`;
+
+/* concept A: tray */
+const grid3=R.map(n=>`<span class="tile">${n}</span>`).join('')+'<span class="tile srch">Search or add</span>';
+const pad='<div class="g3" style="grid-template-columns:repeat(4,minmax(0,1fr))">'+['11','15','21'].map(n=>`<span class="tile q">${n}</span>`).join('')+'<span class="tile n">Other</span></div><div class="g5">'+Array.from({length:15},(_,i)=>`<span class="tile n">${i}</span>`).join('')+'</div>';
+const cA=[
+  ph(ev+card(team([['Sam (you)'],['Partner','nx']]),team([['Opponent','mt'],['Opponent','mt']])))+'',
+  ph(ev+card(team([['Sam (you)'],['Jordan']],'','focus'),team([['Riley'],['Casey']])))+'',
+  ph(ev+card(team([['Sam (you)'],['Jordan']],'11','won'),team([['Riley'],['Casey']],'7','lost'))+'<div class="grow"></div>'+sub('Submit Match'))
+];
+cA[0]=cA[0].replace('</div>'+nav,'<div class="grow"></div><div class="tray"><div class="th">Partner</div><div class="g3">'+grid3+'</div></div></div>'+nav);
+cA[1]=cA[1].replace('</div>'+nav,'<div class="grow"></div><div class="tray"><div class="th">Score for Sam &amp; Jordan</div>'+pad+'</div></div>'+nav);
+
+/* concept B: scoreboard */
+const blk=(names,sc,cls='',extra='')=>`<div class="blk ${cls}"><div class="nm">${names.map(n=>`<span class="${n[1]||''}">${n[0]}</span>`).join('')}${extra}</div><div class="big-sc">${sc}</div></div>`;
+const tapSc='–<small>Tap to score</small>';
+const strip='<div class="strip">'+[11,15,21,0,1,2,3,4,5,6,7].map((n,i)=>`<span class="${i<3?'hl':''}">${n}</span>`).join('')+'</div>';
+const cB=[
+  ph(ev+blk([['Sam (you)'],['+ Partner','nx']],tapSc)+'<div class="vs">vs</div>'+blk([['+ Opponent','mt'],['+ Opponent','mt']],tapSc)+'<div class="grow"></div>'),
+  ph(ev+blk([['Sam (you)'],['Jordan']],'–<small>Pick a score</small>')+strip+'<div class="vs">vs</div>'+blk([['Riley'],['Casey']],tapSc)+'<div class="grow"></div>'),
+  ph(ev+blk([['Sam (you)'],['Jordan']],'11','won','<span><b class="tag w">WON</b></span>')+'<div class="vs">vs</div>'+blk([['Riley'],['Casey']],'7','lost','<span><b class="tag l">LOST</b></span>')+'<div class="grow"></div>'+sub('Submit Match'))
+];
+
+/* concept C: one at a time */
+const g2=R.slice(0,11).map(n=>`<span class="tile big">${n}</span>`).join('')+'<span class="tile big srch">Search or add</span>';
+const cC=[
+  ph(ev+'<div class="sum">Sam &amp; <i>?</i> &nbsp;vs&nbsp; <i>?</i> &amp; <i>?</i></div><p class="q1">Who\'s your partner?</p><div class="g2">'+g2+'</div>'),
+  ph(ev+'<div class="sum">Sam &amp; Jordan &nbsp;vs&nbsp; Riley &amp; Casey</div><p class="q1">Score</p><div class="lb">Sam &amp; Jordan</div><div class="g3" style="grid-template-columns:repeat(4,minmax(0,1fr))">'+['11','15','21'].map(n=>`<span class="tile q">${n}</span>`).join('')+'<span class="tile n">Other</span></div><div class="lb">Riley &amp; Casey</div><div class="g5">'+Array.from({length:15},(_,i)=>`<span class="tile n">${i}</span>`).join('')+'</div>'),
+  ph(ev+'<p class="q1">Sam &amp; Jordan won</p>'+card(team([['Sam (you)'],['Jordan']],'11','won'),team([['Riley'],['Casey']],'7','lost'))+'<div class="hint">Tap a name or score to change it</div><div class="grow"></div>'+sub('Submit Match'))
+];
+
+const C=[
+  {id:'0',name:'0 · Today\'s spec (#15, E2)',taps:10,why:'<b>The baseline.</b> The chip strip shows about four names; the rest are off to the side. Typing scores brings up the phone keyboard, which hides the card and the bottom of the screen. Three rows of controls (Event bar, Tap/Type/Photo, card) compete before you start.',ph:c0},
+  {id:'a',name:'A · Tray',taps:6,why:'<b>Your thumb never leaves the bottom half.</b> One panel changes as you go: a grid of names, then a score pad (11, 15 and 21 on top, 0 to 14 below, one tap each) that moves to the other Team by itself, then Submit. The card up top is only for reading. Watch for: the panel and the card are two places to look.',ph:cA},
+  {id:'b',name:'B · Scoreboard',taps:7,why:'<b>Two large blocks, like the scoreboard on court.</b> The easiest to read in sun: the winning block turns solid green with WON. Tapping an empty slot slides up the same grid of names as A. Once the names are in, a row of numbers opens under your block, and moves to the other block after you pick. Watch for: the names live in a sheet that takes one extra tap to open.',ph:cB},
+  {id:'c',name:'C · One at a time',taps:6,why:'<b>One question fills the screen.</b> Partner, then opponents, then the score, with very large buttons and nothing else to read. The line at the top builds up the Match as you go, and the last screen shows it whole. Watch for: you can\'t see the whole Match until the end.',ph:cC}
+];
+const cap=['Empty','Players filled','Ready to submit'];
+const capC=['Empty (partner)','Players filled (score)','Ready to submit'];
+const cap0=['Empty','Players filled (keyboard up)','Ready to submit'];
+document.getElementById('concepts').innerHTML=C.map(c=>`<section class="band" id="concept-${c.id}"><div class="hd"><h2>${c.name}</h2><span class="taps">${c.taps} taps</span></div><p class="why">${c.why}</p><div class="row">${c.ph.map((p,i)=>`<figure class="fr">${p}<figcaption>${(c.id==='c'?capC:c.id==='0'?cap0:cap)[i]}</figcaption></figure>`).join('')}</div></section>`).join('');
+const min=Math.min(...C.map(c=>c.taps)),max=10;
+document.getElementById('bars').innerHTML=C.map(c=>`<div class="bar${c.taps===min?' best':''}"><span>${c.name.split(' (')[0]}</span><i style="width:${c.taps/max*100}%"></i><b>${c.taps}</b></div>`).join('')+'<p class="note">Counted as drawn: three names, two scores, Submit. Concept 0 also taps each score box, types "11" as two keys and closes the keyboard to reach Submit. B takes one tap to open the names sheet.</p>';
+const check='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+document.getElementById('saved').innerHTML=`<figure class="fr">${ph(ev+'<div class="done"><div class="ok">'+check+'</div><h4>Saved</h4><p style="text-wrap:balance">Sam &amp; Jordan beat Riley &amp; Casey <span style="white-space:nowrap">11–7</span></p><p class="s">Sat Social · 4 today</p></div><div class="grow"></div>'+sub('Record another')+'<div class="btn ghost">Done</div>')}<figcaption>Saved</figcaption></figure>`;
+
+const btnL=document.getElementById('scr-light'),btnD=document.getElementById('scr-dark');
+const setScr=m=>{document.body.dataset.scr=m;btnL.setAttribute('aria-pressed',m==='light');btnD.setAttribute('aria-pressed',m==='dark');try{localStorage.setItem('emc-scr',m)}catch(e){}};
+btnL.addEventListener('click',()=>setScr('light'));
+btnD.addEventListener('click',()=>setScr('dark'));
+let saved='light';try{saved=localStorage.getItem('emc-scr')||'light'}catch(e){}
+setScr(saved);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter Match prototype</title>
+<meta name="claude:search" content="A clickable phone prototype of a screen for recording a doubles pickleball match, in high-contrast dark. Pick players from a grid of large name buttons, tap scores from a number pad, and see the winning team light up green before submitting. Two layouts, one question at a time or a bottom tray, plus a review of a typed round. Also known as an interactive mobile mock-up or UX prototype.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a throwaway prototype the owner tries on their phone, outdoors
+   IDEA the real app screen, working, inside a phone frame on desktop and full-screen on a phone
+   PICTURE the phone itself; notes and viewer controls sit beside it
+   COLOUR black screen, white ink, bright emerald for actions and WON, coral red for LOST, amber for problems
+   TYPE Geist (the app's own face)
+   LAYOUT desktop: notes left, phone right; phone: a slim control bar, then the screen filling the viewport */
+:root{color-scheme:dark;--bg:#0c0c0d;--ink:#f4f4f5;--sub:#c4c4cc;--rule:#27272a;--s-bg:#000;--s-ink:#fff;--s-sub:#e4e4e7;--s-line:#e4e4e7;--s-soft:#1c1c1f;--s-act:#34d399;--s-actink:#000;--s-won:#34d399;--s-wonink:#000;--s-lost:#f87171;--s-lostink:#000;--s-amb:#fbbf24}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+button:focus-visible{outline:3px solid var(--s-act);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,380px) auto;gap:48px;justify-content:center;align-items:start;padding:40px max(5vw,16px)}
+.intro h1{font-size:38px;line-height:1.05;letter-spacing:-.02em;margin:0 0 12px}
+.intro p{margin:0 0 12px;color:var(--sub)}
+.intro ol{padding-left:20px;margin:0 0 16px}
+.intro li{margin:6px 0}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:16px 0}
+.ctl .lbl{font-weight:600}
+.vs2{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
+.vs2 button{padding:8px 14px;min-height:40px;font-weight:600}
+.vs2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.taps{font-weight:700;color:var(--s-act);white-space:nowrap}
+.reset{border:2px solid var(--rule);border-radius:10px;padding:8px 14px;font-weight:600}
+.small{font-size:14px;color:var(--sub)}
+.mbar{display:none}
+.ph{width:360px;height:760px;border:10px solid #27272a;border-radius:46px;overflow:hidden;background:var(--s-bg);color:var(--s-ink);display:flex;flex-direction:column;line-height:1.25;position:relative}
+.sb{display:flex;justify-content:space-between;padding:12px 22px 6px;font-weight:600;font-size:15px}
+.sb svg{width:54px;height:14px;fill:currentColor}
+.scr{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px 12px;overflow:auto}
+.nav{display:flex;justify-content:space-around;border-top:2px solid var(--s-line);padding:10px 0 16px;font-weight:600;font-size:14px;color:var(--s-sub)}
+.nav .on{color:var(--s-act)}
+.grow{flex:1}
+@media(max-width:820px){.stage{grid-template-columns:minmax(0,1fr);justify-items:center;padding:24px 16px}}
+@media(max-width:520px){
+.intro{display:none}
+.stage{display:block;padding:0}
+.mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--rule);height:52px}
+.mbar .vs2 button{padding:4px 10px;min-height:34px;font-size:14px}
+.ph{width:100%;height:calc(100svh - 52px);border:0;border-radius:0}
+.sb{display:none}}
+/* screen parts */
+.pin{width:16px;height:16px;flex:none}
+.ev{display:flex;align-items:center;gap:8px;min-height:40px}
+.evn{flex:1;display:flex;align-items:center;gap:5px;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;min-height:40px}
+.evn span{overflow:hidden;text-overflow:ellipsis}
+.pill{flex:none;border:2px solid var(--s-line);border-radius:999px;padding:5px 9px;font-weight:600;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
+.pill svg{width:16px;height:16px}
+.rec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
+.seg{display:inline-flex;border:2px solid var(--s-line);border-radius:12px;overflow:hidden}
+.seg button{padding:7px 16px;font-weight:700}
+.seg button.on{background:var(--s-ink);color:var(--s-bg)}
+.btn{display:block;width:100%;background:var(--s-act);color:var(--s-actink);font-weight:700;font-size:19px;text-align:center;border-radius:16px;padding:17px}
+.btn.ghost{background:transparent;color:var(--s-ink);border:2px solid var(--s-line)}
+.btn.amb{background:var(--s-amb);color:#000}
+.btn:disabled{opacity:1;cursor:default}
+.btn.off{background:var(--s-soft);color:var(--s-sub)}
+.tile{display:block;width:100%;background:var(--s-bg);border:2px solid var(--s-line);border-radius:12px;padding:12px 4px;text-align:center;font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:48px}
+.tile.big{padding:14px 6px;font-size:19px;min-height:54px}
+.tile.srch{border-style:dashed;color:var(--s-act);font-size:15px;white-space:normal;line-height:1.1}
+.tile.q{background:var(--s-act);color:var(--s-actink);border-color:var(--s-act);font-size:21px;font-weight:800}
+.tile.n{font-size:20px;padding:10px 0}
+.tile:active{transform:scale(.97)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.sum{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:4px 6px;border:2px solid var(--s-line);border-radius:18px;padding:7px 12px;font-size:15px;font-weight:600}
+.sum i{font-style:normal;color:var(--s-act)}
+.sum button{text-decoration:underline;text-underline-offset:3px}
+.sum .v{color:var(--s-sub);font-weight:500}
+.q1{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:4px 0 0}
+.q2{color:var(--s-sub);margin:-4px 0 0;font-size:15px}
+.q2 button{color:var(--s-act);font-weight:700}
+/* tray */
+.card{border:3px solid var(--s-line);border-radius:20px;overflow:hidden;flex:none}
+.team{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px}
+.team+.team{border-top:2px solid var(--s-line)}
+.nm{flex:1;display:grid;gap:3px;font-size:19px;font-weight:700}
+.nm>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;justify-self:start;max-width:100%}
+.nm .nx{color:var(--s-act);border-bottom:3px dashed var(--s-act)}
+.nm .mt{color:var(--s-sub);font-weight:500}
+.sc{width:72px;height:60px;border:2px solid var(--s-line);border-radius:14px;display:grid;place-content:center;text-align:center;font-size:30px;font-weight:800;line-height:1}
+.sc.focus{outline:4px solid var(--s-act);outline-offset:-1px}
+.tray{background:var(--s-soft);margin:0 -14px -12px;padding:14px;border-radius:22px 22px 0 0;display:grid;gap:9px}
+.th{font-weight:700;font-size:17px}
+/* scoreboard blocks (ready + review) */
+.blk{border:3px solid var(--s-line);border-radius:22px;padding:14px 16px;display:flex;gap:10px;min-height:150px}
+.blk .nm{align-content:center;font-size:22px;gap:8px}
+.big-sc{width:96px;display:grid;place-content:center;text-align:center;font-size:64px;font-weight:800;line-height:1}
+.blk.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
+.blk.lost{border-color:var(--s-lost)}
+.tag{display:inline-block;border-radius:8px;padding:3px 10px;font-size:16px;font-weight:800;letter-spacing:.02em}
+.won .tag{background:var(--s-wonink);color:var(--s-won)}
+.lost .tag{background:var(--s-lost);color:var(--s-lostink)}
+.vs{text-align:center;font-weight:700;color:var(--s-sub);margin:-6px 0}
+.hint{text-align:center;color:var(--s-sub);font-size:15px}
+.warn{background:var(--s-amb);color:#000;border-radius:12px;padding:10px 12px;font-weight:600;font-size:15px}
+.rc{display:grid;gap:6px;border-top:2px solid var(--s-soft);padding-top:12px}
+.mb{display:flex;align-items:center;gap:10px;border:2px solid var(--s-line);border-radius:14px;padding:8px 12px;font-weight:700;font-size:17px}
+.mb .who{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mb .tag{font-size:12px;padding:2px 7px}
+.mb .s{font-size:28px;font-weight:800;width:44px;text-align:right}
+.mb.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
+.mb.lost{border-color:var(--s-lost)}
+.mb .bad{color:var(--s-amb);text-decoration:underline wavy}
+.rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--s-sub)}
+.lnk{color:var(--s-act);font-weight:700;padding:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid #000;border-radius:999px;padding:6px 12px;font-weight:700;background:#000;color:var(--s-amb)}
+.top{display:flex;align-items:center;gap:10px;min-height:40px}
+.top b{font-size:20px}
+.back{font-weight:700;color:var(--s-act);padding:6px 4px 6px 0}
+textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink);border:2px solid var(--s-line);border-radius:14px;padding:12px;font:16px/1.5 Geist,sans-serif;resize:vertical}
+.photo{border:3px dashed var(--s-line);border-radius:20px;min-height:220px;display:grid;place-content:center;text-align:center;gap:6px;font-weight:700;font-size:19px;width:100%}
+.done{display:grid;place-items:center;text-align:center;gap:10px;padding-top:56px}
+.ok{width:96px;height:96px;border-radius:50%;background:var(--s-won);color:var(--s-wonink);display:grid;place-items:center}
+.ok svg{width:52px;height:52px}
+.done h2{font-size:34px;margin:6px 0 0}
+.done p{margin:0;font-size:18px;font-weight:600;text-wrap:balance}
+.done .s{color:var(--s-sub);font-weight:500;font-size:16px}
+.shbg{position:absolute;inset:0;background:rgba(0,0,0,.7)}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:#111113;border-top:3px solid var(--s-line);border-radius:24px 24px 0 0;padding:16px 14px 22px;display:grid;gap:10px}
+.shh{display:flex;justify-content:space-between;align-items:center;font-size:19px}
+.inp{width:100%;font:17px Geist,sans-serif;background:var(--s-bg);color:var(--s-ink);border:2px solid var(--s-line);border-radius:12px;padding:12px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:2px solid var(--s-line);border-radius:12px;padding:12px 14px;font-weight:600;font-size:17px;min-height:50px}
+.row.on{border-color:var(--s-act);color:var(--s-act)}
+.row small{color:var(--s-sub);font-weight:500;font-size:14px}
+.row.add{border-style:dashed;color:var(--s-act)}
+.disp{font-size:48px;font-weight:800;text-align:center;border:2px solid var(--s-line);border-radius:14px;padding:6px}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.4}}}
+</style>
+</head>
+<body>
+<div class="mbar">
+  <div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div>
+  <span class="taps" id="taps-m">0 taps</span>
+  <button class="reset" data-reset>Reset</button>
+</div>
+<div class="stage">
+  <div class="intro">
+    <h1>Enter Match, prototype v2</h1>
+    <p>Clickable and dark. Open the link on your phone and it fills the screen. All names are made up, and nothing is saved anywhere.</p>
+    <div class="ctl"><span class="lbl">Viewing as</span><div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div></div>
+    <div class="ctl"><span class="taps" id="taps">0 taps this Match</span><button class="reset" data-reset>Start over</button></div>
+    <p><b style="color:var(--ink)">Things to try</b></p>
+    <ol>
+      <li>Record Sam's Match: Jordan, then Riley and Casey, 11 to 7.</li>
+      <li>Halfway through, switch between <b>Steps</b> and <b>Tray</b>. Nothing filled in is lost.</li>
+      <li>On the finished Match, tap a name or a score to change it.</li>
+      <li>Tap <b>Search or add</b> and type "Jordon" to see the look-alike check.</li>
+      <li>View as <b>Scorekeeper</b>, then set <b>Recording for</b> to Others.</li>
+      <li>Tap <b>Type or photo</b>, read the sample round, and fix the flagged name.</li>
+    </ol>
+    <p class="small">Steps is the default for a new user. Both choices are remembered on this device.</p>
+  </div>
+  <div class="ph" id="ph"></div>
+</div>
+<script>
+{
+const ME='Sam';
+const ROSTER=['Jordan','Riley','Casey','Morgan','Taylor','Avery','Quinn','Drew','Jamie','Parker','Reese'];
+const RECENT=['Kai','Rowan','Emery','Hayden','Jordan','Riley','Morgan'];
+const CLUB=[...new Set([...ROSTER,...RECENT,'Alex','Blake','Charlie','Dana','Ellis','Frankie','Harper','Jesse','Logan','Robin','Sage','Toby'])];
+const EVENTS={sat:{name:'Sat Social',long:'Sat Social · 12 on Roster',today:3},auto:{name:'12/07 · Sam',long:'12/07 · Sam · auto-named',today:0},none:{name:'No Event',long:'No Event',today:0}};
+const pin='<svg class="pin" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1a5 5 0 0 0-5 5c0 3.8 5 9 5 9s5-5.2 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>';
+const icoStep='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>';
+const icoTray='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 9h12"/></svg>';
+const check='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+const sbar='<div class="sb"><span>9:41</span><svg viewBox="0 0 54 14"><rect x="0" y="9" width="3" height="5"/><rect x="5" y="6" width="3" height="8"/><rect x="10" y="3" width="3" height="11"/><rect x="15" y="0" width="3" height="14"/><rect x="28" y="1" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="31" y="4" width="15" height="6" rx="1"/></svg></div>';
+const nav='<div class="nav"><span>Home</span><span class="on">Match</span><span>Stats</span></div>';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const lev=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]};
+
+const S={layout:store.get('emv2-layout','step'),role:'player',rec:store.get('emv2-rec','me'),ev:'sat',view:'entry',sheet:null,q:'',look:null,oth:'',othFor:0,taps:0,review:null,saved:null,confirmNew:null};
+const fresh=()=>{S.slots=[S.role==='sk'&&S.rec==='others'?null:ME,null,null,null];S.sc=[null,null];S.scFocus=0};
+fresh();
+const meMode=()=>!(S.role==='sk'&&S.rec==='others');
+const nm=n=>n===ME?'Sam (you)':esc(n);
+const nextSlot=()=>S.slots.findIndex(x=>!x);
+const namesFull=()=>nextSlot()===-1;
+const ready=()=>namesFull()&&S.sc[0]!=null&&S.sc[1]!=null;
+const pair=i=>`${nm(S.slots[i*2]).replace(' (you)','')} &amp; ${nm(S.slots[i*2+1]).replace(' (you)','')}`;
+const pool=()=>{const base=S.ev==='none'?RECENT:[...ROSTER,...RECENT];return[...new Set(base)].filter(n=>!S.slots.includes(n)&&n!==ME)};
+const winner=()=>S.sc[0]>S.sc[1]?0:S.sc[1]>S.sc[0]?1:-1;
+
+const grid=(cols,big)=>pool().slice(0,11).map(n=>`<button class="tile${big?' big':''}" data-act="pick" data-v="${esc(n)}">${esc(n)}</button>`).join('')+`<button class="tile${big?' big':''} srch" data-act="srch">Search or add</button>`;
+const pad=i=>`<div class="g4">${[11,15,21].map(v=>`<button class="tile q" data-act="sc" data-i="${i}" data-v="${v}">${v}</button>`).join('')}<button class="tile n" data-act="oth" data-i="${i}">Other</button></div><div class="g5">${Array.from({length:15},(_,v)=>`<button class="tile n" data-act="sc" data-i="${i}" data-v="${v}">${v}</button>`).join('')}</div>`;
+
+function topLine(){
+  const e=EVENTS[S.ev];
+  return `<div class="ev"><button class="evn" data-act="evs" aria-label="Change Event">${pin}<span>${e.name}</span>&nbsp;▾</button><button class="pill" data-act="lay" aria-label="Switch layout">${S.layout==='step'?icoStep+'Steps':icoTray+'Tray'}</button><button class="pill" data-act="type">Type or photo</button></div>`+
+  (S.role==='sk'?`<div class="rec"><span>Recording for</span><div class="seg"><button class="${S.rec==='me'?'on':''}" data-act="rec" data-v="me">Me</button><button class="${S.rec==='others'?'on':''}" data-act="rec" data-v="others">Others</button></div></div>`:'');
+}
+function blocks(){
+  const w=winner();
+  const b=i=>{const cls=w===-1?'':w===i?'won':'lost';return `<div class="blk ${cls}"><div class="nm">${[0,1].map(k=>{const s=i*2+k,n=S.slots[s],fixed=meMode()&&s===0;return fixed?`<span>${nm(n)}</span>`:`<button data-act="clr" data-i="${s}">${nm(n)}</button>`}).join('')}${cls?`<span><b class="tag">${cls==='won'?'WON':'LOST'}</b></span>`:''}</div><button class="big-sc" data-act="clrs" data-i="${i}" aria-label="Change score">${S.sc[i]}</button></div>`};
+  const tie=w===-1;
+  return b(0)+'<div class="vs">vs</div>'+b(1)+`<div class="hint">${tie?'Scores can\'t be level. Tap a score to change it.':'Tap a name or score to change it'}</div><div class="grow"></div>`+(tie?'<button class="btn off" disabled>Submit Match</button>':'<button class="btn" data-act="submit">Submit Match</button>');
+}
+function stepView(){
+  const p=s=>{const n=S.slots[s];if(!n)return '<i>?</i>';if(meMode()&&s===0)return '<span>Sam</span>';return `<button data-act="clr" data-i="${s}">${esc(n)}</button>`};
+  let h=`<div class="sum">${p(0)}&amp;${p(1)}<span class="v">vs</span>${p(2)}&amp;${p(3)}</div>`;
+  const ns=nextSlot();
+  if(ns!==-1){
+    const me=meMode();
+    const q=ns<2?(me?'Who\'s your partner?':'Who played?'):(me?'Who did you play?':'Who did they play?');
+    const sub=ns<2?(me?'':`Pick two · ${ns===0?'first':'second'}`):`Pick two · ${ns===2?'first':'second'}`;
+    return h+`<p class="q1">${q}</p>${sub?`<p class="q2">${sub}</p>`:''}<div class="g2">${grid(2,true)}</div>`;
+  }
+  const i=S.sc[0]==null?0:1;
+  return h+`<p class="q1">What did ${pair(i)} score?</p>`+(i===1?`<p class="q2">${pair(0)} scored ${S.sc[0]} · <button data-act="clrs" data-i="0">change</button></p>`:'')+pad(i);
+}
+function trayView(){
+  const ns=nextSlot(),full=ns===-1;
+  const lab=s=>meMode()?(s===1?'Partner':'Opponent'):(s<2?'Player':'Opponent');
+  const team=i=>`<div class="team"><div class="nm">${[0,1].map(k=>{const s=i*2+k,n=S.slots[s];if(n)return meMode()&&s===0?`<span>${nm(n)}</span>`:`<button data-act="clr" data-i="${s}">${nm(n)}</button>`;return `<span class="${s===ns?'nx':'mt'}">${lab(s)}</span>`}).join('')}</div>${full?`<button class="sc ${S.scFocus===i&&S.sc[i]==null?'focus':''}" data-act="sf" data-i="${i}">${S.sc[i]??''}</button>`:'<span class="sc">–</span>'}</div>`;
+  let h=`<div class="card">${team(0)}${team(1)}</div><div class="grow"></div>`;
+  if(!full)return h+`<div class="tray"><div class="th">${lab(ns)}</div><div class="g3">${grid(3)}</div></div>`;
+  const i=S.sc[S.scFocus]==null?S.scFocus:S.sc.findIndex(x=>x==null);
+  return h+`<div class="tray"><div class="th">Score for ${pair(i)}</div>${pad(i)}</div>`;
+}
+function reviewView(){
+  const R=S.review,live=R.filter(c=>!c.dropped),bad=live.filter(c=>c.prob).length;
+  const mb=(c,t)=>{const w=c.s[0]>c.s[1]?0:1,cls=w===t?'won':'lost';return `<div class="mb ${cls}"><span class="who">${c.t[t].map(n=>c.prob&&n===c.prob.name?`<span class="bad">${esc(n)}</span>`:nm(n)).join(' &amp; ')}</span><span class="tag">${cls==='won'?'WON':'LOST'}</span><span class="s">${c.s[t]}</span></div>`};
+  const cards=R.map((c,k)=>c.dropped?`<div class="rc"><div class="rrow"><span>Match ${k+1} dropped</span><button class="lnk" data-act="undo" data-i="${k}">Undo</button></div></div>`:
+    `<div class="rc">${mb(c,0)}${mb(c,1)}${c.prob?`<div class="warn">"${esc(c.prob.name)}" isn't a Player here. Did you mean:<div class="chips" style="margin-top:8px"><button class="chip" data-act="fix" data-i="${k}" data-v="${esc(c.prob.sugg)}">${esc(c.prob.sugg)}</button><button class="chip" data-act="fixnew" data-i="${k}">New Player</button></div></div>`:''}<div class="rrow"><span>Match ${k+1}</span><button class="lnk" data-act="drop" data-i="${k}">Drop</button></div></div>`).join('');
+  const btn=!live.length?'<button class="btn off" disabled>No Matches to submit</button>':bad?`<button class="btn amb" disabled>Fix ${bad} Match${bad>1?'es':''} to submit</button>`:`<button class="btn" data-act="subAll">Submit ${live.length} Match${live.length>1?'es':''}</button>`;
+  return `<div class="top"><button class="back" data-act="leave">‹ Back</button><b>Check ${R.length} Matches</b></div>${cards}<div class="grow"></div><div style="position:sticky;bottom:0;padding-top:8px;background:var(--s-bg)">${btn}</div>`;
+}
+function typeView(){
+  const t=S.typeTab||'type';
+  return `<div class="top"><button class="back" data-act="home">‹ Back</button><b>Type or photo a round</b></div><div class="seg" style="align-self:start"><button class="${t==='type'?'on':''}" data-act="tab" data-v="type">Type</button><button class="${t==='photo'?'on':''}" data-act="tab" data-v="photo">Photo</button></div>`+
+  (t==='type'?`<textarea id="txt" aria-label="Round results">Sam & Jordan beat Riley & Casey 11-7\nMorgan and Taylor lost to Avery/Quinn 9-11\nDrew & Jamie 11 Parker & Reece 4</textarea><p class="q2" style="margin:0">Type or dictate, one Match per line, any wording.</p><div class="grow"></div><button class="btn" data-act="read">Read Matches</button>`:
+  `<button class="photo" data-act="read"><span>Take or choose a photo</span><span class="q2" style="margin:0">a score sheet or whiteboard</span></button><div class="grow"></div>`);
+}
+function savedView(){
+  return `<div class="done"><div class="ok">${check}</div><h2>Saved</h2><p>${S.saved.line}</p><p class="s">${EVENTS[S.ev].name}${S.ev!=='none'?' · '+EVENTS[S.ev].today+' today':''}</p></div><div class="grow"></div><button class="btn" data-act="again">Record another</button><button class="btn ghost" data-act="again">Done</button>`;
+}
+function sheetView(){
+  if(S.sheet==='evs')return `<div class="shh"><b>Event</b><button class="lnk" data-act="close">Close</button></div>${Object.entries(EVENTS).map(([k,e])=>`<button class="row ${S.ev===k?'on':''}" data-act="setev" data-v="${k}"><span>${e.long}</span><small>${k==='none'?'':e.today+' today'}</small></button>`).join('')}<p class="q2" style="margin:4px 0 0">The full Event sheet (search, create, Roster) works as in spec #15.</p>`;
+  if(S.sheet==='oth')return `<div class="shh"><b>Score for ${pair(S.othFor)}</b><button class="lnk" data-act="close">Cancel</button></div><div class="disp">${S.oth||'–'}</div><div class="g3">${['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k=>`<button class="tile n ${k==='OK'?'q':''}" data-act="od" data-v="${k}">${k}</button>`).join('')}</div>`;
+  if(S.sheet==='srch')return `<div class="shh"><b>Find a Player</b><button class="lnk" data-act="close">Cancel</button></div><input class="inp" id="q" placeholder="Search or add a Player" autocomplete="off" value="${esc(S.q)}"><div id="res" style="display:grid;gap:8px">${resView()}</div>`;
+  if(S.sheet==='discard'){const n=S.review.filter(c=>!c.dropped).length;return `<div class="shh"><b>Discard ${n} Match${n===1?'':'es'}?</b></div><p class="q2" style="margin:0">They haven't been submitted.</p><button class="btn amb" data-act="discard">Discard</button><button class="btn ghost" data-act="close">Keep checking</button>`}
+  return '';
+}
+function resView(){
+  const q=S.q.trim();
+  if(S.look)return `<div class="warn">"${esc(S.look.name)}" looks like <b>${esc(S.look.like)}</b>, who already plays here. Same person?</div><button class="btn" data-act="pick" data-v="${esc(S.look.like)}">Use ${esc(S.look.like)}</button><button class="btn ghost" data-act="addnew" data-v="${esc(S.look.name)}">Add "${esc(S.look.name)}" as a new Player</button>`;
+  if(S.confirmNew)return `<div class="warn">Add "${esc(S.confirmNew)}" as a new Player?</div><button class="btn" data-act="addnew" data-v="${esc(S.confirmNew)}">Add new Player</button><button class="btn ghost" data-act="close">Cancel</button>`;
+  const ql=q.toLowerCase(),hits=CLUB.filter(n=>!S.slots.includes(n)&&(!ql||n.toLowerCase().includes(ql))).slice(0,6);
+  const exact=CLUB.some(n=>n.toLowerCase()===ql);
+  return hits.map(n=>`<button class="row" data-act="pick" data-v="${esc(n)}"><span>${esc(n)}</span><small>${ROSTER.includes(n)?'on Roster':'in the Club'}</small></button>`).join('')+(q&&!exact?`<button class="row add" data-act="newp">+ "${esc(q)}" is a new Player</button>`:'');
+}
+
+const ph=document.getElementById('ph');
+function render(){
+  let body;
+  if(S.view==='saved')body=savedView();
+  else if(S.view==='type')body=typeView();
+  else if(S.view==='reading')body='<div class="done"><h2>Reading…</h2><p class="s">Turning the round into Matches</p></div>';
+  else if(S.view==='review')body=reviewView();
+  else body=topLine()+(ready()?blocks():S.layout==='step'?stepView():trayView());
+  ph.innerHTML=sbar+`<div class="scr">${body}</div>`+nav+(S.sheet?`<div class="shbg" data-act="close"></div><div class="sheet" role="dialog">${sheetView()}</div>`:'');
+  document.getElementById('taps').textContent=`${S.taps} tap${S.taps===1?'':'s'} this Match`;
+  document.getElementById('taps-m').textContent=`${S.taps} tap${S.taps===1?'':'s'}`;
+  document.querySelectorAll('[data-role]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===S.role));
+  const q=document.getElementById('q');
+  if(q){q.addEventListener('input',()=>{S.q=q.value;S.look=null;S.confirmNew=null;document.getElementById('res').innerHTML=resView()});q.focus()}
+}
+function pick(n){const s=nextSlot();if(s!==-1)S.slots[s]=n;S.sheet=null;S.q='';S.look=null;S.confirmNew=null}
+function setScore(i,v){S.sc[i]=v;const nx=S.sc.findIndex(x=>x==null);S.scFocus=nx===-1?i:nx}
+const A={
+  pick:d=>pick(d.v),
+  srch:()=>{S.sheet='srch';S.q='';S.look=null;S.confirmNew=null},
+  newp:()=>{const q=S.q.trim(),like=CLUB.find(n=>lev(n.toLowerCase(),q.toLowerCase())<=1||(q.length>=3&&n.toLowerCase().startsWith(q.toLowerCase().slice(0,3))&&lev(n.toLowerCase(),q.toLowerCase())<=2));if(like)S.look={name:q,like};else S.confirmNew=q},
+  addnew:d=>{CLUB.push(d.v);RECENT.unshift(d.v);pick(d.v)},
+  clr:d=>{S.slots[+d.i]=null},
+  clrs:d=>{S.sc[+d.i]=null;S.scFocus=+d.i},
+  sc:d=>setScore(+d.i,+d.v),
+  sf:d=>{S.scFocus=+d.i;S.sc[+d.i]=null},
+  oth:d=>{S.sheet='oth';S.othFor=+d.i;S.oth=''},
+  od:d=>{if(d.v==='⌫')S.oth=S.oth.slice(0,-1);else if(d.v==='OK'){if(S.oth!==''){setScore(S.othFor,+S.oth);S.sheet=null}}else if(S.oth.length<2)S.oth+=d.v},
+  lay:()=>{S.layout=S.layout==='step'?'tray':'step';store.set('emv2-layout',S.layout)},
+  rec:d=>{if(S.rec===d.v)return;S.rec=d.v;store.set('emv2-rec',S.rec);S.slots=S.slots.map(n=>n===ME?null:n);S.slots[0]=d.v==='me'?ME:null},
+  evs:()=>{S.sheet='evs'},
+  setev:d=>{S.ev=d.v;S.sheet=null},
+  close:()=>{S.sheet=null;S.look=null;S.confirmNew=null},
+  submit:()=>{const w=winner(),l=1-w;EVENTS[S.ev].today++;S.saved={line:`${pair(w)} beat ${pair(l)} <span style="white-space:nowrap">${S.sc[w]}–${S.sc[l]}</span>`};S.view='saved'},
+  again:()=>{fresh();S.view="entry";S.taps=0},
+  type:()=>{S.view='type';S.typeTab='type'},
+  tab:d=>{S.typeTab=d.v},
+  home:()=>{S.view='entry'},
+  read:()=>{S.view='reading';setTimeout(()=>{S.review=[{t:[[ME,'Jordan'],['Riley','Casey']],s:[11,7]},{t:[['Morgan','Taylor'],['Avery','Quinn']],s:[9,11]},{t:[['Drew','Jamie'],['Parker','Reece']],s:[11,4],prob:{name:'Reece',sugg:'Reese'}}];S.view='review';render()},700)},
+  drop:d=>{S.review[+d.i].dropped=true},
+  undo:d=>{S.review[+d.i].dropped=false},
+  fix:d=>{const c=S.review[+d.i];c.t=c.t.map(t=>t.map(n=>n===c.prob.name?d.v:n));c.prob=null},
+  fixnew:d=>{const c=S.review[+d.i];CLUB.push(c.prob.name);c.prob=null},
+  leave:()=>{if(S.review.some(c=>!c.dropped))S.sheet='discard';else S.view='entry'},
+  discard:()=>{S.sheet=null;S.view='entry';S.review=null},
+  subAll:()=>{const n=S.review.filter(c=>!c.dropped).length;EVENTS[S.ev].today+=n;S.saved={line:`${n} Match${n>1?'es':''} saved`};S.review=null;S.view='saved'}
+};
+ph.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!ph.contains(b))return;const f=A[b.dataset.act];if(!f)return;S.taps++;f(b.dataset);render()});
+document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{S.role=b.dataset.role;fresh();S.view='entry';S.sheet=null;S.taps=0;render()}));
+document.querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{fresh();S.view='entry';S.sheet=null;S.review=null;S.taps=0;render()}));
+render();
+}
+</script>
+</body>
+</html>
