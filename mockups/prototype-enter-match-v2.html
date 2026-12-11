@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Enter Match prototype</title>
-<meta name="claude:search" content="A clickable phone prototype of a screen for recording a doubles pickleball match, in high-contrast dark. Pick players from a grid of large name buttons, tap scores from a number pad, and see the winning team light up green before submitting. Two layouts, one question at a time or a bottom tray, plus a review of a typed round. Also known as an interactive mobile mock-up or UX prototype.">
+<meta name="claude:search" content="A clickable phone prototype of a screen for recording a doubles pickleball match, in high-contrast dark or light. Pick players from a grid of large name buttons, tap scores from a number pad, and see the winning team light up green before submitting. Two layouts, one question at a time or a bottom tray, plus a review of a typed round. Also known as an interactive mobile mock-up or UX prototype.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -15,7 +15,8 @@
    COLOUR black screen, white ink, bright emerald for actions and WON, coral red for LOST, amber for problems
    TYPE Geist (the app's own face)
    LAYOUT desktop: notes left, phone right; phone: a slim control bar, then the screen filling the viewport */
-:root{color-scheme:dark;--bg:#0c0c0d;--ink:#f4f4f5;--sub:#c4c4cc;--rule:#27272a;--s-bg:#000;--s-ink:#fff;--s-sub:#e4e4e7;--s-line:#e4e4e7;--s-soft:#1c1c1f;--s-act:#34d399;--s-actink:#000;--s-won:#34d399;--s-wonink:#000;--s-lost:#f87171;--s-lostink:#000;--s-amb:#fbbf24}
+:root{color-scheme:dark;--bg:#0c0c0d;--ink:#f4f4f5;--sub:#c4c4cc;--rule:#27272a;--s-bg:#000;--s-ink:#fff;--s-sub:#e4e4e7;--s-line:#e4e4e7;--s-soft:#1c1c1f;--s-act:#34d399;--s-actink:#000;--s-won:#34d399;--s-wonink:#000;--s-lost:#f87171;--s-lostink:#000;--s-amb:#fbbf24;--s-ambtxt:#fbbf24;--s-sheet:#111113}
+body[data-scr=light]{--s-bg:#fff;--s-ink:#0a0a0a;--s-sub:#27272a;--s-line:#0a0a0a;--s-soft:#efefec;--s-act:#047857;--s-actink:#fff;--s-won:#047857;--s-wonink:#fff;--s-lost:#b91c1c;--s-lostink:#fff;--s-ambtxt:#b45309;--s-sheet:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
@@ -31,11 +32,11 @@ button:focus-visible{outline:3px solid var(--s-act);outline-offset:2px}
 .vs2{display:inline-flex;border:2px solid var(--ink);border-radius:10px;overflow:hidden}
 .vs2 button{padding:8px 14px;min-height:40px;font-weight:600}
 .vs2 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.taps{font-weight:700;color:var(--s-act);white-space:nowrap}
+.taps{font-weight:700;color:#34d399;white-space:nowrap}
 .reset{border:2px solid var(--rule);border-radius:10px;padding:8px 14px;font-weight:600}
 .small{font-size:14px;color:var(--sub)}
 .mbar{display:none}
-.ph{width:360px;height:760px;border:10px solid #27272a;border-radius:46px;overflow:hidden;background:var(--s-bg);color:var(--s-ink);display:flex;flex-direction:column;line-height:1.25;position:relative}
+.ph{width:390px;height:800px;border:10px solid #27272a;border-radius:46px;overflow:hidden;background:var(--s-bg);color:var(--s-ink);display:flex;flex-direction:column;line-height:1.25;position:relative}
 .sb{display:flex;justify-content:space-between;padding:12px 22px 6px;font-weight:600;font-size:15px}
 .sb svg{width:54px;height:14px;fill:currentColor}
 .scr{flex:1;display:flex;flex-direction:column;gap:12px;padding:4px 14px 12px;overflow:auto}
@@ -47,7 +48,9 @@ button:focus-visible{outline:3px solid var(--s-act);outline-offset:2px}
 .intro{display:none}
 .stage{display:block;padding:0}
 .mbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;font-size:14px;border-bottom:1px solid var(--rule);height:52px}
-.mbar .vs2 button{padding:4px 10px;min-height:34px;font-size:14px}
+.mbar .vs2 button{padding:4px 8px;min-height:34px;font-size:13px}
+.mbar .reset{padding:4px 8px;min-height:34px;font-size:13px}
+.mbar{gap:6px;padding:8px}
 .ph{width:100%;height:calc(100svh - 52px);border:0;border-radius:0}
 .sb{display:none}}
 /* screen parts */
@@ -114,7 +117,7 @@ button:focus-visible{outline:3px solid var(--s-act);outline-offset:2px}
 .mb .s{font-size:28px;font-weight:800;width:44px;text-align:right}
 .mb.won{background:var(--s-won);color:var(--s-wonink);border-color:var(--s-won)}
 .mb.lost{border-color:var(--s-lost)}
-.mb .bad{color:var(--s-amb);text-decoration:underline wavy}
+.mb .bad{color:var(--s-ambtxt);text-decoration:underline wavy}
 .rrow{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px;color:var(--s-sub)}
 .lnk{color:var(--s-act);font-weight:700;padding:6px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -131,7 +134,7 @@ textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink)
 .done p{margin:0;font-size:18px;font-weight:600;text-wrap:balance}
 .done .s{color:var(--s-sub);font-weight:500;font-size:16px}
 .shbg{position:absolute;inset:0;background:rgba(0,0,0,.7)}
-.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:#111113;border-top:3px solid var(--s-line);border-radius:24px 24px 0 0;padding:16px 14px 22px;display:grid;gap:10px}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:88%;overflow:auto;background:var(--s-sheet);border-top:3px solid var(--s-line);border-radius:24px 24px 0 0;padding:16px 14px 22px;display:grid;gap:10px}
 .shh{display:flex;justify-content:space-between;align-items:center;font-size:19px}
 .inp{width:100%;font:17px Geist,sans-serif;background:var(--s-bg);color:var(--s-ink);border:2px solid var(--s-line);border-radius:12px;padding:12px}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:2px solid var(--s-line);border-radius:12px;padding:12px 14px;font-weight:600;font-size:17px;min-height:50px}
@@ -146,13 +149,15 @@ textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink)
 <div class="mbar">
   <div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div>
   <span class="taps" id="taps-m">0 taps</span>
+  <button class="reset" data-scrflip>Light</button>
   <button class="reset" data-reset>Reset</button>
 </div>
 <div class="stage">
   <div class="intro">
     <h1>Enter Match, prototype v2</h1>
-    <p>Clickable and dark. Open the link on your phone and it fills the screen. All names are made up, and nothing is saved anywhere.</p>
+    <p>Clickable, in dark or light screens. Open the link on your phone and it fills the screen. All names are made up, and nothing is saved anywhere.</p>
     <div class="ctl"><span class="lbl">Viewing as</span><div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div></div>
+    <div class="ctl"><span class="lbl">Screens</span><div class="vs2" role="group" aria-label="Screens"><button data-scr="dark" aria-pressed="true">Dark</button><button data-scr="light" aria-pressed="false">Light</button></div></div>
     <div class="ctl"><span class="taps" id="taps">0 taps this Match</span><button class="reset" data-reset>Start over</button></div>
     <p><b style="color:var(--ink)">Things to try</b></p>
     <ol>
@@ -163,7 +168,7 @@ textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink)
       <li>View as <b>Scorekeeper</b>, then set <b>Recording for</b> to Others.</li>
       <li>Tap <b>Type or photo</b>, read the sample round, and fix the flagged name.</li>
     </ol>
-    <p class="small">Steps is the default for a new user. Both choices are remembered on this device.</p>
+    <p class="small">Steps is the default for a new user. Both choices are remembered on this device. The Dark/Light switch is only for this test; the decision was dark.</p>
   </div>
   <div class="ph" id="ph"></div>
 </div>
@@ -314,6 +319,10 @@ const A={
 };
 ph.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!ph.contains(b))return;const f=A[b.dataset.act];if(!f)return;S.taps++;f(b.dataset);render()});
 document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{S.role=b.dataset.role;fresh();S.view='entry';S.sheet=null;S.taps=0;render()}));
+const setScr=m=>{document.body.dataset.scr=m;store.set('emv2-scr',m);document.querySelectorAll('button[data-scr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scr===m));document.querySelectorAll('[data-scrflip]').forEach(b=>b.textContent=m==='dark'?'Light':'Dark')};
+document.querySelectorAll('button[data-scr]').forEach(b=>b.addEventListener('click',()=>setScr(b.dataset.scr)));
+document.querySelectorAll('[data-scrflip]').forEach(b=>b.addEventListener('click',()=>setScr(document.body.dataset.scr==='light'?'dark':'light')));
+setScr(store.get('emv2-scr','dark'));
 document.querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{fresh();S.view='entry';S.sheet=null;S.review=null;S.taps=0;render()}));
 render();
 }
