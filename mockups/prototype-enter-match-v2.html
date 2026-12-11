@@ -60,6 +60,8 @@ button:focus-visible{outline:3px solid var(--s-act);outline-offset:2px}
 .evn span{overflow:hidden;text-overflow:ellipsis}
 .pill{flex:none;border:2px solid var(--s-line);border-radius:999px;padding:5px 9px;font-weight:600;font-size:13px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .pill svg{width:16px;height:16px}
+.ico{flex:none;width:38px;height:38px;border:2px solid var(--s-line);border-radius:50%;display:grid;place-items:center}
+.ico svg{width:19px;height:19px}
 .rec{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:15px}
 .seg{display:inline-flex;border:2px solid var(--s-line);border-radius:12px;overflow:hidden}
 .seg button{padding:7px 16px;font-weight:700}
@@ -149,15 +151,13 @@ textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink)
 <div class="mbar">
   <div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div>
   <span class="taps" id="taps-m">0 taps</span>
-  <button class="reset" data-scrflip>Light</button>
   <button class="reset" data-reset>Reset</button>
 </div>
 <div class="stage">
   <div class="intro">
     <h1>Enter Match, prototype v2</h1>
-    <p>Clickable, in dark or light screens. Open the link on your phone and it fills the screen. All names are made up, and nothing is saved anywhere.</p>
+    <p>Clickable, in dark or light. Open the link on your phone and it fills the screen. All names are made up, and nothing is saved anywhere.</p>
     <div class="ctl"><span class="lbl">Viewing as</span><div class="vs2" role="group" aria-label="Viewing as"><button data-role="player" aria-pressed="true">Player</button><button data-role="sk" aria-pressed="false">Scorekeeper</button></div></div>
-    <div class="ctl"><span class="lbl">Screens</span><div class="vs2" role="group" aria-label="Screens"><button data-scr="dark" aria-pressed="true">Dark</button><button data-scr="light" aria-pressed="false">Light</button></div></div>
     <div class="ctl"><span class="taps" id="taps">0 taps this Match</span><button class="reset" data-reset>Start over</button></div>
     <p><b style="color:var(--ink)">Things to try</b></p>
     <ol>
@@ -166,9 +166,10 @@ textarea{width:100%;min-height:180px;background:var(--s-soft);color:var(--s-ink)
       <li>On the finished Match, tap a name or a score to change it.</li>
       <li>Tap <b>Search or add</b> and type "Jordon" to see the look-alike check.</li>
       <li>View as <b>Scorekeeper</b>, then set <b>Recording for</b> to Others.</li>
-      <li>Tap <b>Type or photo</b>, read the sample round, and fix the flagged name.</li>
+      <li>Tap the pencil and camera button, read the sample round, and fix the flagged name.</li>
+      <li>Tap the sun or moon at the top right to switch between light and dark.</li>
     </ol>
-    <p class="small">Steps is the default for a new user. Both choices are remembered on this device. The Dark/Light switch is only for this test; the decision was dark.</p>
+    <p class="small">Steps and dark are the defaults for a new user. The layout, light/dark and Recording for choices are remembered on this device.</p>
   </div>
   <div class="ph" id="ph"></div>
 </div>
@@ -181,6 +182,10 @@ const CLUB=[...new Set([...ROSTER,...RECENT,'Alex','Blake','Charlie','Dana','Ell
 const EVENTS={sat:{name:'Sat Social',long:'Sat Social · 12 on Roster',today:3},auto:{name:'12/07 · Sam',long:'12/07 · Sam · auto-named',today:0},none:{name:'No Event',long:'No Event',today:0}};
 const pin='<svg class="pin" viewBox="0 0 16 16"><path fill="currentColor" d="M8 1a5 5 0 0 0-5 5c0 3.8 5 9 5 9s5-5.2 5-9a5 5 0 0 0-5-5zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4z"/></svg>';
 const icoStep='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="12" height="12" rx="2"/></svg>';
+const icoType='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 14l1-4 8-8 3 3-8 8z"/></svg>';
+const icoPhoto='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1.5 5h3l1.5-2h4l1.5 2h3v8.5h-13z"/><circle cx="8" cy="9" r="2.3"/></svg>';
+const icoSun='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M4 16l1.4-1.4M14.6 5.4L16 4"/></svg>';
+const icoMoon='<svg viewBox="0 0 20 20" fill="currentColor"><path d="M16.5 12.8A7 7 0 0 1 7.2 3.5a7 7 0 1 0 9.3 9.3z"/></svg>';
 const icoTray='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="2" width="12" height="12" rx="2"/><path d="M2 9h12"/></svg>';
 const check='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const sbar='<div class="sb"><span>9:41</span><svg viewBox="0 0 54 14"><rect x="0" y="9" width="3" height="5"/><rect x="5" y="6" width="3" height="8"/><rect x="10" y="3" width="3" height="11"/><rect x="15" y="0" width="3" height="14"/><rect x="28" y="1" width="22" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="31" y="4" width="15" height="6" rx="1"/></svg></div>';
@@ -189,6 +194,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const store={get(k,d){try{return localStorage.getItem(k)||d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const lev=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]};
 
+const scr=()=>document.body.dataset.scr||'dark';
+const setScr=m=>{document.body.dataset.scr=m;store.set('emv2-scr',m)};
+setScr(store.get('emv2-scr','dark'));
 const S={layout:store.get('emv2-layout','step'),role:'player',rec:store.get('emv2-rec','me'),ev:'sat',view:'entry',sheet:null,q:'',look:null,oth:'',othFor:0,taps:0,review:null,saved:null,confirmNew:null};
 const fresh=()=>{S.slots=[S.role==='sk'&&S.rec==='others'?null:ME,null,null,null];S.sc=[null,null];S.scFocus=0};
 fresh();
@@ -206,7 +214,7 @@ const pad=i=>`<div class="g4">${[11,15,21].map(v=>`<button class="tile q" data-a
 
 function topLine(){
   const e=EVENTS[S.ev];
-  return `<div class="ev"><button class="evn" data-act="evs" aria-label="Change Event">${pin}<span>${e.name}</span>&nbsp;▾</button><button class="pill" data-act="lay" aria-label="Switch layout">${S.layout==='step'?icoStep+'Steps':icoTray+'Tray'}</button><button class="pill" data-act="type">Type or photo</button></div>`+
+  return `<div class="ev"><button class="evn" data-act="evs" aria-label="Change Event">${pin}<span>${e.name}</span>&nbsp;▾</button><button class="pill" data-act="lay" aria-label="Switch layout">${S.layout==='step'?icoStep+'Steps':icoTray+'Tray'}</button><button class="pill" data-act="type" aria-label="Type or photo a round">${icoType}${icoPhoto}</button><button class="ico" data-act="scr" aria-label="${scr()==='dark'?'Switch to light':'Switch to dark'}">${scr()==='dark'?icoSun:icoMoon}</button></div>`+
   (S.role==='sk'?`<div class="rec"><span>Recording for</span><div class="seg"><button class="${S.rec==='me'?'on':''}" data-act="rec" data-v="me">Me</button><button class="${S.rec==='others'?'on':''}" data-act="rec" data-v="others">Others</button></div></div>`:'');
 }
 function blocks(){
@@ -300,6 +308,7 @@ const A={
   od:d=>{if(d.v==='⌫')S.oth=S.oth.slice(0,-1);else if(d.v==='OK'){if(S.oth!==''){setScore(S.othFor,+S.oth);S.sheet=null}}else if(S.oth.length<2)S.oth+=d.v},
   lay:()=>{S.layout=S.layout==='step'?'tray':'step';store.set('emv2-layout',S.layout)},
   rec:d=>{if(S.rec===d.v)return;S.rec=d.v;store.set('emv2-rec',S.rec);S.slots=S.slots.map(n=>n===ME?null:n);S.slots[0]=d.v==='me'?ME:null},
+  scr:()=>{setScr(scr()==='dark'?'light':'dark');S.taps--},
   evs:()=>{S.sheet='evs'},
   setev:d=>{S.ev=d.v;S.sheet=null},
   close:()=>{S.sheet=null;S.look=null;S.confirmNew=null},
@@ -319,10 +328,6 @@ const A={
 };
 ph.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled||!ph.contains(b))return;const f=A[b.dataset.act];if(!f)return;S.taps++;f(b.dataset);render()});
 document.querySelectorAll('[data-role]').forEach(b=>b.addEventListener('click',()=>{S.role=b.dataset.role;fresh();S.view='entry';S.sheet=null;S.taps=0;render()}));
-const setScr=m=>{document.body.dataset.scr=m;store.set('emv2-scr',m);document.querySelectorAll('button[data-scr]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scr===m));document.querySelectorAll('[data-scrflip]').forEach(b=>b.textContent=m==='dark'?'Light':'Dark')};
-document.querySelectorAll('button[data-scr]').forEach(b=>b.addEventListener('click',()=>setScr(b.dataset.scr)));
-document.querySelectorAll('[data-scrflip]').forEach(b=>b.addEventListener('click',()=>setScr(document.body.dataset.scr==='light'?'dark':'light')));
-setScr(store.get('emv2-scr','dark'));
 document.querySelectorAll('[data-reset]').forEach(b=>b.addEventListener('click',()=>{fresh();S.view='entry';S.sheet=null;S.review=null;S.taps=0;render()}));
 render();
 }
