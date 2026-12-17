@@ -1,0 +1,36 @@
+name: Apply pending migrations
+description: >
+  Runs prisma migrate deploy against a database, printing only migration names
+  and error codes. A migration that fails on data makes Prisma quote the rows
+  involved, and the repo's logs are public, so its full output is never shown.
+  Needs npm ci first.
+
+inputs:
+  database-url:
+    description: The database to migrate.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Apply pending migrations
+      shell: bash
+      env:
+        # Prisma's CLI reads these through prisma.config.ts.
+        DATABASE_URL: ${{ inputs.database-url }}
+        DIRECT_URL: ${{ inputs.database-url }}
+      run: |
+        umask 077
+        out="$RUNNER_TEMP/migrate-deploy.log"
+        trap 'rm -f "$out"' EXIT
+        status=0
+        npx prisma migrate deploy > "$out" 2>&1 || status=$?
+        # Lines that name migrations or say what happened, nothing else.
+        grep -E '^(Applying migration|No pending migrations|All migrations have been successfully applied|[0-9]+ migrations? found)' "$out" || true
+        if [ "$status" -ne 0 ]; then
+          codes=$(grep -oE '\bP[0-9]{4}\b' "$out" | sort -u | tr '\n' ' ')
+          migration=$(grep -oE 'Migration name: [A-Za-z0-9_]+' "$out" | head -1)
+          dbcode=$(grep -oE 'Database error code: [0-9A-Z]{5}' "$out" | head -1)
+          echo "::error::prisma migrate deploy failed. ${migration:-} ${dbcode:-} Prisma error: ${codes:-none}. The full output isn't shown because it can quote data."
+          exit "$status"
+        fi

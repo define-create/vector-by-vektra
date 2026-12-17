@@ -64,7 +64,9 @@ jobs:
         run: npx prisma migrate resolve --applied 0_baseline
 
       - name: Apply pending migrations
-        run: npx prisma migrate deploy
+        uses: ./.github/actions/migrate-deploy
+        with:
+          database-url: ${{ secrets.PROD_DATABASE_URL }}
 
       - name: Check production matches the schema
         run: |

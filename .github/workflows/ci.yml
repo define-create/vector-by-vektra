@@ -92,3 +92,9 @@ jobs:
             echo "::error::prisma/schema.prisma has changes no migration makes. Add one with: npm run db:migrate -- --name <what-changed>"
           fi
           exit "$code"
+
+      # The scrub that Refresh dev runs on production's data, tried here on
+      # made-up rows. Fails when a migration adds a text column that
+      # scripts/refresh-dev/check.sql doesn't list, before any refresh runs.
+      - name: Test the Refresh dev scrub on made-up data
+        run: bash scripts/refresh-dev/test.sh "$DIRECT_URL"

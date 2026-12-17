@@ -26,6 +26,15 @@ outputs:
   artifact-name:
     description: The name of the uploaded artifact.
     value: ${{ steps.dump.outputs.name }}
+  file:
+    description: Path of the encrypted backup on the runner, for a job that restores it next (Refresh dev).
+    value: ${{ steps.dump.outputs.file }}
+  postgres-major:
+    description: Production's Postgres major version.
+    value: ${{ steps.client.outputs.major }}
+  postgres-bin:
+    description: The folder holding the matching pg_dump, psql and pg_isready.
+    value: ${{ steps.client.outputs.bin }}
 
 runs:
   using: composite

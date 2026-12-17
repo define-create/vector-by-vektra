@@ -1,0 +1,199 @@
+name: Refresh dev
+
+# Fills the dev database with a scrubbed copy of production. Start it by hand
+# from the Actions tab, with "Use workflow from" set to feature/dev. It
+# replaces everything in dev, including test data.
+#   1. Back up production (the nightly backup's step).
+#   2. Restore the backup into a scratch Postgres on the runner.
+#   3. Apply feature/dev's pending migrations there.
+#   4. Scrub, then check (scripts/refresh-dev).
+#   5. Replace dev in one transaction, which runs the checks again and
+#      commits only if they pass. A failure leaves dev as it was.
+# Unscrubbed data never reaches dev: it exists only on the runner.
+#
+# Logs are public: connection details are masked, and no step prints a row.
+# Only counts, table and column names, and the made-up admin emails appear.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: refresh-dev
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh dev from production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SCRATCH_URL: postgresql://postgres:scratch@127.0.0.1:55433/postgres
+    steps:
+      - name: Run only from feature/dev
+        if: github.event_name == 'workflow_dispatch' && github.ref_name != 'feature/dev'
+        run: |
+          echo "::error::Run Refresh dev from feature/dev (\"Use workflow from\"), so dev gets feature/dev's migrations."
+          exit 1
+
+      - uses: actions/checkout@v7
+
+      - name: Make a private work folder
+        run: |
+          echo "WORK=$RUNNER_TEMP/refresh" >> "$GITHUB_ENV"
+          (umask 077 && mkdir -p "$RUNNER_TEMP/refresh")
+
+      - name: Mask the dev connection details
+        uses: ./.github/actions/mask-db-url
+        with:
+          url: ${{ secrets.DEV_DATABASE_URL }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Hash the shared dev password
+        env:
+          DEV_SHARED_PASSWORD: ${{ secrets.DEV_SHARED_PASSWORD }}
+        run: |
+          if [ -z "$DEV_SHARED_PASSWORD" ]; then
+            echo "::error::The shared dev password is empty. Is the DEV_SHARED_PASSWORD secret set?"
+            exit 1
+          fi
+          # Cost 12, as app/api/auth/register/route.ts uses.
+          hash=$(node -e 'process.stdout.write(require("bcryptjs").hashSync(process.env.DEV_SHARED_PASSWORD, 12))')
+          echo "::add-mask::$hash"
+          echo "DEV_PASSWORD_HASH=$hash" >> "$GITHUB_ENV"
+
+      - name: Back up production
+        id: backup
+        uses: ./.github/actions/backup-production
+        with:
+          database-url: ${{ secrets.PROD_DATABASE_URL }}
+          passphrase: ${{ secrets.BACKUP_PASSPHRASE }}
+          reason: refresh-dev
+
+      - name: Restore the backup into a scratch Postgres
+        id: restore
+        env:
+          FILE: ${{ steps.backup.outputs.file }}
+          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+          MAJOR: ${{ steps.backup.outputs.postgres-major }}
+        run: |
+          umask 077
+          sql="$WORK/production.sql"
+          gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
+            --decrypt "$FILE" 3< <(printf '%s' "$BACKUP_PASSPHRASE") | gunzip > "$sql"
+
+          docker run -d --name refresh-scratch -e POSTGRES_PASSWORD=scratch \
+            -p 127.0.0.1:55433:5432 "postgres:$MAJOR" > /dev/null
+          for _ in $(seq 1 60); do "$PGBIN/pg_isready" -q -d "$SCRATCH_URL" && break; sleep 1; done
+          "$PGBIN/psql" "$SCRATCH_URL" -X -q -c 'drop schema public cascade' > /dev/null
+          # VERBOSITY=sqlstate: an error shows its code, never the row.
+          if ! "$PGBIN/psql" "$SCRATCH_URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate \
+               -f "$sql" > /dev/null 2> "$WORK/restore-errors.txt"; then
+            echo "::error::The backup didn't restore: $(grep -oE 'ERROR: +[0-9A-Z]{5}' "$WORK/restore-errors.txt" | head -1)"
+            exit 1
+          fi
+          rm -f "$sql" "$WORK/restore-errors.txt"
+
+          count() { "$PGBIN/psql" "$SCRATCH_URL" -XAtqc "select count(*) from \"$1\""; }
+          matches=$(count Match); players=$(count Player); accounts=$(count User)
+          echo "Production at backup time: $matches Matches, $players Players, $accounts Accounts."
+          {
+            echo "matches=$matches"
+            echo "players=$players"
+            echo "accounts=$accounts"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Apply feature/dev's pending migrations to the copy
+        uses: ./.github/actions/migrate-deploy
+        with:
+          database-url: ${{ env.SCRATCH_URL }}
+
+      - name: Scrub the copy
+        env:
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+        run: |
+          "$PGBIN/psql" "$SCRATCH_URL" -X -q --single-transaction -v ON_ERROR_STOP=1 \
+            -v VERBOSITY=sqlstate -f scripts/refresh-dev/scrub.sql
+
+      - name: Check the scrubbed copy
+        env:
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+        run: |
+          "$PGBIN/psql" "$SCRATCH_URL" -X -q --single-transaction -v ON_ERROR_STOP=1 \
+            -v VERBOSITY=sqlstate -f scripts/refresh-dev/check.sql
+
+      - name: Dump the scrubbed copy
+        env:
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+        run: |
+          umask 077
+          "$PGBIN/psql" "$SCRATCH_URL" -X -q -c "\\copy refresh.originals to '$WORK/originals.txt'"
+          "$PGBIN/pg_dump" --dbname="$SCRATCH_URL" --schema=public --no-owner --no-privileges \
+            --format=plain --file="$WORK/scrubbed.sql"
+          # load-dev.sql makes the schema itself, right after dropping it.
+          sed -i '/^CREATE SCHEMA public;$/d' "$WORK/scrubbed.sql"
+          cp scripts/refresh-dev/check.sql scripts/refresh-dev/load-dev.sql "$WORK/"
+          docker rm -f refresh-scratch > /dev/null
+
+      - name: Replace dev in one transaction
+        env:
+          DEV_URL: ${{ secrets.DEV_DATABASE_URL }}
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+          PGSSLMODE: require
+        working-directory: ${{ env.WORK }}
+        run: |
+          "$PGBIN/psql" "$DEV_URL" -X -q --single-transaction -v ON_ERROR_STOP=1 \
+            -v VERBOSITY=sqlstate -f load-dev.sql
+
+      - name: Summary
+        id: summary
+        env:
+          DEV_URL: ${{ secrets.DEV_DATABASE_URL }}
+          PGBIN: ${{ steps.backup.outputs.postgres-bin }}
+          PGSSLMODE: require
+          BACKUP: ${{ steps.backup.outputs.artifact-name }}
+          P_MATCHES: ${{ steps.restore.outputs.matches }}
+          P_PLAYERS: ${{ steps.restore.outputs.players }}
+          P_ACCOUNTS: ${{ steps.restore.outputs.accounts }}
+        run: |
+          q() { "$PGBIN/psql" "$DEV_URL" -XAtqc "$1"; }
+          count() { q "select count(*) from \"$1\""; }
+          d_matches=$(count Match); d_players=$(count Player); d_accounts=$(count User)
+          same() { [ "$1" = "$2" ] && echo "same" || echo "**different**"; }
+          {
+            echo "### Refresh dev: done"
+            echo "- Commit: \`${GITHUB_REF_NAME}\` at \`${GITHUB_SHA:0:7}\`"
+            echo "- Backup: \`$BACKUP\`"
+            echo ""
+            echo "| | Production at backup time | Dev now | |"
+            echo "|---|---|---|---|"
+            echo "| Matches | $P_MATCHES | $d_matches | $(same "$P_MATCHES" "$d_matches") |"
+            echo "| Players | $P_PLAYERS | $d_players | $(same "$P_PLAYERS" "$d_players") |"
+            echo "| Accounts | $P_ACCOUNTS | $d_accounts | $(same "$P_ACCOUNTS" "$d_accounts") |"
+            echo ""
+            echo "Migrations in dev:"
+            q "select '- \`' || migration_name || '\`' from _prisma_migrations where finished_at is not null order by started_at"
+            echo ""
+            echo "Admin Accounts (made-up emails; the password is the shared dev password):"
+            q "select '- \`' || email || '\`' from \"User\" where role = 'admin' order by \"createdAt\""
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$P_MATCHES/$P_PLAYERS/$P_ACCOUNTS" != "$d_matches/$d_players/$d_accounts" ]; then
+            echo "::error::Dev's counts differ from production's at backup time."
+            exit 1
+          fi
+          echo "Dev now has $d_matches Matches, $d_players Players and $d_accounts Accounts, as production had."
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f refresh-scratch > /dev/null 2>&1 || true
+          rm -rf "$WORK"
