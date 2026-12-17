@@ -3,8 +3,9 @@
 // Runtime: pgBouncer (DATABASE_URL), Migrations: direct (DIRECT_URL)
 
 generator client {
-  provider = "prisma-client"
-  output   = "../app/generated/prisma"
+  provider        = "prisma-client"
+  output          = "../app/generated/prisma"
+  previewFeatures = ["partialIndexes"] // for Match.fingerprint
 }
 
 datasource db {
@@ -28,6 +29,7 @@ enum UserPlan {
 enum TrustTier {
   unverified
   verified_email
+  established // in production, unused; kept because migrations only add (ADR 0002)
 }
 
 enum DataSource {
@@ -77,7 +79,7 @@ model User {
   emailVerificationToken       String?   @unique
   emailVerificationTokenExpiry DateTime?
   passwordResetToken           String?
-  passwordResetTokenExpiresAt  DateTime?
+  passwordResetTokenExpiresAt  DateTime? @db.Timestamptz(6)
   handle                       String    @unique
   displayName                  String
   passwordHash                 String
@@ -86,12 +88,12 @@ model User {
   createdAt                    DateTime  @default(now())
 
   // Relations
-  player          Player?
-  enteredMatches  Match[]
-  auditEvents     AuditEvent[]
-  matchupShares   MatchupShare[]
-  invitesSent     InviteToken[]  @relation("InvitesSent")
-  invitesClaimed  InviteToken[]  @relation("InvitesClaimed")
+  player         Player?
+  enteredMatches Match[]
+  auditEvents    AuditEvent[]
+  matchupShares  MatchupShare[]
+  invitesSent    InviteToken[]  @relation("InvitesSent")
+  invitesClaimed InviteToken[]  @relation("InvitesClaimed")
 }
 
 // ---------------------------------------------------------------------------
@@ -99,27 +101,27 @@ model User {
 // ---------------------------------------------------------------------------
 
 model Player {
-  id               String     @id @default(cuid())
-  userId           String?    @unique
-  displayName      String
-  claimed          Boolean    @default(false)
-  claimedAt        DateTime?
-  trustTier        TrustTier  @default(unverified)
-  rating           Float      @default(1000)
-  ratingConfidence Float      @default(0)
-  ratingVolatility Float      @default(0)
+  id                String    @id @default(cuid())
+  userId            String?   @unique
+  displayName       String
+  claimed           Boolean   @default(false)
+  claimedAt         DateTime?
+  trustTier         TrustTier @default(unverified)
+  rating            Float     @default(1000)
+  ratingConfidence  Float     @default(0)
+  ratingVolatility  Float     @default(0)
   winPct            Float?
-  optOutPredictions Boolean    @default(false)
-  createdAt         DateTime   @default(now())
-  deletedAt        DateTime?
+  optOutPredictions Boolean   @default(false)
+  createdAt         DateTime  @default(now())
+  deletedAt         DateTime?
 
   // Relations
-  user             User?              @relation(fields: [userId], references: [id])
+  user              User?              @relation(fields: [userId], references: [id])
   matchParticipants MatchParticipant[]
-  ratingSnapshots  RatingSnapshot[]
-  inviteTokens     InviteToken[]
+  ratingSnapshots   RatingSnapshot[]
+  inviteTokens      InviteToken[]
 
-  @@index([displayName, deletedAt])
+  @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
 
 // ---------------------------------------------------------------------------
@@ -127,27 +129,29 @@ model Player {
 // ---------------------------------------------------------------------------
 
 model Match {
-  id              String      @id @default(cuid())
+  id              String     @id @default(cuid())
   enteredByUserId String
   matchDate       DateTime
-  tag             String?     // optional event/league label, free-text
+  tag             String? // optional event/league label, free-text
   lockedAt        DateTime?
   voidedAt        DateTime?
-  flaggedAt       DateTime?   // set when anomaly threshold is exceeded
-  flagReason      String?     // e.g. "anomaly:high_volume"
+  flaggedAt       DateTime?  @db.Timestamp(6) // set when anomaly threshold is exceeded
+  flagReason      String? // e.g. "anomaly:high_volume"
   fingerprint     String?
-  replacesMatchId String?     // set when this match was created by an admin edit (points to the voided original)
-  dataSource      DataSource  @default(manual)
-  createdAt       DateTime    @default(now())
+  replacesMatchId String? // set when this match was created by an admin edit (points to the voided original)
+  dataSource      DataSource @default(manual)
+  createdAt       DateTime   @default(now())
 
   // Relations
-  enteredBy       User              @relation(fields: [enteredByUserId], references: [id])
+  enteredBy       User               @relation(fields: [enteredByUserId], references: [id])
   participants    MatchParticipant[]
   games           Game[]
   ratingSnapshots RatingSnapshot[]
 
-  @@index([voidedAt, matchDate])
-  @@index([tag, voidedAt])
+  // One live match per fingerprint; a voided match frees its fingerprint.
+  @@unique([fingerprint], map: "match_fingerprint_active", where: { voidedAt: null })
+  @@index([voidedAt, matchDate], map: "idx_match_voided_date")
+  @@index([tag, voidedAt], map: "idx_match_tag_voided")
 }
 
 // ---------------------------------------------------------------------------
@@ -158,13 +162,13 @@ model MatchParticipant {
   id       String @id @default(cuid())
   matchId  String
   playerId String
-  team     Int    // 1 or 2
+  team     Int // 1 or 2
 
   // Relations
-  match    Match  @relation(fields: [matchId], references: [id])
-  player   Player @relation(fields: [playerId], references: [id])
+  match  Match  @relation(fields: [matchId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
 
-  @@index([playerId])
+  @@index([playerId], map: "idx_match_participant_player_id")
 }
 
 // ---------------------------------------------------------------------------
@@ -179,7 +183,7 @@ model Game {
   team2Score Int
 
   // Relations
-  match      Match  @relation(fields: [matchId], references: [id])
+  match Match @relation(fields: [matchId], references: [id])
 }
 
 // ---------------------------------------------------------------------------
@@ -192,14 +196,14 @@ model RatingRun {
   startedAt   DateTime        @default(now())
   finishedAt  DateTime?
   status      RatingRunStatus @default(running)
-  notes       String?         // max 120 chars enforced at API layer
-  replayScope String          @default("full")  // "full" | "incremental"
-  fromMatchId String?         // earliest match replayed (incremental runs only)
+  notes       String? // max 120 chars enforced at API layer
+  replayScope String          @default("full") // "full" | "incremental"
+  fromMatchId String? // earliest match replayed (incremental runs only)
 
   // Relations
-  snapshots   RatingSnapshot[]
+  snapshots RatingSnapshot[]
 
-  @@index([status, startedAt])
+  @@index([status, startedAt], map: "idx_rating_run_status_started")
 }
 
 // ---------------------------------------------------------------------------
@@ -217,11 +221,11 @@ model RatingSnapshot {
   expectedScore Float
 
   // Relations
-  run           RatingRun @relation(fields: [runId], references: [id])
-  player        Player    @relation(fields: [playerId], references: [id])
-  match         Match     @relation(fields: [matchId], references: [id])
+  run    RatingRun @relation(fields: [runId], references: [id])
+  player Player    @relation(fields: [playerId], references: [id])
+  match  Match     @relation(fields: [matchId], references: [id])
 
-  @@index([playerId, matchId])
+  @@index([playerId, matchId], map: "idx_rating_snapshot_player_match")
 }
 
 // ---------------------------------------------------------------------------
@@ -242,16 +246,16 @@ model CommunityStats {
 }
 
 model AuditEvent {
-  id           String          @id @default(cuid())
-  entityType   AuditEntityType
-  entityId     String
-  actionType   AuditActionType
-  adminUserId  String?
-  metadata     Json?
-  createdAt    DateTime        @default(now())
+  id          String          @id @default(cuid())
+  entityType  AuditEntityType
+  entityId    String
+  actionType  AuditActionType
+  adminUserId String?
+  metadata    Json?
+  createdAt   DateTime        @default(now())
 
   // Relations
-  admin        User?           @relation(fields: [adminUserId], references: [id])
+  admin User? @relation(fields: [adminUserId], references: [id])
 }
 
 // ---------------------------------------------------------------------------
@@ -268,7 +272,7 @@ model MatchupShare {
   viewCount       Int       @default(0)
 
   // Relations
-  createdBy       User      @relation(fields: [createdByUserId], references: [id])
+  createdBy User @relation(fields: [createdByUserId], references: [id])
 }
 
 // ---------------------------------------------------------------------------
@@ -287,9 +291,10 @@ model InviteToken {
   createdAt       DateTime  @default(now())
 
   // Relations
-  player          Player    @relation(fields: [playerId], references: [id])
-  invitedBy       User      @relation("InvitesSent", fields: [invitedByUserId], references: [id])
-  claimedBy       User?     @relation("InvitesClaimed", fields: [claimedByUserId], references: [id])
+  // NoAction matches production's foreign keys.
+  player    Player @relation(fields: [playerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invitedBy User   @relation("InvitesSent", fields: [invitedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  claimedBy User?  @relation("InvitesClaimed", fields: [claimedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@index([playerId])
 }

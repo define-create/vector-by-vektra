@@ -8,8 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate dev",
-    "db:push": "prisma db push",
+    "db:migrate": "node scripts/require-dev-database.mjs && prisma migrate dev",
     "db:studio": "prisma studio",
     "test": "jest"
   },
