@@ -1,5 +1,53 @@
 import { environment } from "@/lib/environment";
 
+type Message = {
+  from: string;
+  to: string;
+  subject: string;
+  html: string;
+  replyTo?: string;
+};
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+/**
+ * Every email goes out through here. In production it's sent as is.
+ * Outside production the app must never email a real person: it goes to the
+ * owner's address (TEST_EMAIL_TO), marked as a test and naming who it was
+ * meant for. Without that address, nothing is sent.
+ */
+async function send(message: Message): Promise<void> {
+  const { Resend } = await import("resend");
+  const resend = new Resend(process.env.RESEND_API_KEY);
+
+  if (environment.isProduction) {
+    await resend.emails.send(message);
+    return;
+  }
+
+  const owner = process.env.TEST_EMAIL_TO?.trim();
+  if (!owner) {
+    console.warn(
+      `[email] Not sent: TEST_EMAIL_TO isn't set on this ${environment.name} site. ` +
+        `"${message.subject}" was meant for ${message.to}.`,
+    );
+    return;
+  }
+
+  // No reply-to: replying must not reach a real person either.
+  await resend.emails.send({
+    from: message.from,
+    to: owner,
+    subject: `[Test] ${message.subject}`,
+    html:
+      `<p style="padding:8px 12px;background:#fbbf24;color:#09090b;font-size:13px;">` +
+      `Test email from the ${environment.name} site. It was meant for ${escapeHtml(message.to)}.</p>` +
+      message.html,
+  });
+}
+
 export async function sendFlagNotification(params: {
   flaggedUserHandle: string;
   flaggedUserDisplayName: string;
@@ -35,11 +83,9 @@ export async function sendFlagNotification(params: {
     return;
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
 
   for (const adminEmail of adminEmails) {
-    await resend.emails.send({
+    await send({
       from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
       to: adminEmail,
       subject: `[Vector] Suspicious match entry — @${flaggedUserHandle}`,
@@ -70,10 +116,8 @@ export async function sendInviteEmail(
     return;
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
 
-  await resend.emails.send({
+  await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: recipientEmail,
     subject: `${inviterName} invites you to join Vector and see your pickleball stats`,
@@ -99,11 +143,9 @@ export async function sendInviteClaimedEmail(
     return;
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
   const baseUrl = environment.baseUrl;
 
-  await resend.emails.send({
+  await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: inviterEmail,
     subject: `Good news — ${claimedPlayerName} joined Vector!`,
@@ -127,10 +169,8 @@ export async function sendPasswordResetEmail(email: string, rawToken: string): P
     return;
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
 
-  await resend.emails.send({
+  await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: email,
     subject: "Reset your Vector password",
@@ -159,13 +199,10 @@ export async function sendFeedbackEmail(params: {
   }
 
   // HTML-escape user content before interpolating into HTML
-  const esc = (s: string) =>
-    s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const esc = escapeHtml;
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
 
-  await resend.emails.send({
+  await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: "vectorbyvektra@gmail.com",
     replyTo: fromEmail,
@@ -193,10 +230,8 @@ export async function sendVerificationEmail(email: string, rawToken: string): Pr
     return;
   }
 
-  const { Resend } = await import("resend");
-  const resend = new Resend(process.env.RESEND_API_KEY);
 
-  await resend.emails.send({
+  await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: email,
     subject: "Verify your Vector account",

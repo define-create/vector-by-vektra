@@ -1,0 +1,152 @@
+/**
+ * Where email goes, by environment. Outside production the app must never
+ * email a real person: everything goes to the owner, marked as a test.
+ * Resend is mocked; made-up addresses only.
+ */
+
+const send = jest.fn().mockResolvedValue({ data: { id: "email-1" }, error: null });
+jest.mock("resend", () => ({
+  Resend: jest.fn().mockImplementation(() => ({ emails: { send } })),
+}));
+
+type EmailModule = typeof import("./email");
+
+const PLAYER = "player@example.com";
+const OWNER = "owner@example.com";
+const PROD = { VERCEL: "1", VERCEL_ENV: "production", NEXTAUTH_URL: "https://vector.example.com" };
+const PREVIEW = {
+  VERCEL: "1",
+  VERCEL_ENV: "preview",
+  VERCEL_BRANCH_URL: "vector-git-feature-dev.vercel.app",
+  // A Preview-wide auth URL pointing at production must not leak into links.
+  NEXTAUTH_URL: "https://vector.example.com",
+};
+
+function loadEmail(vars: Record<string, string>): EmailModule {
+  const saved = { ...process.env };
+  for (const key of ["VERCEL", "VERCEL_ENV", "VERCEL_BRANCH_URL", "NEXTAUTH_URL", "TEST_EMAIL_TO"]) {
+    delete process.env[key];
+  }
+  Object.assign(process.env, { RESEND_API_KEY: "re_test", EMAIL_FROM: "Vector <noreply@example.com>" }, vars);
+  let mod: EmailModule | undefined;
+  jest.isolateModules(() => {
+    mod = jest.requireActual<EmailModule>("./email");
+  });
+  // Restored after each test, so the env is still in place while sending.
+  restore = () => {
+    process.env = saved;
+  };
+  return mod!;
+}
+
+let restore = () => {};
+let warn: jest.SpyInstance;
+
+beforeEach(() => {
+  send.mockClear();
+  warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  restore();
+  warn.mockRestore();
+});
+
+function sent() {
+  expect(send).toHaveBeenCalledTimes(1);
+  return send.mock.calls[0][0] as { to: string; subject: string; html: string; from: string; replyTo?: string };
+}
+
+describe("in production", () => {
+  it("sends to the real recipient with production links, unchanged", async () => {
+    const { sendPasswordResetEmail } = loadEmail(PROD);
+    await sendPasswordResetEmail(PLAYER, "tok123");
+    const email = sent();
+    expect(email.to).toBe(PLAYER);
+    expect(email.from).toBe("Vector <noreply@example.com>");
+    expect(email.subject).toBe("Reset your Vector password");
+    expect(email.html).toContain('href="https://vector.example.com/reset-password?token=tok123"');
+    expect(email.html).not.toMatch(/test/i);
+  });
+
+  it("ignores the owner address even if it's set", async () => {
+    const { sendVerificationEmail } = loadEmail({ ...PROD, TEST_EMAIL_TO: OWNER });
+    await sendVerificationEmail(PLAYER, "tok456");
+    expect(sent().to).toBe(PLAYER);
+  });
+
+  it("keeps the feedback reply-to", async () => {
+    const { sendFeedbackEmail } = loadEmail(PROD);
+    await sendFeedbackEmail({ fromEmail: PLAYER, subject: "Hi", message: "Hello" });
+    expect(sent().replyTo).toBe(PLAYER);
+  });
+});
+
+describe("outside production", () => {
+  it("sends to the owner, marked as a test, naming the original recipient", async () => {
+    const { sendPasswordResetEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    await sendPasswordResetEmail(PLAYER, "tok123");
+    const email = sent();
+    expect(email.to).toBe(OWNER);
+    expect(email.subject).toBe("[Test] Reset your Vector password");
+    expect(email.html).toContain(`meant for ${PLAYER}`);
+  });
+
+  it("uses the environment's links, never production's", async () => {
+    const { sendPasswordResetEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    await sendPasswordResetEmail(PLAYER, "tok123");
+    const { html } = sent();
+    expect(html).toContain('href="https://vector-git-feature-dev.vercel.app/reset-password?token=tok123"');
+    expect(html).not.toContain("vector.example.com");
+  });
+
+  it("works the same locally", async () => {
+    const { sendVerificationEmail } = loadEmail({ TEST_EMAIL_TO: OWNER });
+    await sendVerificationEmail(PLAYER, "tok456");
+    const email = sent();
+    expect(email.to).toBe(OWNER);
+    expect(email.subject).toBe("[Test] Verify your Vector account");
+    expect(email.html).toContain('href="http://localhost:3000/api/auth/verify-email?token=tok456"');
+  });
+
+  it("sends each admin alert to the owner, naming each admin", async () => {
+    const { sendFlagNotification } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    await sendFlagNotification({
+      flaggedUserHandle: "sam",
+      flaggedUserDisplayName: "Sam Example",
+      matchId: "m1",
+      matchDate: new Date("2026-12-01T12:00:00Z"),
+      matchCountInWindow: 11,
+      adminEmails: ["admin1@example.com", "admin2@example.com"],
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+    const calls = send.mock.calls.map((c) => c[0]);
+    expect(calls.map((c) => c.to)).toEqual([OWNER, OWNER]);
+    expect(calls[0].html).toContain("meant for admin1@example.com");
+    expect(calls[1].html).toContain("meant for admin2@example.com");
+  });
+
+  it("drops the feedback reply-to, so replying can't reach a real person", async () => {
+    const { sendFeedbackEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    await sendFeedbackEmail({ fromEmail: PLAYER, subject: "Hi", message: "Hello" });
+    const email = sent();
+    expect(email.to).toBe(OWNER);
+    expect(email.replyTo).toBeUndefined();
+    expect(email.html).toContain(PLAYER);
+  });
+
+  it("escapes the original recipient", async () => {
+    const { sendInviteEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    await sendInviteEmail("<b>x</b>@example.com", "Alex", "Sam", 3, "https://vector-git-feature-dev.vercel.app/invite/t");
+    expect(sent().html).toContain("&lt;b&gt;x&lt;/b&gt;@example.com");
+  });
+
+  it("sends nothing, and logs it, when no owner address is set", async () => {
+    const { sendPasswordResetEmail, sendInviteClaimedEmail } = loadEmail(PREVIEW);
+    await sendPasswordResetEmail(PLAYER, "tok123");
+    await sendInviteClaimedEmail(PLAYER, "Alex", "Sam");
+    expect(send).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.mock.calls[0][0]).toContain("TEST_EMAIL_TO");
+  });
+});
