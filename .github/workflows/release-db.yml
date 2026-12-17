@@ -1,0 +1,95 @@
+name: Release DB
+
+# Changes production's schema, and nothing else does. Start it by hand from
+# the Actions tab, choosing the commit being released under "Use workflow
+# from", before main is pushed:
+#   1. back up production (the nightly backup's step);
+#   2. apply that commit's pending migrations.
+# It stops at the first failure: if the backup fails, nothing is migrated.
+#
+# Logs are public: connection details are masked and never printed.
+on:
+  workflow_dispatch:
+    inputs:
+      mark-baseline-applied:
+        description: >-
+          One time only: record the 0_baseline migration as already applied
+          on production, without running it (#24). Writes only Prisma's
+          bookkeeping table.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-db
+  cancel-in-progress: false
+
+jobs:
+  release-db:
+    name: Back up, then migrate production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Prisma's CLI reads these through prisma.config.ts.
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.PROD_DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Back up production
+        id: backup
+        uses: ./.github/actions/backup-production
+        with:
+          database-url: ${{ secrets.PROD_DATABASE_URL }}
+          passphrase: ${{ secrets.BACKUP_PASSPHRASE }}
+          reason: release
+
+      - name: Mask the connection details
+        uses: ./.github/actions/mask-db-url
+        with:
+          url: ${{ secrets.PROD_DATABASE_URL }}
+
+      - name: Mark the baseline as already applied
+        if: inputs.mark-baseline-applied
+        run: npx prisma migrate resolve --applied 0_baseline
+
+      - name: Apply pending migrations
+        run: npx prisma migrate deploy
+
+      - name: Check production matches the schema
+        run: |
+          # Exit code 0: they match. 2: they differ. 1: the diff itself failed.
+          set +e
+          npx prisma migrate diff --from-config-datasource \
+            --to-schema prisma/schema.prisma --exit-code
+          code=$?
+          set -e
+          if [ "$code" -eq 2 ]; then
+            echo "::error::After migrating, production still differs from prisma/schema.prisma. Don't push main; look into the difference above."
+          fi
+          exit "$code"
+
+      - name: Summary
+        if: always()
+        env:
+          REF: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+          BACKUP: ${{ steps.backup.outputs.artifact-name }}
+          OUTCOME: ${{ job.status }}
+        run: |
+          {
+            echo "### Release DB: $OUTCOME"
+            echo "- Commit: \`$REF\` at \`${SHA:0:7}\`"
+            echo "- Backup: \`${BACKUP:-none}\`"
+            echo "- Baseline marked applied this run: ${{ inputs.mark-baseline-applied }}"
+          } >> "$GITHUB_STEP_SUMMARY"
