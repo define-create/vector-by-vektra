@@ -1,4 +1,4 @@
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
@@ -315,8 +315,6 @@ export async function POST(req: NextRequest) {
       throw err;
     }
 
-    const recomputeResult = await runRecompute("admin", "auto: new match", matchDate);
-
     // Anomaly detection — skip for admin users
     if (session.user.role !== "admin") {
       try {
@@ -363,22 +361,43 @@ export async function POST(req: NextRequest) {
 
     const editExpiresAt = new Date(match.createdAt.getTime() + 20 * 60 * 1000);
 
-    // Invalidate command data cache for all four players (skip shadow profiles: userId === null)
+    // Invalidate cached screens for all four players (skip shadow profiles:
+    // userId === null). Done now, so the new Match shows straight away, and
+    // again once the recalculation below has updated the Ratings.
     const involvedPlayers = [team1P1, partnerPlayer, opp1Player, opp2Player];
-    for (const player of involvedPlayers) {
-      if (player.userId) {
-        revalidateTag(`command-data:${player.userId}`, "default");
+    const refreshCachedScreens = () => {
+      for (const player of involvedPlayers) {
+        if (player.userId) {
+          revalidateTag(`command-data:${player.userId}`, "default");
+        }
       }
-    }
-    revalidateTag("command-data", "default");
-    if (tag) {
-      revalidateTag("event", "default");
-    }
+      revalidateTag("command-data", "default");
+      if (tag) {
+        revalidateTag("event", "default");
+      }
+    };
+    refreshCachedScreens();
+
+    // Ratings are recalculated after the response is sent, so saving doesn't
+    // wait for them (#29). runRecompute's concurrency guard and the nightly
+    // run still cover a recalculation that is deferred or fails.
+    after(async () => {
+      try {
+        const result = await runRecompute("admin", "auto: new match", matchDate);
+        if (result.ratingsDeferred) {
+          console.warn(
+            `[POST /api/matches] Rating recalculation for match ${match.id} deferred: another run is in progress. The nightly run will catch up.`,
+          );
+        }
+      } catch (err) {
+        console.error(`[POST /api/matches] Rating recalculation failed for match ${match.id}:`, err);
+      }
+      refreshCachedScreens();
+    });
 
     return NextResponse.json(
       {
         ok: true,
-        ratingsDeferred: recomputeResult.ratingsDeferred ?? false,
         match: {
           id: match.id,
           matchDate: match.matchDate,

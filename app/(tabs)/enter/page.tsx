@@ -100,7 +100,6 @@ export default function EnterPage() {
   const [duplicateMatchId, setDuplicateMatchId] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [submittedMatchId, setSubmittedMatchId] = useState<string | null>(null);
-  const [ratingsDeferred, setRatingsDeferred] = useState(false);
 
   // Flash slot for chip-tap feedback
   const [flashSlot, setFlashSlot] = useState<SlotKey | null>(null);
@@ -384,7 +383,6 @@ export default function EnterPage() {
         error?: string;
         existingMatchId?: string;
         match?: { id: string };
-        ratingsDeferred?: boolean;
       };
 
       if (res.status === 409) {
@@ -396,7 +394,6 @@ export default function EnterPage() {
         setSubmitError(data.error ?? "Something went wrong");
       } else {
         setSubmittedMatchId(data.match?.id ?? null);
-        setRatingsDeferred(data.ratingsDeferred ?? false);
         setSuccess(true);
         // The tag just used becomes today's default right away, sanitized like
         // the server does, without waiting for the /api/tags re-fetch.
@@ -420,18 +417,12 @@ export default function EnterPage() {
       <div className="flex h-full flex-col items-center justify-center gap-6 p-6 text-center">
         <div className="text-5xl">✓</div>
         <h2 className="text-2xl font-bold text-zinc-50">Match Recorded</h2>
-        <p className="text-zinc-400">Match saved. Ratings have been updated.</p>
-        {ratingsDeferred && (
-          <p className="text-sm text-amber-400">
-            Ratings are updating in the background — check back in a moment.
-          </p>
-        )}
+        <p className="text-zinc-400">Match saved. Ratings will update in a moment.</p>
         <button
           type="button"
           onClick={() => {
             setSuccess(false);
             setSubmittedMatchId(null);
-            setRatingsDeferred(false);
             setTeam1Player1(null);
             setPartner(null);
             setOpponent1(null);

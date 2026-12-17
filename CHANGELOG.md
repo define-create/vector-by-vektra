@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+### Changed
+- Saving a Match is faster: it no longer waits for Ratings to be recalculated, which now happens just after. The confirmation says Ratings will update in a moment ([#29](https://github.com/define-create/vector-by-vektra/issues/29)).
+
 ## [1.2.0] - 2026-12-17
 
 No visible change for players. The test site can now be filled with an anonymised copy of the real data ([#16](https://github.com/define-create/vector-by-vektra/issues/16)).

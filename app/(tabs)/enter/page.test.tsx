@@ -95,6 +95,22 @@ async function submitAndStartNext() {
 // Tests
 // ---------------------------------------------------------------------------
 
+describe("Enter Match — saving", () => {
+  it("confirms the Match as soon as it's saved, with Ratings still to come", async () => {
+    // The create response no longer carries anything about Ratings: they are
+    // recalculated after it (#29).
+    render(<EnterPage />);
+    for (const name of ["Alice", "Bob", "Carol"]) fireEvent.click(await chip(name));
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+
+    expect(await screen.findByText("Match Recorded")).toBeInTheDocument();
+    expect(screen.getByText("Match saved. Ratings will update in a moment.")).toBeInTheDocument();
+    expect(screen.queryByText(/have been updated/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Enter Match — chip order", () => {
   it("fills Partner, then Opponent 1, then Opponent 2", async () => {
     render(<EnterPage />);

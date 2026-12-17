@@ -11,6 +11,10 @@ import { NextRequest } from "next/server";
 // Module mocks — must appear before imports of the mocked modules
 // ---------------------------------------------------------------------------
 
+jest.mock("next/server", () => ({
+  ...jest.requireActual("next/server"),
+  after: jest.fn(),
+}));
 jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
@@ -171,7 +175,7 @@ describe("POST /api/matches — duplicate fingerprint", () => {
 
       const res = await POST(makeRequest(MATCH_BODY));
 
-      expect(res.status).not.toBe(409);
+      expect(res.status).toBe(201);
     });
   });
 
@@ -200,7 +204,7 @@ describe("POST /api/matches — duplicate fingerprint", () => {
 
       // No duplicate lookup should happen
       expect(prisma.match.findFirst).not.toHaveBeenCalled();
-      expect(res.status).not.toBe(409);
+      expect(res.status).toBe(201);
     });
   });
 });
