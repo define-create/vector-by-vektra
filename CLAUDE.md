@@ -24,7 +24,7 @@ Add every user-visible change to the `## [Unreleased]` section of `CHANGELOG.md`
 
 1. On `feature/dev`: rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, and update the compare links at the bottom of the file.
 2. `npm version X.Y.Z --no-git-tag-version`, then commit `Release X.Y.Z: version bump and CHANGELOG`.
-3. Push `feature/dev`, fast-forward `main` to it, and push `main`.
+3. Push `feature/dev` and wait for its CI run to pass. Then fast-forward `main` to it and push `main`. A GitHub rule on `main` refuses commits whose `check` and `Migration check` jobs haven't passed, and refuses force-pushes and deletion.
 4. Create an annotated tag `vX.Y.Z` on `main`, push it, then run `gh release create vX.Y.Z` with that version's changelog section as the notes.
 
 Version numbers: MAJOR for breaking changes, MINOR for new features (a normal update), PATCH for fixes only (hotfixes).
