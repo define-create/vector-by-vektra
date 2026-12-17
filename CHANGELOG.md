@@ -7,6 +7,19 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.1.0] - 2026-12-16
+
+No visible change for players. This update prepares safer releases and a separate test site ([#16](https://github.com/define-create/vector-by-vektra/issues/16)).
+
+### Added
+- A nightly encrypted backup of all the app's data, checked by restoring it each time and kept for 90 days ([#23](https://github.com/define-create/vector-by-vektra/issues/23)).
+- Automatic checks on every change: lint, tests, a build, and a check that the database's structure matches the code ([#18](https://github.com/define-create/vector-by-vektra/issues/18), [#22](https://github.com/define-create/vector-by-vektra/issues/22)).
+- Database changes are now applied only by a release step that backs up first ([#24](https://github.com/define-create/vector-by-vektra/issues/24)).
+- Outside production, every page says "Test site, not real results", search engines are kept out, and emails go only to the owner, marked as a test ([#19](https://github.com/define-create/vector-by-vektra/issues/19), [#20](https://github.com/define-create/vector-by-vektra/issues/20)).
+
+### Changed
+- Request limits are counted separately for the live site and test sites. Current counts start again from zero once ([#19](https://github.com/define-create/vector-by-vektra/issues/19)).
+
 ## [1.0.2] - 2026-12-16
 
 ### Fixed
@@ -51,7 +64,8 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/define-create/vector-by-vektra/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/define-create/vector-by-vektra/releases/tag/v1.0.0
