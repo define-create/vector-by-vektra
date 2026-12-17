@@ -1,0 +1,49 @@
+# Lint, tests and a production build on every push to every branch.
+#
+# The repo is public, so these logs are public. This workflow uses no secrets
+# and never connects to a database: every value below is a placeholder that
+# only lets the code load and the build run.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      DIRECT_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+      NEXTAUTH_SECRET: placeholder-not-a-secret
+      NEXTAUTH_URL: http://localhost:3000
+      UPSTASH_REDIS_REST_URL: https://placeholder.invalid
+      UPSTASH_REDIS_REST_TOKEN: placeholder
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npx eslint .
+
+      - name: Tests
+        run: npx jest --ci
+
+      - name: Build
+        run: npm run build
