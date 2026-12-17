@@ -16,10 +16,12 @@ interface GameScoreInputProps {
   games: GameScore[];
   onChange: (games: GameScore[]) => void;
   outcome?: "win" | "loss" | null;
+  /** Offer "+ add game". Off where a Match records one Game (Enter Match); on for editing an existing Match. */
+  allowAddGame?: boolean;
 }
 
 const GameScoreInput = forwardRef<GameScoreHandle, GameScoreInputProps>(
-function GameScoreInput({ games, onChange, outcome }, ref) {
+function GameScoreInput({ games, onChange, outcome, allowAddGame = true }, ref) {
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const [activeField, setActiveField] = useState<{ gi: number; field: "team1Score" | "team2Score" }>({ gi: 0, field: "team1Score" });
 
@@ -83,13 +85,15 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <label className="text-xs font-medium uppercase tracking-widest text-zinc-500">Game Scores</label>
-        <button
-          type="button"
-          onClick={addGame}
-          className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-        >
-          + add game
-        </button>
+        {allowAddGame && (
+          <button
+            type="button"
+            onClick={addGame}
+            className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+          >
+            + add game
+          </button>
+        )}
       </div>
 
       {games.map((game, gi) => (

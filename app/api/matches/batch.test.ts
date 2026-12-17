@@ -1,0 +1,379 @@
+/**
+ * POST /api/matches records a batch of Matches (#32): permission per Match,
+ * validation, new Players from confirmed names, one transaction, dates in
+ * batch order, and the high-volume flag.
+ */
+
+// ---------------------------------------------------------------------------
+// Module mocks — must appear before imports of the mocked modules
+// ---------------------------------------------------------------------------
+
+jest.mock("next/server", () => ({
+  ...jest.requireActual("next/server"),
+  after: jest.fn(),
+}));
+jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
+jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
+jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("@/lib/services/recompute", () => ({ runRecompute: jest.fn() }));
+jest.mock("@/lib/rate-limit", () => ({
+  redis: {
+    incr: jest.fn(),
+    expire: jest.fn().mockResolvedValue(null),
+    exists: jest.fn().mockResolvedValue(0),
+    set: jest.fn().mockResolvedValue(null),
+  },
+  counterKey: (key: string) => `local:${key}`,
+}));
+jest.mock("@/lib/email", () => ({ sendFlagNotification: jest.fn() }));
+jest.mock("@/lib/db", () => ({
+  prisma: {
+    user: { findUnique: jest.fn(), findMany: jest.fn() },
+    player: { findMany: jest.fn(), findFirst: jest.fn() },
+    match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    $transaction: jest.fn(),
+  },
+}));
+
+// ---------------------------------------------------------------------------
+// Imports after mocks
+// ---------------------------------------------------------------------------
+
+import { after } from "next/server";
+import { getServerSession } from "next-auth";
+import { prisma } from "@/lib/db";
+import { redis } from "@/lib/rate-limit";
+import { sendFlagNotification } from "@/lib/email";
+import { POST } from "./route";
+import {
+  ME,
+  ME_USER,
+  PARTNER,
+  OPP1,
+  OPP2,
+  OTHER1,
+  OTHER2,
+  KNOWN_PLAYERS,
+  at,
+  batchRequest,
+  fakeTx,
+  id,
+  myMatch,
+} from "./test-fixtures";
+
+let tx: ReturnType<typeof fakeTx>;
+let anomalyCount: number;
+
+function signIn(role: "user" | "admin", player: typeof ME | null = ME) {
+  jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role } } as never);
+  jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: unknown }) =>
+    args.include
+      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player }
+      : { handle: "avery", displayName: "Avery" }) as never);
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  at("2026-03-31T16:00:00.000Z");
+  signIn("user");
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
+    KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
+  jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
+  jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
+  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin@example.test" }] as never);
+  tx = fakeTx();
+  jest.mocked(prisma.$transaction).mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
+  anomalyCount = 0;
+  jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+const post = (body: unknown) => POST(batchRequest(body));
+
+// ---------------------------------------------------------------------------
+// Saving
+// ---------------------------------------------------------------------------
+
+describe("saving a batch", () => {
+  it("saves every Match and answers 201 with each one's id and correction window", async () => {
+    const res = await post({
+      event: "Tuesday Ladder",
+      matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] })],
+    });
+
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.matches.map((m: { id: string }) => m.id)).toEqual(["m0", "m1"]);
+    expect(body.matches[0].editExpiresAt).toBe("2026-04-01T04:00:00.000Z");
+    expect(tx.match.create).toHaveBeenCalledTimes(2);
+    expect(tx.match.create.mock.calls[0][0].data).toMatchObject({
+      enteredByUserId: ME_USER,
+      tag: "Tuesday Ladder",
+      dataSource: "manual",
+    });
+  });
+
+  it("saves Teams and the one Game's scores", async () => {
+    await post({ matches: [myMatch()] });
+
+    expect(tx.matchParticipant.createMany.mock.calls[0][0].data).toEqual([
+      { matchId: "m0", playerId: ME.id, team: 1 },
+      { matchId: "m0", playerId: PARTNER.id, team: 1 },
+      { matchId: "m0", playerId: OPP1.id, team: 2 },
+      { matchId: "m0", playerId: OPP2.id, team: 2 },
+    ]);
+    expect(tx.game.createMany.mock.calls[0][0].data).toEqual([
+      { matchId: "m0", gameOrder: 1, team1Score: 11, team2Score: 9 },
+    ]);
+  });
+
+  it("dates the Matches at the time received, one millisecond apart in batch order", async () => {
+    await post({
+      matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] }), myMatch({ score: { team1: 4, team2: 11 } })],
+    });
+
+    expect(tx.match.create.mock.calls.map((c) => c[0].data.matchDate.toISOString())).toEqual([
+      "2026-03-31T16:00:00.000Z",
+      "2026-03-31T16:00:00.001Z",
+      "2026-03-31T16:00:00.002Z",
+    ]);
+  });
+
+  it("ignores a date sent by the client", async () => {
+    await post({ matches: [{ ...myMatch(), matchDate: "2020-01-01T00:00:00.000Z" }] });
+
+    expect(tx.match.create.mock.calls[0][0].data.matchDate.toISOString()).toBe("2026-03-31T16:00:00.000Z");
+  });
+
+  it("schedules exactly one recalculation, after the response, from the earliest date", async () => {
+    const { runRecompute } = jest.requireMock("@/lib/services/recompute");
+    const tasks: Array<() => Promise<unknown>> = [];
+    jest.mocked(after).mockImplementation((task) => void tasks.push(task as () => Promise<unknown>));
+    runRecompute.mockResolvedValue({ ratingsDeferred: false });
+
+    const res = await post({
+      matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] })],
+    });
+
+    expect(res.status).toBe(201);
+    expect(runRecompute).not.toHaveBeenCalled();
+    for (const task of tasks) await task();
+    expect(runRecompute).toHaveBeenCalledTimes(1);
+    expect(runRecompute).toHaveBeenCalledWith("admin", "auto: new match", new Date("2026-03-31T16:00:00.000Z"));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Permission
+// ---------------------------------------------------------------------------
+
+describe("permission", () => {
+  it("refuses the whole batch when a Player records a Match they didn't play in, naming it", async () => {
+    const res = await post({
+      matches: [myMatch(), { ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }],
+    });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: "not_your_match", matches: [1] });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("counts the Recorder's own Player given by id", async () => {
+    const res = await post({ matches: [myMatch({ team1: [id(ME.id), id(PARTNER.id)] })] });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("lets an Admin record a Match they didn't play in", async () => {
+    signIn("admin");
+
+    const res = await post({ matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("ignores an adminMode flag from the client", async () => {
+    const res = await post({ adminMode: true, matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
+
+    expect(res.status).toBe(403);
+  });
+
+  it("creates the Recorder's Player on their first Match", async () => {
+    signIn("user", null);
+
+    const res = await post({ matches: [myMatch()] });
+
+    expect(res.status).toBe(201);
+    expect(tx.player.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ userId: ME_USER, displayName: "Avery", claimed: true }),
+    });
+    expect(tx.matchParticipant.createMany.mock.calls[0][0].data[0]).toEqual({ matchId: "m0", playerId: "new-0", team: 1 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Validation
+// ---------------------------------------------------------------------------
+
+describe("validation", () => {
+  async function problemsFor(matches: unknown[]) {
+    const res = await post({ matches });
+    expect(res.status).toBe(422);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    return (await res.json()).problems;
+  }
+
+  it("refuses a 3-Player Match", async () => {
+    expect(await problemsFor([myMatch({ team2: [id(OPP1.id), id(PARTNER.id)] })])).toEqual([
+      { index: 0, problem: "players_not_distinct" },
+    ]);
+  });
+
+  it("refuses the same new name twice in one Match", async () => {
+    expect(
+      await problemsFor([
+        myMatch({ team2: [{ name: "Harper", confirmed: true }, { name: " harper ", confirmed: true }] }),
+      ]),
+    ).toEqual([{ index: 0, problem: "players_not_distinct" }]);
+  });
+
+  it("refuses a tied score", async () => {
+    expect(await problemsFor([myMatch({ score: { team1: 9, team2: 9 } })])).toEqual([
+      { index: 0, problem: "tied_score" },
+    ]);
+  });
+
+  it.each([
+    ["a negative score", { team1: -1, team2: 11 }],
+    ["a fraction", { team1: 10.5, team2: 11 }],
+    ["text", { team1: "11", team2: 9 }],
+  ])("refuses %s", async (_label, score) => {
+    expect(await problemsFor([myMatch({ score: score as never })])).toEqual([
+      { index: 0, problem: "invalid_score" },
+    ]);
+  });
+
+  it("accepts a score of 0", async () => {
+    const res = await post({ matches: [myMatch({ score: { team1: 11, team2: 0 } })] });
+
+    expect(res.status).toBe(201);
+  });
+
+  it("refuses an unconfirmed new name", async () => {
+    expect(await problemsFor([myMatch({ team2: [id(OPP1.id), { name: "Harper" }] })])).toEqual([
+      { index: 0, problem: "unconfirmed_new_name" },
+    ]);
+  });
+
+  it("refuses a Player id that doesn't exist", async () => {
+    expect(await problemsFor([myMatch({ team2: [id(OPP1.id), id("no-such-player")] })])).toEqual([
+      { index: 0, problem: "player_not_found" },
+    ]);
+  });
+
+  it("saves nothing when one Match of several is invalid, naming it", async () => {
+    expect(
+      await problemsFor([myMatch(), myMatch({ score: { team1: 11, team2: 11 } }), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] })]),
+    ).toEqual([{ index: 1, problem: "tied_score" }]);
+  });
+
+  it.each([
+    ["no Matches", { matches: [] }],
+    ["a Team of one", { matches: [{ ...myMatch(), team1: [{ me: true }] }] }],
+    ["a slot of no known kind", { matches: [{ ...myMatch(), team2: [id(OPP1.id), { who: "x" }] }] }],
+  ])("answers 400 for %s", async (_label, body) => {
+    const res = await post(body);
+
+    expect(res.status).toBe(400);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for a body that isn't JSON", async () => {
+    const res = await POST(batchRequest("not json"));
+
+    expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// New Players
+// ---------------------------------------------------------------------------
+
+describe("new names", () => {
+  it("creates one new Player per distinct confirmed name in the batch", async () => {
+    const res = await post({
+      matches: [
+        myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] }),
+        myMatch({ team2: [{ name: "  HARPER ", confirmed: true }, { name: "Indigo", confirmed: true }] }),
+      ],
+    });
+
+    expect(res.status).toBe(201);
+    expect(tx.player.create).toHaveBeenCalledTimes(2);
+    expect(tx.player.create.mock.calls.map((c) => c[0].data.displayName)).toEqual(["Harper", "Indigo"]);
+    const team2Of = (call: number) =>
+      tx.matchParticipant.createMany.mock.calls[call][0].data.filter((p: { team: number }) => p.team === 2);
+    expect(team2Of(0)[0].playerId).toBe("new-0");
+    expect(team2Of(1).map((p: { playerId: string }) => p.playerId)).toEqual(["new-0", "new-1"]);
+  });
+
+  it("reuses an Unclaimed Player with the same name, ignoring case", async () => {
+    jest.mocked(prisma.player.findFirst).mockResolvedValue({ ...OTHER1, displayName: "Emery" } as never);
+
+    const res = await post({ matches: [myMatch({ team2: [id(OPP1.id), { name: "emery", confirmed: true }] })] });
+
+    expect(res.status).toBe(201);
+    expect(tx.player.create).not.toHaveBeenCalled();
+    expect(prisma.player.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ displayName: { equals: "emery", mode: "insensitive" }, userId: null, claimed: false }),
+      }),
+    );
+    expect(tx.matchParticipant.createMany.mock.calls[0][0].data[3].playerId).toBe(OTHER1.id);
+  });
+
+  it("creates nothing when the batch is refused", async () => {
+    const res = await post({
+      matches: [myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] }), myMatch({ score: { team1: 3, team2: 3 } })],
+    });
+
+    expect(res.status).toBe(422);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// High-volume flag
+// ---------------------------------------------------------------------------
+
+describe("the high-volume flag", () => {
+  it("flags each Match past the tenth in an hour, and tells the Admins once", async () => {
+    anomalyCount = 9;
+
+    const res = await post({
+      matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] }), myMatch({ score: { team1: 2, team2: 11 } })],
+    });
+
+    expect(res.status).toBe(201);
+    const flagged = jest.mocked(prisma.match.update).mock.calls.map((c) => c[0].where.id);
+    expect(flagged).toEqual(["m1", "m2"]);
+    expect(prisma.match.update).toHaveBeenCalledWith({
+      where: { id: "m1" },
+      data: { flaggedAt: expect.any(Date), flagReason: "anomaly:high_volume" },
+    });
+    expect(sendFlagNotification).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips Admins", async () => {
+    signIn("admin");
+    anomalyCount = 50;
+
+    await post({ matches: [myMatch()] });
+
+    expect(redis.incr).not.toHaveBeenCalled();
+    expect(prisma.match.update).not.toHaveBeenCalled();
+  });
+});

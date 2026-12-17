@@ -56,7 +56,7 @@ beforeEach(() => {
   global.fetch = jest.fn((url: string) => {
     if (url.startsWith("/api/players/recent")) return jsonResponse(recentReply);
     if (url.startsWith("/api/tags")) return tagsReply(tagsCalls++);
-    if (url.startsWith("/api/matches")) return jsonResponse({ ok: true, match: { id: "m1" } });
+    if (url.startsWith("/api/matches")) return jsonResponse({ ok: true, matches: [{ id: "m1" }] });
     return jsonResponse({ players: [] }); // name search: no existing players
   }) as jest.Mock;
 });
@@ -109,6 +109,100 @@ describe("Enter Match — saving", () => {
     expect(screen.getByText("Match saved. Ratings will update in a moment.")).toBeInTheDocument();
     expect(screen.queryByText(/have been updated/)).not.toBeInTheDocument();
   });
+
+  /** The body of the one POST /api/matches request. */
+  function sentBatch() {
+    const calls = (global.fetch as jest.Mock).mock.calls.filter(
+      ([url, init]: [string, RequestInit?]) => url === "/api/matches" && init?.method === "POST",
+    );
+    expect(calls).toHaveLength(1);
+    return JSON.parse(calls[0][1].body as string);
+  }
+
+  it("sends a batch of one: the Recorder as 'me', Players by id, one Game's score, the Event, and no date", async () => {
+    render(<EnterPage />);
+    for (const name of ["Alice", "Bob", "Carol"]) fireEvent.click(await chip(name));
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+    await screen.findByText("Match Recorded");
+
+    expect(sentBatch()).toEqual({
+      event: standardTag(),
+      matches: [
+        {
+          team1: [{ me: true }, { playerId: "id-Alice" }],
+          team2: [{ playerId: "id-Bob" }, { playerId: "id-Carol" }],
+          score: { team1: 11, team2: 5 },
+          keep: false,
+        },
+      ],
+    });
+  });
+
+  it("sends a typed new name as confirmed", async () => {
+    render(<EnterPage />);
+    fireEvent.click(await chip("Alice"));
+    fireEvent.click(await chip("Bob"));
+    const opponent2 = emptyInputs()[0]!;
+    fireEvent.change(opponent2, { target: { value: "Zed" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Submit Match" }));
+    await screen.findByText("Match Recorded");
+
+    expect(sentBatch().matches[0].team2).toEqual([{ playerId: "id-Bob" }, { name: "Zed", confirmed: true }]);
+  });
+
+  it("sends all four Players by id when an Admin enters on behalf of players", async () => {
+    mockRole = "admin";
+    render(<EnterPage />);
+    fireEvent.click(screen.getAllByRole("switch")[0]!); // "Enter on behalf of players"
+    for (const name of ["Alice", "Bob", "Carol", "Dave"]) fireEvent.click(await chip(name));
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+    await screen.findByText("Match Recorded");
+
+    const sent = sentBatch();
+    expect(sent.matches[0].team1).toEqual([{ playerId: "id-Alice" }, { playerId: "id-Bob" }]);
+    expect(sent.matches[0].team2).toEqual([{ playerId: "id-Carol" }, { playerId: "id-Dave" }]);
+    expect(sent).not.toHaveProperty("adminMode");
+  });
+
+  it("shows the server's message when the Match is refused", async () => {
+    (global.fetch as jest.Mock).mockImplementation((url: string) => {
+      if (url.startsWith("/api/players/recent")) return jsonResponse(recentReply);
+      if (url.startsWith("/api/tags")) return jsonResponse({ tags: [], todayTag: null });
+      if (url.startsWith("/api/matches")) {
+        return Promise.resolve({
+          ok: false,
+          status: 422,
+          json: () =>
+            Promise.resolve({
+              error: "invalid_matches",
+              message: "A Match can't end in a tie",
+              problems: [{ index: 0, problem: "tied_score" }],
+            }),
+        } as unknown as Response);
+      }
+      return jsonResponse({ players: [] });
+    });
+    render(<EnterPage />);
+    for (const name of ["Alice", "Bob", "Carol"]) fireEvent.click(await chip(name));
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+
+    expect(await screen.findByText("A Match can't end in a tie")).toBeInTheDocument();
+  });
+
+  it("records one Game: there's no '+ add game'", async () => {
+    render(<EnterPage />);
+
+    expect(await chip("Alice")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /add game/i })).not.toBeInTheDocument();
+  });
 });
 
 describe("Enter Match — duplicate warning", () => {
@@ -120,7 +214,8 @@ describe("Enter Match — duplicate warning", () => {
         return Promise.resolve({
           ok: false,
           status: 409,
-          json: () => Promise.resolve({ error: "duplicate_match", existingMatchId: "m0", existing }),
+          json: () =>
+            Promise.resolve({ error: "duplicate_match", message: "Looks recorded", duplicates: [{ index: 0, existing }] }),
         } as unknown as Response);
       }
       return jsonResponse({ players: [] });
@@ -163,6 +258,20 @@ describe("Enter Match — duplicate warning", () => {
     await fillAndSubmit();
 
     expect(await screen.findByText(/^You already recorded this Match today at /)).toBeInTheDocument();
+  });
+
+  it("'Save anyway' sends the Match again marked Keep", async () => {
+    replyDuplicate({ id: "m0", matchDate: new Date().toISOString(), event: null, recordedBy: "Me", recordedByYou: true });
+    await fillAndSubmit();
+    fireEvent.click(await screen.findByRole("button", { name: "Save anyway" }));
+
+    await waitFor(() => {
+      const posts = (global.fetch as jest.Mock).mock.calls.filter(
+        ([url, init]: [string, RequestInit?]) => url === "/api/matches" && init?.method === "POST",
+      );
+      expect(posts).toHaveLength(2);
+      expect(JSON.parse(posts[1][1].body as string).matches[0].keep).toBe(true);
+    });
   });
 });
 

@@ -46,7 +46,6 @@ export default function EnterPage() {
   const [parseError, setParseError] = useState<string | null>(null);
 
   // Form state
-  const [matchDate] = useState(() => new Date().toISOString());
   const [team1Player1, setTeam1Player1] = useState<PlayerValue | null>(null);
   const [partner, setPartner] = useState<PlayerValue | null>(null);
   const [opponent1, setOpponent1] = useState<PlayerValue | null>(null);
@@ -339,39 +338,24 @@ export default function EnterPage() {
     setSubmitError(null);
     setDuplicateMatchId(null);
 
-    const body = adminMode
-      ? {
-          matchDate,
-          adminMode: true,
-          ...(team1Player1?.id
-            ? { team1Player1Id: team1Player1.id }
-            : { team1Player1Name: team1Player1?.name }),
-          ...(partner?.id ? { partnerId: partner.id } : { partnerName: partner?.name }),
-          ...(opponent1?.id ? { opponent1Id: opponent1.id } : { opponent1Name: opponent1?.name }),
-          ...(opponent2?.id ? { opponent2Id: opponent2.id } : { opponent2Name: opponent2?.name }),
-          outcome,
-          games: games.map((g) => ({
-            gameOrder: g.gameOrder,
-            team1Score: Number(g.team1Score),
-            team2Score: Number(g.team2Score),
-          })),
-          ...(tag.trim() ? { tag: tag.trim() } : {}),
-          ...(force && { force: true }),
-        }
-      : {
-          matchDate,
-          ...(partner?.id ? { partnerId: partner.id } : { partnerName: partner?.name }),
-          ...(opponent1?.id ? { opponent1Id: opponent1.id } : { opponent1Name: opponent1?.name }),
-          ...(opponent2?.id ? { opponent2Id: opponent2.id } : { opponent2Name: opponent2?.name }),
-          outcome,
-          games: games.map((g) => ({
-            gameOrder: g.gameOrder,
-            team1Score: Number(g.team1Score),
-            team2Score: Number(g.team2Score),
-          })),
-          ...(tag.trim() ? { tag: tag.trim() } : {}),
-          ...(force && { force: true }),
-        };
+    // A batch of one (POST /api/matches records batches). The server dates the
+    // Match and decides permission from the Account; the Recorder is "me"
+    // unless an Admin is entering on behalf of players. A typed name has been
+    // through the screen's new-player confirmation, so it goes as confirmed.
+    const slot = (v: PlayerValue | null) =>
+      v?.id ? { playerId: v.id } : { name: v?.name ?? "", confirmed: true };
+    const game = games[0]!;
+    const body = {
+      event: tag.trim() || null,
+      matches: [
+        {
+          team1: adminMode ? [slot(team1Player1), slot(partner)] : [{ me: true }, slot(partner)],
+          team2: [slot(opponent1), slot(opponent2)],
+          score: { team1: Number(game.team1Score), team2: Number(game.team2Score) },
+          keep: force,
+        },
+      ],
+    };
 
     try {
       const res = await fetch("/api/matches", {
@@ -383,21 +367,22 @@ export default function EnterPage() {
       const data = (await res.json()) as {
         ok?: boolean;
         error?: string;
-        existingMatchId?: string;
-        existing?: EarlierMatchSummary;
-        match?: { id: string };
+        message?: string;
+        duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
+        matches?: { id: string }[];
       };
 
-      if (res.status === 409) {
-        setDuplicateMatchId(data.existingMatchId ?? null);
-        setDuplicateText(data.existing ? duplicateWarningText(data.existing) : null);
+      const existing = data.duplicates?.[0]?.existing;
+      if (res.status === 409 && existing) {
+        setDuplicateMatchId(existing.id);
+        setDuplicateText(duplicateWarningText(existing));
         return;
       }
 
       if (!res.ok) {
-        setSubmitError(data.error ?? "Something went wrong");
+        setSubmitError(data.message ?? data.error ?? "Something went wrong");
       } else {
-        setSubmittedMatchId(data.match?.id ?? null);
+        setSubmittedMatchId(data.matches?.[0]?.id ?? null);
         setSuccess(true);
         // The tag just used becomes today's default right away, sanitized like
         // the server does, without waiting for the /api/tags re-fetch.
@@ -674,7 +659,7 @@ export default function EnterPage() {
             />
           </div>
 
-          <GameScoreInput ref={gameScoreRef} games={games} onChange={handleGamesChange} outcome={outcome} />
+          <GameScoreInput ref={gameScoreRef} games={games} onChange={handleGamesChange} outcome={outcome} allowAddGame={false} />
 
           </>)} {/* end entryMode === "manual" */}
 

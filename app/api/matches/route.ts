@@ -3,8 +3,7 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { findOrCreateShadowPlayer } from "@/lib/services/players";
-import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
+import { canonicalTeamsAndScore, computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import {
   EARLIER_MATCH_SELECT,
   describeEarlierMatch,
@@ -12,389 +11,301 @@ import {
   type EarlierMatch,
   type ProbableDuplicate,
 } from "@/lib/services/duplicates";
+import {
+  parseBatch,
+  problemText,
+  scoreProblem,
+  type BatchMatch,
+  type MatchProblem,
+  type Slot,
+} from "@/lib/services/match-batch";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
 import { redis, counterKey } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
 // ---------------------------------------------------------------------------
-// Types
+// POST /api/matches — records a batch of Matches (spec #15, "Recording a batch")
+//
+// Every way of recording saves through here; today's screen sends a batch of
+// one. The request carries the Event and an ordered list of Matches (see
+// lib/services/match-batch.ts). The server, in order: checks permission per
+// Match, validates each Match, checks for probable duplicates, saves the whole
+// batch in one transaction dated at the time received (one millisecond apart
+// in batch order), answers, and recalculates Ratings once, after the response.
+// Any refusal saves nothing.
 // ---------------------------------------------------------------------------
 
-interface GameInput {
-  gameOrder: number;
-  team1Score: number;
-  team2Score: number;
-}
+const LOG = "[POST /api/matches]";
 
-interface CreateMatchBody {
-  matchDate: string; // ISO datetime string
-  adminMode?: boolean; // when true, admin is entering on behalf of all players
-  team1Player1Id?: string; // admin mode: explicit team 1 player 1
-  team1Player1Name?: string; // admin mode: explicit team 1 player 1 (shadow)
-  partnerId?: string;
-  partnerName?: string;
-  opponent1Id?: string;
-  opponent1Name?: string;
-  opponent2Id?: string;
-  opponent2Name?: string;
-  outcome: "win" | "loss"; // team 1's perspective
-  games: GameInput[];
-  tag?: string; // optional event/league label
-  force?: boolean; // bypass duplicate check
-}
+type DuplicateEntry = { index: number; existing: ProbableDuplicate } | { index: number; sameAsIndex: number };
 
-/** 409 naming the earlier Match, so the screen can say who recorded it and when. */
-function duplicateResponse(existing: ProbableDuplicate) {
+function duplicateResponse(duplicates: DuplicateEntry[]) {
   return NextResponse.json(
-    { error: "duplicate_match", existingMatchId: existing.id, existing },
+    { error: "duplicate_match", message: "This Match looks like one already recorded.", duplicates },
     { status: 409 },
   );
 }
 
-// ---------------------------------------------------------------------------
-// POST /api/matches
-// ---------------------------------------------------------------------------
+const slotsOf = (m: BatchMatch): Slot[] => [...m.team1, ...m.team2];
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const userId = session.user.id;
+  const isAdmin = session.user.role === "admin";
+  const receivedAt = new Date();
 
-  let body: CreateMatchBody;
+  let raw: unknown;
   try {
-    body = (await req.json()) as CreateMatchBody;
+    raw = await req.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    return NextResponse.json({ error: "invalid_request", message: "Invalid JSON body" }, { status: 400 });
   }
-
-  // Admin mode requires admin role
-  if (body.adminMode === true && session.user.role !== "admin") {
-    return NextResponse.json(
-      { error: "Admin mode requires admin role" },
-      { status: 403 },
-    );
+  const parsed = parseBatch(raw);
+  if (!parsed.ok) {
+    return NextResponse.json({ error: "invalid_request", message: parsed.message }, { status: 400 });
   }
-
-  // Validate matchDate
-  const matchDate = new Date(body.matchDate);
-  if (isNaN(matchDate.getTime())) {
-    return NextResponse.json({ error: "Invalid matchDate" }, { status: 400 });
-  }
-
-  // Admin mode: validate team1Player1
-  if (body.adminMode && !body.team1Player1Id && !body.team1Player1Name) {
-    return NextResponse.json(
-      { error: "team1Player1Id or team1Player1Name is required in admin mode" },
-      { status: 400 },
-    );
-  }
-
-  // Validate partner
-  if (!body.partnerId && !body.partnerName) {
-    return NextResponse.json(
-      { error: "Partner is required (partnerId or partnerName)" },
-      { status: 400 },
-    );
-  }
-
-  // Validate opponents
-  if (!body.opponent1Id && !body.opponent1Name) {
-    return NextResponse.json(
-      { error: "Opponent 1 is required (opponent1Id or opponent1Name)" },
-      { status: 400 },
-    );
-  }
-  if (!body.opponent2Id && !body.opponent2Name) {
-    return NextResponse.json(
-      { error: "Opponent 2 is required (opponent2Id or opponent2Name)" },
-      { status: 400 },
-    );
-  }
-
-  // Validate outcome
-  if (body.outcome !== "win" && body.outcome !== "loss") {
-    return NextResponse.json(
-      { error: "outcome must be 'win' or 'loss'" },
-      { status: 400 },
-    );
-  }
-
-  // Validate games
-  if (!Array.isArray(body.games) || body.games.length === 0) {
-    return NextResponse.json(
-      { error: "At least one game is required" },
-      { status: 400 },
-    );
-  }
-  for (const g of body.games) {
-    if (
-      typeof g.gameOrder !== "number" ||
-      typeof g.team1Score !== "number" ||
-      typeof g.team2Score !== "number"
-    ) {
-      return NextResponse.json(
-        { error: "Each game must have gameOrder, team1Score, team2Score (numbers)" },
-        { status: 400 },
-      );
-    }
-  }
+  const { event: tag, matches } = parsed.batch;
 
   try {
-    // ---------------------------------------------------------------------------
-    // Resolve Team 1 Player 1
-    // ---------------------------------------------------------------------------
-    let team1P1;
-
-    if (body.adminMode) {
-      // Admin mode: explicit player provided — skip session user resolution
-      if (body.team1Player1Id) {
-        team1P1 = await prisma.player.findUnique({ where: { id: body.team1Player1Id } });
-        if (!team1P1) {
-          return NextResponse.json({ error: "Team 1 Player 1 not found" }, { status: 404 });
-        }
-      } else {
-        team1P1 = await findOrCreateShadowPlayer(body.team1Player1Name!, prisma);
-      }
-    } else {
-      // Normal mode: session user is team 1 player 1 (auto-created if no player record)
-      const userRecord = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        include: { player: true },
-      });
-      if (!userRecord) {
-        return NextResponse.json({ error: "User not found" }, { status: 404 });
-      }
-      let myPlayer = userRecord.player;
-      if (!myPlayer) {
-        myPlayer = await prisma.player.create({
-          data: {
-            userId: session.user.id,
-            displayName: userRecord.displayName,
-            claimed: true,
-            claimedAt: new Date(),
-            trustTier: userRecord.emailVerifiedAt ? "verified_email" : "unverified",
-            rating: 1000,
-          },
-        });
-      }
-      team1P1 = myPlayer;
+    const userRecord = await prisma.user.findUnique({ where: { id: userId }, include: { player: true } });
+    if (!userRecord) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
+    const myPlayer = userRecord.player;
 
-    // Resolve partner (team 1 player 2)
-    let partnerPlayer;
-    if (body.partnerId) {
-      partnerPlayer = await prisma.player.findUnique({
-        where: { id: body.partnerId },
-      });
-      if (!partnerPlayer) {
-        return NextResponse.json(
-          { error: "Partner player not found" },
-          { status: 404 },
-        );
-      }
-    } else {
-      partnerPlayer = await findOrCreateShadowPlayer(body.partnerName!, prisma);
-    }
-
-    // Resolve opponents
-    let opp1Player;
-    if (body.opponent1Id) {
-      opp1Player = await prisma.player.findUnique({
-        where: { id: body.opponent1Id },
-      });
-      if (!opp1Player) {
-        return NextResponse.json(
-          { error: "Opponent 1 player not found" },
-          { status: 404 },
-        );
-      }
-    } else {
-      opp1Player = await findOrCreateShadowPlayer(body.opponent1Name!, prisma);
-    }
-
-    let opp2Player;
-    if (body.opponent2Id) {
-      opp2Player = await prisma.player.findUnique({
-        where: { id: body.opponent2Id },
-      });
-      if (!opp2Player) {
-        return NextResponse.json(
-          { error: "Opponent 2 player not found" },
-          { status: 404 },
-        );
-      }
-    } else {
-      opp2Player = await findOrCreateShadowPlayer(body.opponent2Name!, prisma);
-    }
-
-    // Guard: all four players must be distinct
-    const playerIds = [team1P1.id, partnerPlayer.id, opp1Player.id, opp2Player.id];
-    if (new Set(playerIds).size !== 4) {
+    // -------------------------------------------------------------------------
+    // 1. Permission: anyone but an Admin must play in every Match they record.
+    // -------------------------------------------------------------------------
+    const involvesRecorder = (m: BatchMatch) =>
+      slotsOf(m).some((s) => s.kind === "me" || (s.kind === "player" && s.playerId === myPlayer?.id));
+    const notTheirs = isAdmin ? [] : matches.flatMap((m, i) => (involvesRecorder(m) ? [] : [i]));
+    if (notTheirs.length > 0) {
       return NextResponse.json(
-        { error: "All four players in a match must be distinct" },
-        { status: 400 },
+        { error: "not_your_match", message: "You can only record Matches you played in.", matches: notTheirs },
+        { status: 403 },
       );
     }
 
-    // Sanitize tag
-    const tag = typeof body.tag === "string" ? (body.tag.trim().replace(/\s+/g, " ") || null) : null;
+    // -------------------------------------------------------------------------
+    // Resolve every slot to a key: a Player id, "me" for a Recorder who has no
+    // Player yet, or "new:<name key>" for a confirmed name with no Unclaimed
+    // Player of that name (reused ignoring case, as recording always has).
+    // -------------------------------------------------------------------------
+    const allSlots = matches.flatMap(slotsOf);
+    const requestedIds = [...new Set(allSlots.flatMap((s) => (s.kind === "player" ? [s.playerId] : [])))];
+    const knownPlayers = requestedIds.length
+      ? await prisma.player.findMany({ where: { id: { in: requestedIds }, deletedAt: null } })
+      : [];
+    const knownById = new Map(knownPlayers.map((p) => [p.id, p]));
 
-    // ---------------------------------------------------------------------------
-    // Probable duplicate check (lib/services/duplicates.ts). `force` skips it
-    // and stores no fingerprint, so a Match kept on purpose never blocks another.
-    // ---------------------------------------------------------------------------
-    let matchFingerprint: string | null = null;
-
-    if (!body.force) {
-      const team1: [string, string] = [team1P1.id, partnerPlayer.id];
-      const team2: [string, string] = [opp1Player.id, opp2Player.id];
-      const duplicate = await findProbableDuplicate(
-        prisma,
-        { team1, team2, games: body.games, matchDate, event: tag },
-        session.user.id,
-      );
-      if (duplicate) return duplicateResponse(duplicate);
-
-      matchFingerprint = computeMatchFingerprint(team1, team2, matchDate, body.games);
-    }
-
-    // Create match + participants + games in a transaction
-    let match!: Awaited<ReturnType<typeof prisma.match.create>>;
-    try {
-    match = await prisma.$transaction(async (tx) => {
-      const created = await tx.match.create({
-        data: {
-          enteredByUserId: session.user.id,
-          matchDate,
-          tag,
-          dataSource: "manual",
-          fingerprint: matchFingerprint,
+    const newNames = new Map<string, string>(); // name key → name as first written
+    const existingByName = new Map<string, string>(); // name key → reused Player id
+    for (const s of allSlots) {
+      if (s.kind !== "name" || !s.confirmed || newNames.has(s.key) || existingByName.has(s.key)) continue;
+      const existing = await prisma.player.findFirst({
+        where: {
+          displayName: { equals: s.name, mode: "insensitive" },
+          userId: null,
+          claimed: false,
+          deletedAt: null,
         },
+        orderBy: { createdAt: "asc" },
       });
+      if (existing) existingByName.set(s.key, existing.id);
+      else newNames.set(s.key, s.name);
+    }
 
-      // Team 1: player 1 + partner
-      await tx.matchParticipant.createMany({
-        data: [
-          { matchId: created.id, playerId: team1P1.id, team: 1 },
-          { matchId: created.id, playerId: partnerPlayer.id, team: 1 },
-        ],
-      });
+    const keyOf = (s: Slot): string => {
+      if (s.kind === "me") return myPlayer?.id ?? "me";
+      if (s.kind === "player") return s.playerId;
+      return existingByName.get(s.key) ?? `new:${s.key}`;
+    };
+    const isExistingPlayer = (key: string) => key !== "me" && !key.startsWith("new:");
 
-      // Team 2: two opponents
-      await tx.matchParticipant.createMany({
-        data: [
-          { matchId: created.id, playerId: opp1Player.id, team: 2 },
-          { matchId: created.id, playerId: opp2Player.id, team: 2 },
-        ],
-      });
-
-      // Games
-      await tx.game.createMany({
-        data: body.games.map((g) => ({
-          matchId: created.id,
-          gameOrder: g.gameOrder,
-          team1Score: g.team1Score,
-          team2Score: g.team2Score,
-        })),
-      });
-
-      return created;
+    // -------------------------------------------------------------------------
+    // 2. Validate each Match.
+    // -------------------------------------------------------------------------
+    const problems: { index: number; problem: MatchProblem }[] = [];
+    matches.forEach((m, index) => {
+      const slots = slotsOf(m);
+      let problem: MatchProblem | null = null;
+      if (slots.some((s) => s.kind === "name" && !s.confirmed)) problem = "unconfirmed_new_name";
+      else if (slots.some((s) => s.kind === "player" && !knownById.has(s.playerId))) problem = "player_not_found";
+      else if (new Set(slots.map(keyOf)).size !== 4) problem = "players_not_distinct";
+      else problem = scoreProblem(m.score);
+      if (problem) problems.push({ index, problem });
     });
+    if (problems.length > 0) {
+      return NextResponse.json(
+        {
+          error: "invalid_matches",
+          message: problemText(problems[0].problem, problems[0].index, matches.length),
+          problems,
+        },
+        { status: 422 },
+      );
+    }
+
+    // From here every score is two whole numbers.
+    const games = matches.map((m) => [{ team1Score: m.score.team1 as number, team2Score: m.score.team2 as number }]);
+    const teamKeys = matches.map((m) => ({
+      team1: m.team1.map(keyOf) as [string, string],
+      team2: m.team2.map(keyOf) as [string, string],
+    }));
+    const matchDates = matches.map((_, i) => new Date(receivedAt.getTime() + i));
+
+    // -------------------------------------------------------------------------
+    // 3. Probable duplicates (lib/services/duplicates.ts), and two Matches in
+    //    this batch that match each other. A Match marked Keep skips both.
+    // -------------------------------------------------------------------------
+    const duplicates: DuplicateEntry[] = [];
+    const canonical = teamKeys.map((t, i) => {
+      const c = canonicalTeamsAndScore(t.team1, t.team2, games[i]);
+      return `${c.teams}|${c.scores}`;
+    });
+    for (const [index, m] of matches.entries()) {
+      if (m.keep) continue;
+      const sameAsIndex = canonical.findIndex((c, j) => j < index && c === canonical[index]);
+      if (sameAsIndex >= 0) {
+        duplicates.push({ index, sameAsIndex });
+        continue;
+      }
+      // A Match with a Player who doesn't exist yet can't have been recorded before.
+      const { team1, team2 } = teamKeys[index];
+      if (![...team1, ...team2].every(isExistingPlayer)) continue;
+      const existing = await findProbableDuplicate(
+        prisma,
+        { team1, team2, games: games[index], matchDate: matchDates[index], event: tag },
+        userId,
+      );
+      if (existing) duplicates.push({ index, existing });
+    }
+    if (duplicates.length > 0) return duplicateResponse(duplicates);
+
+    // The stored fingerprint guards against two simultaneous saves of one Match.
+    // A Match marked Keep stores none. Matches with a new Player get theirs once
+    // the Player has an id.
+    const fingerprintFor = (i: number, team1: [string, string], team2: [string, string]) =>
+      matches[i].keep ? null : computeMatchFingerprint(team1, team2, matchDates[i], games[i]);
+    const knownFingerprints = teamKeys.map((t, i) =>
+      [...t.team1, ...t.team2].every(isExistingPlayer) ? fingerprintFor(i, t.team1, t.team2) : null,
+    );
+
+    // -------------------------------------------------------------------------
+    // 4. Save everything in one transaction.
+    // -------------------------------------------------------------------------
+    let created: { id: string; matchDate: Date; createdAt: Date }[];
+    try {
+      created = await prisma.$transaction(
+        async (tx) => {
+          const newIds = new Map<string, string>();
+          if (teamKeys.some((t) => [...t.team1, ...t.team2].includes("me"))) {
+            const mine = await tx.player.create({
+              data: {
+                userId,
+                displayName: userRecord.displayName,
+                claimed: true,
+                claimedAt: new Date(),
+                trustTier: userRecord.emailVerifiedAt ? "verified_email" : "unverified",
+                rating: 1000,
+              },
+            });
+            newIds.set("me", mine.id);
+          }
+          for (const [key, name] of newNames) {
+            const player = await tx.player.create({
+              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000 },
+            });
+            newIds.set(`new:${key}`, player.id);
+          }
+          const idOf = (key: string) => newIds.get(key) ?? key;
+
+          const saved = [];
+          for (const [i, keys] of teamKeys.entries()) {
+            const team1 = keys.team1.map(idOf) as [string, string];
+            const team2 = keys.team2.map(idOf) as [string, string];
+            const match = await tx.match.create({
+              data: {
+                enteredByUserId: userId,
+                matchDate: matchDates[i],
+                tag,
+                dataSource: "manual",
+                fingerprint: knownFingerprints[i] ?? fingerprintFor(i, team1, team2),
+              },
+            });
+            await tx.matchParticipant.createMany({
+              data: [
+                { matchId: match.id, playerId: team1[0], team: 1 },
+                { matchId: match.id, playerId: team1[1], team: 1 },
+                { matchId: match.id, playerId: team2[0], team: 2 },
+                { matchId: match.id, playerId: team2[1], team: 2 },
+              ],
+            });
+            await tx.game.createMany({
+              data: [{ matchId: match.id, gameOrder: 1, ...games[i][0] }],
+            });
+            saved.push(match);
+          }
+          return saved;
+        },
+        { maxWait: 10_000, timeout: 30_000 },
+      );
     } catch (err: unknown) {
       const prismaErr = err as { code?: string; meta?: { target?: string[] } };
       if (prismaErr?.code === "P2002" && prismaErr?.meta?.target?.includes("fingerprint")) {
         // A simultaneous save of the same Match took the fingerprint first.
-        const conflicting = (await prisma.match.findFirst({
-          where: { fingerprint: matchFingerprint, voidedAt: null },
-          select: EARLIER_MATCH_SELECT,
-        })) as EarlierMatch | null;
-        if (conflicting) return duplicateResponse(describeEarlierMatch(conflicting, session.user.id));
+        const fingerprints = knownFingerprints.filter((f): f is string => f !== null);
+        const conflicting = fingerprints.length
+          ? ((await prisma.match.findFirst({
+              where: { fingerprint: { in: fingerprints }, voidedAt: null },
+              select: { ...EARLIER_MATCH_SELECT, fingerprint: true },
+            })) as (EarlierMatch & { fingerprint: string | null }) | null)
+          : null;
+        if (conflicting) {
+          const index = Math.max(0, knownFingerprints.indexOf(conflicting.fingerprint));
+          return duplicateResponse([{ index, existing: describeEarlierMatch(conflicting, userId) }]);
+        }
         return NextResponse.json(
-          { error: "duplicate_match", existingMatchId: null },
-          { status: 409 }
+          { error: "duplicate_match", message: "This Match was just recorded by someone else.", duplicates: [] },
+          { status: 409 },
         );
       }
       throw err;
     }
 
-    // Anomaly detection — skip for admin users
-    if (session.user.role !== "admin") {
-      try {
-        const anomalyKey = counterKey(`match-anomaly:${session.user.id}`);
-        const count = await redis.incr(anomalyKey);
-        if (count === 1) {
-          await redis.expire(anomalyKey, 3600);
-        }
+    // -------------------------------------------------------------------------
+    // 5. The high-volume flag, per Match, for everyone but Admins.
+    // -------------------------------------------------------------------------
+    if (!isAdmin) await flagHighVolume(userId, created);
 
-        if (count > 10) {
-          await prisma.match.update({
-            where: { id: match.id },
-            data: { flaggedAt: new Date(), flagReason: "anomaly:high_volume" },
-          });
-
-          const notifKey = counterKey(`flag-notif:${session.user.id}`);
-          const alreadyNotified = await redis.exists(notifKey);
-          if (!alreadyNotified) {
-            const admins = await prisma.user.findMany({
-              where: { role: "admin" },
-              select: { email: true },
-            });
-            const user = await prisma.user.findUnique({
-              where: { id: session.user.id },
-              select: { handle: true, displayName: true },
-            });
-            if (admins.length > 0 && user) {
-              await sendFlagNotification({
-                flaggedUserHandle: user.handle,
-                flaggedUserDisplayName: user.displayName,
-                matchId: match.id,
-                matchDate: match.matchDate,
-                matchCountInWindow: count,
-                adminEmails: admins.map((a) => a.email),
-              });
-            }
-            await redis.set(notifKey, "1", { ex: 3600 });
-          }
-        }
-      } catch (err) {
-        console.error("[POST /api/matches] Anomaly detection error (non-fatal):", err);
-      }
-    }
-
-    const editExpiresAt = correctionWindowEnd(match.createdAt);
-
-    // Invalidate cached screens for all four players (skip shadow profiles:
-    // userId === null). Done now, so the new Match shows straight away, and
-    // again once the recalculation below has updated the Ratings.
-    const involvedPlayers = [team1P1, partnerPlayer, opp1Player, opp2Player];
+    // -------------------------------------------------------------------------
+    // 6. Refresh cached screens now and once Ratings are recalculated, which
+    //    happens once for the batch, after the response (#29).
+    // -------------------------------------------------------------------------
+    const involvedUserIds = new Set<string>();
+    for (const p of knownPlayers) if (p.userId) involvedUserIds.add(p.userId);
+    if (allSlots.some((s) => s.kind === "me")) involvedUserIds.add(userId);
     const refreshCachedScreens = () => {
-      for (const player of involvedPlayers) {
-        if (player.userId) {
-          revalidateTag(`command-data:${player.userId}`, "default");
-        }
-      }
+      for (const id of involvedUserIds) revalidateTag(`command-data:${id}`, "default");
       revalidateTag("command-data", "default");
-      if (tag) {
-        revalidateTag("event", "default");
-      }
+      if (tag) revalidateTag("event", "default");
     };
     refreshCachedScreens();
 
-    // Ratings are recalculated after the response is sent, so saving doesn't
-    // wait for them (#29). runRecompute's concurrency guard and the nightly
-    // run still cover a recalculation that is deferred or fails.
     after(async () => {
       try {
-        const result = await runRecompute("admin", "auto: new match", matchDate);
+        const result = await runRecompute("admin", "auto: new match", matchDates[0]);
         if (result.ratingsDeferred) {
           console.warn(
-            `[POST /api/matches] Rating recalculation for match ${match.id} deferred: another run is in progress. The nightly run will catch up.`,
+            `${LOG} Rating recalculation for ${created.length} new Match(es) deferred: another run is in progress. The nightly run will catch up.`,
           );
         }
       } catch (err) {
-        console.error(`[POST /api/matches] Rating recalculation failed for match ${match.id}:`, err);
+        console.error(`${LOG} Rating recalculation failed for ${created.length} new Match(es):`, err);
       }
       refreshCachedScreens();
     });
@@ -402,17 +313,60 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
-        match: {
-          id: match.id,
-          matchDate: match.matchDate,
-          createdAt: match.createdAt,
-          editExpiresAt,
-        },
+        matches: created.map((m) => ({
+          id: m.id,
+          matchDate: m.matchDate,
+          createdAt: m.createdAt,
+          editExpiresAt: correctionWindowEnd(m.createdAt),
+        })),
       },
       { status: 201 },
     );
   } catch (error) {
-    console.error("[POST /api/matches] Error:", error);
-    return NextResponse.json({ error: "Failed to create match" }, { status: 500 });
+    console.error(`${LOG} Error:`, error);
+    return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
+  }
+}
+
+/**
+ * Flags each Match past the tenth one an Account records in an hour, and emails
+ * the Admins once an hour per Account. Failures here never block the save.
+ */
+async function flagHighVolume(userId: string, created: { id: string; matchDate: Date }[]) {
+  try {
+    const anomalyKey = counterKey(`match-anomaly:${userId}`);
+    const notifKey = counterKey(`flag-notif:${userId}`);
+    let notified = false;
+    for (const match of created) {
+      const count = await redis.incr(anomalyKey);
+      if (count === 1) await redis.expire(anomalyKey, 3600);
+      if (count <= 10) continue;
+
+      await prisma.match.update({
+        where: { id: match.id },
+        data: { flaggedAt: new Date(), flagReason: "anomaly:high_volume" },
+      });
+
+      if (notified || (await redis.exists(notifKey))) {
+        notified = true;
+        continue;
+      }
+      const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { email: true } });
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { handle: true, displayName: true } });
+      if (admins.length > 0 && user) {
+        await sendFlagNotification({
+          flaggedUserHandle: user.handle,
+          flaggedUserDisplayName: user.displayName,
+          matchId: match.id,
+          matchDate: match.matchDate,
+          matchCountInWindow: count,
+          adminEmails: admins.map((a) => a.email),
+        });
+      }
+      await redis.set(notifKey, "1", { ex: 3600 });
+      notified = true;
+    }
+  } catch (err) {
+    console.error(`${LOG} Anomaly detection error (non-fatal):`, err);
   }
 }

@@ -7,6 +7,9 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+### Changed
+- Matches are now saved through one endpoint that can record several Matches at once, ready for the faster ways of entering a round. Recording a Match on Enter Match works as before, but a Match now records a single Game, so "+ add game" is gone from Enter Match (editing an existing Match with several Games still works). If anything in a group of Matches is refused, none of them is saved ([#32](https://github.com/define-create/vector-by-vektra/issues/32)).
+
 ## [1.3.0] - 2026-12-17
 
 ### Changed

@@ -1,0 +1,113 @@
+/**
+ * Shared fixtures for the POST /api/matches (batch) route tests. Made-up names
+ * only: the repo is public. Each test file still declares its own jest.mock
+ * calls, which must sit in the test file itself.
+ */
+
+import { NextRequest } from "next/server";
+
+export const ME_USER = "user-me";
+export const OTHER_USER = "user-other";
+
+export const ME = { id: "p1", displayName: "Avery", userId: ME_USER, claimed: true, deletedAt: null };
+export const PARTNER = { id: "p2", displayName: "Blake", userId: null, claimed: false, deletedAt: null };
+export const OPP1 = { id: "p3", displayName: "Casey", userId: "user-3", claimed: true, deletedAt: null };
+export const OPP2 = { id: "p4", displayName: "Drew", userId: null, claimed: false, deletedAt: null };
+export const OTHER1 = { id: "p5", displayName: "Emery", userId: null, claimed: false, deletedAt: null };
+export const OTHER2 = { id: "p6", displayName: "Finn", userId: null, claimed: false, deletedAt: null };
+
+export const KNOWN_PLAYERS = [ME, PARTNER, OPP1, OPP2, OTHER1, OTHER2];
+
+export type Slot = { playerId: string } | { name: string; confirmed?: boolean } | { me: true };
+
+export interface BatchMatch {
+  team1: Slot[];
+  team2: Slot[];
+  score: { team1: number; team2: number };
+  keep?: boolean;
+}
+
+export const id = (playerId: string): Slot => ({ playerId });
+
+/** Me and my partner beat Casey and Drew 11–9. */
+export function myMatch(over: Partial<BatchMatch> = {}): BatchMatch {
+  return {
+    team1: [{ me: true }, id(PARTNER.id)],
+    team2: [id(OPP1.id), id(OPP2.id)],
+    score: { team1: 11, team2: 9 },
+    ...over,
+  };
+}
+
+export function batchRequest(body: unknown): NextRequest {
+  return new NextRequest("http://localhost/api/matches", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+
+/** An earlier Match as the duplicate lookup reads it. Defaults: the same Match as myMatch(), recorded by someone else. */
+export function earlierMatch(over: {
+  id?: string;
+  matchDate?: string;
+  tag?: string | null;
+  voidedAt?: Date | null;
+  enteredByUserId?: string;
+  recorderName?: string;
+  team1?: [string, string];
+  team2?: [string, string];
+  score?: [number, number];
+} = {}) {
+  const team1 = over.team1 ?? [ME.id, PARTNER.id];
+  const team2 = over.team2 ?? [OPP1.id, OPP2.id];
+  const [s1, s2] = over.score ?? [11, 9];
+  return {
+    id: over.id ?? "earlier-match",
+    matchDate: new Date(over.matchDate ?? "2026-03-31T11:00:00.000Z"),
+    tag: over.tag ?? null,
+    voidedAt: over.voidedAt ?? null,
+    enteredByUserId: over.enteredByUserId ?? OTHER_USER,
+    enteredBy: { displayName: over.recorderName ?? "Gray" },
+    participants: [
+      { playerId: team1[0], team: 1 },
+      { playerId: team1[1], team: 1 },
+      { playerId: team2[0], team: 2 },
+      { playerId: team2[1], team: 2 },
+    ],
+    games: [{ team1Score: s1, team2Score: s2 }],
+  };
+}
+
+/** Freeze the clock at `iso`, leaving promise scheduling alone. */
+export function at(iso: string) {
+  jest.useFakeTimers({ now: new Date(iso), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+}
+
+/**
+ * A fake transaction client that records what the route creates. Matches get
+ * ids m0, m1, …; new Players get ids new-0, new-1, ….
+ */
+export function fakeTx() {
+  let matchCount = 0;
+  let playerCount = 0;
+  const tx = {
+    match: {
+      create: jest.fn().mockImplementation(async ({ data }: { data: { matchDate: Date } }) => ({
+        id: `m${matchCount++}`,
+        matchDate: data.matchDate,
+        createdAt: new Date(),
+      })),
+    },
+    player: {
+      create: jest.fn().mockImplementation(async ({ data }: { data: { displayName: string; userId?: string | null } }) => ({
+        id: `new-${playerCount++}`,
+        displayName: data.displayName,
+        userId: data.userId ?? null,
+      })),
+    },
+    matchParticipant: { createMany: jest.fn() },
+    game: { createMany: jest.fn() },
+  };
+  return tx;
+}
