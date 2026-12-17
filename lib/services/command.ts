@@ -6,7 +6,7 @@
 
 import { unstable_cache } from "next/cache";
 import { startOfClubDay } from "@/lib/time/club-day";
-import { correctionWindowEnd } from "@/lib/correction-window";
+import { EDITABLE_MATCH_INCLUDE, toEditableMatch, type EditableMatch } from "@/lib/services/editable-matches";
 import { prisma } from "@/lib/db";
 import { computeCI } from "@/lib/metrics/compounding-index";
 import { computeDriftScore } from "@/lib/metrics/drift-score";
@@ -47,7 +47,8 @@ export interface CommandData {
   compoundingIndex: number | null;
   driftScore: number | null;
   recentMatchHistory: LastMatch[];
-  editTimer: { expiresAt: string | null; matchId: string | null };
+  /** The Matches the user recorded today (club time) and can still fix, newest first. */
+  editableMatches: EditableMatch[];
   upcomingProbability: number | null;
   communityStats: CommunityStats | null;
   ratingHistory: { date: string; rating: number; outcome: "win" | "loss" }[];
@@ -80,7 +81,7 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
     compoundingIndex: null,
     driftScore: null,
     recentMatchHistory: [],
-    editTimer: { expiresAt: null, matchId: null },
+    editableMatches: [],
     upcomingProbability: null,
     communityStats: null,
     ratingHistory: [],
@@ -135,7 +136,7 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
   const [
     allFilteredParticipants,
     filteredSnapshots,
-    editableMatch,
+    editableMatchRows,
     recentOpponentParticipants,
     statsRow,
   ] = await Promise.all([
@@ -164,13 +165,14 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
       take: 20,
     }),
 
-    // Edit timer — always unfiltered (the latest Match recorded today, club time, regardless of active filter)
-    prisma.match.findFirst({
+    // Editable Matches — always unfiltered (every Match recorded today, club time, regardless of active filter)
+    prisma.match.findMany({
       where: {
         enteredByUserId: userId,
         createdAt: { gte: startOfToday },
         voidedAt: null,
       },
+      include: EDITABLE_MATCH_INCLUDE,
       orderBy: { createdAt: "desc" },
     }),
 
@@ -392,10 +394,8 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
     else dominantDriver = "drift";
   }
 
-  // Edit timer — always unfiltered
-  const editExpiresAt = editableMatch
-    ? correctionWindowEnd(editableMatch.createdAt).toISOString()
-    : null;
+  // Editable Matches — always unfiltered
+  const editableMatches = editableMatchRows.map(toEditableMatch);
 
   // Upcoming probability — always unfiltered (forward-looking)
   const recentOpponents: { id: string; rating: number }[] = [];
@@ -430,7 +430,7 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
     compoundingIndex,
     driftScore,
     recentMatchHistory,
-    editTimer: { expiresAt: editExpiresAt, matchId: editableMatch?.id ?? null },
+    editableMatches,
     upcomingProbability,
     communityStats,
     ratingHistory,

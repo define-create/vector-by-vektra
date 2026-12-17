@@ -125,8 +125,8 @@ export function buildDemoCommandData(displayName: string): CommandData {
       driftDelta: 2,
     },
 
-    // EditTimerLink is hidden during preview per PRD requirement 14;
-    // these fields are unused but required by the CommandData type.
-    editTimer: { expiresAt: null, matchId: null },
+    // The editable-Matches list is hidden during preview per PRD requirement 14;
+    // this field is unused but required by the CommandData type.
+    editableMatches: [],
   };
 }

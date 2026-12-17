@@ -10,12 +10,12 @@ import { PreviewBanner } from "@/components/PreviewBanner";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
-import EditTimerLink from "./EditTimerLink";
+import EditableMatchesSection from "./EditableMatchesSection";
 import {
   RatingCardSkeleton,
   DriversGridSkeleton,
   MatchHistorySectionSkeleton,
-  EditTimerLinkSkeleton,
+  EditableMatchesSkeleton,
 } from "./skeletons";
 
 export default async function CommandPage({
@@ -67,8 +67,8 @@ export default async function CommandPage({
       </Suspense>
 
       {!showPreview && (
-        <Suspense fallback={<EditTimerLinkSkeleton />}>
-          <EditTimerLink userId={userId} filter={filter} />
+        <Suspense fallback={<EditableMatchesSkeleton />}>
+          <EditableMatchesSection userId={userId} filter={filter} />
         </Suspense>
       )}
     </div>

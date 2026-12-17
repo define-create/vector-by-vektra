@@ -57,9 +57,9 @@ describe("buildDemoCommandData", () => {
     expect(strip(a)).toEqual(strip(b));
   });
 
-  it("EditTimerLink fields are null (link is hidden during preview)", () => {
+  it("lists no editable Matches (the list is hidden during preview)", () => {
     const data = buildDemoCommandData("X");
-    expect(data.editTimer).toEqual({ expiresAt: null, matchId: null });
+    expect(data.editableMatches).toEqual([]);
   });
 
   it("rating history dates are progressively older (oldest first)", () => {

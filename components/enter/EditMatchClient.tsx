@@ -111,11 +111,8 @@ export default function EditMatchClient({
         </div>
       </div>
 
-      {/* Game Scores — editable */}
-      <div className="flex flex-col gap-2">
-        <p className={label}>Game Scores</p>
-        <GameScoreInput games={games} onChange={setGames} />
-      </div>
+      {/* Game Scores — editable (GameScoreInput has its own heading) */}
+      <GameScoreInput games={games} onChange={setGames} />
 
       {/* Tag — editable */}
       <div className="flex flex-col gap-2">

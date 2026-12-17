@@ -38,7 +38,7 @@ export function MatchHistorySectionSkeleton() {
   );
 }
 
-export function EditTimerLinkSkeleton() {
+export function EditableMatchesSkeleton() {
   return (
     <div className="px-5 pb-5 animate-pulse">
       <div className="h-12 rounded-xl bg-zinc-800/40" />
