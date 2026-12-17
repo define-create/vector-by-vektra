@@ -4,7 +4,7 @@ The dev database holds a copy of production with everything personal replaced. L
 
 ## Running a refresh
 
-1. Go to **Actions → Refresh dev → Run workflow**.
+1. Go to **GitHub → Actions → Refresh dev → Run workflow**.
 2. Set **Use workflow from** to `feature/dev`. The run refuses any other branch, because dev must get `feature/dev`'s migrations.
 3. Start it. It takes about two minutes.
 

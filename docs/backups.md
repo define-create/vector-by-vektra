@@ -22,7 +22,7 @@ Supabase's own schemas (`auth`, `storage`, `realtime`, `vault`) are left out, be
 
 The repo is public, and any signed-in GitHub user can download its artifacts. Only the passphrase protects the data. It's in the password manager as **Vector backup passphrase**, and in the `BACKUP_PASSPHRASE` secret.
 
-1. Find the run under **Actions → Nightly backup** and download its artifact, or use the CLI:
+1. Find the run under **GitHub → Actions → Nightly backup** and download its artifact, or use the CLI:
    ```sh
    gh run download <run-id> -n prod-backup-nightly-<timestamp>
    ```

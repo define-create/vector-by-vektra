@@ -4,6 +4,8 @@ Vector runs in three places: your machine, the test site (staging) and productio
 
 The decisions behind it are in spec #16. The rule that makes going back safe is [ADR 0002](adr/0002-migrations-only-add-so-a-rollback-is-code-only.md): migrations only ever add.
 
+The GitHub workflows (CI, Nightly backup, Release DB, Refresh dev) run in the repo's **Actions** tab on GitHub: https://github.com/define-create/vector-by-vektra/actions. Vercel only builds and hosts the site.
+
 ## The environments
 
 | | Local | Staging (the test site) | Production |
@@ -134,7 +136,7 @@ A release backs up production, applies the new migrations, then puts the new cod
 2. **Push `feature/dev` and wait for CI to pass:** `gh run watch`. `main` refuses commits that haven't passed.
 3. **Check that commit on staging.** Vercel deploys it at the staging URL a minute or two after the push.
 4. **Run Release DB on that commit.**
-   - Go to **Actions → Release DB → Run workflow**.
+   - Go to **GitHub → Actions → Release DB → Run workflow**.
    - Set **Use workflow from** to `feature/dev`. Leave the one-time baseline box unticked.
    - Or from the CLI: `gh workflow run release-db.yml --ref feature/dev`, then `gh run watch`.
    - It backs up production (artifact `prod-backup-release-<timestamp>`), then applies the pending migrations. Wait for it to pass.
@@ -195,8 +197,8 @@ When a release breaks production and the version before it was fine.
 
 This procedure hasn't been run against production. Its core, dropping `public` and loading a dump in one transaction, is what every Refresh dev run does to the dev database.
 
-1. **Choose the backup.** Go to **Actions → Nightly backup**, or a Release DB run, and take the last backup from before the damage.
-2. **Keep what's there now.** Run **Actions → Nightly backup → Run workflow**, so the damaged state is saved too.
+1. **Choose the backup.** Go to **GitHub → Actions → Nightly backup**, or a Release DB run, and take the last backup from before the damage.
+2. **Keep what's there now.** Run **GitHub → Actions → Nightly backup → Run workflow**, so the damaged state is saved too.
 3. **Note what will be lost.** With the read-only login, list the Matches recorded since the backup's timestamp, so they can be entered again. Tell the players.
 4. **Download and decrypt the backup.** Follow steps 1–2 of [backups.md](backups.md#getting-a-backup-back). The file holds real people's data: keep it out of shared folders and out of the repo.
 5. **Have psql 17 or newer.** Production runs Postgres 17. With Docker:
@@ -226,7 +228,7 @@ This procedure hasn't been run against production. Its core, dropping `public` a
 
 ## Refreshing dev
 
-Go to **Actions → Refresh dev → Run workflow**, with **Use workflow from** set to `feature/dev`.
+Go to **GitHub → Actions → Refresh dev → Run workflow**, with **Use workflow from** set to `feature/dev`.
 - It replaces dev with a fresh, scrubbed copy of production, then applies `feature/dev`'s pending migrations.
 - It replaces your test data too.
 - The scrub, its checks and what to do when you add a text column are in [refresh-dev.md](refresh-dev.md).
