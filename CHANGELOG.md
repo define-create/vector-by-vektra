@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.3.0] - 2026-12-17
+
 ### Changed
 - Saving a Match is faster: it no longer waits for Ratings to be recalculated, which now happens just after. The confirmation says Ratings will update in a moment ([#29](https://github.com/define-create/vector-by-vektra/issues/29)).
 - The duplicate warning now also appears when you recorded the same Match yourself, and it says who recorded the earlier Match, when, and under which Event. "The same day" now means the club's day in New York time, so an evening Match is no longer compared with the next morning's. A Match is also flagged if it was already recorded under the same Event in the last 7 days ([#30](https://github.com/define-create/vector-by-vektra/issues/30)).
@@ -79,7 +81,8 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/define-create/vector-by-vektra/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/define-create/vector-by-vektra/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...v1.0.2
