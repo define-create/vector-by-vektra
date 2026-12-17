@@ -72,7 +72,7 @@ Identity Model — Detail
 Match Governance
 
     Single-entry truth (v1)
-    60-minute owner edit window
+    Recorder can fix their own Match until midnight (club time) on the day it was recorded
     Admin void (not hard delete)
     Immutable audit log
 

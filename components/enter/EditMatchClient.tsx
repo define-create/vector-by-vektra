@@ -129,9 +129,9 @@ export default function EditMatchClient({
         />
       </div>
 
-      {/* Edit window countdown */}
+      {/* Correction window countdown: until midnight on the day it was recorded */}
       <div className="flex items-center justify-between rounded-xl bg-zinc-800/60 px-4 py-3">
-        <span className="text-sm text-zinc-400">Edit window</span>
+        <span className="text-sm text-zinc-400">Until midnight</span>
         <EditTimer expiresAt={expiresAt} />
       </div>
 

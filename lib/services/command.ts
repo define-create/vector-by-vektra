@@ -5,6 +5,8 @@
  */
 
 import { unstable_cache } from "next/cache";
+import { startOfClubDay } from "@/lib/time/club-day";
+import { correctionWindowEnd } from "@/lib/correction-window";
 import { prisma } from "@/lib/db";
 import { computeCI } from "@/lib/metrics/compounding-index";
 import { computeDriftScore } from "@/lib/metrics/drift-score";
@@ -98,7 +100,8 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
   if (!myPlayer) return { ...empty, hasPlayer: false, emailVerified, userDisplayName };
 
   const now = new Date();
-  const twentyMinutesAgo = new Date(now.getTime() - 20 * 60 * 1000);
+  // Matches recorded today (club time) can still be fixed by their Recorder.
+  const startOfToday = startOfClubDay(now);
 
   // Build the match filter clause based on the active filter
   // Always exclude voided matches
@@ -161,11 +164,11 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
       take: 20,
     }),
 
-    // Edit timer — always unfiltered (last 60 minutes regardless of active filter)
+    // Edit timer — always unfiltered (the latest Match recorded today, club time, regardless of active filter)
     prisma.match.findFirst({
       where: {
         enteredByUserId: userId,
-        createdAt: { gt: twentyMinutesAgo },
+        createdAt: { gte: startOfToday },
         voidedAt: null,
       },
       orderBy: { createdAt: "desc" },
@@ -391,7 +394,7 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
 
   // Edit timer — always unfiltered
   const editExpiresAt = editableMatch
-    ? new Date(editableMatch.createdAt.getTime() + 20 * 60 * 1000).toISOString()
+    ? correctionWindowEnd(editableMatch.createdAt).toISOString()
     : null;
 
   // Upcoming probability — always unfiltered (forward-looking)

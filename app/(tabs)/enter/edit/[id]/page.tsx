@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import EditMatchClient from "@/components/enter/EditMatchClient";
+import { correctionWindowEnd } from "@/lib/correction-window";
 
 export const dynamic = "force-dynamic";
 
@@ -30,8 +31,9 @@ export default async function EditMatchPage({
   if (!match) redirect("/command");
   if (match.enteredByUserId !== session.user.id) redirect("/command");
 
-  const editExpiresAt = new Date(match.createdAt.getTime() + 20 * 60 * 1000);
-  if (new Date() > editExpiresAt) redirect("/command");
+  // Fixable until midnight (club time) on the day it was recorded.
+  const editExpiresAt = correctionWindowEnd(match.createdAt);
+  if (new Date() >= editExpiresAt) redirect("/command");
 
   const team1 = match.participants
     .filter((p) => p.team === 1)

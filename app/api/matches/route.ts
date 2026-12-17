@@ -13,6 +13,7 @@ import {
   type ProbableDuplicate,
 } from "@/lib/services/duplicates";
 import { runRecompute } from "@/lib/services/recompute";
+import { correctionWindowEnd } from "@/lib/correction-window";
 import { redis, counterKey } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
@@ -362,7 +363,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const editExpiresAt = new Date(match.createdAt.getTime() + 20 * 60 * 1000);
+    const editExpiresAt = correctionWindowEnd(match.createdAt);
 
     // Invalidate cached screens for all four players (skip shadow profiles:
     // userId === null). Done now, so the new Match shows straight away, and

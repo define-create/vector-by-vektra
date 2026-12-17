@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { runRecompute } from "@/lib/services/recompute";
+import { correctionWindowEnd } from "@/lib/correction-window";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/matches/[id]
@@ -78,11 +79,11 @@ export async function PATCH(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Enforce 20-minute edit window
-    const editExpiresAt = new Date(match.createdAt.getTime() + 20 * 60 * 1000);
-    if (new Date() > editExpiresAt) {
+    // The correction window: until midnight (club time) on the day the Match was recorded
+    const editExpiresAt = correctionWindowEnd(match.createdAt);
+    if (new Date() >= editExpiresAt) {
       return NextResponse.json(
-        { error: "Match is locked — 20-minute edit window has expired" },
+        { error: "Match is locked — it could be fixed until midnight on the day it was recorded" },
         { status: 403 },
       );
     }

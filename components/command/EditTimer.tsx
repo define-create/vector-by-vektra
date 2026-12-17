@@ -3,15 +3,17 @@
 import { useState, useEffect } from "react";
 
 interface EditTimerProps {
-  /** ISO timestamp when the edit window expires */
+  /** ISO timestamp when the correction window closes (midnight, club time) */
   expiresAt: string;
 }
 
-function formatCountdown(msRemaining: number): string {
+export function formatCountdown(msRemaining: number): string {
   if (msRemaining <= 0) return "Locked";
   const totalSeconds = Math.floor(msRemaining / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
+  const hours = Math.floor(totalSeconds / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
+  if (hours > 0) return `Editable for ${hours}h ${minutes}m`;
   return `Editable for ${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
