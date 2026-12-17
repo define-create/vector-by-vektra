@@ -7,6 +7,8 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.0.2] - 2026-12-16
+
 ### Fixed
 - Enter Match no longer picks a player for you when the name you typed is only part of theirs (typing "Al" no longer selects "Alice"). It still fills in a player automatically when exactly one has the name you typed, ignoring case and extra spaces; otherwise it asks whether you mean an existing player. ([#17](https://github.com/define-create/vector-by-vektra/issues/17))
 
@@ -49,6 +51,7 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/define-create/vector-by-vektra/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/define-create/vector-by-vektra/releases/tag/v1.0.0
