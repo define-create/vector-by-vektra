@@ -282,7 +282,7 @@ export default function PlayerSelector({
             )}
             {!loading && results.length === 0 && (
               <li className="px-4 py-2 text-sm text-zinc-400">
-                No match — will create an unclaimed player "{inputValue}"
+                No match — will create an unclaimed player &quot;{inputValue}&quot;
               </li>
             )}
             {!loading &&

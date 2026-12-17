@@ -259,7 +259,6 @@ export async function POST(req: NextRequest) {
     }
 
     // Create match + participants + games in a transaction
-    // eslint-disable-next-line prefer-const
     let match!: Awaited<ReturnType<typeof prisma.match.create>>;
     try {
     match = await prisma.$transaction(async (tx) => {

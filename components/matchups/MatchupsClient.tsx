@@ -294,7 +294,7 @@ export default function MatchupsClient({
                   <div key={p.id} className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-zinc-300 truncate">{p.name}</p>
-                      <p className="text-xs text-zinc-600">hasn't claimed their profile</p>
+                      <p className="text-xs text-zinc-600">hasn&apos;t claimed their profile</p>
                     </div>
                     <div className="w-32 flex-shrink-0 flex">
                       <InviteButton

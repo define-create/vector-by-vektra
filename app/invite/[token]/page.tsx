@@ -352,7 +352,6 @@ function NavBar() {
 function HeroBlock({
   inviterName,
   inviterMatchCount,
-  playerName,
   matchCount,
 }: {
   inviterName: string;

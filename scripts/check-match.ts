@@ -2,12 +2,10 @@ import * as dotenv from "dotenv";
 dotenv.config({ path: ".env.local", override: true });
 
 import { PrismaClient } from "../app/generated/prisma/client";
-import pg from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 
-const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
-const adapter = new PrismaPg(pool as any);
-const prisma = new PrismaClient({ adapter } as any);
+const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL! });
+const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const matchId = "cmlz91166000580utc4lq7jug";

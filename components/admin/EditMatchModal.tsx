@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import PlayerSelector from "@/components/enter/PlayerSelector";
 import GameScoreInput, { type GameScore } from "@/components/enter/GameScoreInput";
 
