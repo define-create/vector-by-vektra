@@ -1,8 +1,12 @@
 /**
- * Tests for the duplicate-match 409 path in POST /api/matches.
+ * The probable-duplicate rule on POST /api/matches (#30).
  *
- * Covers PRD §4.3 requirement: the API must return 409 with existingMatchId
- * when a different user submits a match with the same fingerprint.
+ * A probable duplicate is a non-Void Match with the same four Players in the
+ * same two Teams (either Team listed first) and the same score (either way
+ * round), recorded on the same Club Day (New York time) or under the same
+ * Event in the last 7 days. It fires whoever recorded the earlier Match,
+ * including the Recorder themselves. `force` skips it and stores no
+ * fingerprint.
  */
 
 import { NextRequest } from "next/server";
@@ -36,9 +40,7 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn() },
     player: { findUnique: jest.fn() },
-    match: { findFirst: jest.fn(), update: jest.fn() },
-    matchParticipant: { createMany: jest.fn() },
-    game: { createMany: jest.fn() },
+    match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -52,22 +54,25 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
-// Fixtures
+// Fixtures (made-up names)
 // ---------------------------------------------------------------------------
 
-const USER_A = "user-a";
-const USER_B = "user-b";
+const ME_USER = "user-me";
+const OTHER_USER = "user-other";
 
-const PLAYER_P1 = { id: "p1", displayName: "Alice", userId: USER_B, claimed: true };
-const PLAYER_P2 = { id: "p2", displayName: "Bob", userId: null, claimed: false };
-const PLAYER_P3 = { id: "p3", displayName: "Charlie", userId: null, claimed: false };
-const PLAYER_P4 = { id: "p4", displayName: "Dana", userId: null, claimed: false };
+const ME = { id: "p1", displayName: "Avery", userId: ME_USER, claimed: true };
+const PARTNER = { id: "p2", displayName: "Blake", userId: null, claimed: false };
+const OPP1 = { id: "p3", displayName: "Casey", userId: null, claimed: false };
+const OPP2 = { id: "p4", displayName: "Drew", userId: null, claimed: false };
+
+/** 8 am on Mar 31 in New York. */
+const MORNING = "2026-03-31T12:00:00.000Z";
 
 const MATCH_BODY = {
-  matchDate: "2026-03-31T12:00:00.000Z",
-  partnerId: PLAYER_P2.id,
-  opponent1Id: PLAYER_P3.id,
-  opponent2Id: PLAYER_P4.id,
+  matchDate: MORNING,
+  partnerId: PARTNER.id,
+  opponent1Id: OPP1.id,
+  opponent2Id: OPP2.id,
   outcome: "win" as const,
   games: [{ gameOrder: 1, team1Score: 11, team2Score: 9 }],
 };
@@ -80,131 +85,304 @@ function makeRequest(body: object): NextRequest {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Setup helpers
-// ---------------------------------------------------------------------------
+/** An earlier Match as the duplicate lookup reads it. Defaults: the same Match, recorded by someone else. */
+function earlier(overrides: {
+  id?: string;
+  matchDate?: string;
+  tag?: string | null;
+  voidedAt?: Date | null;
+  enteredByUserId?: string;
+  recorderName?: string;
+  team1?: [string, string];
+  team2?: [string, string];
+  score?: [number, number];
+} = {}) {
+  const team1 = overrides.team1 ?? [ME.id, PARTNER.id];
+  const team2 = overrides.team2 ?? [OPP1.id, OPP2.id];
+  const [s1, s2] = overrides.score ?? [11, 9];
+  return {
+    id: overrides.id ?? "earlier-match",
+    matchDate: new Date(overrides.matchDate ?? "2026-03-31T11:00:00.000Z"),
+    tag: overrides.tag ?? null,
+    voidedAt: overrides.voidedAt ?? null,
+    enteredByUserId: overrides.enteredByUserId ?? OTHER_USER,
+    enteredBy: { displayName: overrides.recorderName ?? "Emery" },
+    participants: [
+      { playerId: team1[0], team: 1 },
+      { playerId: team1[1], team: 1 },
+      { playerId: team2[0], team: 2 },
+      { playerId: team2[1], team: 2 },
+    ],
+    games: [{ team1Score: s1, team2Score: s2 }],
+  };
+}
 
-function setupPlayerMocks() {
-  // user.findUnique: returns user-b's record with their player
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({
-    id: USER_B,
-    player: PLAYER_P1,
-  } as never);
+let createMatch: jest.Mock;
 
-  // player.findUnique: sequential calls for partner, opp1, opp2
-  jest.mocked(prisma.player.findUnique)
-    .mockResolvedValueOnce(PLAYER_P2 as never)
-    .mockResolvedValueOnce(PLAYER_P3 as never)
-    .mockResolvedValueOnce(PLAYER_P4 as never);
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role: "user" } } as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ id: ME_USER, player: ME } as never);
+  jest.mocked(prisma.player.findUnique).mockImplementation((async (args: { where: { id: string } }) =>
+    [PARTNER, OPP1, OPP2].find((p) => p.id === args.where.id) ?? null) as never);
+  jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
+
+  createMatch = jest.fn().mockImplementation(async ({ data }: { data: { matchDate: Date } }) => ({
+    id: "new-match",
+    matchDate: data.matchDate,
+    createdAt: new Date(),
+  }));
+  jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) =>
+    fn({
+      match: { create: createMatch },
+      matchParticipant: { createMany: jest.fn() },
+      game: { createMany: jest.fn() },
+    })) as never);
+});
+
+/** The where clause the duplicate lookup sent to the database. */
+function lookupWhere() {
+  expect(prisma.match.findMany).toHaveBeenCalledTimes(1);
+  return jest.mocked(prisma.match.findMany).mock.calls[0][0]!.where as {
+    voidedAt: null;
+    OR: Array<{ tag?: string; matchDate: { gte: Date; lt?: Date } }>;
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Tests
+// Who is warned
 // ---------------------------------------------------------------------------
 
-describe("POST /api/matches — duplicate fingerprint", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.mocked(getServerSession).mockResolvedValue({ user: { id: USER_B, role: "user" } } as never);
+describe("who is warned", () => {
+  it("answers 409 naming the earlier Match's date, Event and Recorder", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlier({ tag: "Tuesday Ladder" })] as never);
+
+    const res = await POST(makeRequest({ ...MATCH_BODY, tag: "Tuesday Ladder" }));
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: "duplicate_match",
+      existingMatchId: "earlier-match",
+      existing: {
+        id: "earlier-match",
+        matchDate: "2026-03-31T11:00:00.000Z",
+        event: "Tuesday Ladder",
+        recordedBy: "Emery",
+        recordedByYou: false,
+      },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  describe("409 when duplicate found by a different user", () => {
-    it("returns 409 with existingMatchId", async () => {
-      setupPlayerMocks();
+  it("warns the Recorder about their own earlier Match", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ enteredByUserId: ME_USER, recorderName: "Avery" }),
+    ] as never);
 
-      // Duplicate match entered by user-a (different user)
-      jest.mocked(prisma.match.findFirst).mockResolvedValue({
-        id: "existing-match-123",
-        enteredByUserId: USER_A,
-        voidedAt: null,
-      } as never);
+    const res = await POST(makeRequest(MATCH_BODY));
+    const body = await res.json();
 
-      const res = await POST(makeRequest(MATCH_BODY));
-      const body = await res.json();
-
-      expect(res.status).toBe(409);
-      expect(body).toEqual({
-        error: "duplicate_match",
-        existingMatchId: "existing-match-123",
-      });
-    });
-
-    it("does not call prisma.$transaction when 409 is returned", async () => {
-      setupPlayerMocks();
-
-      jest.mocked(prisma.match.findFirst).mockResolvedValue({
-        id: "existing-match-123",
-        enteredByUserId: USER_A,
-        voidedAt: null,
-      } as never);
-
-      await POST(makeRequest(MATCH_BODY));
-
-      expect(prisma.$transaction).not.toHaveBeenCalled();
-    });
+    expect(res.status).toBe(409);
+    expect(body.existing).toMatchObject({ recordedBy: "Avery", recordedByYou: true });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
+});
 
-  describe("no 409 when same user re-enters their own match", () => {
-    it("proceeds past the fingerprint check (no 409)", async () => {
-      setupPlayerMocks();
+// ---------------------------------------------------------------------------
+// Club Day
+// ---------------------------------------------------------------------------
 
-      // Match entered by same user (USER_B)
-      jest.mocked(prisma.match.findFirst).mockResolvedValue({
-        id: "own-match-99",
-        enteredByUserId: USER_B,
-        voidedAt: null,
-      } as never);
+describe("the same Club Day, in club time", () => {
+  it("looks up the New York day of an evening Match, not the next UTC day", async () => {
+    // 01:30 UTC on Apr 1 is 9:30 pm on Mar 31 in New York.
+    await POST(makeRequest({ ...MATCH_BODY, matchDate: "2026-04-01T01:30:00.000Z" }));
 
-      // Mock transaction to succeed
-      jest.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
-        const mockTx = {
-          match: {
-            create: jest.fn().mockResolvedValue({
-              id: "new-match-id",
-              matchDate: new Date("2026-03-31"),
-              createdAt: new Date(),
-              fingerprint: null,
-              flaggedAt: null,
-            }),
-          },
-          matchParticipant: { createMany: jest.fn() },
-          game: { createMany: jest.fn() },
-        };
-        return (fn as (tx: unknown) => unknown)(mockTx);
-      });
-
-      const res = await POST(makeRequest(MATCH_BODY));
-
-      expect(res.status).toBe(201);
+    expect(lookupWhere().OR).toContainEqual({
+      matchDate: {
+        gte: new Date("2026-03-31T04:00:00.000Z"),
+        lt: new Date("2026-04-01T04:00:00.000Z"),
+      },
     });
   });
 
-  describe("no 409 when force: true is set", () => {
-    it("skips the fingerprint check entirely", async () => {
-      setupPlayerMocks();
+  it("flags an evening Match against a morning one on the same Club Day, though the UTC dates differ", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ matchDate: "2026-03-31T14:00:00.000Z" }), // 10 am Mar 31 in New York
+    ] as never);
 
-      jest.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
-        const mockTx = {
-          match: {
-            create: jest.fn().mockResolvedValue({
-              id: "forced-match-id",
-              matchDate: new Date("2026-03-31"),
-              createdAt: new Date(),
-              fingerprint: null,
-              flaggedAt: null,
-            }),
-          },
-          matchParticipant: { createMany: jest.fn() },
-          game: { createMany: jest.fn() },
-        };
-        return (fn as (tx: unknown) => unknown)(mockTx);
-      });
+    const res = await POST(makeRequest({ ...MATCH_BODY, matchDate: "2026-04-01T01:30:00.000Z" }));
 
-      const res = await POST(makeRequest({ ...MATCH_BODY, force: true }));
+    expect(res.status).toBe(409);
+  });
 
-      // No duplicate lookup should happen
-      expect(prisma.match.findFirst).not.toHaveBeenCalled();
-      expect(res.status).toBe(201);
+  it("doesn't flag the previous evening's Match, though the UTC date is the same", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ matchDate: "2026-03-31T02:00:00.000Z" }), // 10 pm Mar 30 in New York
+    ] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(201);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Event
+// ---------------------------------------------------------------------------
+
+describe("the same Event in the last 7 days", () => {
+  const TODAY = "2026-03-31T16:00:00.000Z";
+
+  it("looks up the Event's Matches from 7 days before", async () => {
+    await POST(makeRequest({ ...MATCH_BODY, matchDate: TODAY, tag: "Tuesday Ladder" }));
+
+    expect(lookupWhere().OR).toContainEqual({
+      tag: "Tuesday Ladder",
+      matchDate: { gte: new Date("2026-03-24T16:00:00.000Z") },
+    });
+  });
+
+  it("only looks up the Club Day when there's no Event", async () => {
+    await POST(makeRequest({ ...MATCH_BODY, matchDate: TODAY }));
+
+    expect(lookupWhere().OR).toHaveLength(1);
+  });
+
+  it("flags a Match recorded under the same Event 5 days ago", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ matchDate: "2026-03-26T23:00:00.000Z", tag: "Tuesday Ladder" }),
+    ] as never);
+
+    const res = await POST(makeRequest({ ...MATCH_BODY, matchDate: TODAY, tag: "Tuesday Ladder" }));
+
+    expect(res.status).toBe(409);
+  });
+
+  it("doesn't flag a Match under the same Event 8 days ago", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ matchDate: "2026-03-23T16:00:00.000Z", tag: "Tuesday Ladder" }),
+    ] as never);
+
+    const res = await POST(makeRequest({ ...MATCH_BODY, matchDate: TODAY, tag: "Tuesday Ladder" }));
+
+    expect(res.status).toBe(201);
+  });
+
+  it("doesn't flag a Match from another day under a different Event", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ matchDate: "2026-03-26T23:00:00.000Z", tag: "Friday Social" }),
+    ] as never);
+
+    const res = await POST(makeRequest({ ...MATCH_BODY, matchDate: TODAY, tag: "Tuesday Ladder" }));
+
+    expect(res.status).toBe(201);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Same Teams, same score
+// ---------------------------------------------------------------------------
+
+describe("the same Teams and score", () => {
+  it("flags the earlier Match with the Teams listed the other way round and the score flipped to match", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ team1: [OPP2.id, OPP1.id], team2: [PARTNER.id, ME.id], score: [9, 11] }),
+    ] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(409);
+  });
+
+  it("doesn't flag a rematch the other Team won", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlier({ score: [9, 11] })] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(201);
+  });
+
+  it("doesn't flag the same four Players in different Teams", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      earlier({ team1: [ME.id, OPP1.id], team2: [PARTNER.id, OPP2.id] }),
+    ] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(201);
+  });
+
+  it("doesn't flag a different score", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlier({ score: [11, 7] })] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(201);
+  });
+
+  it("asks the database only for Matches with all four Players", async () => {
+    await POST(makeRequest(MATCH_BODY));
+
+    const where = JSON.stringify(lookupWhere());
+    for (const id of [ME.id, PARTNER.id, OPP1.id, OPP2.id]) {
+      expect(where).toContain(`"participants":{"some":{"playerId":"${id}"}}`);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Void, force, and the stored fingerprint
+// ---------------------------------------------------------------------------
+
+describe("Void Matches", () => {
+  it("asks only for non-Void Matches", async () => {
+    await POST(makeRequest(MATCH_BODY));
+
+    expect(lookupWhere().voidedAt).toBeNull();
+  });
+
+  it("never matches a Void Match", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlier({ voidedAt: new Date() })] as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+
+    expect(res.status).toBe(201);
+  });
+});
+
+describe("force", () => {
+  it("skips the duplicate check and stores no fingerprint", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlier()] as never);
+
+    const res = await POST(makeRequest({ ...MATCH_BODY, force: true }));
+
+    expect(res.status).toBe(201);
+    expect(prisma.match.findMany).not.toHaveBeenCalled();
+    expect(createMatch.mock.calls[0][0].data.fingerprint).toBeNull();
+  });
+});
+
+describe("the stored fingerprint", () => {
+  it("uses the Club Day, not the UTC date", async () => {
+    // 9:30 pm on Mar 31 in New York.
+    const res = await POST(makeRequest({ ...MATCH_BODY, matchDate: "2026-04-01T01:30:00.000Z" }));
+
+    expect(res.status).toBe(201);
+    expect(createMatch.mock.calls[0][0].data.fingerprint).toBe("p1,p2;p3,p4;2026-03-31;11-9");
+  });
+
+  it("answers 409 with the earlier Match when a simultaneous save took the fingerprint first", async () => {
+    jest.mocked(prisma.$transaction).mockRejectedValue({ code: "P2002", meta: { target: ["fingerprint"] } });
+    jest.mocked(prisma.match.findFirst).mockResolvedValue(earlier({ id: "raced-match" }) as never);
+
+    const res = await POST(makeRequest(MATCH_BODY));
+    const body = await res.json();
+
+    expect(res.status).toBe(409);
+    expect(body).toMatchObject({
+      error: "duplicate_match",
+      existingMatchId: "raced-match",
+      existing: { id: "raced-match", recordedBy: "Emery", recordedByYou: false },
     });
   });
 });

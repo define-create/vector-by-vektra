@@ -111,6 +111,61 @@ describe("Enter Match — saving", () => {
   });
 });
 
+describe("Enter Match — duplicate warning", () => {
+  function replyDuplicate(existing: object) {
+    (global.fetch as jest.Mock).mockImplementation((url: string) => {
+      if (url.startsWith("/api/players/recent")) return jsonResponse(recentReply);
+      if (url.startsWith("/api/tags")) return jsonResponse({ tags: [], todayTag: null });
+      if (url.startsWith("/api/matches")) {
+        return Promise.resolve({
+          ok: false,
+          status: 409,
+          json: () => Promise.resolve({ error: "duplicate_match", existingMatchId: "m0", existing }),
+        } as unknown as Response);
+      }
+      return jsonResponse({ players: [] });
+    });
+  }
+
+  async function fillAndSubmit() {
+    render(<EnterPage />);
+    for (const name of ["Alice", "Bob", "Carol"]) fireEvent.click(await chip(name));
+    fireEvent.click(screen.getAllByRole("button", { name: "WIN?" })[0]!);
+    fireEvent.change(screen.getAllByRole("spinbutton")[1]!, { target: { value: "5" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Match" }));
+  }
+
+  it("names who recorded the earlier Match, when, and under which Event", async () => {
+    replyDuplicate({
+      id: "m0",
+      matchDate: new Date().toISOString(),
+      event: "Tuesday Ladder",
+      recordedBy: "Emery",
+      recordedByYou: false,
+    });
+    await fillAndSubmit();
+
+    expect(
+      await screen.findByText(/^Emery already recorded this Match today at .+, under Tuesday Ladder\.$/),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View existing match" })).toHaveAttribute("href", "/match/m0");
+    expect(screen.getByRole("button", { name: "Save anyway" })).toBeInTheDocument();
+  });
+
+  it("warns about the Recorder's own earlier Match", async () => {
+    replyDuplicate({
+      id: "m0",
+      matchDate: new Date().toISOString(),
+      event: null,
+      recordedBy: "Me",
+      recordedByYou: true,
+    });
+    await fillAndSubmit();
+
+    expect(await screen.findByText(/^You already recorded this Match today at /)).toBeInTheDocument();
+  });
+});
+
 describe("Enter Match — chip order", () => {
   it("fills Partner, then Opponent 1, then Opponent 2", async () => {
     render(<EnterPage />);

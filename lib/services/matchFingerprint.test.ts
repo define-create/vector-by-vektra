@@ -1,6 +1,6 @@
 import { computeMatchFingerprint } from "./matchFingerprint";
 
-const DATE = new Date("2026-03-31T00:00:00.000Z");
+const DATE = new Date("2026-03-31T16:00:00.000Z"); // noon in New York
 const GAMES = [{ team1Score: 11, team2Score: 9 }];
 
 // Canonical fingerprint for reference
@@ -83,7 +83,7 @@ describe("computeMatchFingerprint", () => {
       const other = computeMatchFingerprint(
         ["aaa", "bbb"],
         ["ccc", "ddd"],
-        new Date("2026-04-01T00:00:00.000Z"),
+        new Date("2026-04-01T16:00:00.000Z"), // the next Club Day
         GAMES
       );
       expect(other).not.toBe(CANONICAL);
@@ -97,7 +97,7 @@ describe("computeMatchFingerprint", () => {
       expect(CANONICAL).toBe("aaa,bbb;ccc,ddd;2026-03-31;11-9");
     });
 
-    it("uses date from matchDate, ignoring time component", () => {
+    it("uses the Club Day of matchDate, ignoring the time of day", () => {
       const withTime = computeMatchFingerprint(
         ["aaa", "bbb"],
         ["ccc", "ddd"],
@@ -105,6 +105,17 @@ describe("computeMatchFingerprint", () => {
         GAMES
       );
       expect(withTime).toBe(CANONICAL);
+    });
+
+    it("keeps an evening Match in club time on its Club Day, not the next UTC day", () => {
+      // 01:30 UTC on Apr 1 is 9:30 pm on Mar 31 in New York.
+      const evening = computeMatchFingerprint(
+        ["aaa", "bbb"],
+        ["ccc", "ddd"],
+        new Date("2026-04-01T01:30:00.000Z"),
+        GAMES
+      );
+      expect(evening).toBe(CANONICAL);
     });
   });
 });

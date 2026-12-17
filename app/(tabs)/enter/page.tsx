@@ -8,6 +8,7 @@ import GameScoreInput, { type GameScore, type GameScoreHandle } from "@/componen
 import MatchTextInput from "@/components/MatchTextInput";
 import { parseMatchText } from "@/lib/import/parse-match";
 import { nextChipSlot, type SlotKey } from "@/lib/chip-order";
+import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -98,6 +99,7 @@ export default function EnterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [duplicateMatchId, setDuplicateMatchId] = useState<string | null>(null);
+  const [duplicateText, setDuplicateText] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const [submittedMatchId, setSubmittedMatchId] = useState<string | null>(null);
 
@@ -382,11 +384,13 @@ export default function EnterPage() {
         ok?: boolean;
         error?: string;
         existingMatchId?: string;
+        existing?: EarlierMatchSummary;
         match?: { id: string };
       };
 
       if (res.status === 409) {
         setDuplicateMatchId(data.existingMatchId ?? null);
+        setDuplicateText(data.existing ? duplicateWarningText(data.existing) : null);
         return;
       }
 
@@ -742,7 +746,9 @@ export default function EnterPage() {
           </div>
           {duplicateMatchId ? (
             <div ref={duplicateRef} className="rounded-lg bg-amber-900/30 px-4 py-3 text-amber-300 space-y-3">
-              <p className="text-sm">A match with these players and this score was already recorded today.</p>
+              <p className="text-sm">
+                {duplicateText ?? "A match with these players and this score was already recorded."}
+              </p>
               <Link
                 href={`/match/${duplicateMatchId}`}
                 className="block text-sm underline text-amber-400"

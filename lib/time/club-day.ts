@@ -51,3 +51,20 @@ export function startOfClubDay(now: Date): Date {
   const guess = midnightAsUtc - clubOffsetMs(new Date(midnightAsUtc));
   return new Date(midnightAsUtc - clubOffsetMs(new Date(guess)));
 }
+
+/**
+ * The UTC instant of the club midnight that ends `instant`'s Club Day.
+ * A Club Day is 23 or 25 hours long when the clocks change, so this reads the
+ * next day's midnight rather than adding 24 hours.
+ */
+export function startOfNextClubDay(instant: Date): Date {
+  const start = startOfClubDay(instant);
+  // 36 hours after midnight always falls on the next Club Day (days are 23–25 h).
+  return startOfClubDay(new Date(start.getTime() + 36 * 60 * 60 * 1000));
+}
+
+/** The club's calendar date at `instant`, as YYYY-MM-DD (e.g. a 9 pm game keeps its New York date). */
+export function clubDayKey(instant: Date): string {
+  const { year, month, day } = wallClock(instant);
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}

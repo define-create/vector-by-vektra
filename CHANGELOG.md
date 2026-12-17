@@ -9,6 +9,7 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 
 ### Changed
 - Saving a Match is faster: it no longer waits for Ratings to be recalculated, which now happens just after. The confirmation says Ratings will update in a moment ([#29](https://github.com/define-create/vector-by-vektra/issues/29)).
+- The duplicate warning now also appears when you recorded the same Match yourself, and it says who recorded the earlier Match, when, and under which Event. "The same day" now means the club's day in New York time, so an evening Match is no longer compared with the next morning's. A Match is also flagged if it was already recorded under the same Event in the last 7 days ([#30](https://github.com/define-create/vector-by-vektra/issues/30)).
 
 ## [1.2.0] - 2026-12-17
 

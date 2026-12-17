@@ -1,4 +1,4 @@
-import { startOfClubDay, CLUB_TIME_ZONE } from "./club-day";
+import { startOfClubDay, startOfNextClubDay, clubDayKey, CLUB_TIME_ZONE } from "./club-day";
 
 const midnight = (iso: string) => startOfClubDay(new Date(iso)).toISOString();
 
@@ -34,5 +34,33 @@ describe("startOfClubDay", () => {
 
   it("uses winter time in December", () => {
     expect(midnight("2026-12-15T23:30:00-05:00")).toBe("2026-12-15T05:00:00.000Z");
+  });
+});
+
+describe("clubDayKey", () => {
+  it("names the New York date of a 9 pm game, not the UTC date", () => {
+    // 01:30 UTC on Oct 12 is 9:30 pm on Oct 11 in New York.
+    expect(clubDayKey(new Date("2026-10-12T01:30:00Z"))).toBe("2026-10-11");
+  });
+
+  it("moves to the next day at club midnight", () => {
+    expect(clubDayKey(new Date("2026-10-11T03:59:59.999Z"))).toBe("2026-10-10");
+    expect(clubDayKey(new Date("2026-10-11T04:00:00Z"))).toBe("2026-10-11");
+  });
+});
+
+describe("startOfNextClubDay", () => {
+  const next = (iso: string) => startOfNextClubDay(new Date(iso)).toISOString();
+
+  it("returns the next club midnight for a 9 pm game", () => {
+    expect(next("2026-10-12T01:30:00Z")).toBe("2026-10-12T04:00:00.000Z");
+  });
+
+  it("is 23 hours after midnight on the day the clocks go forward", () => {
+    expect(next("2026-03-08T12:00:00-04:00")).toBe("2026-03-09T04:00:00.000Z");
+  });
+
+  it("is 25 hours after midnight on the day the clocks go back", () => {
+    expect(next("2026-11-01T12:00:00-05:00")).toBe("2026-11-02T05:00:00.000Z");
   });
 });

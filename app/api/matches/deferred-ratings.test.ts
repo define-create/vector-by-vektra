@@ -32,7 +32,7 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn() },
     player: { findUnique: jest.fn() },
-    match: { findFirst: jest.fn(), update: jest.fn() },
+    match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -95,6 +95,7 @@ beforeEach(() => {
     .mockResolvedValueOnce(PARTNER as never)
     .mockResolvedValueOnce(OPP1 as never)
     .mockResolvedValueOnce(OPP2 as never);
+  jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   jest.mocked(prisma.match.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.$transaction).mockImplementation(async (fn: unknown) => {
     const tx = {
@@ -182,11 +183,24 @@ describe("POST /api/matches: Ratings recalculate after the response", () => {
   });
 
   it("schedules nothing when the Match isn't saved", async () => {
-    jest.mocked(prisma.match.findFirst).mockResolvedValue({
-      id: "earlier-match",
-      enteredByUserId: "someone-else",
-      voidedAt: null,
-    } as never);
+    // The same Match, recorded earlier the same day.
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      {
+        id: "earlier-match",
+        matchDate: new Date(MATCH_DATE),
+        tag: null,
+        voidedAt: null,
+        enteredByUserId: "someone-else",
+        enteredBy: { displayName: "Emery" },
+        participants: [
+          { playerId: ME.id, team: 1 },
+          { playerId: PARTNER.id, team: 1 },
+          { playerId: OPP1.id, team: 2 },
+          { playerId: OPP2.id, team: 2 },
+        ],
+        games: [{ team1Score: 11, team2Score: 9 }],
+      },
+    ] as never);
 
     const res = await POST(makeRequest(MATCH_BODY));
 
