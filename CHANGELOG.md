@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.2.0] - 2026-12-17
+
+No visible change for players. The test site can now be filled with an anonymised copy of the real data ([#16](https://github.com/define-create/vector-by-vektra/issues/16)).
+
 ### Added
 - A Refresh dev step that copies the live data into the test database with every name, email, password, Tag and note replaced, and checks the copy before using it ([#25](https://github.com/define-create/vector-by-vektra/issues/25)).
 
@@ -70,7 +74,8 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/define-create/vector-by-vektra/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...v1.1.0
 [1.0.2]: https://github.com/define-create/vector-by-vektra/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/define-create/vector-by-vektra/compare/v1.0.0...v1.0.1
