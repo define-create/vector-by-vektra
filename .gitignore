@@ -52,3 +52,6 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Local copy of an external prompt repo; not part of this project
+/ai-dev-tasks/
