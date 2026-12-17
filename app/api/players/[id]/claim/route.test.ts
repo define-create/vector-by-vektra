@@ -11,6 +11,7 @@ import { POST } from "./route";
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("@/lib/services/audit", () => ({ writeAuditEvent: jest.fn() }));
 
 jest.mock("@/lib/db", () => ({
@@ -21,6 +22,7 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { getServerSession } from "next-auth";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 
 const mockGetServerSession = getServerSession as jest.Mock;
@@ -115,6 +117,11 @@ it("returns 409 when target player is already claimed", async () => {
 // ---------------------------------------------------------------------------
 // Success
 // ---------------------------------------------------------------------------
+
+it("refreshes the cached home screen on success", async () => {
+  await POST(makeRequest(), makeParams());
+  expect(revalidateTag).toHaveBeenCalledWith("command", "default");
+});
 
 it("returns { ok: true } and updates the player on success", async () => {
   const res = await POST(makeRequest(), makeParams());

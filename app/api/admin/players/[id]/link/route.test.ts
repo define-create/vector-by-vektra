@@ -14,6 +14,7 @@ jest.mock("next-auth", () => ({
 }));
 
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
 
 jest.mock("@/lib/db", () => ({
   prisma: {
@@ -32,6 +33,7 @@ jest.mock("@/lib/services/audit", () => ({
 }));
 
 import { getServerSession } from "next-auth";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
@@ -170,6 +172,11 @@ describe("POST /api/admin/players/[id]/link — success", () => {
     expect(res.status).toBe(200);
     const body = await res.json() as { ok: boolean };
     expect(body.ok).toBe(true);
+  });
+
+  it("refreshes the cached home screen", async () => {
+    await POST(makeRequest({ userId: "user-42" }), makeParams());
+    expect(revalidateTag).toHaveBeenCalledWith("command", "default");
   });
 
   it("updates the player with correct link data", async () => {
