@@ -8,7 +8,7 @@ The **Nightly backup** workflow (`.github/workflows/nightly-backup.yml`) runs ev
 - **Checks, on every backup:** the file is refused with a wrong passphrase, decrypts with the right one into a complete dump, and restores into a scratch Postgres with the same number of tables. If any check fails, nothing is uploaded and the run fails.
 - **Keep-alive:** one `select 1` against both production and dev, so the Free plan doesn't pause either. It runs even if the backup fails.
 
-The backup step is the shared action `.github/actions/backup-production`. Release DB and Refresh dev use it too, with the reasons `release` and `refresh-dev`.
+The backup step is the shared action `.github/actions/backup-production`. Release DB and Refresh dev use it too, with the reasons `release` and `refresh-dev`. Refresh dev is described in [refresh-dev.md](refresh-dev.md).
 
 A failed run sends GitHub's usual failure email: that's the alert. GitHub turns off scheduled workflows in a public repo after 60 days without a commit. If that happens, it emails you, and you can turn the workflow back on from the Actions tab.
 

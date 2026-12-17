@@ -199,7 +199,7 @@ insert into refresh_problems values ('Failed on purpose (REFRESH_FORCE_FAIL is s
 \pset format unaligned
 \pset tuples_only on
 select '::error::' || problem from refresh_problems order by problem;
-select format('Scrub checks: %s text columns covered, %s problems.',
+select format('Scrub checks: %s text columns, %s problems.',
               (select count(*) from refresh_text_columns),
               (select count(*) from refresh_problems));
 do $$

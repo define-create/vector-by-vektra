@@ -7,6 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+### Added
+- A Refresh dev step that copies the live data into the test database with every name, email, password, Tag and note replaced, and checks the copy before using it ([#25](https://github.com/define-create/vector-by-vektra/issues/25)).
+
+### Changed
+- The release step no longer shows a failed database change's full error, which could quote data, in its public log ([#25](https://github.com/define-create/vector-by-vektra/issues/25)).
+
 ## [1.1.0] - 2026-12-16
 
 No visible change for players. This update prepares safer releases and a separate test site ([#16](https://github.com/define-create/vector-by-vektra/issues/16)).
