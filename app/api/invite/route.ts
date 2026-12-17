@@ -3,6 +3,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { environment } from "@/lib/environment";
 import { sendInviteEmail } from "@/lib/email";
 import { writeAuditEvent } from "@/lib/services/audit";
 
@@ -110,7 +111,7 @@ export async function POST(req: NextRequest) {
       prisma,
     );
 
-    const baseUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+    const baseUrl = environment.baseUrl;
     const url = `/invite/${rawToken}`;
 
     // Optionally send email

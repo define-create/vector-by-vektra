@@ -6,7 +6,7 @@ import { prisma } from "@/lib/db";
 import { findOrCreateShadowPlayer } from "@/lib/services/players";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { runRecompute } from "@/lib/services/recompute";
-import { redis } from "@/lib/rate-limit";
+import { redis, counterKey } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
 // ---------------------------------------------------------------------------
@@ -320,7 +320,7 @@ export async function POST(req: NextRequest) {
     // Anomaly detection — skip for admin users
     if (session.user.role !== "admin") {
       try {
-        const anomalyKey = `match-anomaly:${session.user.id}`;
+        const anomalyKey = counterKey(`match-anomaly:${session.user.id}`);
         const count = await redis.incr(anomalyKey);
         if (count === 1) {
           await redis.expire(anomalyKey, 3600);
@@ -332,7 +332,7 @@ export async function POST(req: NextRequest) {
             data: { flaggedAt: new Date(), flagReason: "anomaly:high_volume" },
           });
 
-          const notifKey = `flag-notif:${session.user.id}`;
+          const notifKey = counterKey(`flag-notif:${session.user.id}`);
           const alreadyNotified = await redis.exists(notifKey);
           if (!alreadyNotified) {
             const admins = await prisma.user.findMany({

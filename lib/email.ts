@@ -1,3 +1,5 @@
+import { environment } from "@/lib/environment";
+
 export async function sendFlagNotification(params: {
   flaggedUserHandle: string;
   flaggedUserDisplayName: string;
@@ -15,7 +17,7 @@ export async function sendFlagNotification(params: {
     adminEmails,
   } = params;
 
-  const baseUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const baseUrl = environment.baseUrl;
   const flaggedUrl = `${baseUrl}/admin/matches?flagged=true`;
   const formattedDate = matchDate.toLocaleDateString("en-US", {
     month: "short",
@@ -99,7 +101,7 @@ export async function sendInviteClaimedEmail(
 
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
-  const baseUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const baseUrl = environment.baseUrl;
 
   await resend.emails.send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
@@ -114,7 +116,7 @@ export async function sendInviteClaimedEmail(
 }
 
 export async function sendPasswordResetEmail(email: string, rawToken: string): Promise<void> {
-  const baseUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const baseUrl = environment.baseUrl;
   const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
 
   if (!process.env.RESEND_API_KEY) {
@@ -179,7 +181,7 @@ export async function sendFeedbackEmail(params: {
 }
 
 export async function sendVerificationEmail(email: string, rawToken: string): Promise<void> {
-  const baseUrl = process.env.NEXTAUTH_URL ?? "http://localhost:3000";
+  const baseUrl = environment.baseUrl;
   const verifyUrl = `${baseUrl}/api/auth/verify-email?token=${rawToken}`;
 
   if (!process.env.RESEND_API_KEY) {

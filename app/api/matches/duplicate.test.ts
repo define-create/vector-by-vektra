@@ -25,6 +25,7 @@ jest.mock("@/lib/rate-limit", () => ({
     exists: jest.fn().mockResolvedValue(0),
     set: jest.fn().mockResolvedValue(null),
   },
+  counterKey: (key: string) => `local:${key}`,
 }));
 jest.mock("@/lib/email", () => ({ sendFlagNotification: jest.fn() }));
 jest.mock("@/lib/db", () => ({
