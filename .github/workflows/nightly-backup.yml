@@ -1,0 +1,54 @@
+name: Nightly backup
+
+# Every night at 04:00 UTC, an hour after the 03:00 Rating cron (vercel.json).
+# Scheduled runs only start from main; a manual run can use any branch.
+# A failed run sends GitHub's default failure email: that's the alert.
+on:
+  schedule:
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Back up production
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/backup-production
+        with:
+          database-url: ${{ secrets.PROD_DATABASE_URL }}
+          passphrase: ${{ secrets.BACKUP_PASSPHRASE }}
+          reason: nightly
+
+  # Separate from the backup, so dev stays awake even when the backup fails.
+  keep-alive:
+    name: Keep ${{ matrix.database }} awake
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        database: [production, dev]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/mask-db-url
+        with:
+          url: ${{ matrix.database == 'production' && secrets.PROD_DATABASE_URL || secrets.DEV_DATABASE_URL }}
+      - name: Run one small query
+        env:
+          DB_URL: ${{ matrix.database == 'production' && secrets.PROD_DATABASE_URL || secrets.DEV_DATABASE_URL }}
+          PGSSLMODE: require
+        run: |
+          if [ "$(psql "$DB_URL" -XAtqc 'select 1' 2>/dev/null)" != "1" ]; then
+            echo "::error::Couldn't reach the ${{ matrix.database }} database."
+            exit 1
+          fi
+          echo "The ${{ matrix.database }} database answered."

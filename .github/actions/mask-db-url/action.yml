@@ -1,0 +1,36 @@
+name: Mask a database URL
+description: >
+  Masks the user, password, host and project ref of a Postgres URL in the logs,
+  so an error message can't print them. Run it before any step that connects.
+
+inputs:
+  url:
+    description: The connection string, passed from a secret.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Mask the connection details
+      shell: bash
+      env:
+        DB_URL: ${{ inputs.url }}
+      run: |
+        if [ -z "$DB_URL" ]; then
+          echo "::error::The database URL is empty. Is the secret set?"
+          exit 1
+        fi
+        # Each part goes straight to ::add-mask::, which GitHub doesn't print.
+        python3 - <<'PY' | while IFS= read -r part; do
+        import os, urllib.parse as u
+        p = u.urlsplit(os.environ["DB_URL"])
+        user = p.username or ""
+        parts = {user, u.unquote(user), p.password or "", u.unquote(p.password or ""), p.hostname or ""}
+        if "." in user:
+            parts.add(user.split(".", 1)[1])  # Supabase pooler users are role.<project-ref>
+        for part in parts:
+            if len(part) >= 4:
+                print(part)
+        PY
+          echo "::add-mask::$part"
+        done

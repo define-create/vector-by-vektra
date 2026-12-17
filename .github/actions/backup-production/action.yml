@@ -1,0 +1,163 @@
+name: Back up production
+description: >
+  Takes a pg_dump of production's public schema, compresses and encrypts it
+  with the backup passphrase, checks that it decrypts and restores into a
+  scratch Postgres, then uploads it as an artifact. Used by the nightly backup,
+  and by Release DB and Refresh dev before they touch a database.
+  The repo is public: nothing here prints a connection string, the passphrase
+  or a row of data. The dump is never written to disk unencrypted, except
+  inside the runner during the restore check.
+
+inputs:
+  database-url:
+    description: Production's connection string (secrets.PROD_DATABASE_URL).
+    required: true
+  passphrase:
+    description: The backup passphrase (secrets.BACKUP_PASSPHRASE).
+    required: true
+  reason:
+    description: Why the backup was taken; goes in the artifact name (nightly, release, refresh-dev).
+    required: true
+  retention-days:
+    description: How long GitHub keeps the artifact.
+    default: "90"
+
+outputs:
+  artifact-name:
+    description: The name of the uploaded artifact.
+    value: ${{ steps.dump.outputs.name }}
+
+runs:
+  using: composite
+  steps:
+    - name: Mask the connection details
+      uses: ./.github/actions/mask-db-url
+      with:
+        url: ${{ inputs.database-url }}
+
+    - name: Install the Postgres client matching the server
+      id: client
+      shell: bash
+      env:
+        DB_URL: ${{ inputs.database-url }}
+        PGSSLMODE: require
+      run: |
+        num=$(psql "$DB_URL" -XAtqc 'show server_version_num' 2>/dev/null) || {
+          echo "::error::Couldn't connect to production. Check the PROD_DATABASE_URL secret."
+          exit 1
+        }
+        major=$(( num / 10000 ))
+        echo "Production runs Postgres $major."
+        if [ ! -x "/usr/lib/postgresql/$major/bin/pg_dump" ]; then
+          sudo apt-get install -y -qq postgresql-common > /dev/null
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y > /dev/null
+          sudo apt-get install -y -qq "postgresql-client-$major" > /dev/null
+        fi
+        "/usr/lib/postgresql/$major/bin/pg_dump" --version
+        echo "major=$major" >> "$GITHUB_OUTPUT"
+        echo "bin=/usr/lib/postgresql/$major/bin" >> "$GITHUB_OUTPUT"
+
+    - name: Dump, compress and encrypt
+      id: dump
+      shell: bash
+      env:
+        DB_URL: ${{ inputs.database-url }}
+        BACKUP_PASSPHRASE: ${{ inputs.passphrase }}
+        REASON: ${{ inputs.reason }}
+        PGBIN: ${{ steps.client.outputs.bin }}
+        PGSSLMODE: require
+      run: |
+        if [ -z "$BACKUP_PASSPHRASE" ]; then
+          echo "::error::The backup passphrase is empty. Is the BACKUP_PASSPHRASE secret set?"
+          exit 1
+        fi
+        umask 077
+        ts=$(date -u +%Y%m%dT%H%M%SZ)
+        dir="$RUNNER_TEMP/backup"
+        mkdir -p "$dir"
+        file="$dir/vector-prod-$ts.sql.gz.gpg"
+        # Streamed: the plain dump never touches the disk.
+        "$PGBIN/pg_dump" --dbname="$DB_URL" --schema=public --no-owner --no-privileges --format=plain \
+          | gzip -9 \
+          | gpg --batch --yes --quiet --no-symkey-cache --pinentry-mode loopback \
+              --passphrase-fd 3 --symmetric --cipher-algo AES256 \
+              --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+              --output "$file" 3< <(printf '%s' "$BACKUP_PASSPHRASE")
+        echo "Encrypted backup: $(du -h "$file" | cut -f1)"
+        echo "file=$file" >> "$GITHUB_OUTPUT"
+        echo "name=prod-backup-$REASON-$ts" >> "$GITHUB_OUTPUT"
+
+    - name: Check it can't be read without the passphrase
+      shell: bash
+      env:
+        FILE: ${{ steps.dump.outputs.file }}
+      run: |
+        if gzip -t "$FILE" 2>/dev/null || head -c 4096 "$FILE" | grep -qa 'PostgreSQL database dump'; then
+          echo "::error::The backup isn't encrypted."
+          exit 1
+        fi
+        wrong=$(openssl rand -hex 24)
+        if gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
+             --decrypt "$FILE" 3< <(printf '%s' "$wrong") > /dev/null 2>&1; then
+          echo "::error::The backup decrypted with a wrong passphrase."
+          exit 1
+        fi
+        echo "A wrong passphrase is refused."
+
+    - name: Check it decrypts and restores
+      shell: bash
+      env:
+        FILE: ${{ steps.dump.outputs.file }}
+        BACKUP_PASSPHRASE: ${{ inputs.passphrase }}
+        PGBIN: ${{ steps.client.outputs.bin }}
+        MAJOR: ${{ steps.client.outputs.major }}
+      run: |
+        umask 077
+        work="$RUNNER_TEMP/restore-check"
+        mkdir -p "$work"
+        sql="$work/dump.sql"
+        trap 'rm -rf "$work"; docker rm -f restore-check > /dev/null 2>&1 || true' EXIT
+
+        gpg --batch --quiet --no-symkey-cache --pinentry-mode loopback --passphrase-fd 3 \
+          --decrypt "$FILE" 3< <(printf '%s' "$BACKUP_PASSPHRASE") | gunzip > "$sql"
+        head -n 5 "$sql" | grep -q '^-- PostgreSQL database dump' \
+          || { echo "::error::The decrypted file doesn't start like a pg_dump."; exit 1; }
+        tail -n 5 "$sql" | grep -q '^-- PostgreSQL database dump complete' \
+          || { echo "::error::The dump is incomplete."; exit 1; }
+        dumped=$(grep -c '^CREATE TABLE public\.' "$sql" || true)
+        echo "The dump decrypts and is complete: $dumped tables."
+
+        # Restore into a throwaway Postgres of the same major version.
+        docker pull -q "postgres:$MAJOR" > /dev/null
+        docker run -d --name restore-check -e POSTGRES_PASSWORD=restore-check \
+          -p 127.0.0.1:55432:5432 "postgres:$MAJOR" > /dev/null
+        export PGHOST=127.0.0.1 PGPORT=55432 PGUSER=postgres PGPASSWORD=restore-check PGDATABASE=postgres
+        for _ in $(seq 1 60); do "$PGBIN/pg_isready" -q && break; sleep 1; done
+        # The dump creates the public schema itself, so start without one,
+        # as a real restore would.
+        "$PGBIN/psql" -X -q -c 'drop schema public cascade' > /dev/null
+        if ! "$PGBIN/psql" -X -q -v ON_ERROR_STOP=1 -f "$sql" > /dev/null 2> "$work/err.txt"; then
+          # Print where it failed, but no row data: only a line that is a statement.
+          line=$(grep -o 'dump.sql:[0-9]*' "$work/err.txt" | head -1 | cut -d: -f2)
+          stmt=""
+          if [ -n "$line" ]; then
+            stmt=$(sed -n "${line}p" "$sql" | grep -E '^(CREATE|ALTER|COPY|SET|SELECT|COMMENT|\\)' | cut -c1-80 || true)
+          fi
+          echo "::error::The dump didn't restore (line ${line:-?}: ${stmt:-not shown})."
+          exit 1
+        fi
+        restored=$("$PGBIN/psql" -XAtqc "select count(*) from pg_tables where schemaname = 'public'")
+        if [ "$restored" != "$dumped" ] || [ "$restored" -eq 0 ]; then
+          echo "::error::Restored $restored tables, expected $dumped."
+          exit 1
+        fi
+        echo "Restored into a scratch Postgres $MAJOR: $restored tables."
+
+    - name: Upload the encrypted backup
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.dump.outputs.name }}
+        path: ${{ steps.dump.outputs.file }}
+        retention-days: ${{ inputs.retention-days }}
+        compression-level: 0
+        if-no-files-found: error
