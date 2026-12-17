@@ -93,11 +93,11 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper onDisambiguated={onDisambiguated} />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
 
     expect(screen.getByText(/players with this name already exist/i)).toBeInTheDocument();
     expect(screen.getByText("Alice")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /select/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select" })).toBeInTheDocument();
     expect(screen.getByText(/no, this is a new player/i)).toBeInTheDocument();
   });
 
@@ -107,16 +107,17 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper onDisambiguated={onDisambiguated} />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /select/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Select" }));
     });
 
     expect(screen.queryByText(/players with this name already exist/i)).not.toBeInTheDocument();
     expect(onDisambiguated).toHaveBeenCalledWith(true);
-    // Green indicator for selected player
-    expect(screen.getByText(/✓ Alice/i)).toBeInTheDocument();
+    // Selected: the Player's name with a button to clear it
+    expect(screen.getByText("Alice")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear selection" })).toBeInTheDocument();
   });
 
   it("hides warning and calls onDisambiguated(true) when 'No, this is a new player' is clicked", async () => {
@@ -125,7 +126,7 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper onDisambiguated={onDisambiguated} />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
 
     await act(async () => {
       fireEvent.click(screen.getByText(/no, this is a new player/i));
@@ -141,7 +142,7 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
     expect(screen.getByText(/players with this name already exist/i)).toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: "" } });
@@ -164,7 +165,7 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
 
     expect(screen.getByText(/7 matches/i)).toBeInTheDocument();
     expect(screen.getByText(/rating 1400/i)).toBeInTheDocument();
@@ -186,11 +187,11 @@ describe("PlayerSelector — disambiguation warning", () => {
     render(<Wrapper />);
     const input = screen.getByPlaceholderText("Search or type a name…");
 
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
     expect(screen.getByText(/players with this name already exist/i)).toBeInTheDocument();
 
     // User edits the name — warning clears immediately without waiting for debounce
-    fireEvent.change(input, { target: { value: "Ali" } });
+    fireEvent.change(input, { target: { value: "Al" } });
     expect(screen.queryByText(/players with this name already exist/i)).not.toBeInTheDocument();
   });
 
@@ -204,12 +205,37 @@ describe("PlayerSelector — disambiguation warning", () => {
     // Type partial — value is "Ali" (name-only), matchWarning stored as [alicePlayer]
     // but we want to test clicking from the dropdown (which is only shown when no warning)
     // So type something short enough that the warning IS visible, then click Select
-    await typeAndWait(input, "Alice");
+    await typeAndWait(input, "Ali");
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: /select/i }));
+      fireEvent.click(screen.getByRole("button", { name: "Select" }));
     });
 
     expect(onDisambiguated).toHaveBeenCalledWith(true);
+  });
+
+  it("auto-selects the only Player whose name is exactly what was typed, ignoring case and spaces", async () => {
+    mockFetchWith([alicePlayer]);
+    const onDisambiguated = jest.fn();
+    render(<Wrapper onDisambiguated={onDisambiguated} />);
+    const input = screen.getByPlaceholderText("Search or type a name…");
+
+    await typeAndWait(input, "  aLiCe ");
+
+    expect(screen.queryByText(/players with this name already exist/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Clear selection" })).toBeInTheDocument();
+    expect(onDisambiguated).toHaveBeenCalledWith(true);
+  });
+
+  it("does not auto-select a Player whose name only contains what was typed", async () => {
+    mockFetchWith([alicePlayer]);
+    render(<Wrapper />);
+    const input = screen.getByPlaceholderText("Search or type a name…");
+
+    await typeAndWait(input, "Al");
+
+    expect(input).toHaveValue("Al");
+    expect(screen.getByText(/players with this name already exist/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Clear selection" })).not.toBeInTheDocument();
   });
 });

@@ -27,6 +27,11 @@ interface PlayerSelectorProps {
 
 const EMPTY_IDS: string[] = [];
 
+/** A name compared ignoring case and extra spaces. */
+function nameKey(name: string): string {
+  return name.trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 function useDebounce<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -152,8 +157,13 @@ export default function PlayerSelector({
         const filtered = (data.players ?? []).filter((p) => !excludeIds.includes(p.id));
         const selectable = filtered.filter((p) => !p.optOutPredictions);
 
-        // Exactly one match — auto-select silently, no confirmation needed
-        if (!isSelectedRef.current && selectable.length === 1) {
+        // Exactly one match with exactly the typed name (ignoring case and spaces):
+        // auto-select silently. A partial match ("Al" → "Alice") shows the warning.
+        if (
+          !isSelectedRef.current &&
+          selectable.length === 1 &&
+          nameKey(selectable[0].displayName) === nameKey(debouncedInput)
+        ) {
           selectPlayer(selectable[0]);
           return;
         }
