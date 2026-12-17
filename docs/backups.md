@@ -1,5 +1,7 @@
 # Production backups
 
+How backups fit with the environments, releases and restoring production in a disaster: [environments.md](environments.md).
+
 ## What runs
 
 The **Nightly backup** workflow (`.github/workflows/nightly-backup.yml`) runs every night at 04:00 UTC, an hour after the 03:00 Rating cron. It can also be started by hand from the Actions tab.

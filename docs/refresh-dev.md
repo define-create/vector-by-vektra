@@ -1,6 +1,6 @@
 # Refreshing the dev database
 
-The dev database holds a copy of production with everything personal replaced. Local development and the test site use it. It changes only when you refresh it.
+The dev database holds a copy of production with everything personal replaced. Local development and the test site use it. It changes only when you refresh it. How dev fits with the other environments: [environments.md](environments.md).
 
 ## Running a refresh
 
