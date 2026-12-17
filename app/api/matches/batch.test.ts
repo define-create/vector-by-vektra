@@ -30,7 +30,7 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(), findMany: jest.fn() },
     player: { findMany: jest.fn(), findFirst: jest.fn() },
-    match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
+    match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     $transaction: jest.fn(),
   },
 }));
@@ -114,6 +114,33 @@ describe("saving a batch", () => {
       tag: "Tuesday Ladder",
       dataSource: "manual",
     });
+  });
+
+  it("answers with the Event's Matches recorded this Club Day, for the Saved screen", async () => {
+    jest.mocked(prisma.match.count).mockResolvedValue(4);
+
+    const body = await (await post({ event: "Tuesday Ladder", matches: [myMatch()] })).json();
+
+    expect(body.eventMatchesToday).toBe(4);
+    expect(prisma.match.count).toHaveBeenCalledWith({
+      where: {
+        tag: "Tuesday Ladder",
+        voidedAt: null,
+        createdAt: { gte: new Date("2026-03-31T04:00:00.000Z") }, // midnight, New York
+      },
+    });
+  });
+
+  it("answers with no count for No Event, or when counting fails", async () => {
+    expect((await (await post({ matches: [myMatch()] })).json()).eventMatchesToday).toBeNull();
+    expect(prisma.match.count).not.toHaveBeenCalled();
+
+    jest.mocked(prisma.match.count).mockRejectedValue(new Error("db down"));
+    const quiet = jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ event: "Tuesday Ladder", matches: [myMatch()] });
+    quiet.mockRestore();
+    expect(res.status).toBe(201);
+    expect((await res.json()).eventMatchesToday).toBeNull();
   });
 
   it("saves Teams and the one Game's scores", async () => {

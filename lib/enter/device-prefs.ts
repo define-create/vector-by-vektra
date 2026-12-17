@@ -1,0 +1,81 @@
+/**
+ * Choices the Enter Match screen keeps on the device (spec #15):
+ * - the Event and Recording for, for the Club Day: on a new Club Day the
+ *   defaults apply again;
+ * - light or dark, until changed.
+ *
+ * Storage can be missing or full (private browsing): reads fall back to the
+ * default and writes are dropped.
+ */
+
+import { clubDayKey } from "@/lib/time/club-day";
+import type { RecordingFor } from "@/lib/enter/draft";
+
+export type Scheme = "dark" | "light";
+
+const EVENT_KEY = "vector.enter.event";
+const RECORDING_FOR_KEY = "vector.enter.recordingFor";
+const SCHEME_KEY = "vector.enter.scheme";
+
+function read(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function write(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // Not kept: the screen still works for this visit.
+  }
+}
+
+/** A value saved with the Club Day it was chosen on, or undefined if it's from another day. */
+function readForToday<T>(key: string, now: Date, isValid: (v: unknown) => v is T): T | undefined {
+  const raw = read(key);
+  if (!raw) return undefined;
+  try {
+    const saved = JSON.parse(raw) as { day?: unknown; value?: unknown };
+    if (saved.day !== clubDayKey(now) || !isValid(saved.value)) return undefined;
+    return saved.value;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeForToday(key: string, value: unknown, now: Date) {
+  write(key, JSON.stringify({ day: clubDayKey(now), value }));
+}
+
+const isEvent = (v: unknown): v is string | null => v === null || (typeof v === "string" && v.trim() !== "");
+const isRecordingFor = (v: unknown): v is RecordingFor => v === "me" || v === "others";
+
+/** Today's Event: a name, null for No Event, or undefined when none was chosen today. */
+export function loadEvent(now = new Date()): string | null | undefined {
+  return readForToday(EVENT_KEY, now, isEvent);
+}
+
+export function saveEvent(event: string | null, now = new Date()) {
+  writeForToday(EVENT_KEY, event, now);
+}
+
+/** Today's Recording for, or undefined when none was chosen today. */
+export function loadRecordingFor(now = new Date()): RecordingFor | undefined {
+  return readForToday(RECORDING_FOR_KEY, now, isRecordingFor);
+}
+
+export function saveRecordingFor(value: RecordingFor, now = new Date()) {
+  writeForToday(RECORDING_FOR_KEY, value, now);
+}
+
+/** Dark unless light was chosen. */
+export function loadScheme(): Scheme {
+  return read(SCHEME_KEY) === "light" ? "light" : "dark";
+}
+
+export function saveScheme(scheme: Scheme) {
+  write(SCHEME_KEY, scheme);
+}

@@ -1,395 +1,294 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import PlayerSelector from "@/components/enter/PlayerSelector";
-import GameScoreInput, { type GameScore, type GameScoreHandle } from "@/components/enter/GameScoreInput";
-import MatchTextInput from "@/components/MatchTextInput";
-import { parseMatchText } from "@/lib/import/parse-match";
-import { nextChipSlot, type SlotKey } from "@/lib/chip-order";
+import {
+  blankDraft,
+  clearScore,
+  clearSlot,
+  fillNext,
+  isFinished,
+  isFixed,
+  nameKey,
+  nameQuestion,
+  nextScoreTeam,
+  nextSlot,
+  resultLine,
+  setScore,
+  switchRecordingFor,
+  teamNames,
+  toBatchMatch,
+  winner,
+  type Draft,
+  type DraftPlayer,
+  type RecordingFor,
+  type Team,
+} from "@/lib/enter/draft";
+import {
+  loadEvent,
+  loadRecordingFor,
+  loadScheme,
+  saveEvent,
+  saveRecordingFor,
+  saveScheme,
+  type Scheme,
+} from "@/lib/enter/device-prefs";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
+import type { ParsedMatch } from "@/lib/import/parse-match";
+import ScorePad from "@/components/enter/match/ScorePad";
+import FinishedMatch from "@/components/enter/match/FinishedMatch";
+import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
+import EventSheet from "@/components/enter/match/EventSheet";
+import TypeView from "@/components/enter/match/TypeView";
+import {
+  CameraIcon,
+  CheckIcon,
+  MoonIcon,
+  PencilIcon,
+  PinIcon,
+  SunIcon,
+  bigTile,
+  ghostButton,
+  offButton,
+  primaryButton,
+  searchTile,
+  textLink,
+  warnBox,
+} from "@/components/enter/match/ui";
 
 // ---------------------------------------------------------------------------
-// Types
+// Enter Match, Steps layout (spec #15, "The Enter Match screen"; the reference
+// is the prototype on branch prototype/enter-match-v2). One question per
+// screen under a summary line that builds the Match, then the finished Match
+// as two large blocks, then Saved. It saves through POST /api/matches as a
+// batch of one.
 // ---------------------------------------------------------------------------
 
-interface Player {
+interface RecentPlayer {
   id: string;
   displayName: string;
-  rating: number;
-  claimed: boolean;
-  matchCount: number;
 }
 
-interface PlayerValue {
-  id?: string;
-  name?: string;
-  rating?: number;
-  matchCount?: number;
+interface Saved {
+  line: string;
+  event: string | null;
+  matchesToday: number | null;
 }
 
-// ---------------------------------------------------------------------------
-// EnterPage
-// ---------------------------------------------------------------------------
+/** The Event used until one is chosen today: the last one you recorded under today, else "MM/DD · <name>". */
+function defaultEvent(todayTag: string | null, name: string | undefined): string | null {
+  if (todayTag) return todayTag;
+  if (!name) return null;
+  const now = new Date();
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  return `${mm}/${dd} · ${name}`;
+}
 
 export default function EnterPage() {
   const { data: session, status: sessionStatus } = useSession();
   const isAdmin = session?.user?.role === "admin";
+  const sessionName = session?.user?.name?.trim() || undefined;
+  const myName = sessionName ?? "Me";
 
-  // Admin mode
-  const [adminMode, setAdminMode] = useState(false);
+  // Choices kept on the device, read once mounted (storage isn't there on the server).
+  const [prefsLoaded, setPrefsLoaded] = useState(false);
+  const [scheme, setScheme] = useState<Scheme>("dark");
+  /** The Event chosen today: undefined until one is chosen, null for No Event. */
+  const [chosenEvent, setChosenEvent] = useState<string | null | undefined>(undefined);
 
-  // Text entry mode
-  const [entryMode, setEntryMode] = useState<"manual" | "text">("manual");
-  const [parseText, setParseText] = useState("");
-  const [parseError, setParseError] = useState<string | null>(null);
-
-  // Form state
-  const [team1Player1, setTeam1Player1] = useState<PlayerValue | null>(null);
-  const [partner, setPartner] = useState<PlayerValue | null>(null);
-  const [opponent1, setOpponent1] = useState<PlayerValue | null>(null);
-  const [opponent2, setOpponent2] = useState<PlayerValue | null>(null);
-  const [outcome, setOutcome] = useState<"win" | "loss" | null>(null);
-  const [games, setGames] = useState<GameScore[]>([
-    { gameOrder: 1, team1Score: "", team2Score: "" },
-  ]);
-
-  // Recent players for chip strip, most recent first (admin list: admins only)
-  const [recentPlayers, setRecentPlayers] = useState<Player[]>([]);
-  const [recentAdminPlayers, setRecentAdminPlayers] = useState<Player[]>([]);
-
-  // Tag state
-  const [tag, setTag] = useState("");
-  const [tagSuggestions, setTagSuggestions] = useState<string[]>([]);
-  const [tagExpanded, setTagExpanded] = useState(true);
-  const [tagTouched, setTagTouched] = useState(false);
-  const tagFocusedOnce = useRef(false);
-  // Tag of the last match you entered today (from /api/tags) — carries over.
   const [todayTag, setTodayTag] = useState<string | null>(null);
+  const [yourEvents, setYourEvents] = useState<string[]>([]);
+  const [recent, setRecent] = useState<{ players: RecentPlayer[]; adminPlayers: RecentPlayer[] }>({
+    players: [],
+    adminPlayers: [],
+  });
 
-  // Default tag — skipped in admin mode. Today's tag when there is one,
-  // otherwise "MM/DD · <displayName>".
-  const defaultTag = useMemo(() => {
-    if (adminMode) return "";
-    if (todayTag) return todayTag;
-    const name = session?.user?.name?.trim();
-    if (!name) return "";
-    const now = new Date();
-    const mm = String(now.getMonth() + 1).padStart(2, "0");
-    const dd = String(now.getDate()).padStart(2, "0");
-    return `${mm}/${dd} · ${name}`;
-  }, [adminMode, session?.user?.name, todayTag]);
+  const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
+  /** Names typed in text mode that matched no single Player, by slot. */
+  const [unfound, setUnfound] = useState<Record<number, string>>({});
 
-  // Until the user edits the field, it always shows the current default —
-  // including one that arrives after the page has loaded (todayTag) and after
-  // the submit reset.
-  useEffect(() => {
-    if (!tagTouched && tag !== defaultTag) setTag(defaultTag);
-  }, [defaultTag, tagTouched, tag]);
+  const [view, setView] = useState<"entry" | "type" | "saved">("entry");
+  const [sheet, setSheet] = useState<"event" | "search" | null>(null);
 
-  // Disambiguation ok-flags
-  const [partnerOk, setPartnerOk] = useState(true);
-  const [team1Player1Ok, setTeam1Player1Ok] = useState(true);
-  const [opponent1Ok, setOpponent1Ok] = useState(true);
-  const [opponent2Ok, setOpponent2Ok] = useState(true);
-
-  // Submission state
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [duplicateMatchId, setDuplicateMatchId] = useState<string | null>(null);
-  const [duplicateText, setDuplicateText] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
-  const [submittedMatchId, setSubmittedMatchId] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
 
-  // Flash slot for chip-tap feedback
-  const [flashSlot, setFlashSlot] = useState<SlotKey | null>(null);
-
-  // Ref to GameScoreInput for imperative focus on win selection
-  const gameScoreRef = useRef<GameScoreHandle>(null);
-  // Ref to submit footer — scrolled into view when form becomes submittable
-  const submitRef = useRef<HTMLDivElement>(null);
-  const prevSubmitReady = useRef(false);
-  // Ref to duplicate warning — scrolled into view when a 409 is received
-  const duplicateRef = useRef<HTMLDivElement>(null);
+  const event = chosenEvent !== undefined ? chosenEvent : defaultEvent(todayTag, sessionName);
+  const recordingFor = draft.recordingFor;
 
   // ---------------------------------------------------------------------------
-  // Load recent players + tags on mount
+  // Loading
   // ---------------------------------------------------------------------------
-
-  function fetchRecentPlayers() {
-    fetch("/api/players/recent")
-      .then((r) => r.json())
-      .then((data: { players?: Player[]; adminPlayers?: Player[] }) => {
-        setRecentPlayers(data.players ?? []);
-        setRecentAdminPlayers(data.adminPlayers ?? []);
-      })
-      .catch(() => {});
-  }
 
   useEffect(() => {
-    fetchRecentPlayers();
+    setScheme(loadScheme());
+    setChosenEvent(loadEvent());
+    setPrefsLoaded(true);
   }, []);
 
-  function fetchTags() {
+  // Recording for is offered to Admins only, and kept for the Club Day.
+  useEffect(() => {
+    if (!isAdmin) return;
+    const kept = loadRecordingFor();
+    if (kept) setDraft((d) => switchRecordingFor(d, kept, myName));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin]);
+
+  // The Recorder's name arrives with the session.
+  useEffect(() => {
+    setDraft((d) => {
+      const first = d.slots[0];
+      if (first?.kind !== "me" || first.name === myName) return d;
+      return { ...d, slots: [{ kind: "me", name: myName }, d.slots[1], d.slots[2], d.slots[3]] };
+    });
+  }, [myName]);
+
+  const fetchRecentPlayers = useCallback(() => {
+    fetch("/api/players/recent")
+      .then((r) => r.json())
+      .then((data: { players?: RecentPlayer[]; adminPlayers?: RecentPlayer[] }) =>
+        setRecent({ players: data.players ?? [], adminPlayers: data.adminPlayers ?? [] }),
+      )
+      .catch(() => {});
+  }, []);
+
+  const fetchTags = useCallback(() => {
     fetch("/api/tags")
       .then((r) => r.json())
-      .then((data: { tags: string[]; todayTag?: string | null }) => {
-        setTagSuggestions(data.tags ?? []);
+      .then((data: { tags?: string[]; todayTag?: string | null }) => {
+        setYourEvents(data.tags ?? []);
         setTodayTag(data.todayTag ?? null);
       })
       .catch(() => {});
-  }
+  }, []);
 
+  useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
   useEffect(() => {
     if (sessionStatus === "authenticated") fetchTags();
-  }, [sessionStatus]);
-
-  // Clear flash slot after animation duration
-  useEffect(() => {
-    if (!flashSlot) return;
-    const t = setTimeout(() => setFlashSlot(null), 650);
-    return () => clearTimeout(t);
-  }, [flashSlot]);
+  }, [sessionStatus, fetchTags]);
 
   // ---------------------------------------------------------------------------
-  // Admin mode toggle — resets all form state
+  // Changes
   // ---------------------------------------------------------------------------
 
-  function resetFormState() {
-    setTeam1Player1(null);
-    setPartner(null);
-    setOpponent1(null);
-    setOpponent2(null);
-    setOutcome(null);
-    setGames([{ gameOrder: 1, team1Score: "", team2Score: "" }]);
-    setTeam1Player1Ok(true);
-    setPartnerOk(true);
-    setOpponent1Ok(true);
-    setOpponent2Ok(true);
+  /** Any change to the Match drops a duplicate warning or error about the old one. */
+  function change(next: (d: Draft) => Draft) {
+    setDraft(next);
+    setDuplicate(null);
+    setSubmitError(null);
   }
 
-  function resetTextMode() {
-    setParseText("");
-    setParseError(null);
+  function chooseEvent(next: string | null) {
+    setChosenEvent(next);
+    saveEvent(next);
+    setSheet(null);
   }
 
-  function toggleAdminMode() {
-    setAdminMode((prev) => !prev);
-    resetFormState();
+  function chooseRecordingFor(next: RecordingFor) {
+    saveRecordingFor(next);
+    change((d) => switchRecordingFor(d, next, myName));
   }
 
-  function toggleTextMode() {
-    setEntryMode((prev) => {
-      const next = prev === "manual" ? "text" : "manual";
-      resetFormState();
-      resetTextMode();
-      return next;
+  function flipScheme() {
+    const next = scheme === "dark" ? "light" : "dark";
+    setScheme(next);
+    saveScheme(next);
+  }
+
+  function pick(player: DraftPlayer) {
+    change((d) => fillNext(d, player));
+    setSheet(null);
+  }
+
+  const isTaken = useCallback(
+    (id: string) => draft.slots.some((p) => p?.kind === "player" && p.id === id),
+    [draft],
+  );
+
+  /** Fills the screen from a typed Match. A name becomes a Player only when exactly one has that name. */
+  async function readTypedMatch(m: ParsedMatch) {
+    const findPlayer = async (name: string): Promise<Extract<DraftPlayer, { kind: "player" }> | null> => {
+      try {
+        const res = await fetch(`/api/players/search?q=${encodeURIComponent(name)}`);
+        const data = (await res.json()) as { players?: (RecentPlayer & { optOutPredictions?: boolean })[] };
+        const same = (data.players ?? []).filter(
+          (p) => !p.optOutPredictions && nameKey(p.displayName) === nameKey(name),
+        );
+        return same.length === 1 ? { kind: "player", id: same[0]!.id, name: same[0]!.displayName } : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const names = [...m.team1, ...m.team2];
+    let next = blankDraft(recordingFor, myName);
+    const missing: Record<number, string> = {};
+    const firstSlot = recordingFor === "me" ? 1 : 0;
+    const found = await Promise.all(names.map((n, slot) => (slot < firstSlot ? null : findPlayer(n))));
+    const slots = [...next.slots] as Draft["slots"];
+    found.forEach((p, slot) => {
+      if (slot < firstSlot) return;
+      const taken = p && slots.some((s) => s?.kind === "player" && s.id === p.id);
+      if (p && !taken) slots[slot] = p;
+      else missing[slot] = names[slot]!;
     });
-  }
+    next = { ...next, slots };
 
-  function handleOk() {
-    const result = parseMatchText(parseText);
-    if (!result.ok) {
-      setParseError(result.error);
-      return;
-    }
-    const { team1, team2, outcome: parsedOutcome, game, tag: parsedTag } = result.match;
-    setPartner({ name: team1[1] });
-    setOpponent1({ name: team2[0] });
-    setOpponent2({ name: team2[1] });
-    if (adminMode) {
-      setTeam1Player1({ name: team1[0] });
-    }
-    setOutcome(parsedOutcome);
-    setGames([{ gameOrder: 1, team1Score: game.team1Score, team2Score: game.team2Score }]);
-    if (parsedTag) {
-      setTag(parsedTag);
-      setTagTouched(true); // keep the parsed tag; don't let the default replace it
-    }
-    resetTextMode();
-    setEntryMode("manual");
-  }
+    // The score as typed, turned round when it contradicts the verb ("lost to … 11-7").
+    const { team1Score, team2Score } = m.game;
+    const flip = m.outcome === "win" ? team1Score < team2Score : team1Score > team2Score;
+    next = setScore(setScore(next, 0, flip ? team2Score : team1Score), 1, flip ? team1Score : team2Score);
 
-  // ---------------------------------------------------------------------------
-  // Derived values for chip strip
-  // ---------------------------------------------------------------------------
-
-  // Already ordered by recency on the server — no merging or re-sorting here.
-  const recentAll = adminMode ? recentAdminPlayers : recentPlayers;
-
-  // ---------------------------------------------------------------------------
-  // Validators
-  // ---------------------------------------------------------------------------
-
-  const selectedIds = [
-    ...(adminMode && team1Player1?.id ? [team1Player1.id] : []),
-    partner?.id,
-    opponent1?.id,
-    opponent2?.id,
-  ].filter(Boolean) as string[];
-
-  const availableChips = recentAll.filter((p) => !selectedIds.includes(p.id));
-
-  const allSlotsFilled = adminMode
-    ? !!(team1Player1?.id || team1Player1?.name) && !!(partner?.id || partner?.name) &&
-      !!(opponent1?.id || opponent1?.name) && !!(opponent2?.id || opponent2?.name)
-    : !!(partner?.id || partner?.name) &&
-      !!(opponent1?.id || opponent1?.name) && !!(opponent2?.id || opponent2?.name);
-
-  const showChips = entryMode === "manual" && !allSlotsFilled && availableChips.length > 0;
-
-  // The slot the next chip tap fills — also highlighted, so the user can see it.
-  // Null while no chips are shown, so the highlight never points at nothing.
-  const chipTarget = showChips
-    ? nextChipSlot(adminMode, { team1Player1, partner, opponent1, opponent2 })
-    : null;
-
-  function playersComplete(): boolean {
-    const partnerReady = !!(partner?.id || partner?.name) && partnerOk;
-    if (adminMode) {
-      return !!(team1Player1?.id || team1Player1?.name) && team1Player1Ok && partnerReady;
-    }
-    return partnerReady;
-  }
-
-  function opponentsComplete(): boolean {
-    return !!(opponent1?.id || opponent1?.name) && opponent1Ok &&
-           !!(opponent2?.id || opponent2?.name) && opponent2Ok;
-  }
-
-  function resultComplete(): boolean {
-    return outcome !== null &&
-           games.every((g) => g.team1Score !== "" && g.team2Score !== "");
-  }
-
-  function canSubmit(): boolean {
-    return !duplicateMatchId && playersComplete() && opponentsComplete() && resultComplete();
-  }
-
-  const submitReady = canSubmit();
-
-  // Scroll submit button into view when the form first becomes submittable
-  // (e.g. after filling in scores while the mobile keyboard is still open)
-  useEffect(() => {
-    if (submitReady && !prevSubmitReady.current) {
-      setTimeout(() => {
-        submitRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 150);
-    }
-    prevSubmitReady.current = submitReady;
-  }, [submitReady]);
-
-  useEffect(() => {
-    if (duplicateMatchId) {
-      setTimeout(() => {
-        duplicateRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      }, 150);
-    }
-  }, [duplicateMatchId]);
-
-  // ---------------------------------------------------------------------------
-  // Chip-tap assignment — always fills the next empty slot in reading order
-  // (see lib/chip-order.ts; which field was last focused plays no part)
-  // ---------------------------------------------------------------------------
-
-  const slotSetters: Record<SlotKey, { set: (v: PlayerValue) => void; setOk: (ok: boolean) => void }> = {
-    team1Player1: { set: setTeam1Player1, setOk: setTeam1Player1Ok },
-    partner:      { set: setPartner,      setOk: setPartnerOk },
-    opponent1:    { set: setOpponent1,    setOk: setOpponent1Ok },
-    opponent2:    { set: setOpponent2,    setOk: setOpponent2Ok },
-  };
-
-  function assignChip(player: Player) {
-    if (!chipTarget) return;
-    slotSetters[chipTarget].set({ id: player.id, name: player.displayName, rating: player.rating, matchCount: player.matchCount });
-    slotSetters[chipTarget].setOk(true);
-    setFlashSlot(chipTarget);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Score-derived outcome
-  // ---------------------------------------------------------------------------
-
-  function handleGamesChange(newGames: GameScore[]) {
-    setGames(newGames);
-    const completed = newGames.filter(
-      (g) => g.team1Score !== "" && g.team2Score !== "",
-    );
-    if (completed.length === 0) return;
-    const team1GameWins = completed.filter(
-      (g) => (g.team1Score as number) > (g.team2Score as number),
-    ).length;
-    const team2GameWins = completed.filter(
-      (g) => (g.team2Score as number) > (g.team1Score as number),
-    ).length;
-    if (team1GameWins > team2GameWins) setOutcome("win");
-    else if (team2GameWins > team1GameWins) setOutcome("loss");
-    // tied — leave outcome unchanged
+    change(() => next);
+    setUnfound(missing);
+    if (m.tag) chooseEvent(m.tag);
+    setView("entry");
   }
 
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
 
-  async function submit(force = false) {
-    if (submitting) return;
+  async function submit(keep = false) {
+    if (submitting || !isFinished(draft) || winner(draft) === "tie") return;
     setSubmitting(true);
     setSubmitError(null);
-    setDuplicateMatchId(null);
-
-    // A batch of one (POST /api/matches records batches). The server dates the
-    // Match and decides permission from the Account; the Recorder is "me"
-    // unless an Admin is entering on behalf of players. A typed name has been
-    // through the screen's new-player confirmation, so it goes as confirmed.
-    const slot = (v: PlayerValue | null) =>
-      v?.id ? { playerId: v.id } : { name: v?.name ?? "", confirmed: true };
-    const game = games[0]!;
-    const body = {
-      event: tag.trim() || null,
-      matches: [
-        {
-          team1: adminMode ? [slot(team1Player1), slot(partner)] : [{ me: true }, slot(partner)],
-          team2: [slot(opponent1), slot(opponent2)],
-          score: { team1: Number(game.team1Score), team2: Number(game.team2Score) },
-          keep: force,
-        },
-      ],
-    };
+    setDuplicate(null);
 
     try {
       const res = await fetch("/api/matches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ event, matches: [toBatchMatch(draft, keep)] }),
       });
-
       const data = (await res.json()) as {
-        ok?: boolean;
         error?: string;
         message?: string;
         duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
-        matches?: { id: string }[];
+        eventMatchesToday?: number | null;
       };
 
       const existing = data.duplicates?.[0]?.existing;
       if (res.status === 409 && existing) {
-        setDuplicateMatchId(existing.id);
-        setDuplicateText(duplicateWarningText(existing));
+        setDuplicate({ id: existing.id, text: duplicateWarningText(existing) });
+        return;
+      }
+      if (!res.ok) {
+        setSubmitError(data.message ?? data.error ?? "Something went wrong");
         return;
       }
 
-      if (!res.ok) {
-        setSubmitError(data.message ?? data.error ?? "Something went wrong");
-      } else {
-        setSubmittedMatchId(data.matches?.[0]?.id ?? null);
-        setSuccess(true);
-        // The tag just used becomes today's default right away, sanitized like
-        // the server does, without waiting for the /api/tags re-fetch.
-        if (!adminMode) setTodayTag(tag.trim().replace(/\s+/g, " ") || null);
-        fetchTags();
-        fetchRecentPlayers();
-      }
+      // The Event just used stays for the rest of the Club Day.
+      saveEvent(event);
+      setChosenEvent(event);
+      setSaved({ line: resultLine(draft) ?? "", event, matchesToday: data.eventMatchesToday ?? null });
+      setView("saved");
+      fetchTags();
+      fetchRecentPlayers();
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -397,389 +296,298 @@ export default function EnterPage() {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Success state
-  // ---------------------------------------------------------------------------
-
-  if (success) {
-    return (
-      <div className="flex h-full flex-col items-center justify-center gap-6 p-6 text-center">
-        <div className="text-5xl">✓</div>
-        <h2 className="text-2xl font-bold text-zinc-50">Match Recorded</h2>
-        <p className="text-zinc-400">Match saved. Ratings will update in a moment.</p>
-        <button
-          type="button"
-          onClick={() => {
-            setSuccess(false);
-            setSubmittedMatchId(null);
-            setTeam1Player1(null);
-            setPartner(null);
-            setOpponent1(null);
-            setOpponent2(null);
-            setOutcome(null);
-            setGames([{ gameOrder: 1, team1Score: "", team2Score: "" }]);
-            setTag("");
-            setTagExpanded(false);
-            setTagTouched(false);
-            tagFocusedOnce.current = false;
-            setTeam1Player1Ok(true);
-            setPartnerOk(true);
-            setOpponent1Ok(true);
-            setOpponent2Ok(true);
-          }}
-          className="rounded-xl bg-zinc-700 px-6 py-3 text-zinc-200 hover:bg-zinc-600"
-        >
-          Enter another match
-        </button>
-        {submittedMatchId && (
-          <p className="text-xs text-zinc-600">Match ID: {submittedMatchId}</p>
-        )}
-      </div>
-    );
+  function recordAnother() {
+    setDraft(blankDraft(recordingFor, myName));
+    setUnfound({});
+    setSaved(null);
+    setDuplicate(null);
+    setSubmitError(null);
+    setView("entry");
   }
 
   // ---------------------------------------------------------------------------
-  // Main render
+  // Render
   // ---------------------------------------------------------------------------
 
-  return (
-    <div className="flex h-full flex-col">
-      <div className="flex-1 overflow-y-auto px-4 py-4">
-        {/* Admin "on behalf of" toggle */}
-        {isAdmin && (
-          <div className="mb-2 flex items-center gap-3 rounded-xl bg-zinc-800/60 px-4 py-3">
-            <span className="flex-1 text-sm text-zinc-300">Enter on behalf of players</span>
-            <button
-              type="button"
-              onClick={toggleAdminMode}
-              className={[
-                "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
-                adminMode ? "bg-emerald-500" : "bg-zinc-600",
-              ].join(" ")}
-              role="switch"
-              aria-checked={adminMode}
-            >
-              <span
-                className={[
-                  "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200",
-                  adminMode ? "translate-x-5" : "translate-x-0",
-                ].join(" ")}
-              />
-            </button>
-          </div>
-        )}
+  const pool = useMemo(() => {
+    const list = recordingFor === "others" ? recent.adminPlayers : recent.players;
+    return list.filter((p) => !isTaken(p.id));
+  }, [recent, recordingFor, isTaken]);
 
-        {/* Switch to text mode toggle */}
-        <div className={["flex items-center gap-3 rounded-xl bg-zinc-800/60 px-4 py-3", isAdmin ? "mb-5" : "mb-5"].join(" ")}>
-          <span className="flex-1 text-sm text-zinc-300">Switch to text mode</span>
-          <button
-            type="button"
-            onClick={toggleTextMode}
-            className={[
-              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
-              entryMode === "text" ? "bg-emerald-500" : "bg-zinc-600",
-            ].join(" ")}
-            role="switch"
-            aria-checked={entryMode === "text"}
-          >
-            <span
-              className={[
-                "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200",
-                entryMode === "text" ? "translate-x-5" : "translate-x-0",
-              ].join(" ")}
-            />
-          </button>
+  const slot = nextSlot(draft);
+  const scoreTeam = nextScoreTeam(draft);
+  const finished = isFinished(draft);
+  const tie = winner(draft) === "tie";
+
+  let body: React.ReactNode;
+  if (!prefsLoaded) {
+    body = null;
+  } else if (view === "saved" && saved) {
+    body = (
+      <>
+        <div className="grid place-items-center gap-2.5 pt-14 text-center">
+          <div className="grid h-24 w-24 place-items-center rounded-full bg-(--em-won) text-(--em-won-ink)">
+            <CheckIcon />
+          </div>
+          <h2 className="mt-1.5 text-[34px] font-bold">Saved</h2>
+          <p className="text-lg font-semibold text-balance">{saved.line}</p>
+          <p className="text-base text-(--em-sub)">
+            {saved.event ?? "No Event"}
+            {saved.event && saved.matchesToday !== null && ` · ${saved.matchesToday} today`}
+          </p>
         </div>
+        <div className="flex-1" />
+        <button type="button" className={primaryButton} onClick={recordAnother}>
+          Record another
+        </button>
+        <Link href="/command" className={ghostButton}>
+          Done
+        </Link>
+      </>
+    );
+  } else if (view === "type") {
+    body = <TypeView othersMode={recordingFor === "others"} onBack={() => setView("entry")} onRead={readTypedMatch} />;
+  } else {
+    body = (
+      <>
+        <TopLine
+          event={event}
+          scheme={scheme}
+          onEvent={() => setSheet("event")}
+          onType={() => setView("type")}
+          onScheme={flipScheme}
+        />
+        {isAdmin && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
 
-        {/* Text mode panel */}
-        {entryMode === "text" && (
-          <div className="flex flex-col gap-3 mb-5">
-            <p className="text-xs text-zinc-500">
-              {adminMode
-                ? "Type your match — e.g. John & Mike defeated Sam & Taylor 11-7"
-                : "Type your match — e.g. me & Mike defeated Sam & Taylor 11-7"}
-            </p>
-            <MatchTextInput value={parseText} onChange={(v) => { setParseText(v); setParseError(null); }} adminMode={adminMode} />
-            {parseError && (
-              <p className="rounded-lg bg-rose-900/30 px-3 py-2 text-xs text-rose-400">{parseError}</p>
-            )}
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => { setEntryMode("manual"); resetTextMode(); }}
-                className="flex-1 rounded-xl border border-zinc-600 py-2 text-sm text-zinc-300 hover:bg-zinc-700 transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleOk}
-                disabled={!parseText.trim()}
-                className={[
-                  "flex-1 rounded-xl py-2 text-sm font-semibold transition-colors",
-                  !parseText.trim()
-                    ? "bg-zinc-700 text-zinc-500 cursor-not-allowed"
-                    : "bg-emerald-600 text-white hover:bg-emerald-500",
-                ].join(" ")}
-              >
-                OK
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div className="flex flex-col gap-5">
-          {/* Shared recent-player chip strip */}
-          {showChips && (
-            <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {availableChips.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => assignChip(p)}
-                  className="flex-shrink-0 rounded-full bg-zinc-700 px-3 py-1 text-base text-zinc-200 hover:bg-zinc-600 active:bg-zinc-500"
-                >
-                  {p.displayName}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Player cards + score — hidden in text mode */}
-          {entryMode === "manual" && (<>
-
-          {/* Team 1 card */}
-          <div className={["rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors duration-300",
-            outcome === "win"  ? "border-emerald-500/70" :
-            outcome === "loss" ? "border-rose-500/50" :
-            "border-zinc-700/60"].join(" ")}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                {adminMode ? "Team 1" : "Your Partner"}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = outcome === "win" ? null : "win";
-                  setOutcome(next);
-                  if (next === "win") {
-                    setGames((gs) => gs.map((g, i) => i === 0 ? { ...g, team1Score: 11, team2Score: "" } : g));
-                    gameScoreRef.current?.focusScore(0, "team2Score");
-                  }
-                }}
-                className={[
-                  "rounded-full px-3 py-1 text-xs font-bold border transition-colors",
-                  outcome === "win"
-                    ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                    : outcome === "loss"
-                    ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
-                    : "bg-zinc-700/50 text-zinc-500 border-zinc-600/50 hover:text-zinc-300",
-                ].join(" ")}
-              >
-                {outcome === "win" ? "WIN" : outcome === "loss" ? "LOSS" : "WIN?"}
-              </button>
-            </div>
-            {adminMode && (
-              <PlayerSelector
-                key={`team1Player1-${adminMode}`}
-                value={team1Player1}
-                onChange={(v) => { setTeam1Player1(v); if (!v) setTeam1Player1Ok(true); }}
-                onDisambiguated={setTeam1Player1Ok}
-                excludeIds={selectedIds}
-                flashConfirm={flashSlot === "team1Player1"}
-                isNextTarget={chipTarget === "team1Player1"}
-              />
-            )}
-            <PlayerSelector
-              key={`partner-${adminMode}`}
-              value={partner}
-              onChange={(v) => { setPartner(v); if (!v) setPartnerOk(true); }}
-              onDisambiguated={setPartnerOk}
-              excludeIds={selectedIds}
-              flashConfirm={flashSlot === "partner"}
-              isNextTarget={chipTarget === "partner"}
-            />
-          </div>
-
-          {/* VS divider */}
-          <div className="flex items-center gap-3">
-            <div className="flex-1 border-t border-zinc-700/60" />
-            <span className="text-xs font-bold tracking-widest text-zinc-600">VS</span>
-            <div className="flex-1 border-t border-zinc-700/60" />
-          </div>
-
-          {/* Team 2 card */}
-          <div className={["rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors duration-300",
-            outcome === "loss" ? "border-emerald-500/70" :
-            outcome === "win"  ? "border-rose-500/50" :
-            "border-zinc-700/60"].join(" ")}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                {adminMode ? "Team 2" : "Opponents"}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  const next = outcome === "loss" ? null : "loss";
-                  setOutcome(next);
-                  if (next === "loss") {
-                    setGames((gs) => gs.map((g, i) => i === 0 ? { ...g, team2Score: 11, team1Score: "" } : g));
-                    gameScoreRef.current?.focusScore(0, "team1Score");
-                  }
-                }}
-                className={[
-                  "rounded-full px-3 py-1 text-xs font-bold border transition-colors",
-                  outcome === "loss"
-                    ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                    : outcome === "win"
-                    ? "bg-rose-500/20 text-rose-400 border-rose-500/30"
-                    : "bg-zinc-700/50 text-zinc-500 border-zinc-600/50 hover:text-zinc-300",
-                ].join(" ")}
-              >
-                {outcome === "loss" ? "WIN" : outcome === "win" ? "LOSS" : "WIN?"}
-              </button>
-            </div>
-            <PlayerSelector
-              key={`opponent1-${adminMode}`}
-              value={opponent1}
-              onChange={(v) => { setOpponent1(v); if (!v) setOpponent1Ok(true); }}
-              onDisambiguated={setOpponent1Ok}
-              excludeIds={selectedIds}
-              flashConfirm={flashSlot === "opponent1"}
-              isNextTarget={chipTarget === "opponent1"}
-            />
-            <PlayerSelector
-              key={`opponent2-${adminMode}`}
-              value={opponent2}
-              onChange={(v) => { setOpponent2(v); if (!v) setOpponent2Ok(true); }}
-              onDisambiguated={setOpponent2Ok}
-              excludeIds={selectedIds}
-              flashConfirm={flashSlot === "opponent2"}
-              isNextTarget={chipTarget === "opponent2"}
-            />
-          </div>
-
-          <GameScoreInput ref={gameScoreRef} games={games} onChange={handleGamesChange} outcome={outcome} allowAddGame={false} />
-
-          </>)} {/* end entryMode === "manual" */}
-
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Event</p>
-              {tagExpanded || tag ? (
-                <button
-                  type="button"
-                  onClick={() => { setTagExpanded(false); setTag(""); setTagTouched(true); }}
-                  className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-                >
-                  - close
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setTagExpanded(true)}
-                  className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
-                >
-                  + add to event
-                </button>
-              )}
-            </div>
-            {tagExpanded || tag ? (
+        {finished ? (
+          <FinishedMatch
+            draft={draft}
+            onClearSlot={(s) => change((d) => clearSlot(d, s))}
+            onClearScore={(t) => change((d) => clearScore(d, t))}
+          />
+        ) : (
+          <>
+            <SummaryLine draft={draft} onClear={(s) => change((d) => clearSlot(d, s))} />
+            {slot !== -1 ? (
               <>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={tag}
-                    onChange={(e) => { setTag(e.target.value); setTagTouched(true); }}
-                    onFocus={(e) => {
-                      if (!tagFocusedOnce.current && tag === defaultTag && defaultTag) {
-                        e.currentTarget.select();
-                      }
-                      tagFocusedOnce.current = true;
-                    }}
-                    placeholder="e.g. Winter League, Club Night…"
-                    autoFocus={false}
-                    className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
-                  />
-                  {tag && (
+                <Question
+                  text={nameQuestion(draft)!.question}
+                  hint={
+                    unfound[slot] && !draft.slots[slot]
+                      ? `“${unfound[slot]}” isn't a Player here yet. Tap Search or add.`
+                      : nameQuestion(draft)!.hint
+                  }
+                />
+                <div className="grid grid-cols-2 gap-[9px]">
+                  {pool.map((p) => (
                     <button
+                      key={p.id}
                       type="button"
-                      onClick={() => { setTag(""); setTagExpanded(true); setTagTouched(true); }}
-                      aria-label="Clear event"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-200"
+                      className={bigTile}
+                      onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
                     >
-                      ✕
+                      {p.displayName}
                     </button>
-                  )}
+                  ))}
+                  <button type="button" className={searchTile} onClick={() => setSheet("search")}>
+                    Search or add
+                  </button>
                 </div>
-                {tagSuggestions.length > 0 && !tag && (
-                  <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                    {tagSuggestions.slice(0, 5).map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        onClick={() => { setTag(t); setTagTouched(true); }}
-                        className="flex-shrink-0 rounded-full border border-zinc-600 px-3 py-1 text-sm text-zinc-400 hover:border-zinc-400 hover:text-zinc-200 transition-colors"
-                      >
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                )}
               </>
-            ) : null}
-          </div>
-          {duplicateMatchId ? (
-            <div ref={duplicateRef} className="rounded-lg bg-amber-900/30 px-4 py-3 text-amber-300 space-y-3">
-              <p className="text-sm">
-                {duplicateText ?? "A match with these players and this score was already recorded."}
-              </p>
-              <Link
-                href={`/match/${duplicateMatchId}`}
-                className="block text-sm underline text-amber-400"
-              >
+            ) : (
+              scoreTeam !== null && (
+                <>
+                  <Question
+                    text={`What did ${teamNames(draft, scoreTeam)} score?`}
+                    hint={
+                      scoreTeam === 1 ? (
+                        <>
+                          {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
+                          <button type="button" className={textLink} onClick={() => change((d) => clearScore(d, 0))}>
+                            change
+                          </button>
+                        </>
+                      ) : null
+                    }
+                  />
+                  <ScorePad
+                    team={teamNames(draft, scoreTeam)}
+                    onScore={(v) => change((d) => setScore(d, scoreTeam as Team, v))}
+                  />
+                </>
+              )
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+
+  const showFooter = prefsLoaded && view === "entry" && finished;
+
+  return (
+    <div className="enter-screen flex h-full flex-col bg-(--em-bg) text-(--em-ink)" data-scheme={scheme}>
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-2 pb-3 leading-tight">{body}</div>
+
+      {showFooter && (
+        <div className="grid gap-3 px-3.5 pt-2 pb-3">
+          {duplicate ? (
+            <div className={`${warnBox} grid gap-3`}>
+              <p>{duplicate.text}</p>
+              <Link href={`/match/${duplicate.id}`} className="underline">
                 View existing match
               </Link>
-              <div className="flex gap-3">
+              <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  onClick={() => setDuplicateMatchId(null)}
-                  className="flex-1 rounded-xl border border-zinc-600 py-2 text-sm text-zinc-300 hover:bg-zinc-700"
+                  className="rounded-xl border-2 border-(--em-warn-ink) py-2.5 font-bold"
+                  onClick={() => setDuplicate(null)}
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
+                  className="rounded-xl bg-(--em-warn-ink) py-2.5 font-bold text-(--em-warn)"
                   onClick={() => submit(true)}
-                  className="flex-1 rounded-xl bg-amber-600 py-2 text-sm font-semibold text-white hover:bg-amber-500"
                 >
                   Save anyway
                 </button>
               </div>
             </div>
           ) : submitError ? (
-            <p className="rounded-lg bg-rose-900/30 px-4 py-3 text-rose-400">
+            <p role="alert" className="rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold">
               {submitError}
             </p>
           ) : null}
+          {tie || duplicate || submitting ? (
+            <button type="button" className={offButton} disabled>
+              {submitting ? "Saving…" : "Submit Match"}
+            </button>
+          ) : (
+            <button type="button" className={primaryButton} onClick={() => submit()}>
+              Submit Match
+            </button>
+          )}
         </div>
-      </div>
+      )}
 
-      <div ref={submitRef} className="border-t border-zinc-800 px-4 py-4">
-        <button
-          type="button"
-          onClick={() => submit()}
-          disabled={submitting || !submitReady}
-          className={[
-            "w-full rounded-xl py-3 font-semibold transition-colors",
-            submitting || !submitReady
-              ? "bg-zinc-700 text-zinc-500 cursor-not-allowed"
-              : "bg-emerald-500 text-white hover:bg-emerald-400",
-          ].join(" ")}
-        >
-          {submitting ? "Saving…" : "Submit Match"}
-        </button>
+      {sheet === "event" && (
+        <EventSheet current={event} events={yourEvents} onPick={chooseEvent} onClose={() => setSheet(null)} />
+      )}
+      {sheet === "search" && (
+        <PlayerSearchSheet
+          initialQuery={slot !== -1 ? (unfound[slot] ?? "") : ""}
+          isTaken={isTaken}
+          onPick={pick}
+          onClose={() => setSheet(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Parts
+// ---------------------------------------------------------------------------
+
+/** One row that never wraps: the Event, Type-or-photo, and light/dark. */
+function TopLine({
+  event,
+  scheme,
+  onEvent,
+  onType,
+  onScheme,
+}: {
+  event: string | null;
+  scheme: Scheme;
+  onEvent: () => void;
+  onType: () => void;
+  onScheme: () => void;
+}) {
+  return (
+    <div className="flex min-h-10 items-center gap-2">
+      <button
+        type="button"
+        onClick={onEvent}
+        aria-label={`Event: ${event ?? "No Event"}. Change Event`}
+        className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[15px] font-semibold whitespace-nowrap"
+      >
+        <PinIcon />
+        <span className="truncate">{event ?? "No Event"}</span>
+        <span aria-hidden="true">▾</span>
+      </button>
+      <button
+        type="button"
+        onClick={onType}
+        aria-label="Type or photo a Match"
+        className="inline-flex flex-none items-center gap-1.5 rounded-full border-2 border-(--em-line) px-2.5 py-1.5"
+      >
+        <PencilIcon />
+        <CameraIcon />
+      </button>
+      <button
+        type="button"
+        onClick={onScheme}
+        aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"}
+        className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full border-2 border-(--em-line)"
+      >
+        {scheme === "dark" ? <SunIcon /> : <MoonIcon />}
+      </button>
+    </div>
+  );
+}
+
+function RecordingForLine({ value, onChange }: { value: RecordingFor; onChange: (v: RecordingFor) => void }) {
+  const option = (v: RecordingFor, label: string) => (
+    <button
+      type="button"
+      aria-pressed={value === v}
+      onClick={() => value !== v && onChange(v)}
+      className={["px-4 py-1.5 font-bold", value === v ? "bg-(--em-ink) text-(--em-bg)" : ""].join(" ")}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex items-center justify-between gap-2 text-[15px] font-semibold">
+      <span>Recording for</span>
+      <div role="group" aria-label="Recording for" className="inline-flex overflow-hidden rounded-xl border-2 border-(--em-line)">
+        {option("me", "Me")}
+        {option("others", "Others")}
       </div>
     </div>
+  );
+}
+
+/** "Sam & ? vs ? & ?": the Match so far. Tapping a filled name clears it. */
+function SummaryLine({ draft, onClear }: { draft: Draft; onClear: (slot: number) => void }) {
+  const name = (slot: number) => {
+    const p = draft.slots[slot];
+    if (!p) return <i className="text-(--em-act-text) not-italic">?</i>;
+    if (isFixed(draft, slot)) return <span>{p.name}</span>;
+    return (
+      <button type="button" className="underline underline-offset-3" aria-label={`Clear ${p.name}`} onClick={() => onClear(slot)}>
+        {p.name}
+      </button>
+    );
+  };
+  return (
+    <div
+      data-testid="match-summary"
+      className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-[18px] border-2 border-(--em-line) px-3 py-1.5 text-[15px] font-semibold"
+    >
+      {name(0)}&amp;{name(1)}
+      <span className="font-medium text-(--em-sub)">vs</span>
+      {name(2)}&amp;{name(3)}
+    </div>
+  );
+}
+
+function Question({ text, hint }: { text: string; hint: React.ReactNode }) {
+  return (
+    <>
+      <h2 className="mt-1 text-[28px] leading-[1.1] font-extrabold tracking-tight">{text}</h2>
+      {hint && <p className="-mt-1 text-[15px] text-(--em-sub)">{hint}</p>}
+    </>
   );
 }

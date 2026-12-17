@@ -21,6 +21,7 @@ import {
 } from "@/lib/services/match-batch";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
+import { startOfClubDay } from "@/lib/time/club-day";
 import { redis, counterKey } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
@@ -313,6 +314,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt) : null,
         matches: created.map((m) => ({
           id: m.id,
           matchDate: m.matchDate,
@@ -325,6 +327,21 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error(`${LOG} Error:`, error);
     return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
+  }
+}
+
+/**
+ * The Event's Matches recorded this Club Day by anyone, for the Saved screen,
+ * or null if counting fails: the Matches are saved either way.
+ */
+async function countEventMatchesToday(tag: string, now: Date): Promise<number | null> {
+  try {
+    return await prisma.match.count({
+      where: { tag, voidedAt: null, createdAt: { gte: startOfClubDay(now) } },
+    });
+  } catch (err) {
+    console.error(`${LOG} Counting today's Matches for the Event failed (non-fatal):`, err);
+    return null;
   }
 }
 

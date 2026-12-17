@@ -41,3 +41,51 @@ body {
 .page-enter {
   animation: page-enter 180ms ease-out;
 }
+
+/* Enter Match screen: high-contrast palettes for this screen only (spec #15).
+ * Dark is the default; the sun/moon button sets data-scheme="light".
+ * Every colour is a Tailwind colour the app already uses (named alongside), so
+ * the screen sits next to the dark header and nav. Components read them as
+ * bg-(--em-bg), text-(--em-ink) and so on. */
+.enter-screen {
+  --em-bg: #09090b;        /* zinc-950, the app's background */
+  --em-ink: #fafafa;       /* zinc-50 */
+  --em-sub: #e4e4e7;       /* zinc-200: secondary text, no faint greys */
+  --em-line: #e4e4e7;      /* zinc-200: borders */
+  --em-soft: #18181b;      /* zinc-900: quiet surfaces, disabled buttons */
+  --em-sheet: #18181b;     /* zinc-900, as the app's other sheets */
+  --em-act: #10b981;       /* emerald-500: actions */
+  --em-act-text: #34d399;  /* emerald-400: action text on the background */
+  --em-act-ink: #09090b;   /* text on an action */
+  --em-won: #10b981;       /* emerald-500 */
+  --em-won-ink: #09090b;
+  --em-lost: #fb7185;      /* rose-400, the app's loss colour */
+  --em-lost-ink: #09090b;
+  --em-warn: #fbbf24;      /* amber-400 */
+  --em-warn-ink: #09090b;
+  --em-warn-text: #fbbf24;
+}
+.enter-screen[data-scheme="light"] {
+  --em-bg: #ffffff;
+  --em-ink: #09090b;       /* zinc-950 */
+  --em-sub: #27272a;       /* zinc-800 */
+  --em-line: #09090b;
+  --em-soft: #f4f4f5;      /* zinc-100 */
+  --em-sheet: #ffffff;
+  --em-act: #047857;       /* emerald-700 */
+  --em-act-text: #047857;
+  --em-act-ink: #ffffff;
+  --em-won: #047857;
+  --em-won-ink: #ffffff;
+  --em-lost: #be123c;      /* rose-700 */
+  --em-lost-ink: #ffffff;
+  --em-warn: #fbbf24;
+  --em-warn-ink: #09090b;
+  --em-warn-text: #b45309; /* amber-700 */
+  color-scheme: light;
+}
+
+/* Bottom sheets on the Enter Match screen slide up (when motion is allowed). */
+@keyframes sheet-up {
+  from { transform: translateY(40px); opacity: 0.4; }
+}

@@ -72,13 +72,13 @@ export default function MatchTextInput({ value, onChange, adminMode = false }: P
         aria-hidden="true"
         className={[
           SHARED_STYLE,
-          "absolute inset-0 pointer-events-none rounded-lg whitespace-pre-wrap break-words overflow-hidden",
+          "absolute inset-0 pointer-events-none rounded-lg border-2 border-transparent whitespace-pre-wrap break-words overflow-hidden",
         ].join(" ")}
       >
         {/* User's typed text rendered transparent to keep alignment */}
         <span style={{ color: "transparent" }}>{value}</span>
-        {/* Remaining hint in muted zinc-600 */}
-        <span className="text-zinc-600">{visibleHint}</span>
+        {/* Remaining hint in zinc-500, readable on the Match screen's dark and light backgrounds */}
+        <span className="text-zinc-500">{visibleHint}</span>
       </div>
 
       {/* Actual textarea — transparent background so ghost shows through */}
@@ -91,8 +91,8 @@ export default function MatchTextInput({ value, onChange, adminMode = false }: P
         autoCapitalize="off"
         className={[
           SHARED_STYLE,
-          "relative z-10 rounded-lg border border-zinc-600 bg-transparent text-zinc-50",
-          "placeholder-transparent resize-none focus:border-zinc-400 focus:outline-none",
+          "relative z-10 rounded-lg border-2 border-(--em-line) bg-transparent text-(--em-ink)",
+          "placeholder-transparent resize-none focus:outline-none",
         ].join(" ")}
       />
     </div>

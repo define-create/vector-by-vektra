@@ -1,45 +1,26 @@
+/** Placeholder in the shape of the Steps layout: top line, summary, question, name grid. */
 export default function EnterLoading() {
   return (
-    <div className="flex flex-col gap-4 px-5 pt-5 pb-5 animate-pulse">
-      {/* Admin toggle row */}
-      <div className="flex items-center justify-between">
-        <div className="h-4 w-24 rounded bg-zinc-700" />
-        <div className="h-6 w-11 rounded-full bg-zinc-800/40" />
+    <div className="flex flex-col gap-3 px-3.5 pt-2 pb-3 animate-pulse">
+      {/* Top line: Event, Type-or-photo, light/dark */}
+      <div className="flex min-h-10 items-center gap-2">
+        <div className="h-4 flex-1 rounded bg-zinc-800" />
+        <div className="h-8 w-16 rounded-full bg-zinc-800" />
+        <div className="h-[38px] w-[38px] rounded-full bg-zinc-800" />
       </div>
 
-      {/* Text-mode toggle row */}
-      <div className="flex items-center justify-between">
-        <div className="h-4 w-32 rounded bg-zinc-700" />
-        <div className="h-6 w-11 rounded-full bg-zinc-800/40" />
-      </div>
+      {/* Summary line */}
+      <div className="h-9 rounded-[18px] bg-zinc-800/60" />
 
-      {/* Team A card */}
-      <div className="rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-4 flex flex-col gap-3">
-        <div className="h-3 w-16 rounded bg-zinc-700" />
-        <div className="flex gap-2">
-          <div className="h-9 flex-1 rounded-xl bg-zinc-700/60" />
-          <div className="h-9 flex-1 rounded-xl bg-zinc-700/60" />
-        </div>
-      </div>
+      {/* Question */}
+      <div className="mt-1 h-7 w-3/4 rounded bg-zinc-800" />
 
-      {/* Score input row */}
-      <div className="flex items-center gap-3">
-        <div className="h-12 flex-1 rounded-xl bg-zinc-800/40" />
-        <div className="h-5 w-5 rounded bg-zinc-700" />
-        <div className="h-12 flex-1 rounded-xl bg-zinc-800/40" />
+      {/* Name grid */}
+      <div className="grid grid-cols-2 gap-[9px]">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="h-[54px] rounded-xl bg-zinc-800/60" />
+        ))}
       </div>
-
-      {/* Team B card */}
-      <div className="rounded-2xl border border-zinc-700/40 bg-zinc-800/40 px-4 py-4 flex flex-col gap-3">
-        <div className="h-3 w-16 rounded bg-zinc-700" />
-        <div className="flex gap-2">
-          <div className="h-9 flex-1 rounded-xl bg-zinc-700/60" />
-          <div className="h-9 flex-1 rounded-xl bg-zinc-700/60" />
-        </div>
-      </div>
-
-      {/* Submit button */}
-      <div className="h-12 rounded-xl bg-zinc-800/40" />
     </div>
   );
 }
