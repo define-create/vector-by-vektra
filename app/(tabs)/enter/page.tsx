@@ -84,6 +84,12 @@ interface RecentPlayer {
   displayName: string;
 }
 
+interface LoadedRoster {
+  event: string;
+  players: RosterPlayer[];
+  yourMatchesToday: number;
+}
+
 interface Saved {
   line: string;
   event: string | null;
@@ -109,8 +115,8 @@ export default function EnterPage() {
     players: [],
     adminPlayers: [],
   });
-  /** The Roster last loaded, and the Event it belongs to. */
-  const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
+  /** The Roster last loaded, the Event it belongs to, and the Matches you recorded under it today. */
+  const [loadedRoster, setLoadedRoster] = useState<LoadedRoster | null>(null);
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
@@ -127,7 +133,8 @@ export default function EnterPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
-  const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
+  const loaded = event && loadedRoster?.event === event ? loadedRoster : null;
+  const roster = loaded?.players ?? null;
   const recordingFor = draft.recordingFor;
 
   // ---------------------------------------------------------------------------
@@ -182,14 +189,15 @@ export default function EnterPage() {
     const gen = ++rosterGen.current; // the latest request wins
     fetch(`/api/events/roster?event=${encodeURIComponent(forEvent)}`)
       .then((r) => r.json())
-      .then((data: { players?: RosterPlayer[] }) => {
+      .then((data: { players?: RosterPlayer[]; yourMatchesToday?: number }) => {
         if (!data.players) throw new Error("no Roster");
-        if (gen === rosterGen.current) setLoadedRoster({ event: forEvent, players: data.players });
+        if (gen !== rosterGen.current) return;
+        setLoadedRoster({ event: forEvent, players: data.players, yourMatchesToday: data.yourMatchesToday ?? 0 });
       })
       .catch(() => {
         if (gen !== rosterGen.current) return;
         // Keep what was loaded before, or show recent Players only.
-        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [] }));
+        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [], yourMatchesToday: 0 }));
       });
   }, []);
 
@@ -583,11 +591,16 @@ export default function EnterPage() {
           suggestions={isAdmin ? recent.adminPlayers : recent.players}
           startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
-          onCreated={keepEvent}
+          yourMatchesToday={loaded?.yourMatchesToday ?? 0}
+          onSwitch={keepEvent}
+          onMoved={(to) => {
+            keepEvent(to);
+            if (to) fetchRoster(to); // their Players have joined it
+          }}
           onRosterChange={(players) => {
             if (!event) return;
             rosterGen.current++; // newer than anything still loading
-            setLoadedRoster({ event, players });
+            setLoadedRoster({ event, players, yourMatchesToday: loaded?.yourMatchesToday ?? 0 });
           }}
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}

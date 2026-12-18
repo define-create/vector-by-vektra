@@ -93,9 +93,26 @@ export async function searchEvents(db: Db, query: string, userId: string, now: D
   return found.sort((a, b) => isExact(b) - isExact(a)).slice(0, SEARCH_LIMIT);
 }
 
-/** The Event's Matches recorded this Club Day by anyone. A Correction keeps its Match's own date. */
-export function countMatchesToday(db: Pick<PrismaClient, "match">, name: string, now: Date): Promise<number> {
-  return db.match.count({ where: { tag: name, voidedAt: null, matchDate: { gte: startOfClubDay(now) } } });
+/**
+ * Picks out the Event's Matches recorded this Club Day, by anyone or by one
+ * Recorder. A Correction keeps its Match's own date.
+ */
+export function todaysMatches(name: string, now: Date, recorderUserId?: string) {
+  return {
+    tag: name,
+    voidedAt: null,
+    matchDate: { gte: startOfClubDay(now) },
+    ...(recorderUserId && { enteredByUserId: recorderUserId }),
+  };
+}
+
+export function countMatchesToday(
+  db: Pick<PrismaClient, "match">,
+  name: string,
+  now: Date,
+  recorderUserId?: string,
+): Promise<number> {
+  return db.match.count({ where: todaysMatches(name, now, recorderUserId) });
 }
 
 /** Newest first, by last Match or Roster change by hand, or by when it was created if it has neither. */

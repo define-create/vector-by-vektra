@@ -32,6 +32,7 @@ interface Entry {
 let players: Player[];
 let entries: Entry[];
 let events: ReturnType<typeof fakeEvents>;
+let countMatches: jest.Mock;
 
 const player = (id: string, displayName: string, more: Partial<Player> = {}): Player => ({
   id,
@@ -61,7 +62,9 @@ beforeEach(() => {
   const eventIdOf = (key: string) => events.rows.find((e) => e.nameKey === key)?.id;
   const find = (id: string) => players.find((p) => p.id === id)!;
 
+  countMatches = jest.fn().mockResolvedValue(0);
   Object.assign(prisma, {
+    match: { count: countMatches },
     event: events.table,
     player: {
       count: jest.fn(async ({ where }) => players.filter((p) => where.id.in.includes(p.id) && !p.deletedAt).length),
@@ -123,11 +126,31 @@ describe("reading", () => {
         { id: "p-riley", displayName: "Riley", recorded: true, you: false },
         { id: "p-sam", displayName: "Sam", recorded: false, you: true },
       ],
+      yourMatchesToday: 0,
     });
   });
 
+  it("counts the Matches you recorded under it this Club Day", async () => {
+    // 9 pm on Dec 18 in New York, already Dec 19 in UTC.
+    jest.useFakeTimers({ now: new Date("2026-12-19T02:00:00.000Z") });
+    try {
+      countMatches.mockResolvedValue(2);
+      expect((await (await read("sat  SOCIAL")).json()).yourMatchesToday).toBe(2);
+      expect(countMatches).toHaveBeenCalledWith({
+        where: {
+          tag: "Sat Social",
+          enteredByUserId: ME,
+          voidedAt: null,
+          matchDate: { gte: new Date("2026-12-18T05:00:00.000Z") },
+        },
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("is empty for an Event that doesn't exist yet, and creates nothing", async () => {
-    expect(await (await read("12/18 · Sam")).json()).toEqual({ players: [] });
+    expect(await (await read("12/18 · Sam")).json()).toEqual({ players: [], yourMatchesToday: 0 });
     expect(events.rows).toHaveLength(2);
   });
 });

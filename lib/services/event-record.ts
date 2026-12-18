@@ -6,7 +6,8 @@
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { moveRosterEntries } from "@/lib/services/roster";
+import { todaysMatches } from "@/lib/services/event-choice";
+import { addToRoster, moveRosterEntries } from "@/lib/services/roster";
 
 type EventDb = Pick<Prisma.TransactionClient, "event">;
 
@@ -72,6 +73,36 @@ export async function renameEvent(
     });
   }
   return { name, matchesUpdated: count, merged: target !== null };
+}
+
+/**
+ * Moves the Matches this Account recorded this Club Day from one Event to
+ * another, or to No Event. Only their Tag changes: it isn't part of the result,
+ * so nothing is Voided. Their Players join the new Event's Roster.
+ */
+export async function moveTodaysMatches(
+  tx: Pick<Prisma.TransactionClient, "event" | "match" | "rosterEntry">,
+  from: string,
+  to: string | null,
+  userId: string,
+  now: Date,
+): Promise<{ event: string | null; moved: number }> {
+  const matches = await tx.match.findMany({
+    where: todaysMatches(await findEventName(tx, from), now, userId),
+    select: { id: true, participants: { select: { playerId: true } } },
+  });
+  if (matches.length === 0) return { event: to && (await findEventName(tx, to)), moved: 0 };
+
+  const event = to && (await ensureEvent(tx, to, userId));
+  const { count } = await tx.match.updateMany({
+    where: { id: { in: matches.map((m) => m.id) }, voidedAt: null },
+    data: { tag: event },
+  });
+  if (event) {
+    const played = matches.flatMap((m) => m.participants.map((p) => p.playerId));
+    await addToRoster(tx, event, played, userId, "recorded");
+  }
+  return { event, moved: count };
 }
 
 /**

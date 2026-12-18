@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import MoveMatches from "./MoveMatches";
 import RosterView, { CopyRoster } from "./RosterView";
 import Sheet from "./Sheet";
 import { addRow, chosen, errorBox, ghostButton, primaryButton, searchBox, sheetRow, smallText, textLink, warnBox } from "./ui";
@@ -47,6 +48,10 @@ function details(e: EventSummary): string {
  * Roster, the recent Events of every Recorder, the automatic Event, then No
  * Event. An Event you created can be deleted until it has a Match. It can also
  * open straight at the Roster, whose Back then closes the sheet.
+ *
+ * Switching away from an Event you recorded Matches under today offers to move
+ * them too. The new Event is already chosen by then: closing the offer leaves
+ * the Matches where they are.
  */
 export default function EventSheet({
   current,
@@ -54,8 +59,10 @@ export default function EventSheet({
   roster,
   suggestions,
   startAtRoster = false,
+  yourMatchesToday,
   onPick,
-  onCreated,
+  onSwitch,
+  onMoved,
   onRosterChange,
   onCurrentDeleted,
   onClose,
@@ -69,10 +76,14 @@ export default function EventSheet({
   /** Recent Players, offered when adding to the Roster. */
   suggestions: { id: string; displayName: string }[];
   startAtRoster?: boolean;
+  /** The Matches you recorded today under the current Event. */
+  yourMatchesToday: number;
   /** Chooses an Event and closes the sheet. */
   onPick: (event: string | null) => void;
-  /** Chooses the Event just created, leaving the sheet open to copy a Roster. */
-  onCreated: (event: string) => void;
+  /** Chooses an Event, leaving the sheet open for its next step. */
+  onSwitch: (event: string | null) => void;
+  /** Today's Matches moved to this Event, which is the current one. */
+  onMoved: (event: string | null) => void;
   onRosterChange: (roster: RosterPlayer[]) => void;
   onCurrentDeleted: () => void;
   onClose: () => void;
@@ -88,6 +99,10 @@ export default function EventSheet({
   const [deleting, setDeleting] = useState<EventSummary | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** The Matches offered to move after a switch, and whether the new Event was just created. */
+  const [moving, setMoving] = useState<{ from: string; count: number; created: boolean } | null>(null);
+  /** Matches moved, so the new Event's Roster isn't empty. */
+  const [moved, setMoved] = useState(false);
   const searchGen = useRef(0);
 
   const q = normaliseName(query);
@@ -114,6 +129,15 @@ export default function EventSheet({
     return () => clearTimeout(t);
   }, [q]);
 
+  function pick(next: string | null, created = false) {
+    const copy = created && next !== null && copySources(next).length > 0;
+    const offer = typeof current === "string" && next !== current && yourMatchesToday > 0;
+    if (!offer && !copy) return onPick(next);
+    if (offer) setMoving({ from: current, count: yourMatchesToday, created: copy });
+    else setView("copy");
+    onSwitch(next);
+  }
+
   async function create() {
     setCreating(true);
     setCreateFailed(false);
@@ -125,10 +149,7 @@ export default function EventSheet({
       });
       const data = (await res.json()) as { event?: string };
       if (!res.ok || !data.event) throw new Error("not created");
-      if (copySources(data.event).length === 0) return onPick(data.event);
-      onCreated(data.event);
-      setQuery("");
-      setView("copy");
+      pick(data.event, true);
     } catch {
       setCreateFailed(true);
       setCreating(false);
@@ -175,12 +196,32 @@ export default function EventSheet({
     );
   }
 
+  if (moving && current !== undefined) {
+    return (
+      <MoveMatches
+        from={moving.from}
+        to={current}
+        count={moving.count}
+        onMoved={(event) => {
+          setMoved(true);
+          onMoved(event);
+        }}
+        onDone={() => {
+          setMoving(null);
+          if (moving.created) setView("copy");
+          else onClose();
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+
   if (view === "copy" && typeof current === "string") {
     return (
       <CopyRoster
         event={current}
         sources={copySources(current)}
-        skipLabel="Start with an empty Roster"
+        skipLabel={moved ? "Skip" : "Start with an empty Roster"}
         onChange={onRosterChange}
         onDone={onClose}
         onClose={onClose}
@@ -224,7 +265,7 @@ export default function EventSheet({
     const on = name === current;
     if (!summary?.madeByYou || summary.matches > 0) {
       return (
-        <button key={name} type="button" className={rowClass(on)} aria-pressed={on} onClick={() => onPick(name)}>
+        <button key={name} type="button" className={rowClass(on)} aria-pressed={on} onClick={() => pick(name)}>
           {content}
         </button>
       );
@@ -235,7 +276,7 @@ export default function EventSheet({
           type="button"
           className="flex min-w-0 flex-1 items-center justify-between gap-2 py-3 pl-3.5 text-left"
           aria-pressed={on}
-          onClick={() => onPick(name)}
+          onClick={() => pick(name)}
         >
           {content}
         </button>
@@ -318,7 +359,7 @@ export default function EventSheet({
           {others.map(eventRow)}
           {recent === "failed" && <p className={smallText}>Recent Events didn&rsquo;t load. You can still search.</p>}
           {automatic && automatic !== current && simpleRow(automatic, "Automatic")}
-          <button type="button" className={rowClass(current === null)} aria-pressed={current === null} onClick={() => onPick(null)}>
+          <button type="button" className={rowClass(current === null)} aria-pressed={current === null} onClick={() => pick(null)}>
             <span>No Event</span>
           </button>
         </>

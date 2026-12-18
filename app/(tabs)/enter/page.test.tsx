@@ -33,6 +33,10 @@ let recentEventsReply: () => Promise<Response>;
 let createReply: (name: string) => Promise<Response>;
 let deleteReply: (name: string) => Promise<Response>;
 
+/** How many Matches you recorded today under each Event, and the answer to moving them. */
+let yourMatches: Record<string, number>;
+let moveReply: (body: { from: string; to: string | null }) => Promise<Response>;
+
 /** Each Event's Roster, as the server keeps it. */
 let rosters: Record<string, { id: string; displayName: string; recorded: boolean; you: boolean }[]>;
 const onRoster = (displayName: string, more: object = {}) => ({
@@ -65,7 +69,7 @@ function rosterReply(url: string, init?: RequestInit) {
     ];
     return reply(200, { players: rosters[body.event] });
   }
-  return reply(200, { players: rosters[event] ?? [] });
+  return reply(200, { players: rosters[event] ?? [], yourMatchesToday: yourMatches[event] ?? 0 });
 }
 
 const anEvent = (name: string, more: object = {}) => ({
@@ -99,12 +103,15 @@ beforeEach(() => {
   createReply = (name) => reply(200, { event: name });
   deleteReply = () => reply(200, { ok: true });
   rosters = {};
+  yourMatches = {};
+  moveReply = ({ to }) => reply(200, { event: to, moved: 2 });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
     if (url.startsWith("/api/events/roster")) return rosterReply(url, init);
     if (url === "/api/events/default") return defaultReply();
     if (url === "/api/events/recent") return recentEventsReply();
+    if (url === "/api/events/move") return moveReply(JSON.parse(init!.body as string));
     if (url.startsWith("/api/events/search")) {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { events: EVENTS.filter((e) => e.name.toLowerCase().includes(q)) });
@@ -646,6 +653,117 @@ describe("the Event sheet", () => {
 
     expect(await screen.findByText("Recent Events didn’t load. You can still search.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No Event" })).toBeInTheDocument();
+  });
+});
+
+describe("moving today's Matches when switching Events", () => {
+  const OFFER = "Move today’s 2 Matches too?";
+  const moves = () =>
+    (global.fetch as jest.Mock).mock.calls
+      .filter(([url]: [string]) => url === "/api/events/move")
+      .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string));
+
+  /** The Event sheet, with two Matches recorded today under Sat Social. */
+  async function openWithMatches(count = 2) {
+    defaultReply = () => reply(200, { event: "Sat Social" });
+    yourMatches = { "Sat Social": count };
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Roster" });
+    await openEvents();
+    await screen.findByText("Recent Events");
+  }
+
+  it("offers it with the count, and moves them to the Event chosen", async () => {
+    await openWithMatches();
+    moveReply = ({ to }) => {
+      rosters["Tuesday Ladder"] = [onRoster("Quinn", { recorded: true })];
+      return reply(200, { event: to, moved: 2 });
+    };
+    await tap(/^Tuesday Ladder/);
+    expect(screen.getByRole("dialog", { name: OFFER })).toHaveTextContent(
+      "You recorded them under “Sat Social”. Moving puts them under “Tuesday Ladder”, and the Players join its Roster. Scores stay the same.",
+    );
+    expect(moves()).toEqual([]);
+
+    await tap("Move 2 Matches");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(moves()).toEqual([{ from: "Sat Social", to: "Tuesday Ladder" }]);
+    expect(eventButton()).toHaveTextContent("Tuesday Ladder");
+    expect(await screen.findByRole("button", { name: "Quinn" })).toBeInTheDocument(); // its Roster is read again
+  });
+
+  it.each(["Leave them there", "Close"])("switches without moving on '%s'", async (answer) => {
+    await openWithMatches();
+    await tap(/^Tuesday Ladder/);
+    await tap(answer);
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(eventButton()).toHaveTextContent("Tuesday Ladder");
+    expect(moves()).toEqual([]);
+  });
+
+  it("speaks of one Match, and can move it to No Event", async () => {
+    await openWithMatches(1);
+    await tap("No Event");
+    expect(screen.getByRole("dialog", { name: "Move today’s Match too?" })).toHaveTextContent("Moving leaves it with No Event.");
+    await tap("Move it");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(moves()).toEqual([{ from: "Sat Social", to: null }]);
+    expect(eventButton()).toHaveTextContent("No Event");
+  });
+
+  it("isn't offered when there's nothing to move, or for the Event already chosen", async () => {
+    await openWithMatches();
+    await tap(/^Sat Social/);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await openEvents();
+    await tap(/^Tuesday Ladder/);
+    await tap("Leave them there");
+    await screen.findByRole("button", { name: "Roster" });
+    await openEvents();
+    await tap("No Event"); // nothing was recorded under Tuesday Ladder
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("counts a Match saved a moment ago", async () => {
+    defaultReply = () => reply(200, { event: "Sat Social" });
+    matchesReply = () => reply(201, { ok: true, event: "Sat Social", eventMatchesToday: 1, matches: [{ id: "m1" }] });
+    render(<EnterPage />);
+    await recordMatch();
+    yourMatches = { "Sat Social": 1 };
+    await tap("Submit Match");
+    await tap("Record another");
+    await openEvents();
+    await tap("No Event");
+    expect(screen.getByRole("dialog", { name: "Move today’s Match too?" })).toBeInTheDocument();
+  });
+
+  it("comes before copying a Roster to an Event just created", async () => {
+    recentEventsReply = () => reply(200, { events: [anEvent("Tuesday Ladder", { roster: ["Casey", "Drew"] })] });
+    await openWithMatches();
+    searchEvents("Winter Cup");
+    await tap("+ Create Event “Winter Cup”");
+    await tap("Move 2 Matches");
+
+    expect(await screen.findByRole("dialog", { name: "Copy a Roster" })).toBeInTheDocument();
+    expect(moves()).toEqual([{ from: "Sat Social", to: "Winter Cup" }]);
+    await tap("Skip"); // it isn't empty: their Players have joined
+    expect(eventButton()).toHaveTextContent("Winter Cup");
+  });
+
+  it("says when they weren't moved, and can try again", async () => {
+    await openWithMatches();
+    const works = moveReply;
+    moveReply = () => reply(500, { error: "down" });
+    await tap(/^Tuesday Ladder/);
+    await tap("Move 2 Matches");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The Matches weren’t moved. Please try again.");
+
+    moveReply = works;
+    await tap("Move 2 Matches");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 });
 
