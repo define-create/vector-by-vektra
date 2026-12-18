@@ -67,6 +67,7 @@ export default function RosterView({
   sources,
   suggestions,
   onChange,
+  backCloses,
   onBack,
   onClose,
 }: {
@@ -77,6 +78,8 @@ export default function RosterView({
   /** Recent Players, offered before anything is searched. */
   suggestions: Suggestion[];
   onChange: (roster: RosterPlayer[]) => void;
+  /** Back leaves the sheet, so Close isn't shown too. */
+  backCloses: boolean;
   onBack: () => void;
   onClose: () => void;
 }) {
@@ -101,6 +104,7 @@ export default function RosterView({
         event={event}
         sources={sources}
         skipLabel="Back"
+        skipCloses={false}
         onChange={onChange}
         onDone={() => setView("roster")}
         onClose={onClose}
@@ -116,7 +120,7 @@ export default function RosterView({
     );
 
   return (
-    <Sheet title="Roster" onClose={onClose}>
+    <Sheet title="Roster" closeLabel={backCloses ? null : undefined} onClose={onClose}>
       <p className={`${smallText} truncate`}>
         {event} · {players(roster.length)}
       </p>
@@ -315,6 +319,7 @@ export function CopyRoster({
   event,
   sources,
   skipLabel,
+  skipCloses,
   onChange,
   onDone,
   onClose,
@@ -322,13 +327,15 @@ export function CopyRoster({
   event: string;
   sources: RosterSourceEvent[];
   skipLabel: string;
+  /** Skipping leaves the sheet, so Close isn't shown too. */
+  skipCloses: boolean;
   onChange: (roster: RosterPlayer[]) => void;
   onDone: () => void;
   onClose: () => void;
 }) {
   const { busy, alert, run } = useChange(onChange);
   return (
-    <Sheet title="Copy a Roster" onClose={onClose}>
+    <Sheet title="Copy a Roster" closeLabel={skipCloses ? null : undefined} onClose={onClose}>
       <p className={`${smallText} truncate`}>For {event}</p>
       {alert}
       {sources.map((s) => (

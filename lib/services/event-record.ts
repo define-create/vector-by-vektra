@@ -77,18 +77,18 @@ export async function renameEvent(
 
 /**
  * Moves the Matches this Account recorded this Club Day from one Event to
- * another, or to No Event. Only their Tag changes: it isn't part of the result,
+ * another. Either can be No Event (null). Only their Tag changes: it isn't part of the result,
  * so nothing is Voided. Their Players join the new Event's Roster.
  */
 export async function moveTodaysMatches(
   tx: Pick<Prisma.TransactionClient, "event" | "match" | "rosterEntry">,
-  from: string,
+  from: string | null,
   to: string | null,
   userId: string,
   now: Date,
 ): Promise<{ event: string | null; moved: number }> {
   const matches = await tx.match.findMany({
-    where: todaysMatches(await findEventName(tx, from), now, userId),
+    where: todaysMatches(from && (await findEventName(tx, from)), now, userId),
     select: { id: true, participants: { select: { playerId: true } } },
   });
   if (matches.length === 0) return { event: to && (await findEventName(tx, to)), moved: 0 };

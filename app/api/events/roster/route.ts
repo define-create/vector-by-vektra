@@ -3,8 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { countMatchesToday } from "@/lib/services/event-choice";
-import { ensureEvent, findEventName } from "@/lib/services/event-record";
+import { ensureEvent } from "@/lib/services/event-record";
 import { findOrCreateShadowPlayer } from "@/lib/services/players";
 import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster";
 
@@ -12,8 +11,7 @@ import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster"
 // An Event's Roster (#38). Any Account can see and change it. Every method
 // answers with the Roster as it now is: { players }.
 //
-//   GET    ?event=   also answers yourMatchesToday: how many Matches you recorded
-//                    under it this Club Day, which switching Events offers to move
+//   GET    ?event=
 //   POST   { event, playerIds?, newNames?: [{ name, confirmed }], copyFrom? }
 //   DELETE ?event=&playerId=
 // ---------------------------------------------------------------------------
@@ -36,11 +34,7 @@ export async function GET(req: NextRequest) {
 
   const event = req.nextUrl.searchParams.get("event") ?? "";
   if (!nameKey(event)) return refuse(400, "event is required");
-  const [players, yourMatchesToday] = await Promise.all([
-    readRoster(prisma, event, userId),
-    findEventName(prisma, event).then((name) => countMatchesToday(prisma, name, new Date(), userId)),
-  ]);
-  return NextResponse.json({ players, yourMatchesToday });
+  return rosterReply(event, userId);
 }
 
 export async function POST(req: NextRequest) {

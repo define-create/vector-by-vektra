@@ -94,10 +94,10 @@ export async function searchEvents(db: Db, query: string, userId: string, now: D
 }
 
 /**
- * Picks out the Event's Matches recorded this Club Day, by anyone or by one
- * Recorder. A Correction keeps its Match's own date.
+ * Picks out the Matches recorded this Club Day under an Event, or under No Event
+ * (null), by anyone or by one Recorder. A Correction keeps its Match's own date.
  */
-export function todaysMatches(name: string, now: Date, recorderUserId?: string) {
+export function todaysMatches(name: string | null, now: Date, recorderUserId?: string) {
   return {
     tag: name,
     voidedAt: null,
@@ -108,7 +108,7 @@ export function todaysMatches(name: string, now: Date, recorderUserId?: string) 
 
 export function countMatchesToday(
   db: Pick<PrismaClient, "match">,
-  name: string,
+  name: string | null,
   now: Date,
   recorderUserId?: string,
 ): Promise<number> {

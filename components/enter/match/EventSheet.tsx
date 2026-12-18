@@ -50,7 +50,7 @@ function details(e: EventSummary): string {
  * open straight at the Roster, whose Back then closes the sheet.
  *
  * Switching away from an Event you recorded Matches under today offers to move
- * them too. The new Event is already chosen by then: closing the offer leaves
+ * them too, No Event included. The new one is already chosen by then: closing the offer leaves
  * the Matches where they are.
  */
 export default function EventSheet({
@@ -76,7 +76,7 @@ export default function EventSheet({
   /** Recent Players, offered when adding to the Roster. */
   suggestions: { id: string; displayName: string }[];
   startAtRoster?: boolean;
-  /** The Matches you recorded today under the current Event. */
+  /** The Matches you recorded today under the current Event, or No Event. */
   yourMatchesToday: number;
   /** Chooses an Event and closes the sheet. */
   onPick: (event: string | null) => void;
@@ -100,7 +100,7 @@ export default function EventSheet({
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   /** The Matches offered to move after a switch, and whether the new Event was just created. */
-  const [moving, setMoving] = useState<{ from: string; count: number; created: boolean } | null>(null);
+  const [moving, setMoving] = useState<{ from: string | null; count: number; created: boolean } | null>(null);
   /** Matches moved, so the new Event's Roster isn't empty. */
   const [moved, setMoved] = useState(false);
   const searchGen = useRef(0);
@@ -131,7 +131,7 @@ export default function EventSheet({
 
   function pick(next: string | null, created = false) {
     const copy = created && next !== null && copySources(next).length > 0;
-    const offer = typeof current === "string" && next !== current && yourMatchesToday > 0;
+    const offer = current !== undefined && next !== current && yourMatchesToday > 0;
     if (!offer && !copy) return onPick(next);
     if (offer) setMoving({ from: current, count: yourMatchesToday, created: copy });
     else setView("copy");
@@ -186,6 +186,7 @@ export default function EventSheet({
         sources={copySources(current)}
         suggestions={suggestions}
         onChange={onRosterChange}
+        backCloses={startAtRoster}
         onBack={() => {
           if (startAtRoster) return onClose();
           loadRecent();
@@ -222,6 +223,7 @@ export default function EventSheet({
         event={current}
         sources={copySources(current)}
         skipLabel={moved ? "Skip" : "Start with an empty Roster"}
+        skipCloses
         onChange={onRosterChange}
         onDone={onClose}
         onClose={onClose}
@@ -231,7 +233,7 @@ export default function EventSheet({
 
   if (deleting) {
     return (
-      <Sheet title="Event" onClose={onClose}>
+      <Sheet title="Event" closeLabel={null} onClose={onClose}>
         <p className={warnBox}>
           Delete &ldquo;{deleting.name}&rdquo;? It has no Matches.
           {deleting.roster.length > 0 && ` Its Roster of ${playersText(deleting.roster.length)} goes too.`}

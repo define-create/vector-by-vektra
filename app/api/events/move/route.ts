@@ -4,11 +4,34 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { moveTodaysMatches } from "@/lib/services/event-record";
+import { countMatchesToday } from "@/lib/services/event-choice";
+import { findEventName, moveTodaysMatches } from "@/lib/services/event-record";
 
-// POST /api/events/move { from, to }: moves the Matches this Account recorded
-// this Club Day from one Event to another, or to No Event when `to` is null
-// (#39). It answers with the Event they are now under and how many moved.
+// ---------------------------------------------------------------------------
+// Moving the Matches this Account recorded this Club Day to another Event (#39).
+//
+//   GET  ?from=        how many there are to move: { count }. No `from` means
+//                      those recorded with No Event.
+//   POST { from, to }  moves them. Null means No Event, on either side. Answers
+//                      with the Event they are now under and how many moved.
+// ---------------------------------------------------------------------------
+
+export async function GET(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const from = normaliseName(req.nextUrl.searchParams.get("from") ?? "");
+  const name = from ? await findEventName(prisma, from) : null;
+  return NextResponse.json({ count: await countMatchesToday(prisma, name, new Date(), session.user.id) });
+}
+
+/** A named Event, null for No Event, or undefined if it's neither. */
+function readEvent(value: unknown): string | null | undefined {
+  if (value === null) return null;
+  return (typeof value === "string" && normaliseName(value)) || undefined;
+}
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -18,12 +41,12 @@ export async function POST(req: NextRequest) {
   const userId = session.user.id;
 
   const body = ((await req.json().catch(() => null)) ?? {}) as { from?: unknown; to?: unknown };
-  const from = typeof body.from === "string" ? normaliseName(body.from) : "";
-  const to = typeof body.to === "string" ? normaliseName(body.to) : body.to;
-  if (!from || (to !== null && (typeof to !== "string" || !to))) {
+  const from = readEvent(body.from);
+  const to = readEvent(body.to);
+  if (from === undefined || to === undefined) {
     return NextResponse.json({ error: "Both 'from' and 'to' are required" }, { status: 400 });
   }
-  if (to !== null && nameKey(from) === nameKey(to)) {
+  if (nameKey(from ?? "") === nameKey(to ?? "")) {
     return NextResponse.json({ error: "These Matches are already under this Event" }, { status: 400 });
   }
 

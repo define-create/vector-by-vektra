@@ -33,7 +33,7 @@ let recentEventsReply: () => Promise<Response>;
 let createReply: (name: string) => Promise<Response>;
 let deleteReply: (name: string) => Promise<Response>;
 
-/** How many Matches you recorded today under each Event, and the answer to moving them. */
+/** How many Matches you recorded today under each Event ("" for No Event), and the answer to moving them. */
 let yourMatches: Record<string, number>;
 let moveReply: (body: { from: string; to: string | null }) => Promise<Response>;
 
@@ -69,7 +69,7 @@ function rosterReply(url: string, init?: RequestInit) {
     ];
     return reply(200, { players: rosters[body.event] });
   }
-  return reply(200, { players: rosters[event] ?? [], yourMatchesToday: yourMatches[event] ?? 0 });
+  return reply(200, { players: rosters[event] ?? [] });
 }
 
 const anEvent = (name: string, more: object = {}) => ({
@@ -111,7 +111,10 @@ beforeEach(() => {
     if (url.startsWith("/api/events/roster")) return rosterReply(url, init);
     if (url === "/api/events/default") return defaultReply();
     if (url === "/api/events/recent") return recentEventsReply();
-    if (url === "/api/events/move") return moveReply(JSON.parse(init!.body as string));
+    if (url.startsWith("/api/events/move")) {
+      if (init?.method === "POST") return moveReply(JSON.parse(init.body as string));
+      return reply(200, { count: yourMatches[new URL(url, "http://localhost").searchParams.get("from") ?? ""] ?? 0 });
+    }
     if (url.startsWith("/api/events/search")) {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { events: EVENTS.filter((e) => e.name.toLowerCase().includes(q)) });
@@ -660,7 +663,7 @@ describe("moving today's Matches when switching Events", () => {
   const OFFER = "Move today’s 2 Matches too?";
   const moves = () =>
     (global.fetch as jest.Mock).mock.calls
-      .filter(([url]: [string]) => url === "/api/events/move")
+      .filter(([url, init]: [string, RequestInit?]) => url === "/api/events/move" && init?.method === "POST")
       .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string));
 
   /** The Event sheet, with two Matches recorded today under Sat Social. */
@@ -692,10 +695,11 @@ describe("moving today's Matches when switching Events", () => {
     expect(await screen.findByRole("button", { name: "Quinn" })).toBeInTheDocument(); // its Roster is read again
   });
 
-  it.each(["Leave them there", "Close"])("switches without moving on '%s'", async (answer) => {
+  it("switches without moving on 'Leave them there', with no Close beside it", async () => {
     await openWithMatches();
     await tap(/^Tuesday Ladder/);
-    await tap(answer);
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument();
+    await tap("Leave them there");
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(eventButton()).toHaveTextContent("Tuesday Ladder");
@@ -711,6 +715,20 @@ describe("moving today's Matches when switching Events", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(moves()).toEqual([{ from: "Sat Social", to: null }]);
     expect(eventButton()).toHaveTextContent("No Event");
+  });
+
+  it("is offered when leaving No Event too", async () => {
+    window.localStorage.setItem("vector.enter.event", JSON.stringify({ day: clubDayKey(new Date()), value: null }));
+    yourMatches = { "": 2 };
+    render(<EnterPage />);
+    await openEvents();
+    await tap(/^Sat Social/);
+    expect(screen.getByRole("dialog", { name: OFFER })).toHaveTextContent("You recorded them with No Event. Moving puts them under “Sat Social”");
+
+    await tap("Move 2 Matches");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(moves()).toEqual([{ from: null, to: "Sat Social" }]);
+    expect(eventButton()).toHaveTextContent("Sat Social");
   });
 
   it("isn't offered when there's nothing to move, or for the Event already chosen", async () => {
@@ -857,6 +875,7 @@ describe("the Roster", () => {
     if (layout === "Tray") await tap("Layout: Steps. Switch to Tray");
     await tap("Roster");
     expect(screen.getByRole("dialog", { name: "Roster" })).toHaveTextContent("Sat Social · 3 Players");
+    expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument(); // Back does the same
     await tap("Remove Drew");
     await screen.findByText("Sat Social · 2 Players");
     await tap("Back");
@@ -963,7 +982,6 @@ describe("the Roster", () => {
 
       const dialog = await screen.findByRole("dialog", { name: "Copy a Roster" });
       expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual([
-        "Close",
         "Sat Social3 Players · Casey, Drew, Sam",
         "Start with an empty Roster",
       ]);

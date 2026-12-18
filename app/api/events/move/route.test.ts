@@ -14,7 +14,7 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { fakeEvents } from "@/lib/services/fake-events";
-import { POST } from "./route";
+import { GET, POST } from "./route";
 
 const ME = "user-me";
 // 9 pm on Dec 18 in New York, already Dec 19 in UTC.
@@ -65,20 +65,23 @@ beforeEach(() => {
     match("mine-void", { voidedAt: NOW }),
     match("mine-elsewhere", { tag: "Open Play" }),
     match("someone-elses", { enteredByUserId: "user-2" }),
+    match("mine-no-event", { tag: null }),
+    match("someone-elses-no-event", { tag: null, enteredByUserId: "user-2" }),
   ];
 
+  const find = ({ where }: { where: { tag: string | null; enteredByUserId: string; matchDate: { gte: Date } } }) =>
+    matches.filter(
+      (m) =>
+        m.tag === where.tag &&
+        m.enteredByUserId === where.enteredByUserId &&
+        m.matchDate >= where.matchDate.gte &&
+        !m.voidedAt,
+    );
   Object.assign(prisma, {
     event: events.table,
     match: {
-      findMany: jest.fn(async ({ where }) =>
-        matches.filter(
-          (m) =>
-            m.tag === where.tag &&
-            m.enteredByUserId === where.enteredByUserId &&
-            m.matchDate >= where.matchDate.gte &&
-            m.voidedAt === where.voidedAt,
-        ),
-      ),
+      count: jest.fn(async (args) => find(args).length),
+      findMany: jest.fn(async (args) => find(args)),
       updateMany: jest.fn(async ({ where, data }) => {
         const found = matches.filter((m) => where.id.in.includes(m.id));
         found.forEach((m) => Object.assign(m, data));
@@ -103,6 +106,10 @@ const move = async (body: unknown) => {
   );
   return { status: res.status, body: await res.json() };
 };
+const count = async (query = "") => {
+  const res = await GET(new NextRequest(`http://localhost/api/events/move${query}`));
+  return { status: res.status, body: await res.json() };
+};
 const idsUnder = (tag: string | null) => matches.filter((m) => m.tag === tag).map((m) => m.id);
 
 it("moves only the Matches you recorded this Club Day, and changes only their Event", async () => {
@@ -114,6 +121,21 @@ it("moves only the Matches you recorded this Club Day, and changes only their Ev
 
   expect(idsUnder("Tuesday Ladder")).toEqual(["mine-1", "mine-2"]);
   expect(matches).toEqual(before.map((m) => (m.id === "mine-1" || m.id === "mine-2" ? { ...m, tag: "Tuesday Ladder" } : m)));
+});
+
+it("counts the same Matches beforehand, under an Event or No Event", async () => {
+  expect((await count("?from=sat%20%20SOCIAL")).body).toEqual({ count: 2 });
+  expect((await count()).body).toEqual({ count: 1 });
+
+  jest.mocked(getServerSession).mockResolvedValue(null);
+  expect((await count()).status).toBe(401);
+});
+
+it("moves those recorded with No Event to an Event", async () => {
+  expect((await move({ from: null, to: "Tuesday Ladder" })).body).toEqual({ event: "Tuesday Ladder", moved: 1 });
+  expect(idsUnder("Tuesday Ladder")).toEqual(["mine-no-event"]);
+  expect(idsUnder(null)).toEqual(["someone-elses-no-event"]);
+  expect(entries).toHaveLength(4); // Riley was there
 });
 
 it("adds their Players to the new Roster as recorded, leaving who's there as they are", async () => {
@@ -148,7 +170,7 @@ it("creates the Event when it's the automatic one, first used now", async () => 
 
 it("moves to No Event without touching a Roster", async () => {
   expect((await move({ from: "Sat Social", to: null })).body).toEqual({ event: null, moved: 2 });
-  expect(idsUnder(null)).toEqual(["mine-1", "mine-2"]);
+  expect(idsUnder(null)).toEqual(["mine-1", "mine-2", "mine-no-event", "someone-elses-no-event"]);
   expect(entries).toHaveLength(1);
 });
 
@@ -162,6 +184,7 @@ it.each([
   ["no Event to leave", { to: "Tuesday Ladder" }, 400],
   ["no Event to go to", { from: "Sat Social" }, 400],
   ["a blank Event to go to", { from: "Sat Social", to: " " }, 400],
+  ["No Event on both sides", { from: null, to: null }, 400],
   ["the same Event", { from: "Sat Social", to: "sat social" }, 400],
   ["a broken body", null, 400],
 ])("refuses %s and moves nothing", async (what, body, status) => {

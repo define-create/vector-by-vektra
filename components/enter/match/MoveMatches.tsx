@@ -13,8 +13,8 @@ export default function MoveMatches({
   onDone,
   onClose,
 }: {
-  from: string;
-  /** Null for No Event. */
+  /** Null for No Event, here and in `to`. */
+  from: string | null;
   to: string | null;
   count: number;
   /** Given the Event's name as the server has it. */
@@ -48,9 +48,13 @@ export default function MoveMatches({
   }
 
   return (
-    <Sheet title={one ? "Move today’s Match too?" : `Move today’s ${count} Matches too?`} onClose={onClose}>
+    <Sheet
+      title={one ? "Move today’s Match too?" : `Move today’s ${count} Matches too?`}
+      closeLabel={null}
+      onClose={onClose}
+    >
       <p className="text-[15px] break-words">
-        {`You recorded ${them} under “${from}”. `}
+        {from === null ? `You recorded ${them} with No Event. ` : `You recorded ${them} under “${from}”. `}
         {to === null
           ? `Moving leaves ${them} with No Event.`
           : `Moving puts ${them} under “${to}”, and the Players join its Roster.`}

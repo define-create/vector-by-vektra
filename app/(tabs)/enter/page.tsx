@@ -84,12 +84,6 @@ interface RecentPlayer {
   displayName: string;
 }
 
-interface LoadedRoster {
-  event: string;
-  players: RosterPlayer[];
-  yourMatchesToday: number;
-}
-
 interface Saved {
   line: string;
   event: string | null;
@@ -115,8 +109,10 @@ export default function EnterPage() {
     players: [],
     adminPlayers: [],
   });
-  /** The Roster last loaded, the Event it belongs to, and the Matches you recorded under it today. */
-  const [loadedRoster, setLoadedRoster] = useState<LoadedRoster | null>(null);
+  /** The Roster last loaded, and the Event it belongs to. */
+  const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
+  /** How many Matches you recorded today under an Event, or No Event: offered to move when switching. */
+  const [yourToday, setYourToday] = useState<{ event: string | null; count: number } | null>(null);
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
@@ -133,8 +129,7 @@ export default function EnterPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
-  const loaded = event && loadedRoster?.event === event ? loadedRoster : null;
-  const roster = loaded?.players ?? null;
+  const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
 
   // ---------------------------------------------------------------------------
@@ -189,22 +184,41 @@ export default function EnterPage() {
     const gen = ++rosterGen.current; // the latest request wins
     fetch(`/api/events/roster?event=${encodeURIComponent(forEvent)}`)
       .then((r) => r.json())
-      .then((data: { players?: RosterPlayer[]; yourMatchesToday?: number }) => {
+      .then((data: { players?: RosterPlayer[] }) => {
         if (!data.players) throw new Error("no Roster");
-        if (gen !== rosterGen.current) return;
-        setLoadedRoster({ event: forEvent, players: data.players, yourMatchesToday: data.yourMatchesToday ?? 0 });
+        if (gen === rosterGen.current) setLoadedRoster({ event: forEvent, players: data.players });
       })
       .catch(() => {
         if (gen !== rosterGen.current) return;
         // Keep what was loaded before, or show recent Players only.
-        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [], yourMatchesToday: 0 }));
+        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [] }));
       });
   }, []);
 
+  const yourTodayGen = useRef(0);
+  const fetchYourToday = useCallback((forEvent: string | null) => {
+    const gen = ++yourTodayGen.current;
+    fetch(`/api/events/move${forEvent === null ? "" : `?from=${encodeURIComponent(forEvent)}`}`)
+      .then((r) => r.json())
+      .then((data: { count?: number }) => {
+        if (gen === yourTodayGen.current) setYourToday({ event: forEvent, count: data.count ?? 0 });
+      })
+      .catch(() => {}); // then nothing is offered
+  }, []);
+
+  /** Reads what belongs to the Event in use: on choosing it, and once Matches are saved or moved to it. */
+  const fetchForEvent = useCallback(
+    (forEvent: string | null) => {
+      if (forEvent) fetchRoster(forEvent);
+      fetchYourToday(forEvent);
+    },
+    [fetchRoster, fetchYourToday],
+  );
+
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
   useEffect(() => {
-    if (event) fetchRoster(event);
-  }, [event, fetchRoster]);
+    if (prefsLoaded && event !== undefined) fetchForEvent(event);
+  }, [prefsLoaded, event, fetchForEvent]);
   useEffect(() => {
     if (sessionStatus === "authenticated") fetchDefaultEvent();
   }, [sessionStatus, fetchDefaultEvent]);
@@ -373,7 +387,7 @@ export default function EnterPage() {
       setSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday: data.eventMatchesToday ?? null });
       setView("saved");
       fetchRecentPlayers();
-      if (savedEvent) fetchRoster(savedEvent); // everyone recorded has joined it
+      fetchForEvent(savedEvent); // everyone recorded has joined its Roster
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -591,16 +605,16 @@ export default function EnterPage() {
           suggestions={isAdmin ? recent.adminPlayers : recent.players}
           startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
-          yourMatchesToday={loaded?.yourMatchesToday ?? 0}
+          yourMatchesToday={yourToday && yourToday.event === event ? yourToday.count : 0}
           onSwitch={keepEvent}
           onMoved={(to) => {
             keepEvent(to);
-            if (to) fetchRoster(to); // their Players have joined it
+            fetchForEvent(to); // their Players have joined its Roster
           }}
           onRosterChange={(players) => {
             if (!event) return;
             rosterGen.current++; // newer than anything still loading
-            setLoadedRoster({ event, players, yourMatchesToday: loaded?.yourMatchesToday ?? 0 });
+            setLoadedRoster({ event, players });
           }}
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}

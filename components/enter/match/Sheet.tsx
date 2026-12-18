@@ -5,7 +5,8 @@ import { useEffect, type ReactNode } from "react";
 /**
  * A bottom sheet in the Enter Match palette, placed like the app's other sheets
  * (components/nav/FeedbackSheet.tsx). Rendered only while open; Escape and the
- * backdrop close it.
+ * backdrop close it. Pass a null closeLabel when one of its buttons already
+ * does what Close would.
  */
 export default function Sheet({
   title,
@@ -14,7 +15,7 @@ export default function Sheet({
   children,
 }: {
   title: string;
-  closeLabel?: string;
+  closeLabel?: string | null;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -36,9 +37,11 @@ export default function Sheet({
       >
         <div className="flex items-center justify-between text-[19px]">
           <b>{title}</b>
-          <button type="button" onClick={onClose} className="py-1.5 font-bold text-(--em-act-text)">
-            {closeLabel}
-          </button>
+          {closeLabel && (
+            <button type="button" onClick={onClose} className="py-1.5 font-bold text-(--em-act-text)">
+              {closeLabel}
+            </button>
+          )}
         </div>
         {children}
       </div>
