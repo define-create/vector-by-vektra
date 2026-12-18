@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { moveRosterEntries } from "@/lib/services/roster";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/merge
@@ -67,6 +68,9 @@ export async function POST(req: NextRequest) {
       where: { playerId: mergeId },
       data: { playerId: keepId },
     });
+
+    // Keep their place on Rosters
+    await moveRosterEntries(tx, "playerId", mergeId, keepId);
 
     // Soft-delete the merged player
     await tx.player.update({

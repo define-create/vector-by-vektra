@@ -1,19 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import ConfirmNewPlayer, { matchesText } from "./ConfirmNewPlayer";
 import Sheet from "./Sheet";
-import { ghostButton, primaryButton, sheetRow, warnBox } from "./ui";
+import { searchBox, sheetRow } from "./ui";
+import { usePlayerSearch, type FoundPlayer } from "./usePlayerSearch";
 import type { DraftPlayer } from "@/lib/enter/draft";
-import { nameKey } from "@/lib/name-key";
-
-interface FoundPlayer {
-  id: string;
-  displayName: string;
-  matchCount: number;
-  optOutPredictions?: boolean;
-}
-
-const matchesText = (n: number) => (n > 0 ? `${n} matches` : "No matches yet");
+import { normaliseName } from "@/lib/name-key";
 
 /**
  * "Search or add": a search over the Club, with "+ '…' is a new Player". A new
@@ -33,67 +26,22 @@ export default function PlayerSearchSheet({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState(initialQuery);
-  const [results, setResults] = useState<FoundPlayer[]>([]);
-  const [searched, setSearched] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
-  const searchGen = useRef(0);
 
-  const q = query.trim().replace(/\s+/g, " ");
-
-  useEffect(() => {
-    const gen = ++searchGen.current;
-    if (!q) return;
-    const t = setTimeout(() => {
-      fetch(`/api/players/search?q=${encodeURIComponent(q)}`)
-        .then((r) => r.json())
-        .then((data: { players?: FoundPlayer[] }) => {
-          if (gen !== searchGen.current) return;
-          setResults((data.players ?? []).filter((p) => !isTaken(p.id)));
-          setSearched(q);
-        })
-        .catch(() => {
-          if (gen !== searchGen.current) return;
-          setResults([]);
-          setSearched(q);
-        });
-    }, 250);
-    return () => clearTimeout(t);
-  }, [q, isTaken]);
-
-  // Results belong to the text last searched; an emptied box shows none.
-  const shown = q ? results : [];
+  const q = normaliseName(query);
+  const { shown, canAddNew } = usePlayerSearch(q, isTaken);
   const pick = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
-  const exact = shown.some((p) => nameKey(p.displayName) === nameKey(q));
-  const upToDate = searched === q;
 
   if (confirming) {
-    const lookAlikes = shown.filter((p) => !p.optOutPredictions);
     return (
       <Sheet title="Find a Player" closeLabel="Cancel" onClose={onClose}>
-        {lookAlikes.length > 0 ? (
-          <>
-            <p className={warnBox}>Players with this name already exist — is one of them the person you mean?</p>
-            {lookAlikes.map((p) => (
-              <button key={p.id} type="button" className={sheetRow} onClick={() => pick(p)}>
-                <span className="truncate">{p.displayName}</span>
-                <small className="text-sm font-medium text-(--em-sub)">{matchesText(p.matchCount)}</small>
-              </button>
-            ))}
-            <button type="button" className={ghostButton} onClick={() => onPick({ kind: "new", name: confirming })}>
-              No, add &ldquo;{confirming}&rdquo; as a new Player
-            </button>
-          </>
-        ) : (
-          <>
-            <p className={warnBox}>Add &ldquo;{confirming}&rdquo; as a new Player?</p>
-            <button type="button" className={primaryButton} onClick={() => onPick({ kind: "new", name: confirming })}>
-              Add new Player
-            </button>
-            <button type="button" className={ghostButton} onClick={() => setConfirming(null)}>
-              Back
-            </button>
-          </>
-        )}
+        <ConfirmNewPlayer
+          name={confirming}
+          similar={shown}
+          onPick={pick}
+          onAdd={() => onPick({ kind: "new", name: confirming })}
+          onBack={() => setConfirming(null)}
+        />
       </Sheet>
     );
   }
@@ -108,7 +56,7 @@ export default function PlayerSearchSheet({
         placeholder="Search or add a Player"
         autoComplete="off"
         aria-label="Search or add a Player"
-        className="w-full rounded-xl border-2 border-(--em-line) bg-(--em-bg) p-3 text-[17px] text-(--em-ink) placeholder:text-(--em-sub)"
+        className={searchBox}
       />
       <div className="grid gap-2">
         {shown.map((p) =>
@@ -124,7 +72,7 @@ export default function PlayerSearchSheet({
             </button>
           ),
         )}
-        {q && upToDate && !exact && (
+        {canAddNew && (
           <button
             type="button"
             className={`${sheetRow} border-dashed text-(--em-act-text)`}

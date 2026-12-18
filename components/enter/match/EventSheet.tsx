@@ -1,9 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import RosterView, { CopyRoster } from "./RosterView";
 import Sheet from "./Sheet";
-import { ghostButton, primaryButton, sheetRow, textLink, warnBox } from "./ui";
+import { addRow, chosen, errorBox, ghostButton, primaryButton, searchBox, sheetRow, smallText, textLink, warnBox } from "./ui";
 import { nameKey, normaliseName } from "@/lib/name-key";
+import type { RosterPlayer } from "@/lib/services/roster";
 import { clubDayLabel } from "@/lib/time/club-day";
 
 interface EventSummary {
@@ -13,9 +15,11 @@ interface EventSummary {
   lastMatchAt: string | null;
   madeByYou: boolean;
   madeBy: string | null;
+  /** The names on its Roster. */
+  roster: string[];
 }
 
-const errorBox = "rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold";
+const playersText = (n: number) => `${n} ${n === 1 ? "Player" : "Players"}`;
 
 async function fetchEvents(url: string): Promise<EventSummary[]> {
   const res = await fetch(url);
@@ -23,12 +27,13 @@ async function fetchEvents(url: string): Promise<EventSummary[]> {
   return ((await res.json()) as { events: EventSummary[] }).events;
 }
 
-/** "Yesterday · 12 Matches · by you". */
+/** "Yesterday · 8 Players · 12 Matches · by you". */
 function details(e: EventSummary): string {
   const when = e.lastMatchAt ? clubDayLabel(new Date(e.lastMatchAt), new Date()) : null;
   const by = e.madeByYou ? "you" : e.madeBy;
   return [
     when && when[0]!.toUpperCase() + when.slice(1),
+    e.roster.length > 0 && playersText(e.roster.length),
     e.matches === 0 ? "No Matches yet" : `${e.matches} ${e.matches === 1 ? "Match" : "Matches"}`,
     by && `by ${by}`,
   ]
@@ -38,14 +43,18 @@ function details(e: EventSummary): string {
 
 /**
  * Choosing the Event (spec #15, "Event sheet"): search every Event or create
- * one, the current Event with today's Matches, the recent Events of every
- * Recorder, the automatic Event, then No Event. An Event you created can be
- * deleted until it has a Match.
+ * one (then copy a Roster), the current Event with today's Matches and its
+ * Roster, the recent Events of every Recorder, the automatic Event, then No
+ * Event. An Event you created can be deleted until it has a Match.
  */
 export default function EventSheet({
   current,
   automatic,
+  roster,
+  suggestions,
   onPick,
+  onCreated,
+  onRosterChange,
   onCurrentDeleted,
   onClose,
 }: {
@@ -53,7 +62,15 @@ export default function EventSheet({
   current: string | null | undefined;
   /** Today's auto-named Event, always offered. */
   automatic: string | null;
+  /** The current Event's Roster, or null while it loads. */
+  roster: RosterPlayer[] | null;
+  /** Recent Players, offered when adding to the Roster. */
+  suggestions: { id: string; displayName: string }[];
+  /** Chooses an Event and closes the sheet. */
   onPick: (event: string | null) => void;
+  /** Chooses the Event just created, leaving the sheet open to copy a Roster. */
+  onCreated: (event: string) => void;
+  onRosterChange: (roster: RosterPlayer[]) => void;
   onCurrentDeleted: () => void;
   onClose: () => void;
 }) {
@@ -61,15 +78,18 @@ export default function EventSheet({
   const [query, setQuery] = useState("");
   /** The last search that answered, and what it was for. */
   const [found, setFound] = useState<{ q: string; events: EventSummary[] }>({ q: "", events: [] });
+  const [view, setView] = useState<"events" | "roster" | "copy">("events");
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
   /** The unused Event being deleted, until confirmed. */
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<EventSummary | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const searchGen = useRef(0);
 
   const q = normaliseName(query);
+  const recentList = Array.isArray(recent) ? recent : [];
+  const copySources = (into: string) => recentList.filter((e) => e.name !== into && e.roster.length > 0);
 
   const loadRecent = useCallback(() => {
     fetchEvents("/api/events/recent")
@@ -102,7 +122,10 @@ export default function EventSheet({
       });
       const data = (await res.json()) as { event?: string };
       if (!res.ok || !data.event) throw new Error("not created");
-      onPick(data.event);
+      if (copySources(data.event).length === 0) return onPick(data.event);
+      onCreated(data.event);
+      setQuery("");
+      setView("copy");
     } catch {
       setCreateFailed(true);
       setCreating(false);
@@ -131,16 +154,49 @@ export default function EventSheet({
     }
   }
 
+  if (view === "roster" && typeof current === "string" && roster) {
+    return (
+      <RosterView
+        event={current}
+        roster={roster}
+        sources={copySources(current)}
+        suggestions={suggestions}
+        onChange={onRosterChange}
+        onBack={() => {
+          loadRecent();
+          setView("events");
+        }}
+        onClose={onClose}
+      />
+    );
+  }
+
+  if (view === "copy" && typeof current === "string") {
+    return (
+      <CopyRoster
+        event={current}
+        sources={copySources(current)}
+        skipLabel="Start with an empty Roster"
+        onChange={onRosterChange}
+        onDone={onClose}
+        onClose={onClose}
+      />
+    );
+  }
+
   if (deleting) {
     return (
       <Sheet title="Event" onClose={onClose}>
-        <p className={warnBox}>Delete &ldquo;{deleting}&rdquo;? It has no Matches.</p>
+        <p className={warnBox}>
+          Delete &ldquo;{deleting.name}&rdquo;? It has no Matches.
+          {deleting.roster.length > 0 && ` Its Roster of ${playersText(deleting.roster.length)} goes too.`}
+        </p>
         {deleteError && (
           <p role="alert" className={errorBox}>
             {deleteError}
           </p>
         )}
-        <button type="button" className={primaryButton} disabled={deleteBusy} onClick={() => confirmDelete(deleting)}>
+        <button type="button" className={primaryButton} disabled={deleteBusy} onClick={() => confirmDelete(deleting.name)}>
           {deleteBusy ? "Deleting…" : "Delete Event"}
         </button>
         <button
@@ -158,8 +214,7 @@ export default function EventSheet({
     );
   }
 
-  const rowClass = (on: boolean) => `${sheetRow} ${on ? "!border-(--em-act) text-(--em-act-text)" : ""}`;
-  const small = "text-sm font-medium text-(--em-sub)";
+  const rowClass = (on: boolean) => `${sheetRow} ${on ? chosen : ""}`;
   /** A row that chooses `name`, with Delete beside it for an unused Event of yours. */
   const row = (name: string, content: ReactNode, summary?: EventSummary) => {
     const on = name === current;
@@ -180,7 +235,7 @@ export default function EventSheet({
         >
           {content}
         </button>
-        <button type="button" className={`${textLink} flex-none self-stretch px-3.5 text-[15px]`} aria-label={`Delete ${name}`} onClick={() => setDeleting(name)}>
+        <button type="button" className={`${textLink} flex-none self-stretch px-3.5 text-[15px]`} aria-label={`Delete ${name}`} onClick={() => setDeleting(summary)}>
           Delete
         </button>
       </div>
@@ -191,7 +246,7 @@ export default function EventSheet({
       e.name,
       <span className="grid min-w-0 gap-0.5">
         <span className="truncate">{e.name}</span>
-        <small className={`${small} truncate`}>{details(e)}</small>
+        <small className={`${smallText} truncate`}>{details(e)}</small>
       </span>,
       e,
     );
@@ -200,12 +255,11 @@ export default function EventSheet({
       name,
       <>
         <span className="truncate">{name}</span>
-        {note && <small className={`${small} flex-none`}>{note}</small>}
+        {note && <small className={`${smallText} flex-none`}>{note}</small>}
       </>,
       summary,
     );
 
-  const recentList = Array.isArray(recent) ? recent : [];
   const others = recentList.filter((e) => e.name !== current && e.name !== automatic);
   const currentSummary = recentList.find((e) => e.name === current);
   // An existing name, ignoring case and spaces, is offered instead of "Create".
@@ -223,7 +277,7 @@ export default function EventSheet({
         placeholder="Find or create an Event…"
         autoComplete="off"
         aria-label="Find or create an Event"
-        className="w-full rounded-xl border-2 border-(--em-line) bg-(--em-bg) p-3 text-[17px] text-(--em-ink) placeholder:text-(--em-sub)"
+        className={searchBox}
       />
       {q ? (
         <>
@@ -235,7 +289,7 @@ export default function EventSheet({
           {canCreate && (
             <button
               type="button"
-              className={`${sheetRow} border-dashed text-(--em-act-text)`}
+              className={addRow}
               disabled={creating}
               onClick={create}
             >
@@ -248,9 +302,17 @@ export default function EventSheet({
         <>
           {typeof current === "string" &&
             simpleRow(current, Array.isArray(recent) ? `${currentSummary?.matchesToday ?? 0} today` : null, currentSummary)}
-          {others.length > 0 && <h3 className={small}>Recent Events</h3>}
+          {typeof current === "string" && roster && (
+            <button type="button" className={sheetRow} onClick={() => setView("roster")}>
+              <span>Roster</span>
+              <small className={`${smallText} flex-none`}>
+                {playersText(roster.length)} <span aria-hidden="true">›</span>
+              </small>
+            </button>
+          )}
+          {others.length > 0 && <h3 className={smallText}>Recent Events</h3>}
           {others.map(eventRow)}
-          {recent === "failed" && <p className={small}>Recent Events didn&rsquo;t load. You can still search.</p>}
+          {recent === "failed" && <p className={smallText}>Recent Events didn&rsquo;t load. You can still search.</p>}
           {automatic && automatic !== current && simpleRow(automatic, "Automatic")}
           <button type="button" className={rowClass(current === null)} aria-pressed={current === null} onClick={() => onPick(null)}>
             <span>No Event</span>

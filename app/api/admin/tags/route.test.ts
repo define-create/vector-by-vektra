@@ -23,6 +23,7 @@ const LADDER: FakeEvent = { id: "e2", name: "Tuesday Ladder", nameKey: "tuesday 
 
 let events: ReturnType<typeof fakeEvents>;
 let match: { findFirst: jest.Mock; updateMany: jest.Mock };
+let rosterEntry: { findMany: jest.Mock; updateMany: jest.Mock };
 
 function setup(...rows: FakeEvent[]) {
   events = fakeEvents(rows.map((r) => ({ ...r })));
@@ -32,9 +33,10 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "admin", role: "admin" } } as never);
   match = { findFirst: jest.fn().mockResolvedValue(null), updateMany: jest.fn().mockResolvedValue({ count: 3 }) };
+  rosterEntry = { findMany: jest.fn().mockResolvedValue([]), updateMany: jest.fn() };
   setup(SOCIAL, LADDER);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) =>
-    fn({ event: events.table, match })) as never);
+    fn({ event: events.table, match, rosterEntry })) as never);
 });
 
 async function rename(from: string, to: string) {
@@ -69,6 +71,25 @@ it("merges into an existing Event under its own spelling, and audits it", async 
     }),
     prisma,
   );
+});
+
+it("merges the Rosters, leaving behind Players the other Event already has", async () => {
+  rosterEntry.findMany.mockResolvedValue([{ eventId: "e2", playerId: "p1" }]);
+  await rename("Sat Social", "Tuesday Ladder");
+
+  expect(rosterEntry.updateMany).toHaveBeenCalledWith({
+    where: { eventId: "e1", playerId: { notIn: ["p1"] } },
+    data: { eventId: "e2" },
+  });
+  // Moved before the Event and what's left of its Roster are deleted.
+  expect(rosterEntry.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+    events.table.delete.mock.invocationCallOrder[0],
+  );
+});
+
+it("keeps the Roster where it is when the Event is only renamed", async () => {
+  await rename("Sat Social", "Saturday Social");
+  expect(rosterEntry.updateMany).not.toHaveBeenCalled();
 });
 
 it("changes only the spelling when both names share a key, bringing in a stray spelling", async () => {

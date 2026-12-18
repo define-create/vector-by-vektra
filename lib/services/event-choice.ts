@@ -24,23 +24,36 @@ export interface EventSummary {
   madeByYou: boolean;
   /** Who created it, or null if it has no Event row. */
   madeBy: string | null;
+  /** The names on its Roster. */
+  roster: string[];
 }
+
+/** Roster changes made by hand. Being recorded comes with a Match, which counts by itself. */
+const byHandSince = (since: Date) => ({ source: "added" as const, addedAt: { gte: since } });
 
 /**
  * The Event a Recorder starts with until they choose one: the one they set up
- * most recently this Club Day that has never had a Match; otherwise the
- * auto-named one, which gets an Event row only when it's first used.
+ * (created, or added Players to the Roster of) most recently this Club Day that
+ * has never had a Match; otherwise the auto-named one, which gets an Event row
+ * only when it's first used.
  */
 export async function defaultEvent(db: Db, userId: string, now: Date): Promise<string | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   if (!user) return null;
 
-  const created = await db.event.findMany({
-    where: { createdByUserId: userId, createdAt: { gte: startOfClubDay(now) } },
-    orderBy: { createdAt: "desc" },
-    select: { name: true },
+  const today = startOfClubDay(now);
+  const added = { addedByUserId: userId, ...byHandSince(today) };
+  const setUp = await db.event.findMany({
+    where: { OR: [{ createdByUserId: userId, createdAt: { gte: today } }, { roster: { some: added } }] },
+    select: {
+      name: true,
+      createdAt: true,
+      roster: { where: added, orderBy: { addedAt: "desc" }, take: 1, select: { addedAt: true } },
+    },
   });
-  const names = created.map((e) => e.name);
+  // A Roster change is always later than the Event's creation.
+  const setUpAt = (e: (typeof setUp)[number]) => (e.roster[0]?.addedAt ?? e.createdAt).getTime();
+  const names = setUp.sort((a, b) => setUpAt(b) - setUpAt(a)).map((e) => e.name);
   if (names.length > 0) {
     const used = await db.match.findMany({
       where: { tag: { in: names } }, // Void ones too: the Event has been played
@@ -54,16 +67,19 @@ export async function defaultEvent(db: Db, userId: string, now: Date): Promise<s
 }
 
 /**
- * The last 7 days' Events, newest first: those anyone recorded a Match under,
- * and those this Account created, used or not.
+ * The last 7 days' Events, newest first: those anyone recorded a Match under or
+ * added Players to the Roster of, and those this Account created, used or not.
  */
 export async function recentEvents(db: Db, userId: string, now: Date): Promise<EventSummary[]> {
   const since = windowStart(now);
-  const [played, created] = await Promise.all([
+  const [played, setUp] = await Promise.all([
     db.match.groupBy({ by: ["tag"], where: { tag: { not: null }, voidedAt: null, matchDate: { gte: since } } }),
-    db.event.findMany({ where: { createdByUserId: userId, createdAt: { gte: since } }, select: { name: true } }),
+    db.event.findMany({
+      where: { OR: [{ createdByUserId: userId, createdAt: { gte: since } }, { roster: { some: byHandSince(since) } }] },
+      select: { name: true },
+    }),
   ]);
-  const names = new Set([...played.flatMap((r) => (r.tag ? [r.tag] : [])), ...created.map((e) => e.name)]);
+  const names = new Set([...played.flatMap((r) => (r.tag ? [r.tag] : [])), ...setUp.map((e) => e.name)]);
   return summarise(db, [...names], userId, now);
 }
 
@@ -82,7 +98,7 @@ export function countMatchesToday(db: Pick<PrismaClient, "match">, name: string,
   return db.match.count({ where: { tag: name, voidedAt: null, matchDate: { gte: startOfClubDay(now) } } });
 }
 
-/** Newest first, by last Match, or by when it was created if it has none. */
+/** Newest first, by last Match or Roster change by hand, or by when it was created if it has neither. */
 async function summarise(db: Db, names: string[], userId: string, now: Date): Promise<EventSummary[]> {
   if (names.length === 0) return [];
   const live = { tag: { in: names }, voidedAt: null };
@@ -95,7 +111,16 @@ async function summarise(db: Db, names: string[], userId: string, now: Date): Pr
     }),
     db.event.findMany({
       where: { name: { in: names } },
-      select: { name: true, createdByUserId: true, createdAt: true, createdBy: { select: { displayName: true } } },
+      select: {
+        name: true,
+        createdByUserId: true,
+        createdAt: true,
+        createdBy: { select: { displayName: true } },
+        roster: {
+          where: { player: { deletedAt: null } },
+          select: { source: true, addedAt: true, player: { select: { displayName: true } } },
+        },
+      },
     }),
   ]);
   return names
@@ -110,8 +135,11 @@ async function summarise(db: Db, names: string[], userId: string, now: Date): Pr
         lastMatchAt,
         madeByYou: event?.createdByUserId === userId,
         madeBy: event?.createdBy.displayName ?? null,
+        roster: (event?.roster ?? []).map((r) => r.player.displayName).sort((a, b) => a.localeCompare(b)),
       };
-      return { summary, at: (lastMatchAt ?? event?.createdAt)?.getTime() ?? 0 };
+      const changes = (event?.roster ?? []).filter((r) => r.source === "added").map((r) => r.addedAt.getTime());
+      const at = Math.max(lastMatchAt?.getTime() ?? 0, ...changes) || (event?.createdAt?.getTime() ?? 0);
+      return { summary, at };
     })
     .sort((a, b) => b.at - a.at || a.summary.name.localeCompare(b.summary.name))
     .map((e) => e.summary);

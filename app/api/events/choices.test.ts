@@ -61,6 +61,11 @@ it("needs an Account everywhere", async () => {
 });
 
 describe("the default Event", () => {
+  const setUp = (name: string, createdAt: string, rosterChangedAt?: string) => ({
+    name,
+    createdAt: new Date(createdAt),
+    roster: rosterChangedAt ? [{ addedAt: new Date(rosterChangedAt) }] : [],
+  });
   const defaultEvent = async () => (await (await getDefault()).json()).event;
 
   it("is auto-named by the Club Day when nothing was set up, and creates nothing", async () => {
@@ -69,23 +74,54 @@ describe("the default Event", () => {
   });
 
   it("is the Event this Account set up most recently this Club Day with no Match", async () => {
-    db.event.findMany.mockResolvedValue([{ name: "Played Already" }, { name: "Sat Social" }, { name: "First Try" }]);
+    db.event.findMany.mockResolvedValue([
+      setUp("First Try", "2026-12-18T15:00:00.000Z"),
+      setUp("Played Already", "2026-12-18T17:00:00.000Z"),
+      setUp("Sat Social", "2026-12-18T16:00:00.000Z"),
+    ]);
     db.match.findMany.mockResolvedValue([{ tag: "Played Already" }]);
 
     expect(await defaultEvent()).toBe("Sat Social");
-    expect(db.event.findMany.mock.calls[0][0]).toMatchObject({
-      where: { createdByUserId: ME, createdAt: { gte: MIDNIGHT } }, // not yesterday's
-      orderBy: { createdAt: "desc" },
+    expect(db.event.findMany.mock.calls[0][0].where.OR[0]).toEqual({
+      createdByUserId: ME,
+      createdAt: { gte: MIDNIGHT }, // not yesterday's
+    });
+  });
+
+  it("counts adding Players to a Roster this Club Day as setting the Event up", async () => {
+    db.event.findMany.mockResolvedValue([
+      setUp("Made Today", "2026-12-18T16:00:00.000Z"),
+      setUp("Alex's Night", "2026-12-10T16:00:00.000Z", "2026-12-18T17:00:00.000Z"),
+    ]);
+
+    expect(await defaultEvent()).toBe("Alex's Night");
+    expect(db.event.findMany.mock.calls[0][0].where.OR[1]).toEqual({
+      roster: { some: { addedByUserId: ME, source: "added", addedAt: { gte: MIDNIGHT } } },
     });
   });
 
   it("is auto-named again once every Event set up has a Match, Void ones included", async () => {
-    db.event.findMany.mockResolvedValue([{ name: "Sat Social" }]);
+    db.event.findMany.mockResolvedValue([setUp("Sat Social", "2026-12-18T16:00:00.000Z")]);
     db.match.findMany.mockResolvedValue([{ tag: "Sat Social" }]);
 
     expect(await defaultEvent()).toBe("12/18 · Sam");
     expect(db.match.findMany.mock.calls[0][0].where).toEqual({ tag: { in: ["Sat Social"] } });
   });
+});
+
+/** An Event row as the sheet reads it. */
+const eventRow = (name: string, createdByUserId: string, createdBy: string, more: object = {}) => ({
+  name,
+  createdByUserId,
+  createdAt: new Date("2026-01-01T00:00:00.000Z"),
+  createdBy: { displayName: createdBy },
+  roster: [],
+  ...more,
+});
+const onRoster = (displayName: string, source: "added" | "recorded", addedAt: string) => ({
+  source,
+  addedAt: new Date(addedAt),
+  player: { displayName },
 });
 
 describe("recent Events", () => {
@@ -98,15 +134,20 @@ describe("recent Events", () => {
       ])
       .mockResolvedValueOnce([{ tag: "Sat Social", _count: { id: 2 } }]);
     db.event.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-      { name: "Tuesday Ladder", createdByUserId: "user-2", createdBy: { displayName: "Alex" } },
-      { name: "Sat Social", createdByUserId: ME, createdBy: { displayName: "Sam" } },
+      eventRow("Tuesday Ladder", "user-2", "Alex"),
+      eventRow("Sat Social", ME, "Sam", {
+        roster: [
+          onRoster("Riley", "recorded", "2026-12-18T22:00:00.000Z"),
+          onRoster("Casey", "added", "2026-12-18T21:00:00.000Z"),
+        ],
+      }),
     ]);
 
     const { events } = await (await getRecent()).json();
 
     expect(events).toEqual([
-      { name: "Sat Social", matches: 3, matchesToday: 2, lastMatchAt: "2026-12-18T22:00:00.000Z", madeByYou: true, madeBy: "Sam" },
-      { name: "Tuesday Ladder", matches: 12, matchesToday: 0, lastMatchAt: "2026-12-15T23:00:00.000Z", madeByYou: false, madeBy: "Alex" },
+      { name: "Sat Social", matches: 3, matchesToday: 2, lastMatchAt: "2026-12-18T22:00:00.000Z", madeByYou: true, madeBy: "Sam", roster: ["Casey", "Riley"] },
+      { name: "Tuesday Ladder", matches: 12, matchesToday: 0, lastMatchAt: "2026-12-15T23:00:00.000Z", madeByYou: false, madeBy: "Alex", roster: [] },
     ]);
     const [recent, all, today] = db.match.groupBy.mock.calls.map(([args]) => args.where);
     expect(recent).toEqual({ tag: { not: null }, voidedAt: null, matchDate: { gte: WEEK_AGO } });
@@ -120,15 +161,36 @@ describe("recent Events", () => {
       .mockResolvedValueOnce([{ tag: "Tuesday Ladder", _count: { id: 12 }, _max: { matchDate: new Date("2026-12-15T23:00:00.000Z") } }])
       .mockResolvedValueOnce([]);
     db.event.findMany.mockResolvedValueOnce([{ name: "Winter Cup" }]).mockResolvedValueOnce([
-      { name: "Tuesday Ladder", createdByUserId: "user-2", createdAt: new Date("2026-01-01T00:00:00.000Z"), createdBy: { displayName: "Alex" } },
-      { name: "Winter Cup", createdByUserId: ME, createdAt: new Date("2026-12-17T20:00:00.000Z"), createdBy: { displayName: "Sam" } },
+      eventRow("Tuesday Ladder", "user-2", "Alex"),
+      eventRow("Winter Cup", ME, "Sam", { createdAt: new Date("2026-12-17T20:00:00.000Z") }),
     ]);
 
     const { events } = await (await getRecent()).json();
 
     expect(events.map((e: { name: string }) => e.name)).toEqual(["Winter Cup", "Tuesday Ladder"]);
     expect(events[0]).toMatchObject({ matches: 0, lastMatchAt: null, madeByYou: true });
-    expect(db.event.findMany.mock.calls[0][0].where).toEqual({ createdByUserId: ME, createdAt: { gte: WEEK_AGO } });
+    expect(db.event.findMany.mock.calls[0][0].where.OR[0]).toEqual({ createdByUserId: ME, createdAt: { gte: WEEK_AGO } });
+  });
+
+  it("includes an Event whose Roster anyone changed, placed by that change", async () => {
+    db.match.groupBy
+      .mockResolvedValueOnce([{ tag: "Tuesday Ladder" }])
+      .mockResolvedValueOnce([
+        { tag: "Tuesday Ladder", _count: { id: 12 }, _max: { matchDate: new Date("2026-12-15T23:00:00.000Z") } },
+        { tag: "Old Open", _count: { id: 40 }, _max: { matchDate: new Date("2026-06-01T23:00:00.000Z") } },
+      ])
+      .mockResolvedValueOnce([]);
+    db.event.findMany.mockResolvedValueOnce([{ name: "Old Open" }]).mockResolvedValueOnce([
+      eventRow("Tuesday Ladder", "user-2", "Alex"),
+      eventRow("Old Open", "user-2", "Alex", { roster: [onRoster("Casey", "added", "2026-12-17T20:00:00.000Z")] }),
+    ]);
+
+    const { events } = await (await getRecent()).json();
+
+    expect(events.map((e: { name: string }) => e.name)).toEqual(["Old Open", "Tuesday Ladder"]);
+    expect(db.event.findMany.mock.calls[0][0].where.OR[1]).toEqual({
+      roster: { some: { source: "added", addedAt: { gte: WEEK_AGO } } },
+    });
   });
 
   it("is empty when nothing was recorded", async () => {
@@ -140,7 +202,7 @@ describe("search", () => {
   it("ignores case and spaces, and puts the exact name first, even with no Match yet", async () => {
     db.event.findMany
       .mockResolvedValueOnce([{ name: "Big Sat Social" }, { name: "Sat Social" }])
-      .mockResolvedValueOnce([{ name: "Sat Social", createdByUserId: "user-2", createdBy: { displayName: "Alex" } }]);
+      .mockResolvedValueOnce([eventRow("Sat Social", "user-2", "Alex")]);
     db.match.groupBy
       .mockResolvedValueOnce([{ tag: "Big Sat Social", _count: { id: 5 }, _max: { matchDate: NOW } }])
       .mockResolvedValueOnce([]);

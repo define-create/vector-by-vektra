@@ -37,6 +37,11 @@ enum DataSource {
   future_scraped
 }
 
+enum RosterSource {
+  added // by hand, or copied from another Roster
+  recorded // by being recorded in a Match at the Event
+}
+
 enum RatingRunType {
   nightly
   admin
@@ -88,13 +93,14 @@ model User {
   createdAt                    DateTime  @default(now())
 
   // Relations
-  player         Player?
-  enteredMatches Match[]
-  createdEvents  Event[]
-  auditEvents    AuditEvent[]
-  matchupShares  MatchupShare[]
-  invitesSent    InviteToken[]  @relation("InvitesSent")
-  invitesClaimed InviteToken[]  @relation("InvitesClaimed")
+  player          Player?
+  enteredMatches  Match[]
+  createdEvents   Event[]
+  rosterAdditions RosterEntry[]
+  auditEvents     AuditEvent[]
+  matchupShares   MatchupShare[]
+  invitesSent     InviteToken[]  @relation("InvitesSent")
+  invitesClaimed  InviteToken[]  @relation("InvitesClaimed")
 }
 
 // ---------------------------------------------------------------------------
@@ -121,6 +127,7 @@ model Player {
   matchParticipants MatchParticipant[]
   ratingSnapshots   RatingSnapshot[]
   inviteTokens      InviteToken[]
+  rosterEntries     RosterEntry[]
 
   @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
@@ -168,7 +175,31 @@ model Event {
   createdAt       DateTime @default(now())
 
   // Relations
-  createdBy User @relation(fields: [createdByUserId], references: [id])
+  createdBy User          @relation(fields: [createdByUserId], references: [id])
+  roster    RosterEntry[]
+}
+
+// ---------------------------------------------------------------------------
+// RosterEntries (the Players expected or present at an Event). Removing a
+// Player deletes the entry and nothing else.
+// ---------------------------------------------------------------------------
+
+model RosterEntry {
+  id            String       @id @default(cuid())
+  eventId       String
+  playerId      String
+  addedByUserId String
+  addedAt       DateTime     @default(now())
+  source        RosterSource
+
+  // Relations
+  event   Event  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  player  Player @relation(fields: [playerId], references: [id])
+  addedBy User   @relation(fields: [addedByUserId], references: [id])
+
+  @@unique([eventId, playerId])
+  @@index([playerId])
+  @@index([addedAt])
 }
 
 // ---------------------------------------------------------------------------

@@ -40,6 +40,7 @@ import {
 } from "@/lib/enter/device-prefs";
 import { autoEventName } from "@/lib/auto-event-name";
 import { nameKey } from "@/lib/name-key";
+import type { RosterPlayer } from "@/lib/services/roster";
 import { clubDayKey } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import type { ParsedMatch } from "@/lib/import/parse-match";
@@ -107,6 +108,8 @@ export default function EnterPage() {
     players: [],
     adminPlayers: [],
   });
+  /** The Roster last loaded, and the Event it belongs to. */
+  const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
@@ -123,6 +126,7 @@ export default function EnterPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
+  const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
 
   // ---------------------------------------------------------------------------
@@ -172,7 +176,26 @@ export default function EnterPage() {
       .catch(() => setDefaultEvent(sessionName ? autoEventName(new Date(), sessionName) : null));
   }, [sessionName]);
 
+  const rosterGen = useRef(0);
+  const fetchRoster = useCallback((forEvent: string) => {
+    const gen = ++rosterGen.current; // the latest request wins
+    fetch(`/api/events/roster?event=${encodeURIComponent(forEvent)}`)
+      .then((r) => r.json())
+      .then((data: { players?: RosterPlayer[] }) => {
+        if (!data.players) throw new Error("no Roster");
+        if (gen === rosterGen.current) setLoadedRoster({ event: forEvent, players: data.players });
+      })
+      .catch(() => {
+        if (gen !== rosterGen.current) return;
+        // Keep what was loaded before, or show recent Players only.
+        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [] }));
+      });
+  }, []);
+
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
+  useEffect(() => {
+    if (event) fetchRoster(event);
+  }, [event, fetchRoster]);
   useEffect(() => {
     if (sessionStatus === "authenticated") fetchDefaultEvent();
   }, [sessionStatus, fetchDefaultEvent]);
@@ -204,9 +227,13 @@ export default function EnterPage() {
     setSubmitError(null);
   }
 
-  function chooseEvent(next: string | null) {
+  function keepEvent(next: string | null) {
     setChosenEvent(next);
     saveEvent(next);
+  }
+
+  function chooseEvent(next: string | null) {
+    keepEvent(next);
     setSheet(null);
   }
 
@@ -337,6 +364,7 @@ export default function EnterPage() {
       setSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday: data.eventMatchesToday ?? null });
       setView("saved");
       fetchRecentPlayers();
+      if (savedEvent) fetchRoster(savedEvent); // everyone recorded has joined it
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -358,10 +386,14 @@ export default function EnterPage() {
   // Render
   // ---------------------------------------------------------------------------
 
+  // The Roster first, then recent Players. Nothing is shown until the Roster is
+  // known, so the names never move under a finger.
   const pool = useMemo(() => {
+    if (event !== null && !roster) return [];
+    const onRoster = (roster ?? []).filter((p) => recordingFor === "others" || !p.you);
     const list = recordingFor === "others" ? recent.adminPlayers : recent.players;
-    return list.filter((p) => !isTaken(p.id));
-  }, [recent, recordingFor, isTaken]);
+    return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))].filter((p) => !isTaken(p.id));
+  }, [event, roster, recent, recordingFor, isTaken]);
 
   const slot = nextSlot(draft);
   const scoreTeam = nextScoreTeam(draft);
@@ -541,7 +573,15 @@ export default function EnterPage() {
         <EventSheet
           current={event}
           automatic={sessionName ? autoEventName(new Date(), sessionName) : null}
+          roster={roster}
+          suggestions={isAdmin ? recent.adminPlayers : recent.players}
           onPick={chooseEvent}
+          onCreated={keepEvent}
+          onRosterChange={(players) => {
+            if (!event) return;
+            rosterGen.current++; // newer than anything still loading
+            setLoadedRoster({ event, players });
+          }}
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}
         />

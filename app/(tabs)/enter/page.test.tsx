@@ -33,6 +33,41 @@ let recentEventsReply: () => Promise<Response>;
 let createReply: (name: string) => Promise<Response>;
 let deleteReply: (name: string) => Promise<Response>;
 
+/** Each Event's Roster, as the server keeps it. */
+let rosters: Record<string, { id: string; displayName: string; recorded: boolean; you: boolean }[]>;
+const onRoster = (displayName: string, more: object = {}) => ({
+  id: `id-${displayName}`,
+  displayName,
+  recorded: false,
+  you: false,
+  ...more,
+});
+
+function rosterReply(url: string, init?: RequestInit) {
+  const params = new URL(url, "http://localhost").searchParams;
+  const event = params.get("event") ?? "";
+  if (init?.method === "DELETE") {
+    rosters[event] = rosters[event]!.filter((p) => p.id !== params.get("playerId"));
+    return reply(200, { players: rosters[event] });
+  }
+  if (init?.method === "POST") {
+    const body = JSON.parse(init.body as string) as {
+      event: string;
+      playerIds?: string[];
+      newNames?: { name: string }[];
+      copyFrom?: string;
+    };
+    rosters[body.event] = [
+      ...(rosters[body.event] ?? []),
+      ...(body.playerIds ?? []).map((id) => onRoster(id.replace("id-", ""))),
+      ...(body.newNames ?? []).map((n) => onRoster(n.name)),
+      ...(body.copyFrom ? rosters[body.copyFrom]! : []),
+    ];
+    return reply(200, { players: rosters[body.event] });
+  }
+  return reply(200, { players: rosters[event] ?? [] });
+}
+
 const anEvent = (name: string, more: object = {}) => ({
   name,
   matches: 5,
@@ -40,6 +75,7 @@ const anEvent = (name: string, more: object = {}) => ({
   lastMatchAt: new Date().toISOString(),
   madeByYou: false,
   madeBy: "Alex",
+  roster: [] as string[],
   ...more,
 });
 
@@ -62,9 +98,11 @@ beforeEach(() => {
     });
   createReply = (name) => reply(200, { event: name });
   deleteReply = () => reply(200, { ok: true });
+  rosters = {};
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
+    if (url.startsWith("/api/events/roster")) return rosterReply(url, init);
     if (url === "/api/events/default") return defaultReply();
     if (url === "/api/events/recent") return recentEventsReply();
     if (url.startsWith("/api/events/search")) {
@@ -399,7 +437,11 @@ describe("the Event", () => {
     let answer!: (r: Response) => void;
     defaultReply = () => new Promise((resolve) => (answer = resolve));
     render(<EnterPage />);
-    await recordMatch();
+    // Typed, as the name grid waits for the Event.
+    await tap("Type or photo a Match");
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me & Jordan beat Riley & Casey 11-7" } });
+    await tap("OK");
+    await screen.findByTestId("team-1");
     expect(screen.getByRole("button", { name: "Submit Match" })).toBeDisabled();
 
     answer(await reply(200, { event: "Fall Classic" }));
@@ -480,7 +522,7 @@ describe("the Event sheet", () => {
     await openEvents();
     await screen.findByText("Recent Events");
 
-    expect(rows()).toEqual(["Close", "Sat Social3 today", "Tuesday LadderToday · 1 Match · by you", `${autoEvent()}Automatic`, "No Event"]);
+    expect(rows()).toEqual(["Close", "Sat Social3 today", "Roster0 Players ›", "Tuesday LadderToday · 1 Match · by you", `${autoEvent()}Automatic`, "No Event"]);
     expect(within(eventSheet()).getByRole("button", { name: /^Sat Social/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -489,7 +531,7 @@ describe("the Event sheet", () => {
     await openEvents();
     await screen.findByText("Recent Events");
 
-    expect(rows().slice(1, 3)).toEqual([`${autoEvent()}0 today`, "Sat SocialToday · 12 Matches · by Alex"]);
+    expect(rows().slice(1, 4)).toEqual([`${autoEvent()}0 today`, "Roster0 Players ›", "Sat SocialToday · 12 Matches · by Alex"]);
   });
 
   it("always offers the automatic Event, so a wrong choice is undone in one tap", async () => {
@@ -604,6 +646,207 @@ describe("the Event sheet", () => {
 
     expect(await screen.findByText("Recent Events didn’t load. You can still search.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No Event" })).toBeInTheDocument();
+  });
+});
+
+describe("the Roster", () => {
+  const grid = () =>
+    within(screen.getByRole("button", { name: "Search or add" }).parentElement!)
+      .getAllByRole("button")
+      .map((b) => b.textContent);
+  const rosterPosts = () =>
+    (global.fetch as jest.Mock).mock.calls
+      .filter(([url, init]: [string, RequestInit?]) => url === "/api/events/roster" && init?.method === "POST")
+      .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string));
+  const openRoster = async () => {
+    await openEvents();
+    await tap(/^Roster/);
+  };
+
+  beforeEach(() => {
+    defaultReply = () => reply(200, { event: "Sat Social" });
+    rosters["Sat Social"] = [onRoster("Casey", { recorded: true }), onRoster("Drew"), onRoster("Sam", { you: true })];
+  });
+
+  it("comes first in the name grid, then recent Players, without you or anyone twice", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Drew" });
+    await waitFor(() => expect(grid()).toEqual(["Casey", "Drew", "Jordan", "Riley", "Morgan", "Search or add"]));
+  });
+
+  it("comes first in Tray too, and includes you when recording for Others", async () => {
+    mockRole = "admin";
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    await tap("Others");
+    await screen.findByRole("button", { name: "Drew" });
+    await waitFor(() => expect(grid()).toEqual(["Casey", "Drew", "Sam", "Avery", "Quinn", "Taylor", "Search or add"]));
+  });
+
+  it("shows no names until the Roster is known, so they never move under a finger", async () => {
+    const answers: (() => void)[] = [];
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url.startsWith("/api/events/roster")
+        ? new Promise<Response>((resolve) => answers.push(() => resolve(rosterReply(url, init))))
+        : inner(url, init),
+    ) as jest.Mock;
+    render(<EnterPage />);
+    await waitFor(() => expect(answers).toHaveLength(1));
+    expect(grid()).toEqual(["Search or add"]);
+
+    answers[0]!();
+    expect(await screen.findByRole("button", { name: "Casey" })).toBeInTheDocument();
+  });
+
+  it("shows recent Players when the Roster doesn't load", async () => {
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url.startsWith("/api/events/roster") ? reply(500, { error: "down" }) : inner(url, init),
+    ) as jest.Mock;
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    expect(grid()).toEqual(["Jordan", "Riley", "Casey", "Morgan", "Search or add"]);
+  });
+
+  it("is loaded again after a save, with everyone just recorded", async () => {
+    render(<EnterPage />);
+    await recordMatch();
+    rosters["Sat Social"] = [
+      ...rosters["Sat Social"]!,
+      onRoster("Jordan", { recorded: true }),
+      onRoster("Riley", { recorded: true }),
+    ];
+    matchesReply = () => reply(201, { ok: true, event: "Sat Social", eventMatchesToday: 1, matches: [{ id: "m1" }] });
+    await tap("Submit Match");
+    await tap("Record another");
+
+    await waitFor(() => expect(grid().slice(0, 4)).toEqual(["Casey", "Drew", "Jordan", "Riley"]));
+  });
+
+  it("marks recorded Players with ● in the Event sheet", async () => {
+    render(<EnterPage />);
+    await openRoster();
+
+    const row = (name: string) => screen.getByRole("button", { name: `Remove ${name}` }).closest("li")!;
+    expect(within(row("Casey")).getByRole("img", { name: "Recorded" })).toHaveTextContent("●");
+    expect(within(row("Drew")).queryByRole("img")).not.toBeInTheDocument();
+    expect(screen.getByText("Sat Social · 3 Players")).toBeInTheDocument();
+  });
+
+  it("removes a Player with ✕, from the name grid too", async () => {
+    render(<EnterPage />);
+    await openRoster();
+    await tap("Remove Drew");
+    await screen.findByText("Sat Social · 2 Players");
+    await tap("Close");
+
+    expect(grid()).toEqual(["Casey", "Jordan", "Riley", "Morgan", "Search or add"]);
+  });
+
+  it("adds several at once: recent Players, a search result and a confirmed new name", async () => {
+    render(<EnterPage />);
+    await openRoster();
+    await tap("+ Add Players");
+    const dialog = () => screen.getByRole("dialog", { name: "Add Players" });
+    expect(within(dialog()).queryByRole("button", { name: "Casey" })).not.toBeInTheDocument(); // on it already
+    fireEvent.click(within(dialog()).getByRole("button", { name: "Jordan" }));
+
+    const search = (value: string) =>
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search or add a Player" }), { target: { value } });
+    search("tay");
+    await tap(/^Taylor/);
+    search("Zed");
+    await tap("+ “Zed” is a new Player");
+    expect(screen.getByText("Add “Zed” as a new Player?")).toBeInTheDocument();
+    await tap("Add new Player");
+
+    for (const name of ["Jordan", "Taylor", "Zed"]) {
+      expect(within(dialog()).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    }
+    await tap("Add 3 Players");
+
+    expect(await screen.findByText("Sat Social · 6 Players")).toBeInTheDocument();
+    expect(rosterPosts()).toEqual([
+      { event: "Sat Social", playerIds: ["id-Jordan", "id-Taylor"], newNames: [{ name: "Zed", confirmed: true }] },
+    ]);
+  });
+
+  it("warns about look-alike Players before adding a new name", async () => {
+    render(<EnterPage />);
+    await openRoster();
+    await tap("+ Add Players");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Jord" } });
+    await tap("+ “Jord” is a new Player");
+    expect(screen.getByText(/Players with this name already exist/)).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Jordan/ }));
+    await tap("Add 1 Player");
+    await screen.findByText("Sat Social · 4 Players");
+    expect(rosterPosts()[0]).toEqual({ event: "Sat Social", playerIds: ["id-Jordan"], newNames: [] });
+  });
+
+  it("says why a change failed and keeps the choice", async () => {
+    render(<EnterPage />);
+    await openRoster();
+    await tap("+ Add Players");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Jordan" }));
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      init?.method === "POST" ? reply(422, { error: "One of these Players doesn't exist any more" }) : inner(url, init),
+    ) as jest.Mock;
+    await tap("Add 1 Player");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("One of these Players doesn't exist any more");
+    expect(screen.getByRole("button", { name: "Add 1 Player" })).toBeEnabled();
+  });
+
+  describe("copying one", () => {
+    beforeEach(() => {
+      recentEventsReply = () =>
+        reply(200, {
+          events: [anEvent("Sat Social", { roster: ["Casey", "Drew", "Sam"] }), anEvent("Tuesday Ladder")],
+        });
+    });
+
+    it("is offered after creating an Event, in one tap", async () => {
+      render(<EnterPage />);
+      await openEvents();
+      await screen.findByText("Recent Events");
+      searchEvents("Winter Cup");
+      await tap("+ Create Event “Winter Cup”");
+
+      const dialog = await screen.findByRole("dialog", { name: "Copy a Roster" });
+      expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Close",
+        "Sat Social3 Players · Casey, Drew, Sam",
+        "Start with an empty Roster",
+      ]);
+      await tap(/^Sat Social/);
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(eventButton()).toHaveTextContent("Winter Cup");
+      expect(rosterPosts()).toEqual([{ event: "Winter Cup", copyFrom: "Sat Social" }]);
+      expect(grid().slice(0, 2)).toEqual(["Casey", "Drew"]);
+    });
+
+    it("can be skipped, and is offered later while the Roster is empty", async () => {
+      render(<EnterPage />);
+      await openEvents();
+      await screen.findByText("Recent Events");
+      searchEvents("Winter Cup");
+      await tap("+ Create Event “Winter Cup”");
+      await tap("Start with an empty Roster");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(rosterPosts()).toEqual([]);
+
+      await openRoster();
+      await screen.findByText(/^Nobody yet\./);
+      await tap("Copy one");
+      await tap(/^Sat Social/);
+      expect(await screen.findByText("Winter Cup · 3 Players")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Copy one" })).not.toBeInTheDocument();
+    });
   });
 });
 

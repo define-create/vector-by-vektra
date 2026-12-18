@@ -29,6 +29,11 @@ values
   ('e2', '02/09 · Robin', '02/09 · robin', 'u_linked'),
   ('e3', 'Casey''s Birthday', 'casey''s birthday', 'u_admin'); -- no Matches yet
 
+insert into "RosterEntry" (id, "eventId", "playerId", "addedByUserId", source)
+values
+  ('re1', 'e1', 'p_shadow1', 'u_admin', 'recorded'),
+  ('re2', 'e3', 'p_linked', 'u_linked', 'added');
+
 insert into "MatchParticipant" (id, "matchId", "playerId", team)
 select 'mp_' || m.id || '_' || p.id, m.id, p.id, case when p.id in ('p_admin', 'p_linked') then 1 else 2 end
 from "Match" m cross join "Player" p;

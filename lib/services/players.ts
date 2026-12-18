@@ -48,7 +48,7 @@ export async function computeWinPct(
  */
 export async function findOrCreateShadowPlayer(
   displayName: string,
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, "player">,
 ) {
   const normalised = displayName.trim().replace(/\s+/g, " ");
 

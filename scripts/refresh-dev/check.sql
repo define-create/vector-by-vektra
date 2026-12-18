@@ -49,6 +49,11 @@ insert into refresh_coverage values
   ('Event', 'nameKey', 'scrubbed'),
   ('Event', 'createdByUserId', 'safe'),
 
+  ('RosterEntry', 'id', 'safe'),
+  ('RosterEntry', 'eventId', 'safe'),
+  ('RosterEntry', 'playerId', 'safe'),
+  ('RosterEntry', 'addedByUserId', 'safe'),
+
   ('MatchParticipant', 'id', 'safe'),
   ('MatchParticipant', 'matchId', 'safe'),
   ('MatchParticipant', 'playerId', 'safe'),

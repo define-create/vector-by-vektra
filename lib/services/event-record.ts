@@ -6,6 +6,7 @@
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { nameKey, normaliseName } from "@/lib/name-key";
+import { moveRosterEntries } from "@/lib/services/roster";
 
 type EventDb = Pick<Prisma.TransactionClient, "event">;
 
@@ -30,10 +31,10 @@ export async function ensureEvent(tx: EventDb, typed: string, userId: string): P
 
 /**
  * Renames an Event and the Tag on its Matches. Renaming onto another existing
- * Event merges the two under that Event's name.
+ * Event merges the two, Rosters included, under that Event's name.
  */
 export async function renameEvent(
-  tx: Pick<Prisma.TransactionClient, "event" | "match">,
+  tx: Pick<Prisma.TransactionClient, "event" | "match" | "rosterEntry">,
   from: string,
   to: string,
 ): Promise<{ name: string; matchesUpdated: number; merged: boolean }> {
@@ -59,7 +60,10 @@ export async function renameEvent(
   });
 
   if (target) {
-    if (source) await tx.event.delete({ where: { id: source.id } });
+    if (source) {
+      await moveRosterEntries(tx, "eventId", source.id, target.id);
+      await tx.event.delete({ where: { id: source.id } });
+    }
   } else if (source) {
     await tx.event.update({ where: { id: source.id }, data: { name, nameKey: toKey } });
   } else if (firstMatch) {
@@ -72,7 +76,7 @@ export async function renameEvent(
 
 /**
  * Deletes an Event made by mistake: only by the Account that created it, and
- * only while it has no Match (Void ones don't count).
+ * only while it has no Match (Void ones don't count). Its Roster goes with it.
  */
 export async function deleteUnusedEvent(
   tx: Pick<Prisma.TransactionClient, "event" | "match">,

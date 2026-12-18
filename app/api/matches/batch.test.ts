@@ -121,6 +121,26 @@ describe("saving a batch", () => {
     });
   });
 
+  it("puts everyone recorded on the Event's Roster as recorded, new Players included, skipping who's there", async () => {
+    await post({
+      event: "tuesday ladder",
+      matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), { name: "Harper", confirmed: true }] })],
+    });
+
+    const eventId = events.rows[0].id;
+    const entry = (playerId: string) => ({ eventId, playerId, addedByUserId: ME_USER, source: "recorded" });
+    expect(tx.rosterEntry.createMany).toHaveBeenCalledTimes(1);
+    expect(tx.rosterEntry.createMany).toHaveBeenCalledWith({
+      data: [ME.id, PARTNER.id, OPP1.id, OPP2.id, OTHER1.id, "new-0"].map(entry),
+      skipDuplicates: true,
+    });
+  });
+
+  it("touches no Roster for No Event", async () => {
+    await post({ matches: [myMatch()] });
+    expect(tx.rosterEntry.createMany).not.toHaveBeenCalled();
+  });
+
   it("answers with the Event's Matches recorded this Club Day, for the Saved screen", async () => {
     jest.mocked(prisma.match.count).mockResolvedValue(4);
 

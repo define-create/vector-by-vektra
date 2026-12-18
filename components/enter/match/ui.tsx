@@ -57,6 +57,21 @@ export const sheetRow = [
   focus,
 ].join(" ");
 
+/** The search box at the top of a sheet. */
+export const searchBox =
+  "w-full rounded-xl border-2 border-(--em-line) bg-(--em-bg) p-3 text-[17px] text-(--em-ink) placeholder:text-(--em-sub)";
+
+/** A dashed row that adds something to a sheet's list. */
+export const addRow = `${sheetRow} border-dashed text-(--em-act-text)`;
+
+/** Added to a row or name button that is the current choice. */
+export const chosen = "!border-(--em-act) text-(--em-act-text)";
+
+/** Small text in a sheet: a row's details, a heading. */
+export const smallText = "text-sm font-medium text-(--em-sub)";
+
+export const errorBox = "rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold";
+
 export const warnBox = "rounded-xl bg-(--em-warn) px-3 py-2.5 text-[15px] font-semibold text-(--em-warn-ink)";
 
 const svg = { "aria-hidden": true, focusable: false } as const;

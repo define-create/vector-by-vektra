@@ -111,6 +111,7 @@ export function fakeTx(events = fakeEvents()) {
     },
     matchParticipant: { createMany: jest.fn() },
     game: { createMany: jest.fn() },
+    rosterEntry: { createMany: jest.fn() },
   };
   return tx;
 }

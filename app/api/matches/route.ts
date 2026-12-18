@@ -21,6 +21,7 @@ import {
 } from "@/lib/services/match-batch";
 import { countMatchesToday } from "@/lib/services/event-choice";
 import { ensureEvent, findEventName } from "@/lib/services/event-record";
+import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
 import { redis, counterKey } from "@/lib/rate-limit";
@@ -256,6 +257,10 @@ export async function POST(req: NextRequest) {
               data: [{ matchId: match.id, gameOrder: 1, ...games[i][0] }],
             });
             saved.push(match);
+          }
+          if (tag) {
+            const played = teamKeys.flatMap((t) => [...t.team1, ...t.team2].map(idOf));
+            await addToRoster(tx, tag, played, userId, "recorded");
           }
           return saved;
         },
