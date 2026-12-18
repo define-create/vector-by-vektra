@@ -93,6 +93,8 @@ const EVENTS = [anEvent("Sat Social"), anEvent("Tuesday Ladder"), anEvent("Sprin
 let matchesReply: () => Promise<Response>;
 /** What the reading of a typed round answers (app/api/matches/read/route.test.ts). */
 let readReply: () => Promise<Response>;
+/** The duplicate check of the review's cards (app/api/matches/check/route.test.ts). */
+let checkReply: (body: { event: string | null; matches: object[] }) => Promise<Response>;
 
 function reply(status: number, body: unknown) {
   return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as unknown as Response);
@@ -115,6 +117,7 @@ beforeEach(() => {
   rosters = {};
   yourMatches = {};
   moveReply = ({ to }) => reply(200, { event: to, moved: 2 });
+  checkReply = () => reply(200, { duplicates: [] });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
@@ -136,6 +139,7 @@ beforeEach(() => {
       return reply(200, { players: CLUB.filter((p) => p.displayName.toLowerCase().includes(q)) });
     }
     if (url === "/api/matches/read") return readReply();
+    if (url === "/api/matches/check") return checkReply(JSON.parse(init!.body as string));
     if (url.startsWith("/api/matches")) return matchesReply();
     throw new Error(`unexpected fetch ${url}`);
   }) as jest.Mock;
@@ -1448,6 +1452,59 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     await tap("Drop Match 2");
     await tap("Submit 1 Match");
     expect(await screen.findByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
+  });
+
+  describe("probable duplicates", () => {
+    const earlier = { id: "m9", matchDate: new Date().toISOString(), event: null, recordedBy: "Drew", recordedByYou: false };
+    const checksSent = () => (global.fetch as jest.Mock).mock.calls.filter(([url]: [string]) => url === "/api/matches/check").length;
+
+    it("shows on the card before submitting, and Keep submits it anyway", async () => {
+      checkReply = () => reply(200, { duplicates: [{ index: 1, existing: earlier }] });
+      await reviewing([MINE, OTHERS]);
+      expect(await card(2).findByText(/^Drew already recorded this Match today at /)).toBeInTheDocument();
+      expect(card(2).getAllByRole("button", { name: "Drop Match 2" })).toHaveLength(1);
+      await tap("Fix 1 Match to submit");
+      expect(sentBatches()).toEqual([]);
+
+      await tap("Keep Match 2");
+      expect(card(2).queryByText(/already recorded/)).not.toBeInTheDocument();
+      expect(card(2).getByText("Match 2 · Kept")).toBeInTheDocument();
+      await tap("Submit 2 Matches");
+      await screen.findByText("2 Matches saved");
+      expect(sentBatches()[0].matches.map((m: { keep: boolean }) => m.keep)).toEqual([false, true]);
+      expect(checksSent()).toBe(1);
+    });
+
+    it("flags two cards that match each other, and Drop settles it", async () => {
+      await reviewing([MINE, MINE]);
+      expect(card(2).getByText("Same as Match 1.")).toBeInTheDocument();
+      await tap("Drop Match 2");
+      expect(screen.getByRole("button", { name: "Submit 1 Match" })).toBeEnabled();
+    });
+
+    it("checks again under another Event, and when a Match changes", async () => {
+      checkReply = ({ event }) => reply(200, { duplicates: event === "Sat Social" ? [{ index: 0, existing: earlier }] : [] });
+      await reviewing([MINE]);
+      await waitFor(() => expect(checksSent()).toBe(1));
+      await openEvents();
+      await tap(/^Sat Social/);
+      expect(await card(1).findByText(/^Drew already recorded/)).toBeInTheDocument();
+
+      checkReply = () => reply(200, { duplicates: [] });
+      await tap("Change the score of Riley & Casey");
+      fireEvent.click(picker().getByRole("button", { name: "4" }));
+      expect(card(1).queryByText(/already recorded/)).not.toBeInTheDocument();
+      await waitFor(() => expect(checksSent()).toBe(3));
+    });
+
+    it("doesn't stop anything when the check fails: submitting checks again", async () => {
+      checkReply = () => reply(500, { error: "Failed" });
+      await reviewing([MINE, OTHERS]);
+      await waitFor(() => expect(checksSent()).toBe(1));
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await tap("Submit 2 Matches");
+      expect(await screen.findByText("2 Matches saved")).toBeInTheDocument();
+    });
   });
 
   it("changes the Event once for the whole batch, and shows the text", async () => {

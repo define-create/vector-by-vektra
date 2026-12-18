@@ -1,0 +1,193 @@
+/**
+ * Everything that's decided about a batch of Matches before it's saved (spec
+ * #15, "Recording a batch"): who sent it, whether they may record each Match,
+ * whether each Match is valid, and which are probable duplicates.
+ *
+ * POST /api/matches saves after these checks. POST /api/matches/check only
+ * answers with the duplicates, for the review's cards. Nothing here writes.
+ */
+
+import { type NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { type Player, type PrismaClient } from "@/app/generated/prisma/client";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { findProbableDuplicate, type ProbableDuplicate } from "@/lib/services/duplicates";
+import {
+  parseBatch,
+  problemText,
+  scoreProblem,
+  type Batch,
+  type BatchMatch,
+  type MatchProblem,
+  type Slot,
+} from "@/lib/services/match-batch";
+import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
+import { canRecordForOthers } from "@/lib/services/scorekeepers";
+
+/** A Match that looks like one recorded earlier, like another in the batch, or both. */
+export interface DuplicateEntry {
+  index: number;
+  sameAsIndex?: number;
+  existing?: ProbableDuplicate;
+}
+
+type Refused = { refusal: NextResponse };
+
+const refused = (status: number, body: object): Refused => ({ refusal: NextResponse.json(body, { status }) });
+
+export const slotsOf = (m: BatchMatch): Slot[] => [...m.team1, ...m.team2];
+
+/** A key that is a Player's id, not "me" or a new name. */
+export const isExistingPlayer = (key: string) => key !== "me" && !key.startsWith("new:");
+
+/** Who is asking, and the batch they sent. */
+export async function readBatchRequest(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return refused(401, { error: "Unauthorized" });
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return refused(400, { error: "invalid_request", message: "Invalid JSON body" });
+  }
+  const parsed = parseBatch(raw);
+  if (!parsed.ok) return refused(400, { error: "invalid_request", message: parsed.message });
+
+  const account = await prisma.user.findUnique({ where: { id: session.user.id }, include: { player: true } });
+  if (!account) return refused(404, { error: "User not found" });
+  return {
+    refusal: null,
+    userId: session.user.id,
+    account,
+    trusted: canRecordForOthers(session.user.role, account),
+    batch: parsed.batch,
+  };
+}
+
+export interface CheckedBatch {
+  refusal: null;
+  /** The existing Players in the batch that were sent by id. */
+  knownPlayers: Player[];
+  /** Confirmed names that need a new Player: name key → name as first written. */
+  newNames: Map<string, string>;
+  /**
+   * Who plays, per Match: a Player id, "me" for a Recorder who has no Player
+   * yet, or "new:<name key>".
+   */
+  teamKeys: { team1: [string, string]; team2: [string, string] }[];
+  games: { team1Score: number; team2Score: number }[][];
+  /** One millisecond apart in batch order. */
+  matchDates: Date[];
+  duplicates: DuplicateEntry[];
+}
+
+/** Checks permission, then each Match, then duplicates. `event` is spelled as the Event is. */
+export async function checkBatch(
+  db: Pick<PrismaClient, "player" | "match">,
+  matches: Batch["matches"],
+  event: string | null,
+  recorder: { userId: string; playerId: string | null; trusted: boolean },
+  receivedAt: Date,
+): Promise<Refused | CheckedBatch> {
+  // ---------------------------------------------------------------------------
+  // 1. Permission: anyone but an Admin or a Scorekeeper must play in every
+  //    Match they record.
+  // ---------------------------------------------------------------------------
+  const involvesRecorder = (m: BatchMatch) =>
+    slotsOf(m).some((s) => s.kind === "me" || (s.kind === "player" && s.playerId === recorder.playerId));
+  const notTheirs = recorder.trusted ? [] : matches.flatMap((m, i) => (involvesRecorder(m) ? [] : [i]));
+  if (notTheirs.length > 0) {
+    const message = "You can only record Matches you played in.";
+    return refused(403, { error: "not_your_match", message, matches: notTheirs });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Resolve every slot to a key. A confirmed name reuses an Unclaimed Player of
+  // that name, ignoring case, as recording always has.
+  // ---------------------------------------------------------------------------
+  const allSlots = matches.flatMap(slotsOf);
+  const requestedIds = [...new Set(allSlots.flatMap((s) => (s.kind === "player" ? [s.playerId] : [])))];
+  const knownPlayers = requestedIds.length
+    ? await db.player.findMany({ where: { id: { in: requestedIds }, deletedAt: null } })
+    : [];
+  const knownIds = new Set(knownPlayers.map((p) => p.id));
+
+  const newNames = new Map<string, string>();
+  const existingByName = new Map<string, string>(); // name key → reused Player id
+  for (const s of allSlots) {
+    if (s.kind !== "name" || !s.confirmed || newNames.has(s.key) || existingByName.has(s.key)) continue;
+    const existing = await db.player.findFirst({
+      where: {
+        displayName: { equals: s.name, mode: "insensitive" },
+        userId: null,
+        claimed: false,
+        deletedAt: null,
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    if (existing) existingByName.set(s.key, existing.id);
+    else newNames.set(s.key, s.name);
+  }
+
+  const keyOf = (s: Slot): string => {
+    if (s.kind === "me") return recorder.playerId ?? "me";
+    if (s.kind === "player") return s.playerId;
+    return existingByName.get(s.key) ?? `new:${s.key}`;
+  };
+
+  // ---------------------------------------------------------------------------
+  // 2. Validate each Match.
+  // ---------------------------------------------------------------------------
+  const problems: { index: number; problem: MatchProblem }[] = [];
+  matches.forEach((m, index) => {
+    const slots = slotsOf(m);
+    let problem: MatchProblem | null = null;
+    if (slots.some((s) => s.kind === "name" && !s.confirmed)) problem = "unconfirmed_new_name";
+    else if (slots.some((s) => s.kind === "player" && !knownIds.has(s.playerId))) problem = "player_not_found";
+    else if (new Set(slots.map(keyOf)).size !== 4) problem = "players_not_distinct";
+    else problem = scoreProblem(m.score);
+    if (problem) problems.push({ index, problem });
+  });
+  if (problems.length > 0) {
+    const message = problemText(problems[0].problem, problems[0].index, matches.length);
+    return refused(422, { error: "invalid_matches", message, problems });
+  }
+
+  // From here every score is two whole numbers.
+  const games = matches.map((m) => [{ team1Score: m.score.team1 as number, team2Score: m.score.team2 as number }]);
+  const teamKeys = matches.map((m) => ({
+    team1: m.team1.map(keyOf) as [string, string],
+    team2: m.team2.map(keyOf) as [string, string],
+  }));
+  const matchDates = matches.map((_, i) => new Date(receivedAt.getTime() + i));
+
+  // ---------------------------------------------------------------------------
+  // 3. Probable duplicates (lib/services/duplicates.ts), and two Matches in
+  //    this batch that match each other. A Match marked Keep skips both.
+  // ---------------------------------------------------------------------------
+  const duplicates: DuplicateEntry[] = [];
+  const canonical = teamKeys.map((t, i) => {
+    const c = canonicalTeamsAndScore(t.team1, t.team2, games[i]);
+    return `${c.teams}|${c.scores}`;
+  });
+  const earlier = new Map<string, ProbableDuplicate | null>(); // looked up once per distinct Match
+  for (const [index, m] of matches.entries()) {
+    if (m.keep) continue;
+    const key = canonical[index];
+    const sameAsIndex = canonical.indexOf(key);
+    const { team1, team2 } = teamKeys[index];
+    // A Match with a Player who doesn't exist yet can't have been recorded before.
+    if (!earlier.has(key) && [...team1, ...team2].every(isExistingPlayer)) {
+      const match = { team1, team2, games: games[index], matchDate: matchDates[index], event };
+      earlier.set(key, await findProbableDuplicate(db, match, recorder.userId));
+    }
+    const existing = earlier.get(key);
+    if (sameAsIndex < index || existing) {
+      duplicates.push({ index, ...(sameAsIndex < index && { sameAsIndex }), ...(existing && { existing }) });
+    }
+  }
+
+  return { refusal: null, knownPlayers, newNames, teamKeys, games, matchDates, duplicates };
+}

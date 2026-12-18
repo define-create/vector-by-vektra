@@ -1,19 +1,23 @@
-/** The rules of the review (#41). Every name is made up. */
+/** The rules of the review (#41, #42). Every name is made up. */
 
 import type { DraftPlayer } from "./draft";
 import {
   addMatch,
   choosePlayer,
-  clearRefusals,
   fillNextSlot,
   firstProblemCard,
   isBlank,
+  isKept,
+  keep,
+  matchesToCheck,
   newNames,
+  noteEarlier,
   problemsOf,
   properName,
   refuse,
   setCardScore,
   setDropped,
+  setEvent,
   startReview,
   submitState,
   type ReadMatch,
@@ -39,10 +43,12 @@ const match = (a: ReadName, b: ReadName, c: ReadName, d: ReadName, s1: number | 
 });
 const clean = () => match(ok("Avery"), ok("Blake"), ok("Casey"), ok("Devon"));
 
+const scored = (s1: number, s2: number): ReadMatch => ({ ...clean(), scores: [s1, s2] });
+
 const SCOREKEEPER: Recorder = { playerId: "id-Alex", name: "Alex", canRecordForOthers: true };
 const PLAYER: Recorder = { ...SCOREKEEPER, canRecordForOthers: false };
 
-const review = (matches: ReadMatch[], recorder = SCOREKEEPER) => startReview(matches, recorder);
+const review = (matches: ReadMatch[], recorder = SCOREKEEPER) => startReview(matches, recorder, "Sat Social");
 const card = (r: Review, id: number) => r.cards.find((c) => c.id === id)!;
 const lines = (r: Review, id = 1) => problemsOf(r, card(r, id)).map((x) => x.text);
 
@@ -173,27 +179,112 @@ describe("the submit button", () => {
 });
 
 describe("what the server refused", () => {
-  const sent = () => setDropped(review([clean(), clean(), clean()]), 1, true);
+  const sent = () => setDropped(review([clean(), scored(11, 3), scored(11, 9)]), 1, true);
 
   it("shows on its card, counted among the Matches sent", () => {
-    const r = refuse(sent(), [{ index: 1, text: "Already recorded" }]);
+    const r = refuse(sent(), [{ index: 1, text: "Not found" }]);
     expect(lines(r, 2)).toEqual([]);
-    expect(lines(r, 3)).toEqual(["Already recorded"]);
+    expect(lines(r, 3)).toEqual(["Not found"]);
     expect(submitState(r).label).toBe("Fix 1 Match to submit");
   });
 
-  it("goes when the card changes or another Event is chosen", () => {
-    const r = refuse(sent(), [{ index: 1, text: "Already recorded" }]);
+  it("goes when the card changes", () => {
+    const r = refuse(sent(), [{ index: 1, text: "Not found" }]);
     expect(lines(setCardScore(r, 3, 1, 5), 3)).toEqual([]);
-    expect(lines(clearRefusals(r), 3)).toEqual([]);
   });
 
-  it("names the card it's the same as, until either one is dropped or changed", () => {
-    const r = refuse(sent(), [{ index: 1, text: "Already recorded", sameAsIndex: 0 }]);
-    expect(lines(r, 3)).toEqual(["Same as Match 2"]);
+  it("names the card only the server knew was the same, until either one is dropped, changed or kept", () => {
+    const r = refuse(sent(), [{ index: 1, sameAsIndex: 0 }]);
+    expect(lines(r, 3)).toEqual(["Same as Match 2."]);
     expect(lines(setDropped(r, 2, true), 3)).toEqual([]);
-    expect(lines(setDropped(setDropped(r, 2, true), 2, false), 3)).toEqual(["Same as Match 2"]);
+    expect(lines(setDropped(setDropped(r, 2, true), 2, false), 3)).toEqual(["Same as Match 2."]);
     expect(lines(setCardScore(r, 2, 1, 5), 3)).toEqual([]);
+    expect(lines(keep(r, 3), 3)).toEqual([]);
+  });
+});
+
+describe("probable duplicates", () => {
+  const earlier = (id = "m1") => ({
+    id,
+    matchDate: new Date().toISOString(),
+    event: null,
+    recordedBy: "Gray",
+    recordedByYou: false,
+  });
+  /** The server found an earlier Match for this card. */
+  const found = (r: Review, id = 1, matchId = "m1") => {
+    const { key } = matchesToCheck({ ...r, cards: [card(r, id)] })[0]!;
+    return noteEarlier(r, [{ key, existing: earlier(matchId) }]);
+  };
+  const kept = (r: Review, id = 1) => isKept(r, card(r, id));
+
+  it("names who recorded the earlier Match and when, and stops the submit until it's decided", () => {
+    const r = found(review([clean(), scored(11, 3)]));
+    expect(lines(r)).toEqual([expect.stringMatching(/^Gray already recorded this Match today at /)]);
+    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 1 Match to submit" });
+    expect(firstProblemCard(r)).toBe(1);
+
+    expect(submitState(setDropped(r, 1, true)).label).toBe("Submit 1 Match");
+    expect(submitState(keep(r, 1)).label).toBe("Submit 2 Matches");
+    expect([kept(r), kept(keep(r, 1)), kept(keep(r, 1), 2)]).toEqual([false, true, false]);
+  });
+
+  it("shows on the card the server refused when submitting", () => {
+    const r = refuse(setDropped(review([clean(), scored(11, 3), scored(11, 9)]), 1, true), [{ index: 1, existing: earlier() }]);
+    expect([lines(r, 2).length, lines(r, 3).length]).toEqual([0, 1]);
+  });
+
+  it("goes when the card changes, comes back with the same Match, and then asks again", () => {
+    const r = keep(found(review([clean()])), 1);
+    const changed = setCardScore(r, 1, 1, 5);
+    expect(lines(changed)).toEqual([]);
+    expect(kept(changed)).toBe(false);
+    expect(lines(setCardScore(changed, 1, 1, 7))).toHaveLength(1);
+  });
+
+  it("counts under its own Event only, and Keep covers just the Match it was said about", () => {
+    const r = keep(found(review([clean()])), 1);
+    const elsewhere = setEvent(r, "Tuesday Ladder");
+    expect(lines(elsewhere)).toEqual([]);
+    expect(kept(elsewhere)).toBe(false);
+    expect(kept(setEvent(elsewhere, "Sat Social"))).toBe(true);
+    expect(lines(found(elsewhere, 1, "m1"))).toEqual([]);
+    expect(lines(found(elsewhere, 1, "m2"))).toHaveLength(1);
+  });
+
+  it("flags the later of two cards that match, whichever Team comes first", () => {
+    const turned = match(ok("Devon"), ok("Casey"), ok("Blake"), ok("Avery"), 7, 11);
+    const r = review([clean(), turned, match(ok("Devon"), ok("Casey"), ok("Blake"), ok("Avery"), 11, 7)]);
+    expect([1, 2, 3].map((id) => lines(r, id))).toEqual([[], ["Same as Match 1."], []]);
+    expect(lines(setDropped(r, 1, true), 2)).toEqual([]);
+    expect(lines(setCardScore(r, 1, 1, 5), 2)).toEqual([]);
+    expect(kept(keep(r, 2), 2)).toBe(true);
+    expect(kept(setDropped(keep(r, 2), 1, true), 2)).toBe(false);
+  });
+
+  it("counts a confirmed new name, and the Recorder found by search, as the same Player in both", () => {
+    const withNew = () => match(ok(ME), unknown("sam"), ok("Casey"), ok("Devon"));
+    expect(lines(choosePlayer(review([withNew(), withNew()]), 1, 1, isNew("Sam")), 2)).toEqual(["Same as Match 1."]);
+    const searched = match(ok("Alex"), ok("Blake"), ok("Casey"), ok("Devon"));
+    expect(lines(review([match(ok(ME), ok("Blake"), ok("Casey"), ok("Devon")), searched]), 2)).toEqual(["Same as Match 1."]);
+  });
+
+  it("says both on one line, and asks again about an earlier Match found after Keep", () => {
+    const twice = review([clean(), clean()]);
+    expect(lines(found(twice), 2)).toEqual([expect.stringMatching(/^Same as Match 1\. Gray already recorded this Match today/)]);
+    const later = found(keep(twice, 2));
+    expect(lines(later, 2)).toEqual([expect.stringMatching(/^Gray already/)]);
+    expect(kept(later, 2)).toBe(false);
+  });
+
+  it("asks the server about each complete Match once, and nothing until the Event is known", () => {
+    const open = match(ok("Avery"), unknown("sam"), ok("Casey"), ok("Devon"));
+    const r = setDropped(review([clean(), clean(), open, scored(9, 9), scored(11, 3)]), 5, true);
+    expect(matchesToCheck(r).map((m) => m.draft.scores)).toEqual([[11, 7]]);
+    expect(matchesToCheck(setDropped(r, 5, false))).toHaveLength(2);
+    expect(matchesToCheck(setEvent(r, undefined))).toEqual([]);
+    expect(matchesToCheck(setEvent(r, null))).toHaveLength(1);
+    expect(matchesToCheck(review([clean()], PLAYER))).toEqual([]); // not theirs to record
   });
 });
 

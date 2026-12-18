@@ -6,6 +6,7 @@
 import { CLUB_TIME_ZONE, clubDayLabel } from "@/lib/time/club-day";
 
 export interface EarlierMatchSummary {
+  id: string;
   matchDate: string;
   event: string | null;
   recordedBy: string;

@@ -9,11 +9,13 @@ import { amberChip, smallSearchTile, textLink, tile, warnBox } from "./ui";
  * One Match in the review (#41), as two compact blocks: each Team's names,
  * WON or LOST, and its score, the winner solid green and the loser outlined
  * red. Names still to check are amber with "?". Problems are amber lines under
- * it, each with its fix. A blank card shows the name grid, then the score pad.
+ * it, each with its fix; a probable duplicate (#42) offers Keep and Drop. A
+ * blank card shows the name grid, then the score pad.
  */
 export default function MatchCard({
   card,
   problems,
+  kept,
   pool,
   isTaken,
   onName,
@@ -21,10 +23,13 @@ export default function MatchCard({
   onFill,
   onScoreBox,
   onScore,
+  onKeep,
   onDrop,
 }: {
   card: ReviewCard;
   problems: Problem[];
+  /** Submitted although it's a probable duplicate. */
+  kept: boolean;
   /** The name grid of a blank card, in order. */
   pool: DraftPlayer[];
   isTaken: (player: DraftPlayer) => boolean;
@@ -35,6 +40,7 @@ export default function MatchCard({
   onFill: (player: DraftPlayer) => void;
   onScoreBox: (team: Team) => void;
   onScore: (team: Team, score: number) => void;
+  onKeep: () => void;
   onDrop: () => void;
 }) {
   const draft = asDraft(card);
@@ -168,14 +174,30 @@ export default function MatchCard({
             onName={onName}
             onPick={onPick}
             onScoreBox={onScoreBox}
+            duplicateActions={
+              <>
+                <button type="button" className={amberChip} aria-label={`Keep Match ${card.id}`} onClick={onKeep}>
+                  Keep
+                </button>
+                <button type="button" className={amberChip} aria-label={`Drop Match ${card.id}`} onClick={onDrop}>
+                  Drop
+                </button>
+              </>
+            }
           />
         ))
       )}
       <div className="flex items-center justify-between text-[15px] text-(--em-sub)">
-        <span>Match {card.id}</span>
-        <button type="button" className={`${textLink} py-1.5`} aria-label={`Drop Match ${card.id}`} onClick={onDrop}>
-          Drop
-        </button>
+        <span className="py-1.5">
+          Match {card.id}
+          {kept && " · Kept"}
+        </span>
+        {/* A duplicate's own line has Drop. */}
+        {!problems.some((p) => p.kind === "duplicate") && (
+          <button type="button" className={`${textLink} py-1.5`} aria-label={`Drop Match ${card.id}`} onClick={onDrop}>
+            Drop
+          </button>
+        )}
       </div>
     </section>
   );
@@ -188,12 +210,14 @@ function ProblemLine({
   onName,
   onPick,
   onScoreBox,
+  duplicateActions,
 }: {
   problem: Problem;
   isTaken: (player: DraftPlayer) => boolean;
   onName: (slot: number, startAtNew?: boolean) => void;
   onPick: (slot: number, player: DraftPlayer) => void;
   onScoreBox: (team: Team) => void;
+  duplicateActions: React.ReactNode;
 }) {
   const chip = (label: string, onClick: () => void) => (
     <button key={label} type="button" className={amberChip} onClick={onClick}>
@@ -222,6 +246,8 @@ function ProblemLine({
     fixes = chip(problem.kind === "missing" ? "Choose a Player" : "Change", () => onName(problem.slot));
   } else if (problem.kind === "score") {
     fixes = chip(problem.text === "Score missing" ? "Enter the score" : "Change the score", () => onScoreBox(problem.team));
+  } else if (problem.kind === "duplicate") {
+    fixes = duplicateActions;
   }
 
   return (

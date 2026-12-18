@@ -6,25 +6,29 @@ import PlayerPicker, { type Choices } from "./PlayerPicker";
 import ScorePad, { NumberPad } from "./ScorePad";
 import Sheet from "./Sheet";
 import type { Reading } from "./TypeView";
+import { useDuplicateCheck } from "./useDuplicateCheck";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { PinIcon, amberButton, errorBox, ghostButton, offButton, primaryButton, textLink } from "./ui";
-import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
+import type { EarlierMatchSummary } from "@/lib/duplicate-warning";
 import { resultLine, teamNames, toBatchMatch, type DraftPlayer, type Team } from "@/lib/enter/draft";
 import {
   addMatch,
   asDraft,
   choosePlayer,
-  clearRefusals,
   fillNextSlot,
   firstProblemCard,
+  isKept,
+  keep,
   liveCards,
   matchesText,
   newNames,
+  noteEarlier,
   personKey,
   problemsOf,
   refuse,
   setCardScore,
   setDropped,
+  setEvent,
   startReview,
   submitState,
 } from "@/lib/enter/review";
@@ -49,13 +53,7 @@ interface SaveReply {
 
 /** What the server refused about single Matches, or null when it's about the whole batch. */
 function refusalsIn(data: SaveReply) {
-  if (data.duplicates?.length) {
-    return data.duplicates.map(({ index, sameAsIndex, existing }) => ({
-      index,
-      sameAsIndex,
-      text: existing ? duplicateWarningText(existing) : "Already recorded",
-    }));
-  }
+  if (data.duplicates?.length) return data.duplicates;
   if (data.problems?.length) {
     return data.problems.map(({ index, problem }) => ({ index, text: problemText(problem, 0, 1) }));
   }
@@ -89,7 +87,7 @@ export default function ReviewView({
   onLeave: () => void;
   onSaved: (saved: SavedBatch) => void;
 }) {
-  const [review, setReview] = useState(() => startReview(reading.matches, reading.recorder));
+  const [review, setReview] = useState(() => startReview(reading.matches, reading.recorder, event));
   const [showText, setShowText] = useState(false);
   const [picking, setPicking] = useState<{ id: number; slot: number; startAtNew?: boolean } | null>(null);
   const [scoring, setScoring] = useState<{ id: number; team: Team } | null>(null);
@@ -97,12 +95,8 @@ export default function ReviewView({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // A duplicate under one Event may not be one under another.
-  const [checkedFor, setCheckedFor] = useState(event);
-  if (checkedFor !== event) {
-    setCheckedFor(event);
-    setReview(clearRefusals);
-  }
+  if (review.event !== event) setReview((r) => setEvent(r, event));
+  useDuplicateCheck(review, (found) => setReview((r) => noteEarlier(r, found)));
 
   const live = liveCards(review);
   const state = submitState(review);
@@ -131,7 +125,7 @@ export default function ReviewView({
       const res = await fetch("/api/matches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event, matches: drafts.map((d) => toBatchMatch(d, false)) }),
+        body: JSON.stringify({ event, matches: live.map((c) => toBatchMatch(asDraft(c), isKept(review, c))) }),
       });
       const data = (await res.json()) as SaveReply;
       if (res.ok) {
@@ -231,6 +225,7 @@ export default function ReviewView({
               key={card.id}
               card={card}
               problems={problemsOf(review, card)}
+              kept={isKept(review, card)}
               pool={pool}
               isTaken={takenIn(card.id)}
               onName={(slot, startAtNew) => setPicking({ id: card.id, slot, startAtNew })}
@@ -238,6 +233,7 @@ export default function ReviewView({
               onFill={(player) => setReview((r) => fillNextSlot(r, card.id, player))}
               onScoreBox={(team) => setScoring({ id: card.id, team })}
               onScore={(team, score) => setReview((r) => setCardScore(r, card.id, team, score))}
+              onKeep={() => setReview((r) => keep(r, card.id))}
               onDrop={() => setReview((r) => setDropped(r, card.id, true))}
             />
           ),

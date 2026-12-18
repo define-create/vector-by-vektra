@@ -297,10 +297,30 @@ describe("duplicates within one batch", () => {
     expect(res.status).toBe(409);
   });
 
-  it("saves both when the second is marked Keep", async () => {
+  it("says when both also match an earlier one, which it looks up once", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([earlierMatch()] as never);
+
+    const { duplicates } = await (await post({ matches: [myMatch(), myMatch()] })).json();
+
+    expect(duplicates).toMatchObject([
+      { index: 0, existing: { id: "earlier-match" } },
+      { index: 1, sameAsIndex: 0, existing: { id: "earlier-match" } },
+    ]);
+    expect(prisma.match.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves both when the second is marked Keep, which stores no fingerprint", async () => {
     const res = await post({ matches: [myMatch(), myMatch({ keep: true })] });
 
     expect(res.status).toBe(201);
+    const stored = tx.match.create.mock.calls.map(([{ data }]: [{ data: { fingerprint: string | null } }]) => data.fingerprint);
+    expect(stored).toEqual([expect.any(String), null]);
+  });
+
+  it("still refuses a third copy that isn't marked Keep", async () => {
+    const res = await post({ matches: [myMatch(), myMatch({ keep: true }), myMatch()] });
+
+    expect((await res.json()).duplicates).toEqual([{ index: 2, sameAsIndex: 0 }]);
   });
 });
 

@@ -6,7 +6,9 @@
  */
 
 import { blankDraft, isInMatch, nextSlot, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
+import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import { nameKey } from "@/lib/name-key";
+import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 
 /** One name as it was read. */
 export interface ReadName {
@@ -34,11 +36,8 @@ export interface Recorder {
   canRecordForOthers: boolean;
 }
 
-export interface Refusal {
-  text: string;
-  /** The other card it's the same as: dropping or changing either settles it. */
-  sameAs?: number;
-}
+/** Why the server refused a card, or which other card it found it the same as. */
+export type Refusal = { text: string } | { sameAs: number };
 
 export interface ReviewCard extends ReadMatch {
   /** Its number on screen, which stays the same when others are dropped. */
@@ -48,11 +47,17 @@ export interface ReviewCard extends ReadMatch {
   dropped: boolean;
   /** Why the server refused it, until something on the card changes. */
   refusal: Refusal | null;
+  /** The duplicates the Recorder chose to Keep it despite, until something on the card changes. */
+  kept: string[];
 }
 
 export interface Review {
   recorder: Recorder;
+  /** The Event the batch is recorded under, null for No Event, undefined while it isn't known yet. */
+  event: string | null | undefined;
   cards: ReviewCard[];
+  /** Earlier Matches the server found, by checkKey: the same Match may not be a duplicate under another Event. */
+  earlier: Record<string, EarlierMatchSummary>;
 }
 
 export type Problem =
@@ -61,7 +66,9 @@ export type Problem =
   | { kind: "twice"; slot: number; text: string }
   | { kind: "score"; team: Team; text: string }
   | { kind: "not_yours"; text: string }
-  | { kind: "refused"; text: string };
+  | { kind: "refused"; text: string }
+  /** Probably recorded before, or twice in this batch: Keep or Drop. */
+  | { kind: "duplicate"; text: string };
 
 export type SubmitState =
   | { kind: "ready"; label: string }
@@ -76,12 +83,17 @@ export const matchesText = (n: number) => `${n} ${n === 1 ? "Match" : "Matches"}
 // Changing the batch
 // ---------------------------------------------------------------------------
 
-export function startReview(matches: ReadMatch[], recorder: Recorder): Review {
+export function startReview(matches: ReadMatch[], recorder: Recorder, event: Review["event"]): Review {
   return {
     recorder,
-    cards: matches.map((m, i) => ({ ...m, id: i + 1, added: false, dropped: false, refusal: null })),
+    event,
+    cards: matches.map((m, i) => ({ ...m, id: i + 1, added: false, dropped: false, refusal: null, kept: [] })),
+    earlier: {},
   };
 }
+
+/** Another Event was chosen: its own earlier Matches count from now on. */
+export const setEvent = (review: Review, event: Review["event"]): Review => ({ ...review, event });
 
 /** A blank card. The Recorder is in it unless they may record for Others. */
 export function addMatch(review: Review): Review {
@@ -94,6 +106,7 @@ export function addMatch(review: Review): Review {
     added: true,
     dropped: false,
     refusal: null,
+    kept: [],
   };
   return { ...review, cards: [...cards, card] };
 }
@@ -105,13 +118,21 @@ export function setDropped(review: Review, id: number, dropped: boolean): Review
   return { ...review, cards: review.cards.map((c) => (c.id === id ? { ...c, dropped } : c)) };
 }
 
-/** Changes a card, which takes back what the server refused about it. */
+/** Keeps a card despite the duplicates it shows now. One found later asks again. */
+export function keep(review: Review, id: number): Review {
+  return {
+    ...review,
+    cards: review.cards.map((c) => (c.id === id ? { ...c, kept: duplicatesOf(review, c).map((d) => d.key) } : c)),
+  };
+}
+
+/** Changes a card, which takes back what the server refused about it, and Keep. */
 function change(review: Review, id: number, next: (card: ReviewCard) => ReviewCard): Review {
   return {
     ...review,
     cards: review.cards.map((c) => {
-      if (c.id === id) return { ...next(c), refusal: null };
-      return c.refusal?.sameAs === id ? { ...c, refusal: null } : c;
+      if (c.id === id) return { ...next(c), refusal: null, kept: [] };
+      return c.refusal && "sameAs" in c.refusal && c.refusal.sameAs === id ? { ...c, refusal: null } : c;
     }),
   };
 }
@@ -155,19 +176,29 @@ export function setCardScore(review: Review, id: number, team: Team, score: numb
 }
 
 /** Marks what the server refused, by position in the batch that was sent. */
-export function refuse(review: Review, refusals: { index: number; text: string; sameAsIndex?: number }[]): Review {
+export function refuse(
+  review: Review,
+  refusals: { index: number; text?: string; sameAsIndex?: number; existing?: EarlierMatchSummary }[],
+): Review {
   const sent = liveCards(review);
   const byId = new Map<number, Refusal>();
-  for (const { index, text, sameAsIndex } of refusals) {
+  const found: { key: string; existing: EarlierMatchSummary }[] = [];
+  for (const { index, text, sameAsIndex, existing } of refusals) {
     const card = sent[index];
+    const key = card && checkKey(review, card);
     const same = sameAsIndex === undefined ? undefined : sent[sameAsIndex];
-    if (card) byId.set(card.id, same ? { text: `Same as Match ${same.id}`, sameAs: same.id } : { text });
+    if (key && existing) found.push({ key, existing });
+    if (card && same) byId.set(card.id, { sameAs: same.id });
+    else if (card && text) byId.set(card.id, { text });
   }
-  return { ...review, cards: review.cards.map((c) => ({ ...c, refusal: byId.get(c.id) ?? null })) };
+  const cards = review.cards.map((c) => ({ ...c, refusal: byId.get(c.id) ?? null }));
+  return noteEarlier({ ...review, cards }, found);
 }
 
-/** Another Event was chosen: a duplicate under the old one may not be one there. */
-export const clearRefusals = (review: Review) => refuse(review, []);
+/** Notes the earlier Matches the check found. An answer that comes late does no harm: the key says what it's about. */
+export function noteEarlier(review: Review, found: { key: string; existing: EarlierMatchSummary }[]): Review {
+  return { ...review, earlier: { ...review.earlier, ...Object.fromEntries(found.map((f) => [f.key, f.existing])) } };
+}
 
 // ---------------------------------------------------------------------------
 // Reading the batch
@@ -195,6 +226,56 @@ export function newNames(review: Review): DraftPlayer[] {
 export function personKey(p: DraftPlayer): string {
   if (p.kind === "me") return "me";
   return p.kind === "new" ? `new:${nameKey(p.name)}` : p.id;
+}
+
+/** A complete Match's Players, Teams and score, the same whichever way round it's written. Null until it's complete. */
+function matchKey({ recorder }: Review, card: ReviewCard): string | null {
+  const [a, b] = card.scores;
+  const keys = card.names.flatMap(({ player }) => {
+    if (!player) return [];
+    return [player.kind === "player" && player.id === recorder.playerId ? "me" : personKey(player)];
+  });
+  if (a === null || b === null || a === b || keys.length !== 4 || new Set(keys).size !== 4) return null;
+  const [p1, p2, p3, p4] = keys as [string, string, string, string];
+  const { teams, scores } = canonicalTeamsAndScore([p1, p2], [p3, p4], [{ team1Score: a, team2Score: b }]);
+  return `${teams}|${scores}`;
+}
+
+/** What the server's duplicate check is asked about: this Match, under this Event. */
+function checkKey(review: Review, card: ReviewCard): string | null {
+  const key = review.event === undefined ? null : matchKey(review, card);
+  return key && JSON.stringify([review.event, key]);
+}
+
+/** What a card is a probable duplicate of: an earlier card, an earlier Match, or both. */
+function duplicatesOf(review: Review, card: ReviewCard): { key: string; text: string }[] {
+  const live = liveCards(review);
+  const key = matchKey(review, card);
+  const refusedAs = card.refusal && "sameAs" in card.refusal ? card.refusal.sameAs : null;
+  const same =
+    (key && live.slice(0, live.indexOf(card)).find((c) => matchKey(review, c) === key)) ||
+    live.find((c) => c.id === refusedAs);
+  const earlier = review.earlier[checkKey(review, card) ?? ""];
+  return [
+    ...(same ? [{ key: `card:${same.id}`, text: `Same as Match ${same.id}.` }] : []),
+    ...(earlier ? [{ key: `match:${earlier.id}`, text: duplicateWarningText(earlier) }] : []),
+  ];
+}
+
+/** Whether the card is submitted although it's a probable duplicate. */
+export function isKept(review: Review, card: ReviewCard): boolean {
+  const found = duplicatesOf(review, card);
+  return found.length > 0 && found.every((d) => card.kept.includes(d.key));
+}
+
+/** The Matches ready for the server's duplicate check, each once. */
+export function matchesToCheck(review: Review): { key: string; draft: Draft }[] {
+  const ready = new Map<string, Draft>();
+  for (const card of liveCards(review)) {
+    const key = checkKey(review, card);
+    if (key && problemsOf(review, card).every((p) => p.kind === "duplicate")) ready.set(key, asDraft(card));
+  }
+  return [...ready].map(([key, draft]) => ({ key, draft }));
 }
 
 /** Why the card can't be submitted yet, one short line each. */
@@ -229,9 +310,10 @@ export function problemsOf(review: Review, card: ReviewCard): Problem[] {
     problems.push({ kind: "not_yours", text });
   }
 
-  const { refusal } = card;
-  const otherDropped = review.cards.some((c) => c.id === refusal?.sameAs && c.dropped);
-  if (refusal && !otherDropped) problems.push({ kind: "refused", text: refusal.text });
+  if (card.refusal && "text" in card.refusal) problems.push({ kind: "refused", text: card.refusal.text });
+
+  const undecided = duplicatesOf(review, card).filter((d) => !card.kept.includes(d.key));
+  if (undecided.length > 0) problems.push({ kind: "duplicate", text: undecided.map((d) => d.text).join(" ") });
   return problems;
 }
 

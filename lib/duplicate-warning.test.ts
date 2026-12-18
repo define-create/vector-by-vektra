@@ -4,6 +4,7 @@ import { duplicateWarningText } from "./duplicate-warning";
 const NOW = new Date("2026-03-31T23:00:00.000Z");
 
 const earlier = (over: Partial<Parameters<typeof duplicateWarningText>[0]> = {}) => ({
+  id: "m1",
   matchDate: "2026-03-31T12:00:00.000Z", // 8 am Mar 31 in New York
   event: null,
   recordedBy: "Emery",
