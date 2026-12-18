@@ -131,7 +131,7 @@ describe("saving a batch", () => {
       where: {
         tag: "Tuesday Ladder",
         voidedAt: null,
-        createdAt: { gte: new Date("2026-03-31T04:00:00.000Z") }, // midnight, New York
+        matchDate: { gte: new Date("2026-03-31T04:00:00.000Z") }, // midnight, New York
       },
     });
   });

@@ -19,10 +19,10 @@ import {
   type MatchProblem,
   type Slot,
 } from "@/lib/services/match-batch";
+import { countMatchesToday } from "@/lib/services/event-choice";
 import { ensureEvent, findEventName } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { startOfClubDay } from "@/lib/time/club-day";
 import { redis, counterKey } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
@@ -343,9 +343,7 @@ export async function POST(req: NextRequest) {
  */
 async function countEventMatchesToday(tag: string, now: Date): Promise<number | null> {
   try {
-    return await prisma.match.count({
-      where: { tag, voidedAt: null, createdAt: { gte: startOfClubDay(now) } },
-    });
+    return await countMatchesToday(prisma, tag, now);
   } catch (err) {
     console.error(`${LOG} Counting today's Matches for the Event failed (non-fatal):`, err);
     return null;

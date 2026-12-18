@@ -1,4 +1,4 @@
-import { startOfClubDay, startOfNextClubDay, clubDayKey, CLUB_TIME_ZONE } from "./club-day";
+import { clubDayLabel, startOfClubDay, startOfNextClubDay, clubDayKey, CLUB_TIME_ZONE } from "./club-day";
 
 const midnight = (iso: string) => startOfClubDay(new Date(iso)).toISOString();
 
@@ -62,5 +62,17 @@ describe("startOfNextClubDay", () => {
 
   it("is 25 hours after midnight on the day the clocks go back", () => {
     expect(next("2026-11-01T12:00:00-05:00")).toBe("2026-11-02T05:00:00.000Z");
+  });
+});
+
+describe("clubDayLabel", () => {
+  const now = new Date("2026-12-19T02:00:00.000Z"); // 9 pm on Friday, Dec 18 in New York
+
+  it.each([
+    ["today", "2026-12-18T05:00:00.000Z"],
+    ["yesterday", "2026-12-18T04:59:00.000Z"],
+    ["Sat, Dec 12", "2026-12-12T18:00:00.000Z"],
+  ])("says %s", (label, instant) => {
+    expect(clubDayLabel(new Date(instant), now)).toBe(label);
   });
 });

@@ -8,6 +8,7 @@
 import "@testing-library/jest-dom";
 import React from "react";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { autoEventName } from "@/lib/auto-event-name";
 import EnterPage from "./page";
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,22 @@ const players = (...names: string[]) =>
 const CLUB = players("Jordan", "Riley", "Casey", "Morgan", "Taylor", "Avery", "Quinn", "Drew");
 
 let recentReply: { players: ReturnType<typeof players>; adminPlayers?: ReturnType<typeof players> };
-let tagsReply: { tags: string[]; todayTag: string | null };
+let defaultReply: () => Promise<Response>;
+let recentEventsReply: () => Promise<Response>;
+let createReply: (name: string) => Promise<Response>;
+
+const anEvent = (name: string, more: object = {}) => ({
+  name,
+  matches: 5,
+  matchesToday: 0,
+  lastMatchAt: new Date().toISOString(),
+  madeByYou: false,
+  madeBy: "Alex",
+  ...more,
+});
+
+/** Every Event in the Club, for the Event search. */
+const EVENTS = [anEvent("Sat Social"), anEvent("Tuesday Ladder"), anEvent("Spring Open", { matches: 0, lastMatchAt: null, madeByYou: true })];
 let matchesReply: () => Promise<Response>;
 
 function reply(status: number, body: unknown) {
@@ -37,11 +53,22 @@ beforeEach(() => {
   mockRole = "user";
   window.localStorage.clear();
   recentReply = { players: players("Jordan", "Riley", "Casey", "Morgan"), adminPlayers: players("Avery", "Quinn", "Drew", "Taylor") };
-  tagsReply = { tags: ["Sat Social", "Tuesday Ladder"], todayTag: null };
+  defaultReply = () => reply(200, { event: autoEvent() });
+  recentEventsReply = () =>
+    reply(200, {
+      events: [anEvent("Sat Social", { matches: 12, matchesToday: 3 }), anEvent("Tuesday Ladder", { matches: 1, madeByYou: true })],
+    });
+  createReply = (name) => reply(200, { event: name });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
-  global.fetch = jest.fn((url: string) => {
+  global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
-    if (url.startsWith("/api/tags")) return reply(200, tagsReply);
+    if (url === "/api/events/default") return defaultReply();
+    if (url === "/api/events/recent") return recentEventsReply();
+    if (url.startsWith("/api/events/search")) {
+      const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
+      return reply(200, { events: EVENTS.filter((e) => e.name.toLowerCase().includes(q)) });
+    }
+    if (url === "/api/events") return createReply(JSON.parse(init!.body as string).name);
     if (url.startsWith("/api/players/search")) {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { players: CLUB.filter((p) => p.displayName.toLowerCase().includes(q)) });
@@ -63,11 +90,13 @@ const summary = () => screen.getByTestId("match-summary").textContent;
 const eventButton = () => screen.getByRole("button", { name: /^Event: / });
 const screenRoot = () => document.querySelector(".enter-screen") as HTMLElement;
 
-/** The default Event for the mocked user Sam on a day with no Event yet. */
-function autoEvent() {
-  const now = new Date();
-  return `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")} · Sam`;
-}
+/** The auto-named Event for the mocked user Sam. */
+const autoEvent = () => autoEventName(new Date(), "Sam");
+
+const eventSheet = () => screen.getByRole("dialog", { name: "Event" });
+const openEvents = async () => fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
+const searchEvents = (value: string) =>
+  fireEvent.change(screen.getByRole("searchbox", { name: "Find or create an Event" }), { target: { value } });
 
 /** Sam & Jordan vs Riley & Casey, then the scores. */
 async function recordMatch(score1 = "11", score2 = "7") {
@@ -350,17 +379,33 @@ describe("saving", () => {
 });
 
 describe("the Event", () => {
-  it("starts as today's Event from the server", async () => {
-    tagsReply = { tags: ["Fall Classic"], todayTag: "Fall Classic" };
+  it("starts as the server's default", async () => {
+    defaultReply = () => reply(200, { event: "Fall Classic" });
     render(<EnterPage />);
     await waitFor(() => expect(eventButton()).toHaveTextContent("Fall Classic"));
   });
 
-  it("is chosen from your Events and kept for the Club Day", async () => {
-    const { unmount } = render(<EnterPage />);
+  it("falls back to the auto-named Event when the default doesn't load", async () => {
+    defaultReply = () => reply(500, { error: "down" });
+    render(<EnterPage />);
     await waitFor(() => expect(eventButton()).toHaveTextContent(autoEvent()));
-    fireEvent.click(eventButton());
-    await tap("Sat Social");
+  });
+
+  it("can't be submitted under an unknown Event while the default is loading", async () => {
+    let answer!: (r: Response) => void;
+    defaultReply = () => new Promise((resolve) => (answer = resolve));
+    render(<EnterPage />);
+    await recordMatch();
+    expect(screen.getByRole("button", { name: "Submit Match" })).toBeDisabled();
+
+    answer(await reply(200, { event: "Fall Classic" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Submit Match" })).toBeEnabled());
+  });
+
+  it("is chosen from the sheet and kept for the Club Day", async () => {
+    const { unmount } = render(<EnterPage />);
+    await openEvents();
+    await tap(/^Sat Social/);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(eventButton()).toHaveTextContent("Sat Social");
@@ -370,30 +415,27 @@ describe("the Event", () => {
     await waitFor(() => expect(eventButton()).toHaveTextContent("Sat Social"));
   });
 
-  it("can be a new Event, or No Event, and is sent as chosen", async () => {
-    render(<EnterPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find or create an Event" }), { target: { value: " Winter  Cup " } });
-    await tap("+ Create Event “Winter Cup”");
-    expect(eventButton()).toHaveTextContent("Winter Cup");
-
-    fireEvent.click(eventButton());
+  it("stays No Event once chosen, through a save and closing the app", async () => {
+    const { unmount } = render(<EnterPage />);
+    await openEvents();
     await tap("No Event");
     expect(eventButton()).toHaveTextContent("No Event");
 
+    matchesReply = () => reply(201, { ok: true, event: null, eventMatchesToday: null, matches: [{ id: "m1" }] });
     await recordMatch();
     await tap("Submit Match");
     await screen.findByRole("heading", { name: "Saved" });
     expect(sentBatches()[0].event).toBeNull();
     expect(screen.getByText("No Event")).toBeInTheDocument();
+
+    unmount();
+    render(<EnterPage />);
+    await waitFor(() => expect(eventButton()).toHaveTextContent("No Event"));
   });
 
-  it("takes the server's spelling of an Event someone else already made", async () => {
+  it("takes the server's spelling of the Event after saving", async () => {
     matchesReply = () => reply(201, { ok: true, event: "Friday Mixer", eventMatchesToday: 9, matches: [{ id: "m1" }] });
     render(<EnterPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "friday mixer" } });
-    await tap(/Create Event/);
     await recordMatch();
     await tap("Submit Match");
 
@@ -402,19 +444,101 @@ describe("the Event", () => {
     expect(eventButton()).toHaveTextContent("Friday Mixer");
   });
 
-  it("offers an existing Event instead of creating it again", async () => {
-    render(<EnterPage />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
-    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "sat social" } });
-
-    expect(screen.queryByRole("button", { name: /Create Event/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sat Social" })).toBeInTheDocument();
-  });
-
   it("goes back to the default on a new Club Day", async () => {
     window.localStorage.setItem("vector.enter.event", JSON.stringify({ day: "2020-01-01", value: "Sat Social" }));
     render(<EnterPage />);
     await waitFor(() => expect(eventButton()).toHaveTextContent(autoEvent()));
+  });
+
+  it("goes back to the default when the screen was left open overnight", async () => {
+    jest.useFakeTimers({ now: new Date("2026-12-18T20:00:00.000Z"), doNotFake: ["setTimeout", "setInterval", "setImmediate", "queueMicrotask"] });
+    try {
+      render(<EnterPage />);
+      await openEvents();
+      await tap(/^Sat Social/);
+
+      jest.setSystemTime(new Date("2026-12-19T15:00:00.000Z"));
+      fireEvent(document, new Event("visibilitychange"));
+      await waitFor(() => expect(eventButton()).toHaveTextContent("12/19 · Sam"));
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+});
+
+describe("the Event sheet", () => {
+  const rows = () => within(eventSheet()).getAllByRole("button").map((b) => b.textContent);
+
+  it("shows the current Event with today's Matches, then recent Events, then No Event", async () => {
+    defaultReply = () => reply(200, { event: "Sat Social" });
+    render(<EnterPage />);
+    await waitFor(() => expect(eventButton()).toHaveTextContent("Sat Social"));
+    await openEvents();
+    await screen.findByText("Recent Events");
+
+    expect(rows()).toEqual(["Close", "Sat Social3 today", "Tuesday LadderToday · 1 Match · by you", "No Event"]);
+    expect(within(eventSheet()).getByRole("button", { name: /^Sat Social/ })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shows an unused default with 0 today, and who made the others", async () => {
+    render(<EnterPage />);
+    await openEvents();
+    await screen.findByText("Recent Events");
+
+    expect(rows().slice(1, 3)).toEqual([`${autoEvent()}0 today`, "Sat SocialToday · 12 Matches · by Alex"]);
+  });
+
+  it("finds an Event of any age, and offers it instead of creating it again", async () => {
+    render(<EnterPage />);
+    await openEvents();
+    searchEvents(" spring  OPEN ");
+    const row = await screen.findByRole("button", { name: /^Spring Open/ });
+
+    expect(row).toHaveTextContent("No Matches yet · by you");
+    expect(screen.queryByRole("button", { name: /Create Event/ })).not.toBeInTheDocument();
+    fireEvent.click(row);
+    expect(eventButton()).toHaveTextContent("Spring Open");
+  });
+
+  it("creates a new Event and chooses it", async () => {
+    render(<EnterPage />);
+    await openEvents();
+    searchEvents(" Winter  Cup ");
+    await tap("+ Create Event “Winter Cup”");
+
+    await waitFor(() => expect(eventButton()).toHaveTextContent("Winter Cup"));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("chooses the existing Event when someone else created it a moment before", async () => {
+    createReply = () => reply(200, { event: "Winter Cup" });
+    render(<EnterPage />);
+    await openEvents();
+    searchEvents("winter cup");
+    await tap("+ Create Event “winter cup”");
+
+    await waitFor(() => expect(eventButton()).toHaveTextContent("Winter Cup"));
+  });
+
+  it("says so when the Event wasn't created, and keeps the current one", async () => {
+    createReply = () => reply(500, { error: "down" });
+    render(<EnterPage />);
+    await openEvents();
+    searchEvents("Winter Cup");
+    await tap(/Create Event/);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The Event wasn’t created. Please try again.");
+    expect(screen.getByRole("button", { name: /Create Event/ })).toBeEnabled();
+    expect(eventButton()).toHaveTextContent(autoEvent());
+  });
+
+  it("still offers search and No Event when recent Events don't load", async () => {
+    recentEventsReply = () => reply(500, { error: "down" });
+    render(<EnterPage />);
+    await openEvents();
+
+    expect(await screen.findByText("Recent Events didn’t load. You can still search.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "No Event" })).toBeInTheDocument();
   });
 });
 

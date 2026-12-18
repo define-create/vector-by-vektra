@@ -68,3 +68,18 @@ export function clubDayKey(instant: Date): string {
   const { year, month, day } = wallClock(instant);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
+
+const clubDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: CLUB_TIME_ZONE,
+  weekday: "short",
+  month: "short",
+  day: "numeric",
+});
+
+/** "today", "yesterday", or the Club Day as "Sat, Dec 12". */
+export function clubDayLabel(instant: Date, now: Date): string {
+  const day = clubDayKey(instant);
+  if (day === clubDayKey(now)) return "today";
+  if (day === clubDayKey(new Date(startOfClubDay(now).getTime() - 1))) return "yesterday";
+  return clubDate.format(instant);
+}

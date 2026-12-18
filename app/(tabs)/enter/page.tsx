@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
@@ -37,7 +37,9 @@ import {
   type Layout,
   type Scheme,
 } from "@/lib/enter/device-prefs";
+import { autoEventName } from "@/lib/auto-event-name";
 import { nameKey } from "@/lib/name-key";
+import { clubDayKey } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import type { ParsedMatch } from "@/lib/import/parse-match";
 import ScorePad from "@/components/enter/match/ScorePad";
@@ -85,16 +87,6 @@ interface Saved {
   matchesToday: number | null;
 }
 
-/** The Event used until one is chosen today: the last one you recorded under today, else "MM/DD · <name>". */
-function defaultEvent(todayTag: string | null, name: string | undefined): string | null {
-  if (todayTag) return todayTag;
-  if (!name) return null;
-  const now = new Date();
-  const mm = String(now.getMonth() + 1).padStart(2, "0");
-  const dd = String(now.getDate()).padStart(2, "0");
-  return `${mm}/${dd} · ${name}`;
-}
-
 export default function EnterPage() {
   const { data: session, status: sessionStatus } = useSession();
   const isAdmin = session?.user?.role === "admin";
@@ -108,8 +100,8 @@ export default function EnterPage() {
   /** The Event chosen today: undefined until one is chosen, null for No Event. */
   const [chosenEvent, setChosenEvent] = useState<string | null | undefined>(undefined);
 
-  const [todayTag, setTodayTag] = useState<string | null>(null);
-  const [yourEvents, setYourEvents] = useState<string[]>([]);
+  /** The server's Event for a Club Day with none chosen yet: undefined until it answers. */
+  const [defaultEvent, setDefaultEvent] = useState<string | null | undefined>(undefined);
   const [recent, setRecent] = useState<{ players: RecentPlayer[]; adminPlayers: RecentPlayer[] }>({
     players: [],
     adminPlayers: [],
@@ -129,7 +121,7 @@ export default function EnterPage() {
   const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
 
-  const event = chosenEvent !== undefined ? chosenEvent : defaultEvent(todayTag, sessionName);
+  const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
   const recordingFor = draft.recordingFor;
 
   // ---------------------------------------------------------------------------
@@ -169,20 +161,36 @@ export default function EnterPage() {
       .catch(() => {});
   }, []);
 
-  const fetchTags = useCallback(() => {
-    fetch("/api/tags")
+  const fetchDefaultEvent = useCallback(() => {
+    fetch("/api/events/default")
       .then((r) => r.json())
-      .then((data: { tags?: string[]; todayTag?: string | null }) => {
-        setYourEvents(data.tags ?? []);
-        setTodayTag(data.todayTag ?? null);
+      .then((data: { event?: string | null }) => {
+        if (!data.event) throw new Error("no default Event");
+        setDefaultEvent(data.event);
       })
-      .catch(() => {});
-  }, []);
+      .catch(() => setDefaultEvent(sessionName ? autoEventName(new Date(), sessionName) : null));
+  }, [sessionName]);
 
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
   useEffect(() => {
-    if (sessionStatus === "authenticated") fetchTags();
-  }, [sessionStatus, fetchTags]);
+    if (sessionStatus === "authenticated") fetchDefaultEvent();
+  }, [sessionStatus, fetchDefaultEvent]);
+
+  // A phone can keep the screen open overnight: on a new Club Day, the Event
+  // chosen yesterday gives way to the default.
+  const eventDay = useRef(clubDayKey(new Date()));
+  useEffect(() => {
+    const onVisible = () => {
+      const today = clubDayKey(new Date());
+      if (document.visibilityState !== "visible" || today === eventDay.current) return;
+      eventDay.current = today;
+      setChosenEvent(loadEvent());
+      setDefaultEvent(undefined);
+      fetchDefaultEvent();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [fetchDefaultEvent]);
 
   // ---------------------------------------------------------------------------
   // Changes
@@ -283,7 +291,7 @@ export default function EnterPage() {
   // ---------------------------------------------------------------------------
 
   async function submit(keep = false) {
-    if (submitting || !isFinished(draft) || winner(draft) === "tie") return;
+    if (submitting || event === undefined || !isFinished(draft) || winner(draft) === "tie") return;
     setSubmitting(true);
     setSubmitError(null);
     setDuplicate(null);
@@ -319,7 +327,6 @@ export default function EnterPage() {
       setChosenEvent(savedEvent);
       setSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday: data.eventMatchesToday ?? null });
       setView("saved");
-      fetchTags();
       fetchRecentPlayers();
     } catch {
       setSubmitError("Network error — please try again");
@@ -509,7 +516,7 @@ export default function EnterPage() {
               {submitError}
             </p>
           ) : null}
-          {tie || duplicate || submitting ? (
+          {tie || duplicate || submitting || event === undefined ? (
             <button type="button" className={offButton} disabled>
               {submitting ? "Saving…" : "Submit Match"}
             </button>
@@ -521,9 +528,7 @@ export default function EnterPage() {
         </div>
       )}
 
-      {sheet === "event" && (
-        <EventSheet current={event} events={yourEvents} onPick={chooseEvent} onClose={() => setSheet(null)} />
-      )}
+      {sheet === "event" && <EventSheet current={event} onPick={chooseEvent} onClose={() => setSheet(null)} />}
       {sheet === "search" && (
         <PlayerSearchSheet
           initialQuery={slot !== -1 ? (unfound[slot] ?? "") : ""}
@@ -550,7 +555,8 @@ function TopLine({
   onType,
   onScheme,
 }: {
-  event: string | null;
+  /** Null for No Event, undefined while the default is loading. */
+  event: string | null | undefined;
   scheme: Scheme;
   layout: Layout;
   onEvent: () => void;
@@ -558,16 +564,17 @@ function TopLine({
   onType: () => void;
   onScheme: () => void;
 }) {
+  const eventText = event === undefined ? "…" : (event ?? "No Event");
   return (
     <div className="flex min-h-10 items-center gap-2">
       <button
         type="button"
         onClick={onEvent}
-        aria-label={`Event: ${event ?? "No Event"}. Change Event`}
+        aria-label={`Event: ${eventText}. Change Event`}
         className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[15px] font-semibold whitespace-nowrap"
       >
         <PinIcon />
-        <span className="truncate">{event ?? "No Event"}</span>
+        <span className="truncate">{eventText}</span>
         <span aria-hidden="true">▾</span>
       </button>
       <button

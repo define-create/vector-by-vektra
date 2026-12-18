@@ -3,7 +3,7 @@
  * recorded the earlier Match, when (in club time), and under which Event.
  */
 
-import { CLUB_TIME_ZONE, clubDayKey, startOfClubDay } from "@/lib/time/club-day";
+import { CLUB_TIME_ZONE, clubDayLabel } from "@/lib/time/club-day";
 
 export interface EarlierMatchSummary {
   matchDate: string;
@@ -17,23 +17,14 @@ const clubTime = new Intl.DateTimeFormat("en-US", {
   hour: "numeric",
   minute: "2-digit",
 });
-const clubDate = new Intl.DateTimeFormat("en-US", {
-  timeZone: CLUB_TIME_ZONE,
-  weekday: "short",
-  month: "short",
-  day: "numeric",
-});
 
 // Newer ICU puts a narrow no-break space before AM/PM.
 const plain = (s: string) => s.replace(/\u202f/g, " ");
 
 function whenRecorded(matchDate: Date, now: Date): string {
   const time = plain(clubTime.format(matchDate));
-  const day = clubDayKey(matchDate);
-  if (day === clubDayKey(now)) return `today at ${time}`;
-  const yesterday = new Date(startOfClubDay(now).getTime() - 1);
-  if (day === clubDayKey(yesterday)) return `yesterday at ${time}`;
-  return `on ${plain(clubDate.format(matchDate))} at ${time}`;
+  const day = clubDayLabel(matchDate, now);
+  return `${day === "today" || day === "yesterday" ? "" : "on "}${day} at ${time}`;
 }
 
 export function duplicateWarningText(earlier: EarlierMatchSummary, now: Date = new Date()): string {
