@@ -15,7 +15,7 @@
  *   3. For incremental: loads each affected player's pre-window rating from RatingSnapshot
  *      and pre-window match count from MatchParticipant (so dynamicK stays accurate)
  *   4. Replays matches through the rating engine
- *   5. Deletes only the affected snapshots (all for full, replayed-match IDs for incremental)
+ *   5. Deletes only the affected snapshots (all for full, those of replayed and Void Matches for incremental)
  *   6. Bulk-inserts fresh snapshots for this run
  *   7. Updates Player.rating / ratingConfidence / ratingVolatility / winPct for affected players
  *      (winPct uses full match history in incremental mode to stay accurate)
@@ -28,6 +28,7 @@ import {
   replayAllMatches,
   computeRatingConfidence,
   computeRatingVolatility,
+  INITIAL_RATING,
   type MatchRecord,
 } from "@/lib/rating-engine";
 import { type RatingRunType } from "@/app/generated/prisma/client";
@@ -159,9 +160,24 @@ export async function runRecompute(
         .map((g) => ({ team1Score: g.team1Score, team2Score: g.team2Score })),
     }));
 
+    // Matches in the window made Void since they last counted. Their Players may
+    // be in no replayed Match (a Correction can leave someone out), and their
+    // Ratings must go back all the same.
+    const voidInWindow = {
+      match: { voidedAt: { not: null } },
+      ...(fromDate ? { matchDate: { gte: fromDate } } : {}),
+    };
+    const voidSnapshots = await prisma.ratingSnapshot.findMany({
+      where: voidInWindow,
+      select: { playerId: true },
+    });
+
     // All player IDs affected by this run
     const affectedPlayerIds = [
-      ...new Set(matchRecords.flatMap((m) => [...m.team1PlayerIds, ...m.team2PlayerIds])),
+      ...new Set([
+        ...matchRecords.flatMap((m) => [...m.team1PlayerIds, ...m.team2PlayerIds]),
+        ...voidSnapshots.map((s) => s.playerId),
+      ]),
     ];
 
     // --- Starting-ratings + starting-match-counts lookup (incremental only) ---
@@ -175,6 +191,7 @@ export async function runRecompute(
         where: {
           playerId: { in: affectedPlayerIds },
           matchDate: { lt: fromDate },
+          match: { voidedAt: null },
         },
         include: { match: { select: { createdAt: true } } },
       });
@@ -222,11 +239,9 @@ export async function runRecompute(
     // --- Snapshot delete (scoped to replayed matches for incremental) ---
     if (fromDate) {
       const replayedMatchIds = matchRecords.map((m) => m.matchId);
-      if (replayedMatchIds.length > 0) {
-        await prisma.ratingSnapshot.deleteMany({
-          where: { matchId: { in: replayedMatchIds } },
-        });
-      }
+      await prisma.ratingSnapshot.deleteMany({
+        where: { OR: [{ matchId: { in: replayedMatchIds } }, voidInWindow] },
+      });
     } else {
       // Full recompute — delete ALL existing snapshots before writing fresh ones.
       await prisma.ratingSnapshot.deleteMany({});
@@ -295,13 +310,17 @@ export async function runRecompute(
 
     // Update affected players: rating, confidence, volatility, winPct
     const playerUpdates = affectedPlayerIds.map((playerId) => {
-      const rating = finalRatings.get(playerId)!;
+      const rating = finalRatings.get(playerId) ?? startingRatings?.get(playerId) ?? INITIAL_RATING;
       const playerSnaps = snapshotsByPlayer.get(playerId) ?? [];
       const ratingConfidence = computeRatingConfidence(playerId, matchRecords, playerSnaps);
       const ratingVolatility = computeRatingVolatility(playerId, playerSnaps);
       const total = totalCount.get(playerId) ?? 0;
       const wins = winCount.get(playerId) ?? 0;
       const winPct = total >= 3 ? wins / total : null;
+      // Without a Match in the window there's nothing to work out the rest from.
+      if (fromDate && !finalRatings.has(playerId)) {
+        return prisma.player.update({ where: { id: playerId }, data: { rating, winPct } });
+      }
       return prisma.player.update({
         where: { id: playerId },
         data: { rating, ratingConfidence, ratingVolatility, winPct },

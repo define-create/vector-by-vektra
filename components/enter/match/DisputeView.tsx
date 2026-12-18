@@ -2,25 +2,12 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import MatchCard from "./MatchCard";
-import PlayerPicker from "./PlayerPicker";
-import ScoreSheet from "./ScoreSheet";
+import ResultEditor, { choicesFrom } from "./ResultEditor";
 import { CheckIcon, errorBox, offButton, primaryButton, textLink } from "./ui";
 import { MAX_NOTE_LENGTH } from "@/lib/dispute";
 import { loadScheme } from "@/lib/enter/device-prefs";
-import { teamNames, toBatchMatch, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
-import {
-  asDraft,
-  choosePlayer,
-  matchKey,
-  personKey,
-  problemsOf,
-  setCardScore,
-  startReview,
-  swapPlayers,
-  takenIn,
-  type ReadMatch,
-} from "@/lib/enter/review";
+import { toBatchMatch, type Draft, type DraftPlayer } from "@/lib/enter/draft";
+import { asDraft, matchKey, problemsOf, startReview, type ReadMatch } from "@/lib/enter/review";
 
 export interface RecordedResult {
   id: string;
@@ -34,7 +21,6 @@ export interface RecordedResult {
   details: string;
 }
 
-const CARD = 1;
 const noSubscription = () => () => {};
 
 /**
@@ -63,8 +49,6 @@ export default function DisputeView({
   const [review, setReview] = useState(original);
   const [recent, setRecent] = useState<DraftPlayer[]>([]);
   const [note, setNote] = useState("");
-  const [picking, setPicking] = useState<{ slot: number; startAtNew?: boolean } | null>(null);
-  const [scoring, setScoring] = useState<Team | null>(null);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,29 +63,14 @@ export default function DisputeView({
   }, []);
 
   const card = review.cards[0]!;
-  const draft = asDraft(card);
   const problems = problemsOf(review, card);
   const changed = matchKey(review, card) !== matchKey(original, original.cards[0]!);
-  const isTaken = takenIn(review, CARD);
-
-  // Anyone taken out of the Match can be put back.
-  const onRoster = new Set(roster.map(personKey));
-  const others = [...recorded.players, ...recent].filter(
-    (p, i, all) => !onRoster.has(personKey(p)) && all.findIndex((q) => personKey(q) === personKey(p)) === i,
-  );
-
-  const scored = (score: number) => {
-    const other: Team = scoring === 0 ? 1 : 0;
-    setReview((r) => setCardScore(r, CARD, scoring!, score));
-    setScoring(card.scores[other] === null ? other : null);
-  };
-
   async function send() {
     if (sending) return;
     setSending(true);
     setError(null);
     try {
-      const { team1, team2, score } = toBatchMatch(draft, false);
+      const { team1, team2, score } = toBatchMatch(asDraft(card), false);
       const res = await fetch(`/api/matches/${recorded.id}/dispute`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -161,17 +130,11 @@ export default function DisputeView({
           {recorded.scores[0] === null && " It was recorded with several Games: enter one score for the Match."}
         </p>
 
-        <MatchCard
-          card={card}
-          problems={problems}
-          kept={false}
-          pool={[]}
-          isTaken={isTaken}
-          onName={(slot, startAtNew) => setPicking({ slot, startAtNew })}
-          onPick={(slot, player) => setReview((r) => choosePlayer(r, CARD, slot, player))}
-          onFill={() => {}}
-          onScoreBox={setScoring}
-          onScore={(team, score) => setReview((r) => setCardScore(r, CARD, team, score))}
+        <ResultEditor
+          review={review}
+          // Anyone taken out of the Match can be put back.
+          choices={choicesFrom(roster, [...recorded.players, ...recent])}
+          onChange={setReview}
         />
 
         <label className="grid gap-1.5 text-[15px] font-semibold">
@@ -204,30 +167,6 @@ export default function DisputeView({
         )}
       </div>
 
-      {picking && (
-        <PlayerPicker
-          name={card.names[picking.slot]!}
-          choices={{ roster, recent: others }}
-          isTaken={isTaken}
-          startAtNew={picking.startAtNew}
-          swap={(picking.slot < 2 ? [2, 3] : [0, 1]).flatMap((slot) => {
-            const player = card.names[slot]!.player;
-            return player ? [{ slot, player }] : [];
-          })}
-          onSwap={(slot) => {
-            setReview((r) => swapPlayers(r, CARD, picking.slot, slot));
-            setPicking(null);
-          }}
-          onPick={(player) => {
-            setReview((r) => choosePlayer(r, CARD, picking.slot, player));
-            setPicking(null);
-          }}
-          onClose={() => setPicking(null)}
-        />
-      )}
-      {scoring !== null && (
-        <ScoreSheet key={scoring} team={teamNames(draft, scoring)} onScore={scored} onClose={() => setScoring(null)} />
-      )}
     </div>
   );
 }

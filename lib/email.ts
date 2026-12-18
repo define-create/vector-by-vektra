@@ -127,7 +127,7 @@ export async function sendDisputeNotification(params: {
     line("Recorded", `${params.recordedResult} (by ${params.recordedBy}${params.event ? `, ${params.event}` : ""})`),
     line("Should be", params.proposedResult),
     params.note ? line("Note", params.note) : "",
-    `<p><a href="${environment.baseUrl}/match/${params.matchId}">See the Match →</a></p>`,
+    `<p><a href="${environment.baseUrl}/admin/disputes">Settle it →</a></p>`,
     `<p style="font-size:12px;color:#71717a;">The Match keeps counting until the Dispute is settled.</p>`,
   ].join("");
 

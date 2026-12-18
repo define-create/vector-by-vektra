@@ -68,6 +68,7 @@ enum AuditActionType {
   grant_scorekeeper
   remove_scorekeeper
   raise_dispute
+  settle_dispute
 }
 
 enum DisputeStatus {
@@ -205,7 +206,8 @@ model Dispute {
   team2Score Int
   note       String?
 
-  // All null while it's open. The Correction is only there when accepted.
+  // All null while it's open. Accepted or adjusted without a Correction: the
+  // Match was already right by then, or an Admin made it Void.
   status            DisputeStatus @default(open)
   settledByUserId   String?
   settledAt         DateTime?

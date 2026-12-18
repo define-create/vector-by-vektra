@@ -142,13 +142,17 @@ describe("POST /api/admin/matches/[id]/edit", () => {
     expect((runRecompute as jest.Mock).mock.calls[0][2]).toBeInstanceOf(Date);
   });
 
-  it("saves the replacement under the existing Event's spelling", async () => {
+  it("saves the replacement under the existing Event's spelling, and settles an open Dispute", async () => {
     (getServerSession as jest.Mock).mockResolvedValue(ADMIN_SESSION);
     (prisma.match.findUnique as jest.Mock).mockResolvedValue(ORIGINAL_MATCH);
     const events = fakeEvents([{ id: "e1", name: "Sat Social", nameKey: "sat social", createdByUserId: "user-1" }]);
+    const dispute = {
+      findFirst: jest.fn().mockResolvedValue({ id: "d1" }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    };
     const create = jest.fn(async ({ data }: { data: { tag: string | null } }) => ({ id: "new", tag: data.tag }));
     (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => unknown) =>
-      fn({ event: events.table, match: { update: jest.fn(), create } }));
+      fn({ event: events.table, match: { update: jest.fn(), create }, dispute, auditEvent: { create: jest.fn() } }));
 
     const res = await POST(makeRequest("match-original-id", { ...VALID_BODY, tag: "SAT  social" }), {
       params: Promise.resolve({ id: "match-original-id" }),
@@ -157,6 +161,11 @@ describe("POST /api/admin/matches/[id]/edit", () => {
     expect(res.status).toBe(200);
     expect(create.mock.calls[0][0].data.tag).toBe("Sat Social");
     expect(events.rows).toHaveLength(1);
+    // The edit is how the Admin settled its Dispute.
+    expect(dispute.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: "d1", status: "open" },
+      data: { status: "adjusted", settledByUserId: "admin-user-id", correctionMatchId: "new" },
+    });
   });
 
   it("returns 400 when player IDs are not unique", async () => {

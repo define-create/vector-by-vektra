@@ -14,7 +14,7 @@ import {
   marginOfVictoryMultiplier,
 } from "./elo";
 
-const INITIAL_RATING = 1000;
+export const INITIAL_RATING = 1000;
 
 /**
  * Replays all provided matches in chronological order and computes rating snapshots.

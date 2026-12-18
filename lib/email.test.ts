@@ -173,7 +173,7 @@ describe("a new Dispute", () => {
     expect(calls[0].html).toContain("Avery &amp; Blake beat Casey &amp; Drew 11–9 (by Gray, Ladder &lt;1&gt;)");
     expect(calls[0].html).toContain("Casey &amp; Drew beat Avery &amp; Blake 11–9");
     expect(calls[0].html).toContain("&lt;img src=x&gt; we won");
-    expect(calls[0].html).toContain('href="https://vector.example.com/match/m1"');
+    expect(calls[0].html).toContain('href="https://vector.example.com/admin/disputes"');
   });
 
   it("still emails the next Admin when one address fails", async () => {

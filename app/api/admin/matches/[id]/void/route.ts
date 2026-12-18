@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { settleWithMatch } from "@/lib/services/settle-dispute";
 import { runRecompute } from "@/lib/services/recompute";
 
 // ---------------------------------------------------------------------------
@@ -34,9 +35,9 @@ export async function POST(
     return NextResponse.json({ error: "Match is already voided" }, { status: 409 });
   }
 
-  const updated = await prisma.match.update({
-    where: { id },
-    data: { voidedAt: new Date() },
+  const updated = await prisma.$transaction(async (tx) => {
+    await settleWithMatch(tx, id, session.user.id, null);
+    return tx.match.update({ where: { id }, data: { voidedAt: new Date() } });
   });
 
   await writeAuditEvent(

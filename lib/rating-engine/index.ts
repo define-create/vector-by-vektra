@@ -1,4 +1,4 @@
-export { replayAllMatches } from "./replay";
+export { replayAllMatches, INITIAL_RATING } from "./replay";
 export { computeRatingConfidence, computeRatingVolatility } from "./post-replay";
 export {
   teamRating,

@@ -1,6 +1,6 @@
 /**
  * Disputes in the database: raising one, reading the open one on a Match, and
- * which Matches to mark as Disputed. Settling them comes with #48 and #49.
+ * which Matches to mark as Disputed. Settling is in settle-dispute.ts.
  *
  * The open Dispute of a Match is read fresh each time, never from the cached
  * screen data, so the Disputed mark is right on every screen at once.
@@ -104,6 +104,74 @@ export async function raiseDispute(matchId: string, userId: string, proposal: Pr
 export async function getOpenDispute(matchId: string): Promise<OpenDispute | null> {
   const row = await prisma.dispute.findFirst({ where: { matchId, status: "open" }, select: DISPUTE_SELECT });
   return row && toOpenDispute(row);
+}
+
+/** An open Dispute as an Admin settles it (#48). */
+export interface DisputeToSettle extends OpenDispute {
+  match: {
+    event: string | null;
+    recordedAt: Date;
+    recordedBy: string;
+    /** The result as it's recorded now. */
+    result: string;
+    players: { id: string; name: string }[];
+  };
+  /** The proposal, to adjust: Team 1's two Players, then Team 2's. */
+  proposal: {
+    /** `id` is null for a new name, and for a Player deleted since. */
+    players: { id: string | null; name: string; isNew: boolean }[];
+    scores: [number, number];
+  };
+}
+
+/** Every open Dispute on a Match that still counts, the oldest first. */
+export async function listOpenDisputes(): Promise<DisputeToSettle[]> {
+  const rows = await prisma.dispute.findMany({
+    where: { status: "open", match: { voidedAt: null } },
+    orderBy: { raisedAt: "asc" },
+    select: {
+      ...DISPUTE_SELECT,
+      players: {
+        select: { team: true, newName: true, player: { select: { id: true, displayName: true, deletedAt: true } } },
+      },
+      match: {
+        select: {
+          tag: true,
+          createdAt: true,
+          enteredBy: { select: { displayName: true } },
+          participants: { select: { team: true, player: { select: { id: true, displayName: true } } } },
+          games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
+        },
+      },
+    },
+  });
+  return rows.map((row) => {
+    const { match } = row;
+    const namesOf = (n: number) =>
+      match.participants.filter((p) => p.team === n).map((p) => p.player.displayName).sort();
+    const proposed = row.players
+      .map((p) => ({
+        team: p.team,
+        id: p.player && !p.player.deletedAt ? p.player.id : null,
+        name: p.player?.displayName ?? p.newName ?? "Unknown",
+        isNew: p.newName !== null,
+      }))
+      .sort((a, b) => a.team - b.team || a.name.localeCompare(b.name));
+    return {
+      ...toOpenDispute(row),
+      match: {
+        event: match.tag,
+        recordedAt: match.createdAt,
+        recordedBy: match.enteredBy.displayName,
+        result: resultText(namesOf(1), namesOf(2), match.games),
+        players: match.participants.map((p) => ({ id: p.player.id, name: p.player.displayName })),
+      },
+      proposal: {
+        players: proposed.map(({ id, name, isNew }) => ({ id, name, isNew })),
+        scores: [row.team1Score, row.team2Score],
+      },
+    };
+  });
 }
 
 /** The Matches to mark as Disputed for this Account: those its Player is in, or that it recorded. */

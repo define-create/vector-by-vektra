@@ -12,6 +12,11 @@ const LINKS = [
     description: "Search, edit, or void match records.",
   },
   {
+    href: "/admin/disputes",
+    title: "Open Disputes",
+    description: "Accept, adjust or reject the results Players say are right.",
+  },
+  {
     href: "/admin/players",
     title: "Merge / Edit Players",
     description: "Merge duplicate profiles or edit player display names.",
