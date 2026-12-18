@@ -7,6 +7,12 @@ Versions follow [Semantic Versioning](https://semver.org/): MAJOR for breaking c
 
 Work for the next update happens on `feature/dev` and is listed here until it ships.
 
+## [1.3.1] - 2026-12-18
+
+### Fixed
+- The "Forgot password?" link, the link in the password reset email and the page for requesting a new verification email now open when you're signed out. They used to send you back to sign-in, so a forgotten password couldn't be reset.
+- Shared matchup links show their preview image again in messages and social posts.
+
 ## [1.3.0] - 2026-12-17
 
 ### Changed
@@ -81,7 +87,8 @@ First production release. `main` is the production branch, deployed by Vercel.
 - Three-tab navigation with a top bar, screen transitions, and fixes for mobile browser toolbars hiding on scroll.
 - Faster screen loading and caching of event data.
 
-[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/define-create/vector-by-vektra/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/define-create/vector-by-vektra/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/define-create/vector-by-vektra/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/define-create/vector-by-vektra/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/define-create/vector-by-vektra/compare/v1.0.2...v1.1.0
