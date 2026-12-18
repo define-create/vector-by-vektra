@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Sheet from "./Sheet";
 import { sheetRow } from "./ui";
-import { nameKey } from "@/lib/enter/draft";
+import { nameKey } from "@/lib/name-key";
 
 /**
  * Choosing the Event, for now: search the Events (Tags) you've recorded under,

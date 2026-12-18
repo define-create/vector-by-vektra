@@ -42,6 +42,8 @@ from (
   union all select handle from "User"
   union all select "displayName" from "Player"
   union all select tag from "Match"
+  union all select name from "Event"
+  union all select "nameKey" from "Event"
   union all select "invitedEmail" from "InviteToken"
 ) s
 where v is not null and btrim(v) <> '';
@@ -133,14 +135,18 @@ from refresh.user_names n
 where n.id = u.id;
 
 -- ---------------------------------------------------------------------------
--- Tags: each distinct Tag becomes a made-up Event name, the same Tag always
--- the same name, numbered in order of first use.
+-- Tags and Events: each distinct Tag becomes a made-up Event name, the same
+-- Tag always the same name, numbered in order of first use. An Event's name is
+-- the Tag on its Matches, so both get the same made-up name.
 -- ---------------------------------------------------------------------------
 create table refresh.tag_names as
 select tag, refresh.event_name(row_number() over (order by first_used, md5(tag)) - 1) as name
 from (
-  select tag, min("matchDate") as first_used
-  from "Match"
+  select tag, min(used) as first_used
+  from (
+    select tag, "matchDate" as used from "Match"
+    union all select name, "createdAt" from "Event"
+  ) u
   where tag is not null and btrim(tag) <> ''
   group by tag
 ) t;
@@ -149,6 +155,13 @@ update "Match" m
 set tag = t.name
 from refresh.tag_names t
 where t.tag = m.tag;
+
+-- Name keys are unique: clear them first, so a new one can't collide mid-update.
+update "Event" set "nameKey" = 'scrub-' || id;
+update "Event" e
+set name = t.name, "nameKey" = lower(t.name)
+from refresh.tag_names t
+where t.tag = e.name;
 
 -- ---------------------------------------------------------------------------
 -- Free text: cleared. Working links: deleted.

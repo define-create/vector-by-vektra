@@ -90,6 +90,7 @@ model User {
   // Relations
   player         Player?
   enteredMatches Match[]
+  createdEvents  Event[]
   auditEvents    AuditEvent[]
   matchupShares  MatchupShare[]
   invitesSent    InviteToken[]  @relation("InvitesSent")
@@ -152,6 +153,22 @@ model Match {
   @@unique([fingerprint], map: "match_fingerprint_active", where: { voidedAt: null })
   @@index([voidedAt, matchDate], map: "idx_match_voided_date")
   @@index([tag, voidedAt], map: "idx_match_tag_voided")
+}
+
+// ---------------------------------------------------------------------------
+// Events (a named occasion of play). Matches link to their Event by its name,
+// in Match.tag, not by a foreign key.
+// ---------------------------------------------------------------------------
+
+model Event {
+  id              String   @id @default(cuid())
+  name            String // the Tag as shown
+  nameKey         String   @unique // lib/name-key.ts: lower-cased, spaces collapsed and trimmed
+  createdByUserId String
+  createdAt       DateTime @default(now())
+
+  // Relations
+  createdBy User @relation(fields: [createdByUserId], references: [id])
 }
 
 // ---------------------------------------------------------------------------

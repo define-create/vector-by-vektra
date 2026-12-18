@@ -93,6 +93,11 @@ jobs:
           fi
           exit "$code"
 
+      - name: Test the Event backfill on made-up data
+        run: |
+          psql "$DIRECT_URL" -X -q -v ON_ERROR_STOP=1 -c 'create database backfill'
+          psql "${DIRECT_URL%/*}/backfill" -X -q -f scripts/event-backfill-test/run.sql
+
       # The scrub that Refresh dev runs on production's data, tried here on
       # made-up rows. Fails when a migration adds a text column that
       # scripts/refresh-dev/check.sql doesn't list, before any refresh runs.

@@ -21,6 +21,7 @@ jest.mock("@/lib/db", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { fakeEvents } from "@/lib/services/fake-events";
 import { PATCH } from "./route";
 
 const ME_USER = "user-me";
@@ -36,6 +37,9 @@ const MATCH = {
   voidedAt: null,
   tag: null,
 };
+
+let events: ReturnType<typeof fakeEvents>;
+let updateMatch: jest.Mock;
 
 function patch(body: object) {
   return PATCH(
@@ -59,11 +63,14 @@ beforeEach(() => {
     { playerId: "p3", team: 2 },
     { playerId: "p4", team: 2 },
   ] as never);
+  events = fakeEvents([{ id: "e1", name: "Sat Social", nameKey: "sat social", createdByUserId: "user-other" }]);
+  updateMatch = jest.fn();
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: unknown) => unknown) =>
     fn({
       game: { deleteMany: jest.fn(), createMany: jest.fn() },
+      event: events.table,
       match: {
-        update: jest.fn(),
+        update: updateMatch,
         findUnique: jest.fn().mockResolvedValue({ ...MATCH, games: [] }),
       },
     })) as never);
@@ -113,5 +120,27 @@ describe("the correction window", () => {
     const res = await patch({ tag: "Tuesday Ladder" });
 
     expect(res.status).toBe(403);
+  });
+});
+
+describe("the Event", () => {
+  beforeEach(() => at("2026-03-31T18:30:00.000Z"));
+  const savedTag = () => updateMatch.mock.calls[0][0].data.tag;
+
+  it("is the existing one for a Tag in other case or spacing", async () => {
+    await patch({ tag: "sat  social" });
+
+    expect(savedTag()).toBe("Sat Social");
+    expect(events.rows).toHaveLength(1);
+  });
+
+  it("is created for a new Tag, and left out for none", async () => {
+    await patch({ tag: "Tuesday Ladder" });
+    expect(events.rows[1]).toMatchObject({ name: "Tuesday Ladder", createdByUserId: ME_USER });
+
+    updateMatch.mockClear();
+    await patch({ tag: "  " });
+    expect(savedTag()).toBeNull();
+    expect(events.rows).toHaveLength(2);
   });
 });

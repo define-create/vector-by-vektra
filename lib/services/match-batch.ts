@@ -9,6 +9,8 @@
  *   creates on an Account's first Match, as recording always has).
  */
 
+import { nameKey, normaliseName } from "@/lib/name-key";
+
 export const MAX_BATCH_SIZE = 50;
 
 export type Slot =
@@ -25,7 +27,7 @@ export interface BatchMatch {
 }
 
 export interface Batch {
-  /** The Event (today the Tag text), spaces collapsed, or null for none. */
+  /** The Event's name as typed, spaces collapsed, or null for none. */
   event: string | null;
   matches: BatchMatch[];
 }
@@ -48,16 +50,6 @@ const PROBLEM_TEXT: Record<MatchProblem, string> = {
 /** A sentence for the Recorder, naming the Match when the batch has more than one. */
 export function problemText(problem: MatchProblem, index: number, batchSize: number): string {
   return batchSize > 1 ? `Match ${index + 1}: ${PROBLEM_TEXT[problem]}` : PROBLEM_TEXT[problem];
-}
-
-/** A name as stored: trimmed, inner spaces collapsed. */
-export function normaliseName(name: string): string {
-  return name.trim().replace(/\s+/g, " ");
-}
-
-/** A name compared ignoring case and extra spaces. */
-export function nameKey(name: string): string {
-  return normaliseName(name).toLowerCase();
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

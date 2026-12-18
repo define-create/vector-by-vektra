@@ -44,6 +44,11 @@ insert into refresh_coverage values
   ('Match', 'fingerprint', 'safe'),       -- Player ids, date and scores
   ('Match', 'replacesMatchId', 'safe'),
 
+  ('Event', 'id', 'safe'),
+  ('Event', 'name', 'scrubbed'),
+  ('Event', 'nameKey', 'scrubbed'),
+  ('Event', 'createdByUserId', 'safe'),
+
   ('MatchParticipant', 'id', 'safe'),
   ('MatchParticipant', 'matchId', 'safe'),
   ('MatchParticipant', 'playerId', 'safe'),

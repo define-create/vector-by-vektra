@@ -23,6 +23,12 @@ values
   ('m3', 'u_linked', '2026-02-09', '02/09 · Robin', null, null),
   ('m4', 'u_admin', '2026-02-10', null, null, null);
 
+insert into "Event" (id, name, "nameKey", "createdByUserId")
+values
+  ('e1', 'Thursday League', 'thursday league', 'u_admin'),
+  ('e2', '02/09 · Robin', '02/09 · robin', 'u_linked'),
+  ('e3', 'Casey''s Birthday', 'casey''s birthday', 'u_admin'); -- no Matches yet
+
 insert into "MatchParticipant" (id, "matchId", "playerId", team)
 select 'mp_' || m.id || '_' || p.id, m.id, p.id, case when p.id in ('p_admin', 'p_linked') then 1 else 2 end
 from "Match" m cross join "Player" p;

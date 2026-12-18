@@ -388,6 +388,20 @@ describe("the Event", () => {
     expect(screen.getByText("No Event")).toBeInTheDocument();
   });
 
+  it("takes the server's spelling of an Event someone else already made", async () => {
+    matchesReply = () => reply(201, { ok: true, event: "Friday Mixer", eventMatchesToday: 9, matches: [{ id: "m1" }] });
+    render(<EnterPage />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "friday mixer" } });
+    await tap(/Create Event/);
+    await recordMatch();
+    await tap("Submit Match");
+
+    expect(await screen.findByText("Friday Mixer · 9 today")).toBeInTheDocument();
+    await tap("Record another");
+    expect(eventButton()).toHaveTextContent("Friday Mixer");
+  });
+
   it("offers an existing Event instead of creating it again", async () => {
     render(<EnterPage />);
     fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));

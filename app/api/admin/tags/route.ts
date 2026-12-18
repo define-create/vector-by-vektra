@@ -1,8 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { renameEvent } from "@/lib/services/event-record";
+import { normaliseName } from "@/lib/name-key";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/tags
@@ -32,8 +35,8 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 // POST /api/admin/tags
 // Body: { from: string; to: string }
-// Renames all matches with tag `from` to tag `to`.
-// If `to` already exists the two tags are effectively merged.
+// Renames the Event and the Tag on its Matches. If `to` is another existing
+// Event, ignoring case and spaces, the two are merged under its name.
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
@@ -44,7 +47,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({})) as { from?: unknown; to?: unknown };
   const fromTag = typeof body.from === "string" ? body.from.trim() : "";
-  const toTag = typeof body.to === "string" ? body.to.trim().replace(/\s+/g, " ") : "";
+  const toTag = typeof body.to === "string" ? normaliseName(body.to) : "";
 
   if (!fromTag || !toTag) {
     return NextResponse.json({ error: "Both 'from' and 'to' tags are required" }, { status: 400 });
@@ -53,10 +56,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "'from' and 'to' must be different" }, { status: 400 });
   }
 
-  const { count } = await prisma.match.updateMany({
-    where: { tag: fromTag, voidedAt: null },
-    data: { tag: toTag },
-  });
+  const { name, matchesUpdated, merged } = await prisma.$transaction((tx) => renameEvent(tx, fromTag, toTag));
 
   await writeAuditEvent(
     {
@@ -64,10 +64,14 @@ export async function POST(req: NextRequest) {
       entityId: "bulk",
       actionType: "rename_tag",
       adminUserId: session.user.id,
-      metadata: { from: fromTag, to: toTag, matchesUpdated: count },
+      metadata: { from: fromTag, to: name, matchesUpdated, merged },
     },
     prisma,
   );
 
-  return NextResponse.json({ ok: true, matchesUpdated: count });
+  // Event pages and home screens are cached by Tag.
+  revalidateTag("event", "default");
+  revalidateTag("command-data", "default");
+
+  return NextResponse.json({ ok: true, name, matchesUpdated, merged });
 }

@@ -31,6 +31,7 @@ jest.mock("@/lib/db", () => ({
     user: { findUnique: jest.fn(), findMany: jest.fn() },
     player: { findMany: jest.fn(), findFirst: jest.fn() },
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
+    event: { findUnique: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(),
   },
 }));
@@ -44,6 +45,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { redis } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
+import { fakeEvents } from "@/lib/services/fake-events";
 import { POST } from "./route";
 import {
   ME,
@@ -62,6 +64,7 @@ import {
 } from "./test-fixtures";
 
 let tx: ReturnType<typeof fakeTx>;
+let events: ReturnType<typeof fakeEvents>;
 let anomalyCount: number;
 
 function signIn(role: "user" | "admin", player: typeof ME | null = ME) {
@@ -81,7 +84,9 @@ beforeEach(() => {
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin@example.test" }] as never);
-  tx = fakeTx();
+  events = fakeEvents();
+  jest.mocked(prisma.event.findUnique).mockImplementation(events.table.findUnique as never);
+  tx = fakeTx(events);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
@@ -190,6 +195,53 @@ describe("saving a batch", () => {
     for (const task of tasks) await task();
     expect(runRecompute).toHaveBeenCalledTimes(1);
     expect(runRecompute).toHaveBeenCalledWith("admin", "auto: new match", new Date("2026-03-31T16:00:00.000Z"));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The Event
+// ---------------------------------------------------------------------------
+
+describe("the Event", () => {
+  it("is created when a Match first uses it, by the Recorder, and not again", async () => {
+    const first = await post({ event: "Tuesday  Ladder", matches: [myMatch(), myMatch({ score: { team1: 3, team2: 11 } })] });
+    await post({ event: "Tuesday Ladder", matches: [myMatch()] });
+
+    expect((await first.json()).event).toBe("Tuesday Ladder");
+    expect(events.rows).toEqual([
+      { id: "event-0", name: "Tuesday Ladder", nameKey: "tuesday ladder", createdByUserId: ME_USER },
+    ]);
+    expect(tx.event.createMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("is the existing one for a Tag in other case or spacing, saved and answered under its name", async () => {
+    events.rows.push({ id: "e1", name: "Tuesday Ladder", nameKey: "tuesday ladder", createdByUserId: "user-other" });
+
+    const body = await (await post({ event: " TUESDAY   ladder", matches: [myMatch()] })).json();
+
+    expect(body.event).toBe("Tuesday Ladder");
+    expect(tx.match.create.mock.calls[0][0].data.tag).toBe("Tuesday Ladder");
+    expect(jest.mocked(prisma.match.count).mock.calls.at(-1)![0]!.where!.tag).toBe("Tuesday Ladder");
+    expect(events.rows).toHaveLength(1);
+  });
+
+  it("takes the first spelling when someone else creates it at the same moment", async () => {
+    tx.event.createMany.mockImplementationOnce(async () => {
+      events.rows.push({ id: "e1", name: "TUESDAY Ladder", nameKey: "tuesday ladder", createdByUserId: "user-other" });
+      return { count: 0 };
+    });
+
+    await post({ event: "Tuesday Ladder", matches: [myMatch()] });
+
+    expect(tx.match.create.mock.calls[0][0].data.tag).toBe("TUESDAY Ladder");
+  });
+
+  it("isn't created for No Event or a refused batch", async () => {
+    const none = await post({ matches: [myMatch()] });
+    await post({ event: "Tuesday Ladder", matches: [myMatch({ score: { team1: 9, team2: 9 } })] });
+
+    expect((await none.json()).event).toBeNull();
+    expect(events.rows).toEqual([]);
   });
 });
 

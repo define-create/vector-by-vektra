@@ -10,7 +10,6 @@ import {
   fillNext,
   isFinished,
   isFixed,
-  nameKey,
   nameQuestion,
   nextScoreTeam,
   nextSlot,
@@ -38,6 +37,7 @@ import {
   type Layout,
   type Scheme,
 } from "@/lib/enter/device-prefs";
+import { nameKey } from "@/lib/name-key";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import type { ParsedMatch } from "@/lib/import/parse-match";
 import ScorePad from "@/components/enter/match/ScorePad";
@@ -298,6 +298,7 @@ export default function EnterPage() {
         error?: string;
         message?: string;
         duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
+        event?: string | null;
         eventMatchesToday?: number | null;
       };
 
@@ -312,9 +313,11 @@ export default function EnterPage() {
       }
 
       // The Event just used stays for the rest of the Club Day.
-      saveEvent(event);
-      setChosenEvent(event);
-      setSaved({ line: resultLine(draft) ?? "", event, matchesToday: data.eventMatchesToday ?? null });
+      // The server answers with an existing Event's own spelling.
+      const savedEvent = data.event === undefined ? event : data.event;
+      saveEvent(savedEvent);
+      setChosenEvent(savedEvent);
+      setSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday: data.eventMatchesToday ?? null });
       setView("saved");
       fetchTags();
       fetchRecentPlayers();

@@ -9,6 +9,8 @@
  * part (an earlier "focused slot first" rule sent partners to Team 2).
  */
 
+import { nameKey } from "@/lib/name-key";
+
 export type RecordingFor = "me" | "others";
 
 /** Someone in the Match: the Recorder, an existing Player, or a confirmed new name. */
@@ -23,11 +25,6 @@ export interface Draft {
   recordingFor: RecordingFor;
   slots: [DraftPlayer | null, DraftPlayer | null, DraftPlayer | null, DraftPlayer | null];
   scores: [number | null, number | null];
-}
-
-/** A name compared ignoring case and extra spaces. */
-export function nameKey(name: string): string {
-  return name.trim().replace(/\s+/g, " ").toLowerCase();
 }
 
 /** A blank Match. With Me, the Recorder (named `myName`) is fixed in slot 0. */

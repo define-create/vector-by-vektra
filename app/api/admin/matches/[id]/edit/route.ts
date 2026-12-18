@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { ensureEvent } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 
@@ -83,7 +84,7 @@ export async function POST(
   );
 
   // Atomic transaction: void original + create replacement
-  let newMatch: { id: string };
+  let newMatch: { id: string; tag: string | null };
   try {
     newMatch = await prisma.$transaction(async (tx) => {
       // 1. Void the original
@@ -97,7 +98,7 @@ export async function POST(
         data: {
           enteredByUserId: session.user.id,
           matchDate: newMatchDate,
-          tag: tag?.trim() || null,
+          tag: tag?.trim() ? await ensureEvent(tx, tag, session.user.id) : null,
           fingerprint,
           replacesMatchId: id,
           participants: {
@@ -116,7 +117,7 @@ export async function POST(
             })),
           },
         },
-        select: { id: true },
+        select: { id: true, tag: true },
       });
 
       return created;
@@ -133,7 +134,7 @@ export async function POST(
       entityId: id,
       actionType: "edit_match",
       adminUserId: session.user.id,
-      metadata: { replacementMatchId: newMatch.id, matchDate, tag: tag ?? null },
+      metadata: { replacementMatchId: newMatch.id, matchDate, tag: newMatch.tag },
     },
     prisma,
   ).catch((err) => {

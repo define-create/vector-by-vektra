@@ -5,6 +5,7 @@
  */
 
 import { NextRequest } from "next/server";
+import { fakeEvents } from "@/lib/services/fake-events";
 
 export const ME_USER = "user-me";
 export const OTHER_USER = "user-other";
@@ -86,12 +87,14 @@ export function at(iso: string) {
 
 /**
  * A fake transaction client that records what the route creates. Matches get
- * ids m0, m1, …; new Players get ids new-0, new-1, ….
+ * ids m0, m1, …; new Players get ids new-0, new-1, …. Pass `events` to start
+ * with Events already there.
  */
-export function fakeTx() {
+export function fakeTx(events = fakeEvents()) {
   let matchCount = 0;
   let playerCount = 0;
   const tx = {
+    event: events.table,
     match: {
       create: jest.fn().mockImplementation(async ({ data }: { data: { matchDate: Date } }) => ({
         id: `m${matchCount++}`,

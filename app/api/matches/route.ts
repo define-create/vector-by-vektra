@@ -19,6 +19,7 @@ import {
   type MatchProblem,
   type Slot,
 } from "@/lib/services/match-batch";
+import { ensureEvent, findEventName } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
 import { startOfClubDay } from "@/lib/time/club-day";
@@ -69,7 +70,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.ok) {
     return NextResponse.json({ error: "invalid_request", message: parsed.message }, { status: 400 });
   }
-  const { event: tag, matches } = parsed.batch;
+  const { event: typedEvent, matches } = parsed.batch;
 
   try {
     const userRecord = await prisma.user.findUnique({ where: { id: userId }, include: { player: true } });
@@ -77,6 +78,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const myPlayer = userRecord.player;
+    // An existing Event's own spelling, so one occasion never becomes two Events.
+    let tag = typedEvent ? await findEventName(prisma, typedEvent) : null;
 
     // -------------------------------------------------------------------------
     // 1. Permission: anyone but an Admin must play in every Match they record.
@@ -225,6 +228,9 @@ export async function POST(req: NextRequest) {
           }
           const idOf = (key: string) => newIds.get(key) ?? key;
 
+          // The Event is created when a Match first uses it.
+          if (tag) tag = await ensureEvent(tx, tag, userId);
+
           const saved = [];
           for (const [i, keys] of teamKeys.entries()) {
             const team1 = keys.team1.map(idOf) as [string, string];
@@ -314,6 +320,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: true,
+        event: tag,
         eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt) : null,
         matches: created.map((m) => ({
           id: m.id,

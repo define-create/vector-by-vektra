@@ -39,6 +39,7 @@ jest.mock("@/lib/db", () => ({
     user: { findUnique: jest.fn(), findMany: jest.fn() },
     player: { findMany: jest.fn(), findFirst: jest.fn() },
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
+    event: { findUnique: jest.fn().mockResolvedValue(null) },
     $transaction: jest.fn(),
   },
 }));

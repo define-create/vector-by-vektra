@@ -52,6 +52,12 @@ pass "Matches, Players, Accounts and snapshots kept ($after)"
   || fail "a Match without a Tag got one"
 pass "each Tag maps to one made-up Event name"
 
+[ "$(val "select count(*) from \"Match\" m join \"Event\" e on e.name = m.tag where (m.id, e.id) in (('m1', 'e1'), ('m2', 'e1'), ('m3', 'e2'))")" = 3 ] \
+  || fail "a Match's Tag no longer names its Event"
+[ "$(val "select count(*) from \"Event\" where \"nameKey\" = lower(name)")" = 3 ] \
+  || fail "an Event's name key doesn't match its name"
+pass "Events keep their Matches and name keys"
+
 [ "$(val "select count(*) from \"User\" u join \"Player\" p on p.\"userId\" = u.id where u.\"displayName\" <> p.\"displayName\"")" = 0 ] \
   || fail "an Account's name differs from its Player's"
 [ "$(val "select count(*) from \"User\" where \"passwordHash\" = '$DEV_PASSWORD_HASH'")" = 3 ] \

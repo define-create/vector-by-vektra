@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
+import { ensureEvent } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
 
@@ -88,9 +89,6 @@ export async function PATCH(
       );
     }
 
-    // Sanitize tag
-    const tagValue = hasTag ? (body.tag!.trim().replace(/\s+/g, " ") || null) : undefined;
-
     // ---------------------------------------------------------------------------
     // Fingerprint recompute on score edit
     // ---------------------------------------------------------------------------
@@ -142,6 +140,7 @@ export async function PATCH(
       }
 
       // Update tag and/or fingerprint if changed
+      const tagValue = body.tag?.trim() ? await ensureEvent(tx, body.tag, session.user.id) : null;
       if (hasTag || updatedFingerprint !== undefined) {
         await tx.match.update({
           where: { id },

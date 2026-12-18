@@ -36,6 +36,7 @@ jest.mock("@/lib/db", () => ({
 import { POST } from "./route";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { fakeEvents } from "@/lib/services/fake-events";
 import { runRecompute } from "@/lib/services/recompute";
 
 // ---------------------------------------------------------------------------
@@ -139,6 +140,23 @@ describe("POST /api/admin/matches/[id]/edit", () => {
     // Recompute called with "admin" runType and a fromDate
     expect((runRecompute as jest.Mock).mock.calls[0][0]).toBe("admin");
     expect((runRecompute as jest.Mock).mock.calls[0][2]).toBeInstanceOf(Date);
+  });
+
+  it("saves the replacement under the existing Event's spelling", async () => {
+    (getServerSession as jest.Mock).mockResolvedValue(ADMIN_SESSION);
+    (prisma.match.findUnique as jest.Mock).mockResolvedValue(ORIGINAL_MATCH);
+    const events = fakeEvents([{ id: "e1", name: "Sat Social", nameKey: "sat social", createdByUserId: "user-1" }]);
+    const create = jest.fn(async ({ data }: { data: { tag: string | null } }) => ({ id: "new", tag: data.tag }));
+    (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => unknown) =>
+      fn({ event: events.table, match: { update: jest.fn(), create } }));
+
+    const res = await POST(makeRequest("match-original-id", { ...VALID_BODY, tag: "SAT  social" }), {
+      params: Promise.resolve({ id: "match-original-id" }),
+    });
+
+    expect(res.status).toBe(200);
+    expect(create.mock.calls[0][0].data.tag).toBe("Sat Social");
+    expect(events.rows).toHaveLength(1);
   });
 
   it("returns 400 when player IDs are not unique", async () => {

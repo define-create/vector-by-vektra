@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import Sheet from "./Sheet";
 import { ghostButton, primaryButton, sheetRow, warnBox } from "./ui";
-import { nameKey, type DraftPlayer } from "@/lib/enter/draft";
+import type { DraftPlayer } from "@/lib/enter/draft";
+import { nameKey } from "@/lib/name-key";
 
 interface FoundPlayer {
   id: string;
