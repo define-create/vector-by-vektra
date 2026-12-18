@@ -82,10 +82,15 @@ const SCHEMA = {
 };
 
 /** Throws the SDK's error when the service can't be reached or refuses the request. */
-export async function readText(client: Pick<Anthropic, "messages">, text: string, people: Person[]): Promise<ReadResult> {
+export async function readText(
+  client: Pick<Anthropic, "messages">,
+  text: string,
+  people: Person[],
+  model: string = READING_MODEL,
+): Promise<ReadResult> {
   const list = people.map((p) => `${p.key}: ${p.player.name.replace(/\s+/g, " ")}`).join("\n");
   const response = await client.messages.create({
-    model: READING_MODEL,
+    model,
     max_tokens: 16_000, // room for thinking and a long round
     system: SYSTEM,
     output_config: { effort: "medium", format: { type: "json_schema", schema: SCHEMA } },
