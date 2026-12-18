@@ -660,7 +660,7 @@ describe("the Roster", () => {
       .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string));
   const openRoster = async () => {
     await openEvents();
-    await tap(/^Roster/);
+    await tap(/^Roster ?\d/);
   };
 
   beforeEach(() => {
@@ -732,6 +732,33 @@ describe("the Roster", () => {
     expect(within(row("Casey")).getByRole("img", { name: "Recorded" })).toHaveTextContent("●");
     expect(within(row("Drew")).queryByRole("img")).not.toBeInTheDocument();
     expect(screen.getByText("Sat Social · 3 Players")).toBeInTheDocument();
+  });
+
+  it.each(["Steps", "Tray"])("opens from the link beside the question in %s, and Back returns to the names", async (layout) => {
+    render(<EnterPage />);
+    if (layout === "Tray") await tap("Layout: Steps. Switch to Tray");
+    await tap("Roster");
+    expect(screen.getByRole("dialog", { name: "Roster" })).toHaveTextContent("Sat Social · 3 Players");
+    await tap("Remove Drew");
+    await screen.findByText("Sat Social · 2 Players");
+    await tap("Back");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(grid()).toEqual(["Casey", "Jordan", "Riley", "Morgan", "Search or add"]);
+  });
+
+  it("has no link for No Event, or once the names are in", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Roster" });
+    await openEvents();
+    await tap("No Event");
+    expect(screen.queryByRole("button", { name: "Roster" })).not.toBeInTheDocument();
+
+    await openEvents();
+    await tap(/^Sat Social/);
+    await screen.findByRole("button", { name: "Roster" });
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    expect(screen.queryByRole("button", { name: "Roster" })).not.toBeInTheDocument();
   });
 
   it("removes a Player with ✕, from the name grid too", async () => {

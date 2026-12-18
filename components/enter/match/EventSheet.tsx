@@ -45,13 +45,15 @@ function details(e: EventSummary): string {
  * Choosing the Event (spec #15, "Event sheet"): search every Event or create
  * one (then copy a Roster), the current Event with today's Matches and its
  * Roster, the recent Events of every Recorder, the automatic Event, then No
- * Event. An Event you created can be deleted until it has a Match.
+ * Event. An Event you created can be deleted until it has a Match. It can also
+ * open straight at the Roster, whose Back then closes the sheet.
  */
 export default function EventSheet({
   current,
   automatic,
   roster,
   suggestions,
+  startAtRoster = false,
   onPick,
   onCreated,
   onRosterChange,
@@ -66,6 +68,7 @@ export default function EventSheet({
   roster: RosterPlayer[] | null;
   /** Recent Players, offered when adding to the Roster. */
   suggestions: { id: string; displayName: string }[];
+  startAtRoster?: boolean;
   /** Chooses an Event and closes the sheet. */
   onPick: (event: string | null) => void;
   /** Chooses the Event just created, leaving the sheet open to copy a Roster. */
@@ -78,7 +81,7 @@ export default function EventSheet({
   const [query, setQuery] = useState("");
   /** The last search that answered, and what it was for. */
   const [found, setFound] = useState<{ q: string; events: EventSummary[] }>({ q: "", events: [] });
-  const [view, setView] = useState<"events" | "roster" | "copy">("events");
+  const [view, setView] = useState<"events" | "roster" | "copy">(startAtRoster ? "roster" : "events");
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
   /** The unused Event being deleted, until confirmed. */
@@ -163,6 +166,7 @@ export default function EventSheet({
         suggestions={suggestions}
         onChange={onRosterChange}
         onBack={() => {
+          if (startAtRoster) return onClose();
           loadRecent();
           setView("events");
         }}

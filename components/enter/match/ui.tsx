@@ -50,6 +50,13 @@ export const offButton =
 /** A text link in the action colour. */
 export const textLink = `font-bold text-(--em-act-text) ${focus}`;
 
+/** Beside the heading over the name buttons: opens the Event's Roster. */
+export const RosterLink = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" className={`${textLink} -my-2 flex-none py-2 text-[15px]`} onClick={onClick}>
+    Roster
+  </button>
+);
+
 /** A row in a sheet's list. */
 export const sheetRow = [
   "flex min-h-[50px] w-full items-center justify-between gap-2 rounded-xl border-2 border-(--em-line)",

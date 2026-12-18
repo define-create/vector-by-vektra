@@ -56,6 +56,7 @@ import {
   MoonIcon,
   PencilIcon,
   PinIcon,
+  RosterLink,
   StepsIcon,
   SunIcon,
   TrayIcon,
@@ -118,7 +119,7 @@ export default function EnterPage() {
   const [unfound, setUnfound] = useState<Record<number, string>>({});
 
   const [view, setView] = useState<"entry" | "type" | "saved">("entry");
-  const [sheet, setSheet] = useState<"event" | "search" | null>(null);
+  const [sheet, setSheet] = useState<"event" | "roster" | "search" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -395,6 +396,9 @@ export default function EnterPage() {
     return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))].filter((p) => !isTaken(p.id));
   }, [event, roster, recent, recordingFor, isTaken]);
 
+  /** Opens the Roster straight from the names; null for No Event, or until it has loaded. */
+  const openRoster = roster ? () => setSheet("roster") : null;
+
   const slot = nextSlot(draft);
   const scoreTeam = nextScoreTeam(draft);
   const finished = isFinished(draft);
@@ -460,6 +464,7 @@ export default function EnterPage() {
             scoreTeam={scoreTeamFor(draft, scoreFocus)}
             onPick={pick}
             onSearch={() => setSheet("search")}
+            onRoster={openRoster}
             onClearSlot={(s) => change((d) => clearSlot(d, s))}
             onScoreBox={clearScoreOf}
             onScore={(v) => {
@@ -475,6 +480,7 @@ export default function EnterPage() {
                 <Question
                   text={nameQuestion(draft)!.question}
                   hint={unfoundHint ?? nameQuestion(draft)!.hint}
+                  action={openRoster && <RosterLink onClick={openRoster} />}
                 />
                 <div className="grid grid-cols-2 gap-[9px]">
                   {pool.map((p) => (
@@ -569,12 +575,13 @@ export default function EnterPage() {
         </div>
       )}
 
-      {sheet === "event" && (
+      {(sheet === "event" || sheet === "roster") && (
         <EventSheet
           current={event}
           automatic={sessionName ? autoEventName(new Date(), sessionName) : null}
           roster={roster}
           suggestions={isAdmin ? recent.adminPlayers : recent.players}
+          startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
           onCreated={keepEvent}
           onRosterChange={(players) => {
@@ -710,10 +717,14 @@ function SummaryLine({ draft, onClear }: { draft: Draft; onClear: (slot: number)
   );
 }
 
-function Question({ text, hint }: { text: string; hint: React.ReactNode }) {
+/** Slightly smaller on a narrow phone, so "Who's your partner?" fits on one line beside its action. */
+function Question({ text, hint, action }: { text: string; hint: React.ReactNode; action?: React.ReactNode }) {
   return (
     <>
-      <h2 className="mt-1 text-[28px] leading-[1.1] font-extrabold tracking-tight">{text}</h2>
+      <div className="mt-1 flex items-baseline justify-between gap-2">
+        <h2 className="text-[26px] min-[390px]:text-[28px] leading-[1.1] font-extrabold tracking-tight">{text}</h2>
+        {action}
+      </div>
       {hint && <p className="-mt-1 text-[15px] text-(--em-sub)">{hint}</p>}
     </>
   );
