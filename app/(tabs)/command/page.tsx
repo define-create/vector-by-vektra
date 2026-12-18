@@ -11,6 +11,7 @@ import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
 import EditableMatchesSection from "./EditableMatchesSection";
+import DisputesSection from "./DisputesSection";
 import RecordedForYouSection from "./RecordedForYouSection";
 import {
   RatingCardSkeleton,
@@ -63,7 +64,11 @@ export default async function CommandPage({
 
       <div className="border-t border-zinc-800/40" />
 
-      {/* No skeleton: the card is there only when someone recorded a Match for you. */}
+      {/* No skeletons: these two cards are there only when there's something in them. */}
+      <Suspense fallback={null}>
+        <DisputesSection userId={userId} />
+      </Suspense>
+
       <Suspense fallback={null}>
         <RecordedForYouSection userId={userId} />
       </Suspense>

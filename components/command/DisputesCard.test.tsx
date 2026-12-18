@@ -1,0 +1,137 @@
+/**
+ * The Disputes card on the home screen (#49). Every name is made up.
+ * @jest-environment jsdom
+ */
+
+import "@testing-library/jest-dom";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import DisputesCard from "./DisputesCard";
+import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
+
+const refresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+
+const base = {
+  id: "d1",
+  raisedBy: "Avery",
+  mine: false,
+  raisedAt: "2026-12-18T19:00:00.000Z", // 2 pm in New York
+  event: "Tuesday Ladder",
+  recorded: "Avery & Blake beat Casey & Drew 11–9",
+  proposed: "Casey & Drew beat Avery & Blake 11–9",
+  note: null,
+};
+const open = (over: Partial<MyOpenDispute> = {}): MyOpenDispute => ({ ...base, recordedBy: null, canAccept: true, ...over });
+const settled = (over: Partial<MySettledDispute> = {}): MySettledDispute => ({
+  ...base,
+  outcome: "accepted",
+  settledAt: "2026-12-18T20:00:00.000Z",
+  correction: "Casey & Drew beat Avery & Blake 11–9",
+  removed: false,
+  ...over,
+});
+
+const show = (lists: Partial<MyDisputes>) =>
+  render(<DisputesCard onMyMatches={[]} raisedByMe={[]} settled={[]} {...lists} />);
+const list = (name: string) => screen.getByRole("list", { name });
+const tap = async (name: string) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  await act(async () => {});
+};
+const replies = (...all: { status: number; body: object }[]) =>
+  (global.fetch = jest.fn(async () => {
+    const { status, body } = all.shift()!;
+    return { ok: status < 400, status, json: async () => body };
+  }) as never);
+
+beforeEach(() => {
+  refresh.mockClear();
+  jest.useFakeTimers({ now: new Date("2026-12-18T21:00:00Z"), doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
+});
+afterEach(() => jest.useRealTimers());
+
+it("is hidden when there's nothing in it", () => {
+  expect(show({}).container).toBeEmptyDOMElement();
+});
+
+it("shows only the sections with something in them", () => {
+  show({ raisedByMe: [open({ mine: true, canAccept: false })] });
+  expect(screen.getAllByRole("list")).toHaveLength(1);
+  expect(list("Raised by you")).toBeInTheDocument();
+});
+
+it("shows a Dispute on a Match I recorded, with Accept while I can still fix it", () => {
+  show({ onMyMatches: [open({ note: "We lost" }), open({ id: "d2", canAccept: false })] });
+  const [first, second] = within(list("On Matches you recorded")).getAllByRole("listitem");
+  expect(first).toHaveTextContent("Avery says it should be: Casey & Drew beat Avery & Blake 11–9");
+  expect(first).toHaveTextContent("Recorded: Avery & Blake beat Casey & Drew 11–9");
+  expect(first).toHaveTextContent("“We lost”");
+  expect(first).toHaveTextContent("Raised today at 2:00 PM · Tuesday Ladder");
+  expect(within(first!).getByRole("button", { name: "Accept" })).toBeEnabled();
+  expect(second).toHaveTextContent("Recorded: Avery & Blake beat Casey & Drew 11–9");
+  expect(second).toHaveTextContent("An Admin will settle it.");
+  expect(within(second!).queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("shows one I raised, without a way to settle it", () => {
+  show({ raisedByMe: [open({ mine: true, canAccept: false, recordedBy: "Gray" })] });
+  const row = within(list("Raised by you")).getByRole("listitem");
+  expect(row).toHaveTextContent("You say it should be: Casey & Drew beat Avery & Blake 11–9");
+  expect(row).toHaveTextContent("Recorded by Gray: Avery & Blake beat Casey & Drew 11–9");
+  expect(row).toHaveTextContent("Waiting to be settled.");
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});
+
+it("shows how settled ones ended", () => {
+  show({
+    settled: [
+      settled({ mine: true }),
+      settled({ id: "d2", outcome: "adjusted", correction: "Casey & Drew beat Avery & Emery 11–8" }),
+      settled({ id: "d3", outcome: "rejected", correction: null, mine: true }),
+      settled({ id: "d4", outcome: "adjusted", correction: null, removed: true }),
+      settled({ id: "d5", correction: null, recorded: "Casey & Drew beat Avery & Blake 11–9" }),
+    ],
+  });
+  const rows = within(list("Settled in the last 7 days")).getAllByRole("listitem").map((li) => li.textContent);
+  expect(rows[0]).toContain("The Match is now: Casey & Drew beat Avery & Blake 11–9Accepted");
+  expect(rows[0]).toContain("Raised by you, settled today at 3:00 PM · Tuesday Ladder");
+  expect(rows[1]).toContain("The Match is now: Casey & Drew beat Avery & Emery 11–8Adjusted");
+  expect(rows[1]).toContain("Avery proposed: Casey & Drew beat Avery & Blake 11–9");
+  expect(rows[2]).toContain("The Match stays as recorded: Avery & Blake beat Casey & Drew 11–9Rejected");
+  expect(rows[2]).toContain("You proposed: Casey & Drew beat Avery & Blake 11–9");
+  expect(rows[3]).toContain("An Admin removed the Match: Avery & Blake beat Casey & Drew 11–9");
+  expect(rows[4]).toContain("The Match is now: Casey & Drew beat Avery & Blake 11–9Accepted");
+});
+
+it("accepts, says so, and refreshes the home screen", async () => {
+  replies({ status: 200, body: { ok: true, outcome: "accepted", correctionId: "m2" } });
+  show({ onMyMatches: [open()] });
+  await tap("Accept");
+  expect(global.fetch).toHaveBeenCalledWith("/api/disputes/d1/accept", expect.objectContaining({ method: "POST" }));
+  expect(screen.getByRole("status")).toHaveTextContent("Accepted. The Match is corrected");
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it("warns when the right result is already recorded, and accepts it anyway", async () => {
+  const existing = { id: "m9", matchDate: "2026-12-18T17:00:00.000Z", event: null, recordedBy: "Riley", recordedByYou: false };
+  replies(
+    { status: 409, body: { error: "duplicate_match", duplicates: [{ index: 0, existing }] } },
+    { status: 200, body: { ok: true, outcome: "accepted", correctionId: "m2" } },
+  );
+  show({ onMyMatches: [open()] });
+  await tap("Accept");
+  expect(screen.getByRole("alert")).toHaveTextContent("Riley already recorded this Match today at 12:00 PM.");
+  expect(refresh).not.toHaveBeenCalled();
+  await tap("Accept anyway");
+  expect(JSON.parse(jest.mocked(global.fetch).mock.calls[1]![1]!.body as string).keep).toBe(true);
+  expect(refresh).toHaveBeenCalledTimes(1);
+});
+
+it("says why it was refused", async () => {
+  replies({ status: 403, body: { error: "window_closed", message: "An Admin will settle it." } });
+  show({ onMyMatches: [open()] });
+  await tap("Accept");
+  expect(screen.getByRole("alert")).toHaveTextContent("An Admin will settle it.");
+  expect(screen.getByRole("button", { name: "Accept" })).toBeEnabled();
+  expect(refresh).not.toHaveBeenCalled();
+});

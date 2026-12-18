@@ -26,7 +26,7 @@ const REFUSALS = {
   void: { status: 409, message: "This Match no longer counts, so its Dispute can’t be accepted." },
   needs_adjusting: {
     status: 422,
-    message: "This result can’t be saved as it is: a Player in it was deleted or merged. Adjust it first.",
+    message: "This result can’t be saved as it is: a Player in it was deleted or merged. An Admin needs to adjust it first.",
   },
   unchanged: { status: 422, message: "This is how the Match is recorded now. To leave it like that, reject the Dispute." },
   duplicate_match: { status: 409, message: "This Match looks like one already recorded." },

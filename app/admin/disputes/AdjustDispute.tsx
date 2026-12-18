@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { acceptButton } from "@/components/disputes/settle";
 import ResultEditor, { choicesFrom } from "@/components/enter/match/ResultEditor";
 import { toBatchMatch, type DraftPlayer } from "@/lib/enter/draft";
 import { asDraft, problemsOf, startReview, type ReadMatch, type ReadName } from "@/lib/enter/review";
@@ -75,7 +76,7 @@ export default function AdjustDispute({
           type="button"
           disabled={busy || !ready}
           onClick={accept}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+          className={acceptButton}
         >
           Accept this result
         </button>

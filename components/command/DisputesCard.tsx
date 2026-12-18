@@ -1,0 +1,157 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { acceptButton, sendSettlement } from "@/components/disputes/settle";
+import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
+import { clubMomentLabel } from "@/lib/time/club-day";
+
+/**
+ * Disputes on the home screen (#49): open ones on Matches you recorded, which
+ * you can accept until midnight on the day you recorded them, open ones you
+ * raised, and either kind settled in the last 7 days. Nothing without any.
+ */
+export default function DisputesCard({ onMyMatches, raisedByMe, settled }: MyDisputes) {
+  // Said here, as the accepted Dispute moves to another list.
+  const [done, setDone] = useState<string | null>(null);
+  const [now] = useState(() => new Date());
+  if (onMyMatches.length + raisedByMe.length + settled.length === 0) return null;
+
+  return (
+    <div className="px-5 pt-4">
+      <section aria-label="Disputes" className="rounded-xl bg-zinc-800/60 pb-1">
+        <h2 className="px-4 pt-3 pb-2 text-sm text-zinc-400">Disputes</h2>
+        {done && (
+          <p role="status" className="mx-4 mb-2 rounded-lg bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
+            {done}
+          </p>
+        )}
+        <List heading="On Matches you recorded" items={onMyMatches}>
+          {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
+        </List>
+        <List heading="Raised by you" items={raisedByMe}>
+          {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
+        </List>
+        <List heading="Settled in the last 7 days" items={settled}>
+          {(d) => <SettledRow key={d.id} dispute={d} now={now} />}
+        </List>
+      </section>
+    </div>
+  );
+}
+
+function List<T>({ heading, items, children }: { heading: string; items: T[]; children: (item: T) => React.ReactNode }) {
+  if (items.length === 0) return null;
+  return (
+    <div className="border-t border-zinc-700/40">
+      <h3 className="px-4 pt-2.5 text-xs font-medium text-zinc-400">{heading}</h3>
+      <ul aria-label={heading} className="divide-y divide-zinc-700/40">
+        {items.map(children)}
+      </ul>
+    </div>
+  );
+}
+
+function OpenRow({
+  dispute: d,
+  now,
+  onAccepted,
+}: {
+  dispute: MyOpenDispute;
+  now: Date;
+  onAccepted: (message: string) => void;
+}) {
+  const router = useRouter();
+  const [sending, setSending] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+  const busy = sending || refreshing;
+
+  async function accept(keep: boolean) {
+    setSending(true);
+    setError(null);
+    setDuplicate(null);
+    const reply = await sendSettlement(`/api/disputes/${d.id}/accept`, { action: "accept", keep });
+    if (reply.kind === "settled") {
+      onAccepted(reply.message);
+      startRefresh(() => router.refresh());
+    } else if (reply.kind === "duplicate") setDuplicate(reply.text);
+    else setError(reply.message);
+    setSending(false);
+  }
+
+  return (
+    <li className="px-4 py-2.5">
+      <p className="text-sm text-zinc-200">
+        {d.mine ? "You say" : `${d.raisedBy} says`} it should be: <b className="font-semibold text-zinc-50">{d.proposed}</b>
+      </p>
+      <p className="mt-0.5 text-sm text-zinc-400">
+        Recorded{d.recordedBy && ` by ${d.recordedBy}`}: {d.recorded}
+      </p>
+      {d.note && <p className="mt-0.5 text-sm break-words whitespace-pre-wrap text-zinc-400">“{d.note}”</p>}
+      <p className="mt-0.5 text-xs text-zinc-400">
+        Raised {clubMomentLabel(new Date(d.raisedAt), now)}
+        {d.event && ` · ${d.event}`}
+      </p>
+
+      {error && (
+        <p role="alert" className="mt-2 rounded-lg bg-rose-900/30 px-3 py-2 text-sm text-rose-400">
+          {error}
+        </p>
+      )}
+      {duplicate && (
+        <p role="alert" className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+          {duplicate} If they played twice, accept it anyway. If it was recorded twice, leave this one to an Admin.
+        </p>
+      )}
+      {d.canAccept ? (
+        <div className="mt-2 flex items-center gap-3">
+          <button type="button" disabled={busy} onClick={() => accept(duplicate !== null)} className={`${acceptButton} shrink-0`}>
+            {busy ? "Accepting…" : duplicate ? "Accept anyway" : "Accept"}
+          </button>
+          <p className="text-xs text-zinc-400">Until midnight. After that, an Admin settles it.</p>
+        </div>
+      ) : (
+        <p className="mt-0.5 text-xs text-zinc-400">
+          {d.mine ? "Waiting to be settled." : "An Admin will settle it."} The Match keeps counting until then.
+        </p>
+      )}
+    </li>
+  );
+}
+
+const OUTCOME = {
+  accepted: { label: "Accepted", colour: "border-emerald-500/60 bg-emerald-950/60 text-emerald-300" },
+  adjusted: { label: "Adjusted", colour: "border-emerald-500/60 bg-emerald-950/60 text-emerald-300" },
+  rejected: { label: "Rejected", colour: "border-zinc-600 bg-zinc-900/60 text-zinc-300" },
+} as const;
+
+function SettledRow({ dispute: d, now }: { dispute: MySettledDispute; now: Date }) {
+  const { label, colour } = OUTCOME[d.outcome];
+  return (
+    <li className="px-4 py-2.5">
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm text-zinc-200">
+          {d.removed ? (
+            <>An Admin removed the Match: {d.recorded}</>
+          ) : d.outcome === "rejected" ? (
+            <>The Match stays as recorded: {d.recorded}</>
+          ) : (
+            <>The Match is now: {d.correction ?? d.recorded}</>
+          )}
+        </p>
+        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${colour}`}>{label}</span>
+      </div>
+      {(d.outcome === "rejected" || d.outcome === "adjusted") && (
+        <p className="mt-0.5 text-sm text-zinc-400">
+          {d.mine ? "You" : d.raisedBy} proposed: {d.proposed}
+        </p>
+      )}
+      <p className="mt-0.5 text-xs text-zinc-400">
+        {d.mine ? "Raised by you" : `Raised by ${d.raisedBy}`}, settled {clubMomentLabel(new Date(d.settledAt), now)}
+        {d.event && ` · ${d.event}`}
+      </p>
+    </li>
+  );
+}

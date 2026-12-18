@@ -24,7 +24,7 @@ export interface Proposal {
   note: string | null;
 }
 
-const DISPUTE_SELECT = {
+export const DISPUTE_SELECT = {
   id: true,
   raisedAt: true,
   raisedBy: { select: { displayName: true } },
@@ -33,6 +33,19 @@ const DISPUTE_SELECT = {
   note: true,
   players: { select: { team: true, newName: true, player: { select: { displayName: true } } } },
 } as const;
+
+/** For a Match query: what matchResult needs. */
+export const MATCH_RESULT_SELECT = {
+  participants: { select: { team: true, player: { select: { id: true, displayName: true } } } },
+  games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
+} as const;
+
+/** A Match's result as it's recorded, e.g. "Sam & Jordan beat Riley & Casey 11–7". */
+export function matchResult(match: Prisma.MatchGetPayload<{ select: typeof MATCH_RESULT_SELECT }>): string {
+  const namesOf = (n: number) =>
+    match.participants.filter((p) => p.team === n).map((p) => p.player.displayName).sort();
+  return resultText(namesOf(1), namesOf(2), match.games);
+}
 
 type DisputeRow = Prisma.DisputeGetPayload<{ select: typeof DISPUTE_SELECT }>;
 
@@ -45,7 +58,7 @@ export interface OpenDispute {
   note: string | null;
 }
 
-function toOpenDispute(row: DisputeRow): OpenDispute {
+export function toOpenDispute(row: DisputeRow): OpenDispute {
   const team = (n: number) =>
     row.players
       .filter((p) => p.team === n)
@@ -139,16 +152,13 @@ export async function listOpenDisputes(): Promise<DisputeToSettle[]> {
           tag: true,
           createdAt: true,
           enteredBy: { select: { displayName: true } },
-          participants: { select: { team: true, player: { select: { id: true, displayName: true } } } },
-          games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
+          ...MATCH_RESULT_SELECT,
         },
       },
     },
   });
   return rows.map((row) => {
     const { match } = row;
-    const namesOf = (n: number) =>
-      match.participants.filter((p) => p.team === n).map((p) => p.player.displayName).sort();
     const proposed = row.players
       .map((p) => ({
         team: p.team,
@@ -163,7 +173,7 @@ export async function listOpenDisputes(): Promise<DisputeToSettle[]> {
         event: match.tag,
         recordedAt: match.createdAt,
         recordedBy: match.enteredBy.displayName,
-        result: resultText(namesOf(1), namesOf(2), match.games),
+        result: matchResult(match),
         players: match.participants.map((p) => ({ id: p.player.id, name: p.player.displayName })),
       },
       proposal: {

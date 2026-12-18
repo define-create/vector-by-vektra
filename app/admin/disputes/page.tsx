@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import AdjustDispute from "./AdjustDispute";
-import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
+import { acceptButton, sendSettlement, type SettleRequest } from "@/components/disputes/settle";
 import { clubMomentLabel } from "@/lib/time/club-day";
 import type { DisputeToSettle } from "@/lib/services/disputes";
 
@@ -10,21 +10,6 @@ import type { DisputeToSettle } from "@/lib/services/disputes";
 export type Dispute = Omit<DisputeToSettle, "raisedAt" | "match"> & {
   raisedAt: string;
   match: Omit<DisputeToSettle["match"], "recordedAt"> & { recordedAt: string };
-};
-
-interface SettleRequest {
-  action: "accept" | "reject";
-  result?: object;
-  keep?: boolean;
-}
-
-const FAILED = "Something went wrong. Please try again.";
-
-const DONE: Record<string, string> = {
-  accepted: "Accepted. The Match is corrected, and Ratings will update in a moment.",
-  adjusted: "Adjusted and accepted. The Match is corrected, and Ratings will update in a moment.",
-  rejected: "Rejected. The Match stays as it was recorded.",
-  already_right: "Accepted. The Match already had this result, so nothing changed.",
 };
 
 export default function AdminDisputesPage() {
@@ -108,34 +93,10 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
     setBusy(true);
     setError(null);
     setDuplicate(null);
-    try {
-      const res = await fetch(`/api/admin/disputes/${dispute.id}/settle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        outcome?: string;
-        correctionId?: string | null;
-        error?: string;
-        message?: string;
-        duplicates?: { existing?: EarlierMatchSummary }[];
-      };
-      if (res.ok) {
-        const alreadyRight = data.outcome === "accepted" && data.correctionId === null;
-        onSettled(DONE[alreadyRight ? "already_right" : (data.outcome ?? "")] ?? "Settled.");
-        return;
-      }
-      if (data.error === "duplicate_match") {
-        const existing = data.duplicates?.[0]?.existing;
-        const text = existing ? duplicateWarningText(existing, now) : (data.message ?? FAILED);
-        setDuplicate({ text, request: { ...request, keep: true } });
-      } else {
-        setError(data.message ?? FAILED);
-      }
-    } catch {
-      setError(FAILED);
-    }
+    const reply = await sendSettlement(`/api/admin/disputes/${dispute.id}/settle`, request);
+    if (reply.kind === "settled") return onSettled(reply.message);
+    if (reply.kind === "duplicate") setDuplicate({ text: reply.text, request: { ...request, keep: true } });
+    else setError(reply.message);
     setBusy(false);
   }
 
@@ -207,7 +168,7 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
             type="button"
             disabled={busy}
             onClick={() => settle({ action: "accept" })}
-            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+            className={acceptButton}
           >
             Accept
           </button>
