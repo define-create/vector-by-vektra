@@ -26,6 +26,7 @@ import {
   type Team,
 } from "@/lib/enter/draft";
 import {
+  forgetEvent,
   loadEvent,
   loadLayout,
   loadRecordingFor,
@@ -207,6 +208,14 @@ export default function EnterPage() {
     setChosenEvent(next);
     saveEvent(next);
     setSheet(null);
+  }
+
+  /** The Event in use was deleted: back to the default. */
+  function dropEvent() {
+    forgetEvent();
+    setChosenEvent(undefined);
+    setDefaultEvent(undefined);
+    fetchDefaultEvent();
   }
 
   function chooseRecordingFor(next: RecordingFor) {
@@ -528,7 +537,15 @@ export default function EnterPage() {
         </div>
       )}
 
-      {sheet === "event" && <EventSheet current={event} onPick={chooseEvent} onClose={() => setSheet(null)} />}
+      {sheet === "event" && (
+        <EventSheet
+          current={event}
+          automatic={sessionName ? autoEventName(new Date(), sessionName) : null}
+          onPick={chooseEvent}
+          onCurrentDeleted={dropEvent}
+          onClose={() => setSheet(null)}
+        />
+      )}
       {sheet === "search" && (
         <PlayerSearchSheet
           initialQuery={slot !== -1 ? (unfound[slot] ?? "") : ""}

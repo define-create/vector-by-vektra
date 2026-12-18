@@ -69,3 +69,20 @@ export async function renameEvent(
   }
   return { name, matchesUpdated: count, merged: target !== null };
 }
+
+/**
+ * Deletes an Event made by mistake: only by the Account that created it, and
+ * only while it has no Match (Void ones don't count).
+ */
+export async function deleteUnusedEvent(
+  tx: Pick<Prisma.TransactionClient, "event" | "match">,
+  name: string,
+  userId: string,
+): Promise<"deleted" | "not_found" | "not_yours" | "has_matches"> {
+  const event = await tx.event.findUnique({ where: { nameKey: nameKey(name) } });
+  if (!event) return "not_found";
+  if (event.createdByUserId !== userId) return "not_yours";
+  if ((await tx.match.count({ where: { tag: event.name, voidedAt: null } })) > 0) return "has_matches";
+  await tx.event.delete({ where: { id: event.id } });
+  return "deleted";
+}

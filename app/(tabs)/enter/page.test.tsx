@@ -9,6 +9,7 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { autoEventName } from "@/lib/auto-event-name";
+import { clubDayKey } from "@/lib/time/club-day";
 import EnterPage from "./page";
 
 // ---------------------------------------------------------------------------
@@ -30,6 +31,7 @@ let recentReply: { players: ReturnType<typeof players>; adminPlayers?: ReturnTyp
 let defaultReply: () => Promise<Response>;
 let recentEventsReply: () => Promise<Response>;
 let createReply: (name: string) => Promise<Response>;
+let deleteReply: (name: string) => Promise<Response>;
 
 const anEvent = (name: string, more: object = {}) => ({
   name,
@@ -59,6 +61,7 @@ beforeEach(() => {
       events: [anEvent("Sat Social", { matches: 12, matchesToday: 3 }), anEvent("Tuesday Ladder", { matches: 1, madeByYou: true })],
     });
   createReply = (name) => reply(200, { event: name });
+  deleteReply = () => reply(200, { ok: true });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
@@ -68,6 +71,7 @@ beforeEach(() => {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { events: EVENTS.filter((e) => e.name.toLowerCase().includes(q)) });
     }
+    if (url.startsWith("/api/events?name=") && init?.method === "DELETE") return deleteReply(decodeURIComponent(url.split("name=")[1]!));
     if (url === "/api/events") return createReply(JSON.parse(init!.body as string).name);
     if (url.startsWith("/api/players/search")) {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
@@ -476,7 +480,7 @@ describe("the Event sheet", () => {
     await openEvents();
     await screen.findByText("Recent Events");
 
-    expect(rows()).toEqual(["Close", "Sat Social3 today", "Tuesday LadderToday · 1 Match · by you", "No Event"]);
+    expect(rows()).toEqual(["Close", "Sat Social3 today", "Tuesday LadderToday · 1 Match · by you", `${autoEvent()}Automatic`, "No Event"]);
     expect(within(eventSheet()).getByRole("button", { name: /^Sat Social/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -486,6 +490,67 @@ describe("the Event sheet", () => {
     await screen.findByText("Recent Events");
 
     expect(rows().slice(1, 3)).toEqual([`${autoEvent()}0 today`, "Sat SocialToday · 12 Matches · by Alex"]);
+  });
+
+  it("always offers the automatic Event, so a wrong choice is undone in one tap", async () => {
+    window.localStorage.setItem("vector.enter.event", JSON.stringify({ day: clubDayKey(new Date()), value: "Sat Social" }));
+    render(<EnterPage />);
+    await waitFor(() => expect(eventButton()).toHaveTextContent("Sat Social"));
+    await openEvents();
+    await tap(`${autoEvent()} Automatic`);
+
+    expect(eventButton()).toHaveTextContent(autoEvent());
+  });
+
+  describe("deleting an unused Event", () => {
+    const mistake = anEvent("Sat Socail", { matches: 0, lastMatchAt: null, madeByYou: true });
+
+    /** The mistake is chosen for today, and the sheet is open. */
+    async function openWithMistake() {
+      let list = [mistake, anEvent("Tuesday Ladder", { madeByYou: true }), anEvent("Open Play", { matches: 0, lastMatchAt: null })];
+      recentEventsReply = () => reply(200, { events: list });
+      deleteReply = (name) => {
+        list = list.filter((e) => e.name !== name);
+        return reply(200, { ok: true });
+      };
+      window.localStorage.setItem("vector.enter.event", JSON.stringify({ day: clubDayKey(new Date()), value: "Sat Socail" }));
+      render(<EnterPage />);
+      await waitFor(() => expect(eventButton()).toHaveTextContent("Sat Socail"));
+      await openEvents();
+      await screen.findByText("Recent Events");
+    }
+
+    it("asks first, then goes back to the default for the rest of the day", async () => {
+      await openWithMistake();
+      await tap("Delete Sat Socail");
+      expect(screen.getByText("Delete “Sat Socail”? It has no Matches.")).toBeInTheDocument();
+
+      await tap("Delete Event");
+      await waitFor(() => expect(eventButton()).toHaveTextContent(autoEvent()));
+      expect(within(eventSheet()).queryByText("Sat Socail")).not.toBeInTheDocument();
+      expect(window.localStorage.getItem("vector.enter.event")).toBeNull();
+    });
+
+    it("keeps it on 'Keep it'", async () => {
+      await openWithMistake();
+      await tap("Delete Sat Socail");
+      await tap("Keep it");
+      expect(rows()).toContain("Sat Socail0 today");
+    });
+
+    it("isn't offered for an Event with Matches, or someone else's", async () => {
+      await openWithMistake();
+      expect(screen.getAllByRole("button", { name: /^Delete / })).toHaveLength(1);
+    });
+
+    it("shows why it was refused", async () => {
+      await openWithMistake();
+      deleteReply = () => reply(409, { error: "This Event has Matches now, so it can't be deleted." });
+      await tap("Delete Sat Socail");
+      await tap("Delete Event");
+      expect(await screen.findByRole("alert")).toHaveTextContent("This Event has Matches now, so it can't be deleted.");
+      expect(eventButton()).toHaveTextContent("Sat Socail");
+    });
   });
 
   it("finds an Event of any age, and offers it instead of creating it again", async () => {

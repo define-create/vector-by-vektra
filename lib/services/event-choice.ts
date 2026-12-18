@@ -27,8 +27,8 @@ export interface EventSummary {
 }
 
 /**
- * The Event a Recorder starts a new Club Day with: the one they set up most
- * recently, in the last 7 days, that has never had a Match; otherwise the
+ * The Event a Recorder starts with until they choose one: the one they set up
+ * most recently this Club Day that has never had a Match; otherwise the
  * auto-named one, which gets an Event row only when it's first used.
  */
 export async function defaultEvent(db: Db, userId: string, now: Date): Promise<string | null> {
@@ -36,15 +36,11 @@ export async function defaultEvent(db: Db, userId: string, now: Date): Promise<s
   if (!user) return null;
 
   const created = await db.event.findMany({
-    where: { createdByUserId: userId, createdAt: { gte: windowStart(now) } },
+    where: { createdByUserId: userId, createdAt: { gte: startOfClubDay(now) } },
     orderBy: { createdAt: "desc" },
-    select: { name: true, createdAt: true },
+    select: { name: true },
   });
-  // An auto-named Event whose only Match was moved away was never set up, and
-  // carries an old date.
-  const names = created
-    .filter((e) => e.name !== autoEventName(e.createdAt, user.displayName))
-    .map((e) => e.name);
+  const names = created.map((e) => e.name);
   if (names.length > 0) {
     const used = await db.match.findMany({
       where: { tag: { in: names } }, // Void ones too: the Event has been played
@@ -57,13 +53,18 @@ export async function defaultEvent(db: Db, userId: string, now: Date): Promise<s
   return autoEventName(now, user.displayName);
 }
 
-/** Events with a Match recorded by anyone in the last 7 days, newest first. */
+/**
+ * The last 7 days' Events, newest first: those anyone recorded a Match under,
+ * and those this Account created, used or not.
+ */
 export async function recentEvents(db: Db, userId: string, now: Date): Promise<EventSummary[]> {
-  const rows = await db.match.groupBy({
-    by: ["tag"],
-    where: { tag: { not: null }, voidedAt: null, matchDate: { gte: windowStart(now) } },
-  });
-  return summarise(db, rows.flatMap((r) => (r.tag ? [r.tag] : [])), userId, now);
+  const since = windowStart(now);
+  const [played, created] = await Promise.all([
+    db.match.groupBy({ by: ["tag"], where: { tag: { not: null }, voidedAt: null, matchDate: { gte: since } } }),
+    db.event.findMany({ where: { createdByUserId: userId, createdAt: { gte: since } }, select: { name: true } }),
+  ]);
+  const names = new Set([...played.flatMap((r) => (r.tag ? [r.tag] : [])), ...created.map((e) => e.name)]);
+  return summarise(db, [...names], userId, now);
 }
 
 /** Every Event whose name contains the text, ignoring case and spaces: the exact name first, then newest first. */
@@ -81,7 +82,7 @@ export function countMatchesToday(db: Pick<PrismaClient, "match">, name: string,
   return db.match.count({ where: { tag: name, voidedAt: null, matchDate: { gte: startOfClubDay(now) } } });
 }
 
-/** Newest Match first, Events with no Match last. */
+/** Newest first, by last Match, or by when it was created if it has none. */
 async function summarise(db: Db, names: string[], userId: string, now: Date): Promise<EventSummary[]> {
   if (names.length === 0) return [];
   const live = { tag: { in: names }, voidedAt: null };
@@ -94,21 +95,24 @@ async function summarise(db: Db, names: string[], userId: string, now: Date): Pr
     }),
     db.event.findMany({
       where: { name: { in: names } },
-      select: { name: true, createdByUserId: true, createdBy: { select: { displayName: true } } },
+      select: { name: true, createdByUserId: true, createdAt: true, createdBy: { select: { displayName: true } } },
     }),
   ]);
   return names
     .map((name) => {
       const total = all.find((r) => r.tag === name);
       const event = events.find((e) => e.name === name);
-      return {
+      const lastMatchAt = total?._max.matchDate ?? null;
+      const summary: EventSummary = {
         name,
         matches: total?._count.id ?? 0,
         matchesToday: today.find((r) => r.tag === name)?._count.id ?? 0,
-        lastMatchAt: total?._max.matchDate ?? null,
+        lastMatchAt,
         madeByYou: event?.createdByUserId === userId,
         madeBy: event?.createdBy.displayName ?? null,
       };
+      return { summary, at: (lastMatchAt ?? event?.createdAt)?.getTime() ?? 0 };
     })
-    .sort((a, b) => (b.lastMatchAt?.getTime() ?? 0) - (a.lastMatchAt?.getTime() ?? 0) || a.name.localeCompare(b.name));
+    .sort((a, b) => b.at - a.at || a.summary.name.localeCompare(b.summary.name))
+    .map((e) => e.summary);
 }

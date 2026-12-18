@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
-import { ensureEvent } from "@/lib/services/event-record";
+import { deleteUnusedEvent, ensureEvent } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
 
 // Public (auth-required) event data endpoint — no admin role check.
@@ -41,4 +41,28 @@ export async function POST(req: NextRequest) {
   }
 
   return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id) });
+}
+
+// DELETE /api/events?name=: deletes an Event you created that has no Matches.
+
+const REFUSED = {
+  not_found: { status: 404, error: "This Event doesn't exist any more." },
+  not_yours: { status: 403, error: "Only the person who created an Event can delete it." },
+  has_matches: { status: 409, error: "This Event has Matches now, so it can't be deleted." },
+} as const;
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const userId = session.user.id;
+
+  const name = req.nextUrl.searchParams.get("name") ?? "";
+  const result = await prisma.$transaction((tx) => deleteUnusedEvent(tx, name, userId));
+  if (result !== "deleted") {
+    const { status, error } = REFUSED[result];
+    return NextResponse.json({ error }, { status });
+  }
+  return NextResponse.json({ ok: true });
 }

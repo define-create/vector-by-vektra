@@ -64,6 +64,15 @@ export function saveEvent(event: string | null, now = new Date()) {
   writeForToday(EVENT_KEY, event, now);
 }
 
+/** Goes back to the default Event, as on a new Club Day. */
+export function forgetEvent() {
+  try {
+    window.localStorage.removeItem(EVENT_KEY);
+  } catch {
+    // Nothing was kept.
+  }
+}
+
 /** Today's Recording for, or undefined when none was chosen today. */
 export function loadRecordingFor(now = new Date()): RecordingFor | undefined {
   return readForToday(RECORDING_FOR_KEY, now, isRecordingFor);
