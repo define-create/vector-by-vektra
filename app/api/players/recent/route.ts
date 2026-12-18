@@ -2,16 +2,18 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { canRecordForOthers } from "@/lib/services/scorekeepers";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
 
 // ---------------------------------------------------------------------------
 // GET /api/players/recent
-// Recent players for the chip strip on the Match screen, most recent first
-// (up to 10, ordered by lib/recent-players.ts):
-//   players       — from matches the current user played in (normal mode)
-//   adminPlayers  — admins only: from matches they played in OR entered for
-//                   others (admin mode, "enter on behalf of players")
+// Recent Players for the names on Enter Match, most recent first (up to 10,
+// ordered by lib/recent-players.ts):
+//   players             — from Matches you played in
+//   canRecordForOthers  — whether you are an Admin or a Scorekeeper
+//   othersPlayers       — if so: from Matches you played in or recorded, for
+//                         Recording for Others
 // ---------------------------------------------------------------------------
 
 /** Enough recent matches to find 10 distinct players. */
@@ -61,26 +63,23 @@ export async function GET() {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const isAdmin = session.user.role === "admin";
+  const userId = session.user.id;
 
-  // Find the current user's player profile
-  const myPlayer = await prisma.player.findFirst({
-    where: { userId: session.user.id, deletedAt: null },
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { scorekeeperSince: true, player: { select: { id: true, deletedAt: true } } },
   });
+  const myPlayerId = account?.player && !account.player.deletedAt ? account.player.id : null;
 
-  if (!myPlayer) {
-    return NextResponse.json(isAdmin ? { players: [], adminPlayers: [] } : { players: [] });
+  const playedIn: Prisma.MatchWhereInput | null = myPlayerId
+    ? { participants: { some: { playerId: myPlayerId } } }
+    : null;
+  const players = playedIn ? orderRecentPlayers(await recentMatches(playedIn), myPlayerId) : [];
+  if (!canRecordForOthers(session.user.role, account)) {
+    return NextResponse.json({ players, canRecordForOthers: false });
   }
 
-  const playedIn: Prisma.MatchWhereInput = { participants: { some: { playerId: myPlayer.id } } };
-  const players = orderRecentPlayers(await recentMatches(playedIn), myPlayer.id);
-  if (!isAdmin) {
-    return NextResponse.json({ players });
-  }
-
-  const adminPlayers = orderRecentPlayers(
-    await recentMatches({ OR: [playedIn, { enteredByUserId: session.user.id }] }),
-    myPlayer.id,
-  );
-  return NextResponse.json({ players, adminPlayers });
+  const recordedOrPlayed = { OR: [...(playedIn ? [playedIn] : []), { enteredByUserId: userId }] };
+  const othersPlayers = orderRecentPlayers(await recentMatches(recordedOrPlayed), myPlayerId);
+  return NextResponse.json({ players, canRecordForOthers: true, othersPlayers });
 }

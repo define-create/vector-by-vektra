@@ -63,6 +63,8 @@ pass "Events keep their Matches and name keys"
 [ "$(val "select count(*) from \"User\" where \"passwordHash\" = '$DEV_PASSWORD_HASH'")" = 3 ] \
   || fail "not every Account has the dev password"
 [ "$(val "select role from \"User\" where id = 'u_admin'")" = admin ] || fail "a role changed"
+[ "$(val "select id from \"User\" where \"scorekeeperGrantedByUserId\" = 'u_admin'")" = u_linked ] \
+  || fail "a Scorekeeper lost the permission"
 [ "$(val "select count(*) from \"Match\" where \"flagReason\" = 'anomaly:high_volume'")" = 1 ] \
   || fail "a safe column changed"
 pass "Accounts match their Players, share the dev password and keep their roles"

@@ -24,7 +24,8 @@ import { ensureEvent, findEventName } from "@/lib/services/event-record";
 import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { redis, counterKey } from "@/lib/rate-limit";
+import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 
 // ---------------------------------------------------------------------------
@@ -58,7 +59,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const userId = session.user.id;
-  const isAdmin = session.user.role === "admin";
   const receivedAt = new Date();
 
   let raw: unknown;
@@ -78,16 +78,21 @@ export async function POST(req: NextRequest) {
     if (!userRecord) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
+    const trusted = canRecordForOthers(session.user.role, userRecord);
+    const limited = await overHourlyLimit(userId, trusted);
+    if (limited) return limited;
+
     const myPlayer = userRecord.player;
     // An existing Event's own spelling, so one occasion never becomes two Events.
     let tag = typedEvent ? await findEventName(prisma, typedEvent) : null;
 
     // -------------------------------------------------------------------------
-    // 1. Permission: anyone but an Admin must play in every Match they record.
+    // 1. Permission: anyone but an Admin or a Scorekeeper must play in every
+    //    Match they record.
     // -------------------------------------------------------------------------
     const involvesRecorder = (m: BatchMatch) =>
       slotsOf(m).some((s) => s.kind === "me" || (s.kind === "player" && s.playerId === myPlayer?.id));
-    const notTheirs = isAdmin ? [] : matches.flatMap((m, i) => (involvesRecorder(m) ? [] : [i]));
+    const notTheirs = trusted ? [] : matches.flatMap((m, i) => (involvesRecorder(m) ? [] : [i]));
     if (notTheirs.length > 0) {
       return NextResponse.json(
         { error: "not_your_match", message: "You can only record Matches you played in.", matches: notTheirs },
@@ -290,9 +295,10 @@ export async function POST(req: NextRequest) {
     }
 
     // -------------------------------------------------------------------------
-    // 5. The high-volume flag, per Match, for everyone but Admins.
+    // 5. The high-volume flag, per Match, for everyone but Admins and
+    //    Scorekeepers.
     // -------------------------------------------------------------------------
-    if (!isAdmin) await flagHighVolume(userId, created);
+    if (!trusted) await flagHighVolume(userId, created);
 
     // -------------------------------------------------------------------------
     // 6. Refresh cached screens now and once Ratings are recalculated, which
@@ -339,6 +345,28 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error(`${LOG} Error:`, error);
     return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
+  }
+}
+
+/**
+ * The refusal when this Account has saved too often in the last hour, or null.
+ * It's checked here, not in proxy.ts, which can't tell who is a Scorekeeper.
+ */
+async function overHourlyLimit(userId: string, trusted: boolean): Promise<NextResponse | null> {
+  try {
+    const { success, reset } = await (trusted ? matchEntryLimiterTrusted : matchEntryLimiterUser).limit(userId);
+    if (success) return null;
+    const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
+    const minutes = Math.ceil(seconds / 60);
+    return NextResponse.json(
+      {
+        error: "too_many_requests",
+        message: `You've recorded a lot of Matches this hour. Please try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
+      },
+      { status: 429, headers: { "Retry-After": String(seconds) } },
+    );
+  } catch {
+    return null; // Upstash unavailable: fail open
   }
 }
 

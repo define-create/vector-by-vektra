@@ -65,12 +65,15 @@ enum AuditActionType {
   unclaim_profile
   send_invite
   claim_via_invite
+  grant_scorekeeper
+  remove_scorekeeper
 }
 
 enum AuditEntityType {
   Match
   Player
   RatingRun
+  Account
 }
 
 // ---------------------------------------------------------------------------
@@ -92,7 +95,15 @@ model User {
   plan                         UserPlan  @default(free)
   createdAt                    DateTime  @default(now())
 
+  // Scorekeeper: may record Matches they didn't play in. Both are null for
+  // anyone else; removing the permission clears them (the audit log keeps it).
+  scorekeeperSince           DateTime?
+  scorekeeperGrantedByUserId String?
+
   // Relations
+  scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
+  scorekeeperGrants    User[] @relation("ScorekeeperGrants")
+
   player          Player?
   enteredMatches  Match[]
   createdEvents   Event[]

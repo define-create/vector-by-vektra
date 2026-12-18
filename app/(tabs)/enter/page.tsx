@@ -84,6 +84,13 @@ interface RecentPlayer {
   displayName: string;
 }
 
+interface Recent {
+  players: RecentPlayer[];
+  canRecordForOthers: boolean;
+  /** For Recording for Others. */
+  othersPlayers: RecentPlayer[];
+}
+
 interface Saved {
   line: string;
   event: string | null;
@@ -92,7 +99,6 @@ interface Saved {
 
 export default function EnterPage() {
   const { data: session, status: sessionStatus } = useSession();
-  const isAdmin = session?.user?.role === "admin";
   const sessionName = session?.user?.name?.trim() || undefined;
   const myName = sessionName ?? "Me";
 
@@ -105,10 +111,9 @@ export default function EnterPage() {
 
   /** The server's Event for a Club Day with none chosen yet: undefined until it answers. */
   const [defaultEvent, setDefaultEvent] = useState<string | null | undefined>(undefined);
-  const [recent, setRecent] = useState<{ players: RecentPlayer[]; adminPlayers: RecentPlayer[] }>({
-    players: [],
-    adminPlayers: [],
-  });
+  /** Recent Players, and whether this Account may record for Others; null until loaded. */
+  const [recent, setRecent] = useState<Recent | null>(null);
+  const canRecordForOthers = recent?.canRecordForOthers ?? false;
   /** The Roster last loaded, and the Event it belongs to. */
   const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
   /** How many Matches you recorded today under an Event, or No Event: offered to move when switching. */
@@ -143,13 +148,14 @@ export default function EnterPage() {
     setPrefsLoaded(true);
   }, []);
 
-  // Recording for is offered to Admins only, and kept for the Club Day.
+  // Recording for is offered to Admins and Scorekeepers only, and kept for the
+  // Club Day. It goes back to Me when the permission is removed.
   useEffect(() => {
-    if (!isAdmin) return;
-    const kept = loadRecordingFor();
+    if (!recent) return;
+    const kept = canRecordForOthers ? loadRecordingFor() : "me";
     if (kept) setDraft((d) => switchRecordingFor(d, kept, myName));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAdmin]);
+  }, [recent === null, canRecordForOthers]);
 
   // The Recorder's name arrives with the session.
   useEffect(() => {
@@ -163,10 +169,14 @@ export default function EnterPage() {
   const fetchRecentPlayers = useCallback(() => {
     fetch("/api/players/recent")
       .then((r) => r.json())
-      .then((data: { players?: RecentPlayer[]; adminPlayers?: RecentPlayer[] }) =>
-        setRecent({ players: data.players ?? [], adminPlayers: data.adminPlayers ?? [] }),
+      .then((data: Partial<Recent>) =>
+        setRecent({
+          players: data.players ?? [],
+          canRecordForOthers: data.canRecordForOthers ?? false,
+          othersPlayers: data.othersPlayers ?? [],
+        }),
       )
-      .catch(() => {});
+      .catch(() => setRecent((old) => old ?? { players: [], canRecordForOthers: false, othersPlayers: [] }));
   }, []);
 
   const fetchDefaultEvent = useCallback(() => {
@@ -409,12 +419,12 @@ export default function EnterPage() {
   // Render
   // ---------------------------------------------------------------------------
 
-  // The Roster first, then recent Players. Nothing is shown until the Roster is
+  // The Roster first, then recent Players. Nothing is shown until both are
   // known, so the names never move under a finger.
   const pool = useMemo(() => {
-    if (event !== null && !roster) return [];
+    if (!recent || (event !== null && !roster)) return [];
     const onRoster = (roster ?? []).filter((p) => recordingFor === "others" || !p.you);
-    const list = recordingFor === "others" ? recent.adminPlayers : recent.players;
+    const list = recordingFor === "others" ? recent.othersPlayers : recent.players;
     return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))].filter((p) => !isTaken(p.id));
   }, [event, roster, recent, recordingFor, isTaken]);
 
@@ -470,7 +480,7 @@ export default function EnterPage() {
           onType={() => setView("type")}
           onScheme={flipScheme}
         />
-        {isAdmin && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
+        {canRecordForOthers && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
 
         {finished ? (
           <FinishedMatch
@@ -602,7 +612,7 @@ export default function EnterPage() {
           current={event}
           automatic={sessionName ? autoEventName(new Date(), sessionName) : null}
           roster={roster}
-          suggestions={isAdmin ? recent.adminPlayers : recent.players}
+          suggestions={(canRecordForOthers ? recent?.othersPlayers : recent?.players) ?? []}
           startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
           yourMatchesToday={yourToday && yourToday.event === event ? yourToday.count : 0}

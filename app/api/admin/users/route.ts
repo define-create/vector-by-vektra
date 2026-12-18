@@ -2,10 +2,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { canRecordForOthers } from "@/lib/services/scorekeepers";
 
 // ---------------------------------------------------------------------------
-// GET /api/admin/users?q=<email search>
-// Admin: search users by email (case-insensitive, partial match).
+// GET /api/admin/users?q=<name, handle or email>
+// Admin: search users (case-insensitive, partial match).
 // Returns up to 10 results with basic profile info.
 // ---------------------------------------------------------------------------
 
@@ -20,16 +21,18 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Query parameter 'q' is required" }, { status: 400 });
   }
 
+  const contains = { contains: q.trim(), mode: "insensitive" as const };
   const users = await prisma.user.findMany({
-    where: {
-      email: { contains: q.trim(), mode: "insensitive" },
-    },
+    where: { OR: [{ displayName: contains }, { handle: contains }, { email: contains }] },
+    orderBy: [{ displayName: "asc" }, { id: "asc" }],
     select: {
       id: true,
       email: true,
       handle: true,
       displayName: true,
       emailVerifiedAt: true,
+      role: true,
+      scorekeeperSince: true,
       player: { select: { id: true, deletedAt: true } },
     },
     take: 10,
@@ -41,6 +44,8 @@ export async function GET(req: NextRequest) {
     handle: u.handle,
     displayName: u.displayName,
     emailVerified: u.emailVerifiedAt !== null,
+    isAdmin: u.role === "admin",
+    canRecordForOthers: canRecordForOthers(u.role, u),
     hasActivePlayer: u.player !== null && u.player.deletedAt === null,
   }));
 

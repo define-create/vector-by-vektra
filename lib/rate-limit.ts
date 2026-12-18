@@ -29,7 +29,7 @@ export const signInLimiter = new Ratelimit({
   prefix: counterKey("rl:sign-in"),
 });
 
-// Non-admin users: 20 matches per hour hard cap
+// Saves on POST /api/matches. Most Accounts: 20 per hour hard cap
 export const matchEntryLimiterUser = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(20, "60 m"),
@@ -37,8 +37,8 @@ export const matchEntryLimiterUser = new Ratelimit({
   prefix: counterKey("rl:match-entry-user"),
 });
 
-// Admin users: effectively unrestricted (500/hr)
-export const matchEntryLimiterAdmin = new Ratelimit({
+// Admins and Scorekeepers: effectively unrestricted (500/hr)
+export const matchEntryLimiterTrusted = new Ratelimit({
   redis,
   limiter: Ratelimit.slidingWindow(500, "60 m"),
   ephemeralCache: new Map(),

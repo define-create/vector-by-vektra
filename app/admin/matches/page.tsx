@@ -170,7 +170,7 @@ export default function AdminMatchesPage() {
         <table className="w-full text-sm">
           <thead className="border-b border-zinc-800 bg-zinc-900">
             <tr>
-              {["Date", "Team 1", "Team 2", "Score", "Event", "Entered by", "Status", ""].map((h) => (
+              {["Date", "Team 1", "Team 2", "Score", "Event", "Recorder", "Status", ""].map((h) => (
                 <th key={h} className="px-4 py-3 text-left text-xs font-medium text-zinc-500">
                   {h}
                 </th>

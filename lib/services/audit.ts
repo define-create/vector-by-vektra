@@ -20,7 +20,7 @@ interface WriteAuditEventParams {
 
 export async function writeAuditEvent(
   params: WriteAuditEventParams,
-  prisma: PrismaClient,
+  prisma: Pick<PrismaClient, "auditEvent">,
 ): Promise<void> {
   await prisma.auditEvent.create({
     data: {

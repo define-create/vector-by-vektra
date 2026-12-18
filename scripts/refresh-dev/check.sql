@@ -32,6 +32,7 @@ insert into refresh_coverage values
   ('User', 'handle', 'scrubbed'),
   ('User', 'displayName', 'scrubbed'),
   ('User', 'passwordHash', 'scrubbed'),
+  ('User', 'scorekeeperGrantedByUserId', 'safe'),
 
   ('Player', 'id', 'safe'),
   ('Player', 'userId', 'safe'),

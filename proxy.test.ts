@@ -8,12 +8,7 @@ import { NextRequest } from "next/server";
 jest.mock("next-auth/jwt", () => ({ getToken: jest.fn() }));
 jest.mock("@/lib/rate-limit", () => {
   const limiter = { limit: jest.fn().mockResolvedValue({ success: true, reset: 0 }) };
-  return {
-    authMutationLimiter: limiter,
-    signInLimiter: limiter,
-    matchEntryLimiterUser: limiter,
-    matchEntryLimiterAdmin: limiter,
-  };
+  return { authMutationLimiter: limiter, signInLimiter: limiter };
 });
 
 import { getToken } from "next-auth/jwt";

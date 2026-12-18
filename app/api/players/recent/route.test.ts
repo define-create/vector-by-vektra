@@ -1,0 +1,63 @@
+/**
+ * GET /api/players/recent (#40): who is told they can record for Others, and
+ * whose recent Players they get. Every name is made up.
+ */
+
+jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
+jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("@/lib/db", () => ({ prisma: { user: { findUnique: jest.fn() }, match: { findMany: jest.fn() } } }));
+
+import { getServerSession } from "next-auth";
+import { prisma } from "@/lib/db";
+import { GET } from "./route";
+
+const matchWith = (...names: string[]) => ({
+  participants: names.map((displayName, i) => ({
+    id: `mp${i}`,
+    team: i < 2 ? 1 : 2,
+    player: { id: `p-${displayName}`, displayName, rating: 1000, claimed: true, _count: { matchParticipants: 3 } },
+  })),
+});
+const PLAYED = { participants: { some: { playerId: "p-Sam" } } };
+const RECORDED = { enteredByUserId: "user-me" };
+
+async function recentFor(role: "user" | "admin", account: { scorekeeper?: boolean; player?: boolean }) {
+  jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-me", role } } as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({
+    scorekeeperSince: account.scorekeeper ? new Date() : null,
+    player: account.player === false ? null : { id: "p-Sam", deletedAt: null },
+  } as never);
+  const body = await (await GET()).json();
+  const names = (list?: { displayName: string }[]) => list?.map((p) => p.displayName);
+  return { can: body.canRecordForOthers, players: names(body.players), others: names(body.othersPlayers) };
+}
+
+beforeEach(() => {
+  jest.mocked(prisma.match.findMany).mockReset().mockImplementation((async ({ where }: { where: { OR?: object[] } }) =>
+    where.OR ? [matchWith("Avery", "Quinn", "Drew", "Taylor")] : [matchWith("Sam", "Jordan", "Riley", "Casey")]) as never);
+});
+
+it("gives a Player only their own recent Players", async () => {
+  expect(await recentFor("user", {})).toEqual({ can: false, players: ["Jordan", "Riley", "Casey"], others: undefined });
+});
+
+it.each([
+  ["an Admin", "admin", false],
+  ["a Scorekeeper", "user", true],
+] as const)("gives %s those they recorded too", async (_who, role, scorekeeper) => {
+  expect(await recentFor(role, { scorekeeper })).toEqual({
+    can: true,
+    players: ["Jordan", "Riley", "Casey"],
+    others: ["Avery", "Quinn", "Drew", "Taylor"],
+  });
+  expect(jest.mocked(prisma.match.findMany).mock.calls[1]![0]!.where!.OR).toEqual([PLAYED, RECORDED]);
+});
+
+it("works for a Scorekeeper with no Player of their own", async () => {
+  expect(await recentFor("user", { scorekeeper: true, player: false })).toEqual({
+    can: true,
+    players: [],
+    others: ["Avery", "Quinn", "Drew", "Taylor"],
+  });
+  expect(jest.mocked(prisma.match.findMany).mock.calls[0]![0]!.where!.OR).toEqual([RECORDED]);
+});

@@ -16,9 +16,8 @@ import EnterPage from "./page";
 // Mocks
 // ---------------------------------------------------------------------------
 
-let mockRole = "user";
 jest.mock("next-auth/react", () => ({
-  useSession: () => ({ data: { user: { name: "Sam", role: mockRole } }, status: "authenticated" }),
+  useSession: () => ({ data: { user: { name: "Sam", role: "user" } }, status: "authenticated" }),
 }));
 
 const players = (...names: string[]) =>
@@ -27,7 +26,12 @@ const players = (...names: string[]) =>
 /** Everyone in the Club, for the name search. */
 const CLUB = players("Jordan", "Riley", "Casey", "Morgan", "Taylor", "Avery", "Quinn", "Drew");
 
-let recentReply: { players: ReturnType<typeof players>; adminPlayers?: ReturnType<typeof players> };
+/** The server says who may record for Others: Admins and Scorekeepers (app/api/players/recent/route.test.ts). */
+let recentReply: {
+  players: ReturnType<typeof players>;
+  canRecordForOthers: boolean;
+  othersPlayers?: ReturnType<typeof players>;
+};
 let defaultReply: () => Promise<Response>;
 let recentEventsReply: () => Promise<Response>;
 let createReply: (name: string) => Promise<Response>;
@@ -92,9 +96,12 @@ function reply(status: number, body: unknown) {
 }
 
 beforeEach(() => {
-  mockRole = "user";
   window.localStorage.clear();
-  recentReply = { players: players("Jordan", "Riley", "Casey", "Morgan"), adminPlayers: players("Avery", "Quinn", "Drew", "Taylor") };
+  recentReply = {
+    players: players("Jordan", "Riley", "Casey", "Morgan"),
+    canRecordForOthers: false,
+    othersPlayers: players("Avery", "Quinn", "Drew", "Taylor"),
+  };
   defaultReply = () => reply(200, { event: autoEvent() });
   recentEventsReply = () =>
     reply(200, {
@@ -811,7 +818,7 @@ describe("the Roster", () => {
   });
 
   it("comes first in Tray too, and includes you when recording for Others", async () => {
-    mockRole = "admin";
+    recentReply.canRecordForOthers = true;
     render(<EnterPage />);
     await tap("Layout: Steps. Switch to Tray");
     await tap("Others");
@@ -1014,14 +1021,41 @@ describe("the Roster", () => {
 });
 
 describe("Recording for", () => {
+  it("is shown once the server says this Account may, before any name appears", async () => {
+    recentReply.canRecordForOthers = true;
+    let answer!: () => void;
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url.startsWith("/api/players/recent")
+        ? new Promise<Response>((resolve) => (answer = () => resolve(reply(200, recentReply))))
+        : inner(url, init),
+    ) as jest.Mock;
+    rosters[autoEvent()] = [onRoster("Drew")];
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Roster" }); // the Roster has loaded
+    expect(screen.queryByRole("button", { name: "Drew" })).not.toBeInTheDocument();
+
+    answer();
+    expect(await screen.findByRole("button", { name: "Drew" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Recording for" })).toBeInTheDocument();
+  });
+
+  it("goes back to Me when the permission was removed, whatever the device kept", async () => {
+    window.localStorage.setItem("vector.enter.recordingFor", JSON.stringify({ day: clubDayKey(new Date()), value: "others" }));
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    expect(summary()).toBe("Sam&?vs?&?");
+    expect(screen.queryByRole("group", { name: "Recording for" })).not.toBeInTheDocument();
+  });
+
   it("isn't shown to Players", async () => {
     render(<EnterPage />);
     await screen.findByRole("button", { name: "Jordan" });
     expect(screen.queryByRole("group", { name: "Recording for" })).not.toBeInTheDocument();
   });
 
-  it("with Others, leaves all four slots empty and fills them from the Admin's recent Players", async () => {
-    mockRole = "admin";
+  it("with Others, leaves all four slots empty and fills them from the Players they record", async () => {
+    recentReply.canRecordForOthers = true;
     render(<EnterPage />);
     await tap("Others");
 
@@ -1041,7 +1075,7 @@ describe("Recording for", () => {
   });
 
   it("is kept for the Club Day, and back to Me on a new one", async () => {
-    mockRole = "admin";
+    recentReply.canRecordForOthers = true;
     const first = render(<EnterPage />);
     await tap("Others");
     first.unmount();
@@ -1058,7 +1092,7 @@ describe("Recording for", () => {
   });
 
   it("with Me, puts the Recorder back in the first slot", async () => {
-    mockRole = "admin";
+    recentReply.canRecordForOthers = true;
     render(<EnterPage />);
     await tap("Others");
     await tap("Avery");
@@ -1122,7 +1156,7 @@ describe("Steps and Tray", () => {
   });
 
   it("labels the slots Player and Opponent with Others", async () => {
-    mockRole = "admin";
+    recentReply.canRecordForOthers = true;
     render(<EnterPage />);
     await tap("Layout: Steps. Switch to Tray");
     await tap("Others");

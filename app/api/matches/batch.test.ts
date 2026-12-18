@@ -24,6 +24,8 @@ jest.mock("@/lib/rate-limit", () => ({
     set: jest.fn().mockResolvedValue(null),
   },
   counterKey: (key: string) => `local:${key}`,
+  matchEntryLimiterUser: { limit: jest.fn() },
+  matchEntryLimiterTrusted: { limit: jest.fn() },
 }));
 jest.mock("@/lib/email", () => ({ sendFlagNotification: jest.fn() }));
 jest.mock("@/lib/db", () => ({
@@ -43,7 +45,7 @@ jest.mock("@/lib/db", () => ({
 import { after } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { redis } from "@/lib/rate-limit";
+import { matchEntryLimiterTrusted, matchEntryLimiterUser, redis } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 import { fakeEvents } from "@/lib/services/fake-events";
 import { POST } from "./route";
@@ -67,11 +69,11 @@ let tx: ReturnType<typeof fakeTx>;
 let events: ReturnType<typeof fakeEvents>;
 let anomalyCount: number;
 
-function signIn(role: "user" | "admin", player: typeof ME | null = ME) {
+function signIn(role: "user" | "admin", player: typeof ME | null = ME, scorekeeperSince: Date | null = null) {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role } } as never);
   jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: unknown }) =>
     args.include
-      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player }
+      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince }
       : { handle: "avery", displayName: "Avery" }) as never);
 }
 
@@ -88,6 +90,9 @@ beforeEach(() => {
   jest.mocked(prisma.event.findUnique).mockImplementation(events.table.findUnique as never);
   tx = fakeTx(events);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
+  for (const limiter of [matchEntryLimiterUser, matchEntryLimiterTrusted]) {
+    jest.mocked(limiter.limit).mockResolvedValue({ success: true, reset: 0 } as never);
+  }
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
 });
@@ -95,6 +100,9 @@ beforeEach(() => {
 afterEach(() => {
   jest.useRealTimers();
 });
+
+/** Not an Admin, but allowed to record Matches they didn't play in. */
+const signInScorekeeper = (player: typeof ME | null = ME) => signIn("user", player, new Date("2026-03-01T12:00:00.000Z"));
 
 const post = (body: unknown) => POST(batchRequest(body));
 
@@ -294,6 +302,15 @@ describe("permission", () => {
     expect(res.status).toBe(201);
   });
 
+  it("lets a Scorekeeper record a Match they didn't play in, even with no Player of their own", async () => {
+    for (const player of [ME, null]) {
+      signInScorekeeper(player);
+      const res = await post({ matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
+      expect(res.status).toBe(201);
+    }
+    expect(tx.player.create).not.toHaveBeenCalled();
+  });
+
   it("ignores an adminMode flag from the client", async () => {
     const res = await post({ adminMode: true, matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
 
@@ -466,13 +483,54 @@ describe("the high-volume flag", () => {
     expect(sendFlagNotification).toHaveBeenCalledTimes(1);
   });
 
-  it("skips Admins", async () => {
-    signIn("admin");
+  it.each([
+    ["Admins", () => signIn("admin")],
+    ["Scorekeepers", () => signInScorekeeper()],
+  ])("skips %s", async (_who, signInAs) => {
+    signInAs();
     anomalyCount = 50;
 
     await post({ matches: [myMatch()] });
 
     expect(redis.incr).not.toHaveBeenCalled();
     expect(prisma.match.update).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The hourly limit
+// ---------------------------------------------------------------------------
+
+describe("the hourly limit on saves", () => {
+  const usedUp = { success: false, reset: new Date("2026-03-31T16:12:30.000Z").getTime() } as never;
+
+  it("stops a Player who saved too often, saying when to try again", async () => {
+    jest.mocked(matchEntryLimiterUser.limit).mockResolvedValue(usedUp);
+
+    const res = await post({ matches: [myMatch()] });
+
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("750");
+    expect((await res.json()).message).toBe(
+      "You've recorded a lot of Matches this hour. Please try again in 13 minutes.",
+    );
+    expect(matchEntryLimiterUser.limit).toHaveBeenCalledWith(ME_USER);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Admins", () => signIn("admin")],
+    ["Scorekeepers", () => signInScorekeeper()],
+  ])("is far higher for %s", async (_who, signInAs) => {
+    signInAs();
+    jest.mocked(matchEntryLimiterUser.limit).mockResolvedValue(usedUp);
+
+    expect((await post({ matches: [myMatch()] })).status).toBe(201);
+    expect(matchEntryLimiterTrusted.limit).toHaveBeenCalledWith(ME_USER);
+  });
+
+  it("lets everyone save when the limiter is down", async () => {
+    jest.mocked(matchEntryLimiterUser.limit).mockRejectedValue(new Error("down"));
+    expect((await post({ matches: [myMatch()] })).status).toBe(201);
   });
 });

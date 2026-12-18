@@ -1,11 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { type NextRequest, NextResponse } from "next/server";
-import {
-  authMutationLimiter,
-  signInLimiter,
-  matchEntryLimiterUser,
-  matchEntryLimiterAdmin,
-} from "@/lib/rate-limit";
+import { authMutationLimiter, signInLimiter } from "@/lib/rate-limit";
 import { environment } from "@/lib/environment";
 
 // Paths that don't require authentication, each with everything under it
@@ -70,15 +65,7 @@ export async function proxy(req: NextRequest) {
     } catch { /* Upstash unavailable — fail open */ }
   }
 
-  // Match entry — tiered by role; keyed by userId; fall back to IP for unauthenticated attempts
-  if (pathname === "/api/matches" && method === "POST") {
-    const key = (token?.sub as string | undefined) ?? ip;
-    const limiter = token?.role === "admin" ? matchEntryLimiterAdmin : matchEntryLimiterUser;
-    try {
-      const { success, reset } = await limiter.limit(key);
-      if (!success) return rateLimitedResponse(reset);
-    } catch { /* Upstash unavailable — fail open */ }
-  }
+  // Saving Matches is limited in app/api/matches/route.ts, per Account.
 
   // --- Auth / role checks ---
 

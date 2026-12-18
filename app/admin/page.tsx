@@ -22,6 +22,11 @@ const LINKS = [
     description: "Rename or merge event tags across all matches.",
   },
   {
+    href: "/admin/scorekeepers",
+    title: "Scorekeepers",
+    description: "Choose who can record Matches they didn't play in.",
+  },
+  {
     href: "/admin/recompute",
     title: "Recompute Ratings",
     description: "Trigger a manual rating recompute or view run status.",

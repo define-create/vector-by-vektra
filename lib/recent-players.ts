@@ -24,11 +24,12 @@ const byParticipantId = (a: { id: string }, b: { id: string }) => (a.id < b.id ?
  * left to right recreates the last line-up: in a match you played, your
  * partner then the two opponents; in a match you entered for others, Team 1
  * then Team 2. Players on the same team are ordered by participant id so the
- * strip doesn't shuffle between loads. Your own player is never included.
+ * strip doesn't shuffle between loads. Your own player is never included; pass
+ * null if you have none.
  */
 export function orderRecentPlayers(
   matches: RecentMatch[],
-  myPlayerId: string,
+  myPlayerId: string | null,
   limit = RECENT_PLAYERS_LIMIT,
 ): RecentPlayer[] {
   const seen = new Set<string>();

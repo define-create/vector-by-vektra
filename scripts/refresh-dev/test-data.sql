@@ -9,6 +9,8 @@ values
   ('u_linked', 'robin.test@example.org', 'Robin Test', 'robintest', 'hash-2', 'user', 'verify-token', 'reset-token'),
   ('u_alone', 'sky.sample@example.net', 'Sky Sample', 'skysample', 'hash-3', 'user', null, null);
 
+update "User" set "scorekeeperSince" = '2026-01-05', "scorekeeperGrantedByUserId" = 'u_admin' where id = 'u_linked';
+
 insert into "Player" (id, "userId", "displayName", claimed, "createdAt")
 values
   ('p_admin', 'u_admin', 'Quinn Admin', true, '2026-01-01'),
