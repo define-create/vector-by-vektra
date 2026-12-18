@@ -2,7 +2,7 @@
  * Choices the Enter Match screen keeps on the device (spec #15):
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
- * - light or dark, until changed.
+ * - light or dark, and the Steps or Tray layout, until changed.
  *
  * Storage can be missing or full (private browsing): reads fall back to the
  * default and writes are dropped.
@@ -12,10 +12,12 @@ import { clubDayKey } from "@/lib/time/club-day";
 import type { RecordingFor } from "@/lib/enter/draft";
 
 export type Scheme = "dark" | "light";
+export type Layout = "steps" | "tray";
 
 const EVENT_KEY = "vector.enter.event";
 const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
+const LAYOUT_KEY = "vector.enter.layout";
 
 function read(key: string): string | null {
   try {
@@ -78,4 +80,13 @@ export function loadScheme(): Scheme {
 
 export function saveScheme(scheme: Scheme) {
   write(SCHEME_KEY, scheme);
+}
+
+/** Steps unless Tray was chosen. */
+export function loadLayout(): Layout {
+  return read(LAYOUT_KEY) === "tray" ? "tray" : "steps";
+}
+
+export function saveLayout(layout: Layout) {
+  write(LAYOUT_KEY, layout);
 }

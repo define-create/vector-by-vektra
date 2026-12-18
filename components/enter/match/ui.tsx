@@ -16,8 +16,16 @@ const plain = "border-(--em-line) bg-(--em-bg) truncate";
 /** Larger name buttons, for Steps' two columns. */
 export const bigTile = `${tileBase} ${plain} min-h-[54px] px-1.5 py-3.5 text-[19px] font-semibold`;
 
+/** Name buttons for the Tray's three columns. */
+export const tile = `${tileBase} ${plain} min-h-12 px-1 py-3 text-[17px] font-semibold`;
+
+const dashed = "border-dashed border-(--em-line) text-[15px] leading-tight font-semibold text-(--em-act-text)";
+
 /** The last name button: search the Club or add a new Player. */
-export const searchTile = `${tileBase} min-h-[54px] border-dashed border-(--em-line) px-1.5 py-3.5 text-[15px] leading-tight font-semibold text-(--em-act-text)`;
+export const searchTile = `${tileBase} ${dashed} min-h-[54px] px-1.5 py-3.5`;
+
+/** "Search or add" in the Tray's three columns. */
+export const smallSearchTile = `${tileBase} ${dashed} min-h-12 px-1 py-3`;
 
 /** 0–14 and Other on the score pad, and the number pad's keys. */
 export const numberTile = `${tileBase} ${plain} min-h-12 py-2.5 text-xl font-semibold`;
@@ -69,6 +77,21 @@ export const CameraIcon = () => (
   <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
     <path d="M1.5 5h3l1.5-2h4l1.5 2h3v8.5h-13z" />
     <circle cx="8" cy="9" r="2.3" />
+  </svg>
+);
+
+/** The Steps layout: one question at a time. */
+export const StepsIcon = () => (
+  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="2" y="2" width="12" height="12" rx="2" />
+  </svg>
+);
+
+/** The Tray layout: the card on top, a panel at the bottom. */
+export const TrayIcon = () => (
+  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="2" y="2" width="12" height="12" rx="2" />
+    <path d="M2 9h12" />
   </svg>
 );
 

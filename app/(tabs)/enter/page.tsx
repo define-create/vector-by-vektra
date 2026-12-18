@@ -15,6 +15,7 @@ import {
   nextScoreTeam,
   nextSlot,
   resultLine,
+  scoreTeamFor,
   setScore,
   switchRecordingFor,
   teamNames,
@@ -27,11 +28,14 @@ import {
 } from "@/lib/enter/draft";
 import {
   loadEvent,
+  loadLayout,
   loadRecordingFor,
   loadScheme,
   saveEvent,
+  saveLayout,
   saveRecordingFor,
   saveScheme,
+  type Layout,
   type Scheme,
 } from "@/lib/enter/device-prefs";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
@@ -41,13 +45,16 @@ import FinishedMatch from "@/components/enter/match/FinishedMatch";
 import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
 import EventSheet from "@/components/enter/match/EventSheet";
 import TypeView from "@/components/enter/match/TypeView";
+import TrayView from "@/components/enter/match/TrayView";
 import {
   CameraIcon,
   CheckIcon,
   MoonIcon,
   PencilIcon,
   PinIcon,
+  StepsIcon,
   SunIcon,
+  TrayIcon,
   bigTile,
   ghostButton,
   offButton,
@@ -58,11 +65,13 @@ import {
 } from "@/components/enter/match/ui";
 
 // ---------------------------------------------------------------------------
-// Enter Match, Steps layout (spec #15, "The Enter Match screen"; the reference
-// is the prototype on branch prototype/enter-match-v2). One question per
-// screen under a summary line that builds the Match, then the finished Match
-// as two large blocks, then Saved. It saves through POST /api/matches as a
-// batch of one.
+// Enter Match (spec #15, "The Enter Match screen"; the reference is the
+// prototype on branch prototype/enter-match-v2), in one of two layouts the
+// Recorder switches between at any time without losing what's filled in:
+// Steps, one question per screen under a summary line that builds the Match;
+// or Tray, the Match card on top with names and scores in a bottom panel.
+// Then the finished Match as two large blocks, then Saved. It saves through
+// POST /api/matches as a batch of one.
 // ---------------------------------------------------------------------------
 
 interface RecentPlayer {
@@ -95,6 +104,7 @@ export default function EnterPage() {
   // Choices kept on the device, read once mounted (storage isn't there on the server).
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [scheme, setScheme] = useState<Scheme>("dark");
+  const [layout, setLayout] = useState<Layout>("steps");
   /** The Event chosen today: undefined until one is chosen, null for No Event. */
   const [chosenEvent, setChosenEvent] = useState<string | null | undefined>(undefined);
 
@@ -106,6 +116,8 @@ export default function EnterPage() {
   });
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
+  /** The Team whose score box was tapped last in Tray, until its score is in. */
+  const [scoreFocus, setScoreFocus] = useState<Team | null>(null);
   /** Names typed in text mode that matched no single Player, by slot. */
   const [unfound, setUnfound] = useState<Record<number, string>>({});
 
@@ -126,6 +138,7 @@ export default function EnterPage() {
 
   useEffect(() => {
     setScheme(loadScheme());
+    setLayout(loadLayout());
     setChosenEvent(loadEvent());
     setPrefsLoaded(true);
   }, []);
@@ -197,6 +210,22 @@ export default function EnterPage() {
     const next = scheme === "dark" ? "light" : "dark";
     setScheme(next);
     saveScheme(next);
+  }
+
+  function flipLayout() {
+    const next = layout === "steps" ? "tray" : "steps";
+    setLayout(next);
+    saveLayout(next);
+  }
+
+  function enterScore(team: Team, score: number) {
+    change((d) => setScore(d, team, score));
+    setScoreFocus(null);
+  }
+
+  function clearScoreOf(team: Team) {
+    change((d) => clearScore(d, team));
+    setScoreFocus(team);
   }
 
   function pick(player: DraftPlayer) {
@@ -298,6 +327,7 @@ export default function EnterPage() {
 
   function recordAnother() {
     setDraft(blankDraft(recordingFor, myName));
+    setScoreFocus(null);
     setUnfound({});
     setSaved(null);
     setDuplicate(null);
@@ -318,6 +348,10 @@ export default function EnterPage() {
   const scoreTeam = nextScoreTeam(draft);
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
+  const unfoundHint =
+    slot !== -1 && unfound[slot] && !draft.slots[slot]
+      ? `“${unfound[slot]}” isn't a Player here yet. Tap Search or add.`
+      : null;
 
   let body: React.ReactNode;
   if (!prefsLoaded) {
@@ -353,7 +387,9 @@ export default function EnterPage() {
         <TopLine
           event={event}
           scheme={scheme}
+          layout={layout}
           onEvent={() => setSheet("event")}
+          onLayout={flipLayout}
           onType={() => setView("type")}
           onScheme={flipScheme}
         />
@@ -363,7 +399,22 @@ export default function EnterPage() {
           <FinishedMatch
             draft={draft}
             onClearSlot={(s) => change((d) => clearSlot(d, s))}
-            onClearScore={(t) => change((d) => clearScore(d, t))}
+            onClearScore={clearScoreOf}
+          />
+        ) : layout === "tray" ? (
+          <TrayView
+            draft={draft}
+            pool={pool}
+            hint={unfoundHint}
+            scoreTeam={scoreTeamFor(draft, scoreFocus)}
+            onPick={pick}
+            onSearch={() => setSheet("search")}
+            onClearSlot={(s) => change((d) => clearSlot(d, s))}
+            onScoreBox={clearScoreOf}
+            onScore={(v) => {
+              const team = scoreTeamFor(draft, scoreFocus);
+              if (team !== null) enterScore(team, v);
+            }}
           />
         ) : (
           <>
@@ -372,11 +423,7 @@ export default function EnterPage() {
               <>
                 <Question
                   text={nameQuestion(draft)!.question}
-                  hint={
-                    unfound[slot] && !draft.slots[slot]
-                      ? `“${unfound[slot]}” isn't a Player here yet. Tap Search or add.`
-                      : nameQuestion(draft)!.hint
-                  }
+                  hint={unfoundHint ?? nameQuestion(draft)!.hint}
                 />
                 <div className="grid grid-cols-2 gap-[9px]">
                   {pool.map((p) => (
@@ -403,7 +450,7 @@ export default function EnterPage() {
                       scoreTeam === 1 ? (
                         <>
                           {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
-                          <button type="button" className={textLink} onClick={() => change((d) => clearScore(d, 0))}>
+                          <button type="button" className={textLink} onClick={() => clearScoreOf(0)}>
                             change
                           </button>
                         </>
@@ -412,7 +459,7 @@ export default function EnterPage() {
                   />
                   <ScorePad
                     team={teamNames(draft, scoreTeam)}
-                    onScore={(v) => change((d) => setScore(d, scoreTeam as Team, v))}
+                    onScore={(v) => enterScore(scoreTeam, v)}
                   />
                 </>
               )
@@ -490,17 +537,21 @@ export default function EnterPage() {
 // Parts
 // ---------------------------------------------------------------------------
 
-/** One row that never wraps: the Event, Type-or-photo, and light/dark. */
+/** One row that never wraps: the Event, the Steps/Tray pill, Type-or-photo, and light/dark. */
 function TopLine({
   event,
   scheme,
+  layout,
   onEvent,
+  onLayout,
   onType,
   onScheme,
 }: {
   event: string | null;
   scheme: Scheme;
+  layout: Layout;
   onEvent: () => void;
+  onLayout: () => void;
   onType: () => void;
   onScheme: () => void;
 }) {
@@ -515,6 +566,15 @@ function TopLine({
         <PinIcon />
         <span className="truncate">{event ?? "No Event"}</span>
         <span aria-hidden="true">▾</span>
+      </button>
+      <button
+        type="button"
+        onClick={onLayout}
+        aria-label={layout === "steps" ? "Layout: Steps. Switch to Tray" : "Layout: Tray. Switch to Steps"}
+        className="inline-flex flex-none items-center gap-[5px] rounded-full border-2 border-(--em-line) px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap"
+      >
+        {layout === "steps" ? <StepsIcon /> : <TrayIcon />}
+        {layout === "steps" ? "Steps" : "Tray"}
       </button>
       <button
         type="button"

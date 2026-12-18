@@ -1,7 +1,7 @@
 /**
- * Enter Match, Steps layout (#33): the Event and Recording for kept for the
- * Club Day, names filling in order, the score pad, the finished Match, Saved,
- * and light/dark kept on the device. Every name is made up.
+ * Enter Match (#33, #34): the Event and Recording for kept for the Club Day,
+ * names filling in order, the score pad, the finished Match, Saved, light/dark
+ * kept on the device, and the Steps and Tray layouts. Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -473,6 +473,118 @@ describe("light and dark", () => {
     render(<EnterPage />);
     await screen.findByRole("button", { name: "Switch to dark" });
     expect(screenRoot()).toHaveAttribute("data-scheme", "light");
+  });
+});
+
+describe("Steps and Tray", () => {
+  const card = () => screen.getByTestId("tray-card");
+  const trayTeam = (n: 1 | 2) => screen.getByTestId(`tray-team-${n}`);
+
+  it("starts in Steps, and the pill's choice is kept on the device", async () => {
+    const { unmount } = render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    expect(card()).toBeInTheDocument();
+    expect(screen.queryByTestId("match-summary")).not.toBeInTheDocument();
+
+    unmount();
+    render(<EnterPage />);
+    expect(await screen.findByRole("button", { name: "Layout: Tray. Switch to Steps" })).toBeInTheDocument();
+    expect(card()).toBeInTheDocument();
+  });
+
+  it("fills names in order in Tray, highlighting the next empty slot", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
+    expect(trayTeam(2)).toHaveTextContent("OpponentOpponent");
+    expect(question()).toBe("Partner");
+
+    await tap("Jordan");
+    expect(trayTeam(1)).toHaveTextContent("Sam (you)Jordan");
+    expect(question()).toBe("Opponent");
+    await tap("Riley");
+    await tap("Casey");
+    expect(trayTeam(2)).toHaveTextContent("RileyCasey");
+
+    await tap("Clear Jordan");
+    expect(question()).toBe("Partner");
+    await tap("Morgan");
+    expect(trayTeam(1)).toHaveTextContent("Sam (you)Morgan");
+  });
+
+  it("labels the slots Player and Opponent with Others", async () => {
+    mockRole = "admin";
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    await tap("Others");
+    expect(trayTeam(1)).toHaveTextContent("PlayerPlayer");
+    expect(question()).toBe("Player");
+  });
+
+  it("moves the score pad to the other Team by itself, or to the score box tapped", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    expect(question()).toBe("Score for Sam & Jordan");
+
+    await tap("Score for Riley & Casey");
+    expect(question()).toBe("Score for Riley & Casey");
+    await tapScore("7");
+    expect(question()).toBe("Score for Sam & Jordan");
+    await tapScore("11");
+
+    expect(screen.getByTestId("team-1")).toHaveAttribute("data-result", "won");
+    expect(screen.getByTestId("team-2")).toHaveAttribute("data-result", "lost");
+  });
+
+  it("clears a score when its box is tapped and asks for it again", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tapScore("11");
+    expect(question()).toBe("Score for Riley & Casey");
+
+    await tap("Change the score of Sam & Jordan");
+    expect(question()).toBe("Score for Sam & Jordan");
+    await tapScore("9");
+    await tapScore("11");
+    expect(screen.getByTestId("team-2")).toHaveAttribute("data-result", "won");
+  });
+
+  it("keeps every filled name and score when switching mid-Match, both ways", async () => {
+    render(<EnterPage />);
+    await tap("Jordan");
+    await tap("Riley");
+
+    await tap("Layout: Steps. Switch to Tray");
+    expect(trayTeam(1)).toHaveTextContent("Sam (you)Jordan");
+    expect(trayTeam(2)).toHaveTextContent("RileyOpponent");
+    await tap("Casey");
+    await tapScore("11");
+
+    await tap("Layout: Tray. Switch to Steps");
+    expect(summary()).toBe("Sam&JordanvsRiley&Casey");
+    expect(question()).toBe("What did Riley & Casey score?");
+    expect(screen.getByText(/Sam & Jordan scored 11/)).toBeInTheDocument();
+
+    await tapScore("7");
+    await tap("Submit Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(sentBatches()[0].matches[0]).toMatchObject({
+      team1: [{ me: true }, { playerId: "id-Jordan" }],
+      team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
+      score: { team1: 11, team2: 7 },
+    });
+  });
+
+  it("keeps the layout for Record another", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Switch to Tray");
+    await recordMatch();
+    await tap("Submit Match");
+    await tap("Record another");
+    expect(card()).toBeInTheDocument();
+    expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
   });
 });
 

@@ -9,6 +9,8 @@ import {
   nextScoreTeam,
   nextSlot,
   resultLine,
+  scoreTeamFor,
+  slotLabel,
   setScore,
   switchRecordingFor,
   teamNames,
@@ -152,5 +154,33 @@ describe("toBatchMatch", () => {
       score: { team1: 11, team2: 5 },
       keep: false,
     });
+  });
+});
+
+describe("scoreTeamFor (Tray)", () => {
+  const full = fill(blankDraft("me", "Sam"), "Jordan", "Riley", "Casey");
+
+  it("starts with Team 1 and moves to the other Team by itself", () => {
+    expect(scoreTeamFor(full, null)).toBe(0);
+    expect(scoreTeamFor(setScore(full, 0, 11), null)).toBe(1);
+    expect(scoreTeamFor(setScore(full, 0, 11), 0)).toBe(1);
+  });
+
+  it("follows the score box tapped while it's empty", () => {
+    expect(scoreTeamFor(full, 1)).toBe(1);
+    expect(scoreTeamFor(setScore(full, 1, 7), 1)).toBe(0);
+  });
+
+  it("is null once both scores are in", () => {
+    expect(scoreTeamFor(setScore(setScore(full, 0, 11), 1, 7), 1)).toBeNull();
+  });
+});
+
+describe("slotLabel (Tray)", () => {
+  it("says Partner and Opponent with Me, Player and Opponent with Others", () => {
+    const me = blankDraft("me", "Sam");
+    const others = blankDraft("others", "Sam");
+    expect([1, 2, 3].map((s) => slotLabel(me, s))).toEqual(["Partner", "Opponent", "Opponent"]);
+    expect([0, 1, 2, 3].map((s) => slotLabel(others, s))).toEqual(["Player", "Player", "Opponent", "Opponent"]);
   });
 });

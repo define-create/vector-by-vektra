@@ -103,6 +103,22 @@ export function nextScoreTeam(draft: Draft): Team | null {
   return null;
 }
 
+/**
+ * The Team the Tray's score pad is for: the one whose score box was tapped
+ * while it's still empty, otherwise the next empty score. After a score the
+ * pad moves to the other Team by itself.
+ */
+export function scoreTeamFor(draft: Draft, chosen: Team | null): Team | null {
+  if (chosen !== null && draft.scores[chosen] === null) return chosen;
+  return nextScoreTeam(draft);
+}
+
+/** The Tray's label for an empty slot: Partner / Opponent, or with Others, Player / Opponent. */
+export function slotLabel(draft: Draft, slot: number): "Partner" | "Player" | "Opponent" {
+  if (slot >= 2) return "Opponent";
+  return draft.recordingFor === "me" ? "Partner" : "Player";
+}
+
 /** Four Players and both scores. */
 export function isFinished(draft: Draft): boolean {
   return nextSlot(draft) === -1 && nextScoreTeam(draft) === null;

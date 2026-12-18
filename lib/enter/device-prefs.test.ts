@@ -4,9 +4,11 @@
 
 import {
   loadEvent,
+  loadLayout,
   loadRecordingFor,
   loadScheme,
   saveEvent,
+  saveLayout,
   saveRecordingFor,
   saveScheme,
 } from "./device-prefs";
@@ -56,5 +58,15 @@ describe("light or dark", () => {
     expect(loadScheme()).toBe("light");
     saveScheme("dark");
     expect(loadScheme()).toBe("dark");
+  });
+});
+
+describe("the layout", () => {
+  it("is Steps until Tray is chosen, and then kept", () => {
+    expect(loadLayout()).toBe("steps");
+    saveLayout("tray");
+    expect(loadLayout()).toBe("tray");
+    saveLayout("steps");
+    expect(loadLayout()).toBe("steps");
   });
 });
