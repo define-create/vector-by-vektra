@@ -102,7 +102,7 @@ Vercel → **Settings → Deployment Protection → Vercel Authentication**, on 
 ### The read-only login
 
 **The decision:** your machine has a read-only production login instead of no production login at all.
-- It lets you and agents check live data without being able to write: counts after a refresh, #15's Tag collision report.
+- It lets you and agents check live data without being able to write: counts after a refresh, and the Tag collision report (`npx tsx scripts/tag-collisions/run.ts`), whose list stays off GitHub.
 - `npm run db:migrate`'s guard uses it to recognise production. The guard refuses to run if `.env.local` points at production.
 - It's written down here instead of in an ADR because it's easy to reverse.
 
