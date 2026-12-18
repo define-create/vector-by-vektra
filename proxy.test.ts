@@ -53,6 +53,6 @@ describe("signed out", () => {
 });
 
 it("opens the app's pages when signed in", async () => {
-  jest.mocked(getToken).mockResolvedValue({ sub: "user-1", role: "user" });
+  jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user" });
   for (const path of ["/stats", "/setup", "/enter"]) expect(await sentTo(path)).toBeNull();
 });
