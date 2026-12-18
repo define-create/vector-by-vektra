@@ -36,9 +36,12 @@ export function usePlayerSearch(q: string, isTaken: (id: string) => boolean) {
 
   // Results belong to the text last searched; an emptied box shows none.
   const shown = q ? results.filter((p) => !isTaken(p.id)) : [];
+  const searchedIt = q !== "" && searched === q;
   return {
     shown,
-    /** The search for `q` answered, and no Player has exactly that name. */
-    canAddNew: q !== "" && searched === q && !shown.some((p) => nameKey(p.displayName) === nameKey(q)),
+    /** The search for `q` answered. */
+    searchedIt,
+    /** It answered, and no Player has exactly that name. */
+    canAddNew: searchedIt && !shown.some((p) => nameKey(p.displayName) === nameKey(q)),
   };
 }

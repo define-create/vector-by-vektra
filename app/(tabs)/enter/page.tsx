@@ -39,16 +39,16 @@ import {
   type Scheme,
 } from "@/lib/enter/device-prefs";
 import { autoEventName } from "@/lib/auto-event-name";
-import { nameKey } from "@/lib/name-key";
 import type { RosterPlayer } from "@/lib/services/roster";
 import { clubDayKey } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
-import type { ParsedMatch } from "@/lib/import/parse-match";
 import ScorePad from "@/components/enter/match/ScorePad";
 import FinishedMatch from "@/components/enter/match/FinishedMatch";
 import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
 import EventSheet from "@/components/enter/match/EventSheet";
-import TypeView from "@/components/enter/match/TypeView";
+import TypeView, { type Reading } from "@/components/enter/match/TypeView";
+import ReviewView, { type SavedBatch } from "@/components/enter/match/ReviewView";
+import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import {
   CameraIcon,
@@ -77,6 +77,9 @@ import {
 // or Tray, the Match card on top with names and scores in a bottom panel.
 // Then the finished Match as two large blocks, then Saved. It saves through
 // POST /api/matches as a batch of one.
+//
+// Or Type (#41): a whole round typed or dictated, read by an AI service into
+// Match cards that are checked and submitted together.
 // ---------------------------------------------------------------------------
 
 interface RecentPlayer {
@@ -91,10 +94,9 @@ interface Recent {
   othersPlayers: RecentPlayer[];
 }
 
-interface Saved {
-  line: string;
-  event: string | null;
-  matchesToday: number | null;
+interface Saved extends SavedBatch {
+  /** Typed and reviewed, so "Record more" goes back to typing. */
+  typed: boolean;
 }
 
 export default function EnterPage() {
@@ -122,10 +124,11 @@ export default function EnterPage() {
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
   const [scoreFocus, setScoreFocus] = useState<Team | null>(null);
-  /** Names typed in text mode that matched no single Player, by slot. */
-  const [unfound, setUnfound] = useState<Record<number, string>>({});
 
-  const [view, setView] = useState<"entry" | "type" | "saved">("entry");
+  const [view, setView] = useState<"entry" | "type" | "review" | "saved">("entry");
+  /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
+  const [typedText, setTypedText] = useState("");
+  const [reading, setReading] = useState<Reading | null>(null);
   const [sheet, setSheet] = useState<"event" | "roster" | "search" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -315,46 +318,6 @@ export default function EnterPage() {
     [draft],
   );
 
-  /** Fills the screen from a typed Match. A name becomes a Player only when exactly one has that name. */
-  async function readTypedMatch(m: ParsedMatch) {
-    const findPlayer = async (name: string): Promise<Extract<DraftPlayer, { kind: "player" }> | null> => {
-      try {
-        const res = await fetch(`/api/players/search?q=${encodeURIComponent(name)}`);
-        const data = (await res.json()) as { players?: (RecentPlayer & { optOutPredictions?: boolean })[] };
-        const same = (data.players ?? []).filter(
-          (p) => !p.optOutPredictions && nameKey(p.displayName) === nameKey(name),
-        );
-        return same.length === 1 ? { kind: "player", id: same[0]!.id, name: same[0]!.displayName } : null;
-      } catch {
-        return null;
-      }
-    };
-
-    const names = [...m.team1, ...m.team2];
-    let next = blankDraft(recordingFor, myName);
-    const missing: Record<number, string> = {};
-    const firstSlot = recordingFor === "me" ? 1 : 0;
-    const found = await Promise.all(names.map((n, slot) => (slot < firstSlot ? null : findPlayer(n))));
-    const slots = [...next.slots] as Draft["slots"];
-    found.forEach((p, slot) => {
-      if (slot < firstSlot) return;
-      const taken = p && slots.some((s) => s?.kind === "player" && s.id === p.id);
-      if (p && !taken) slots[slot] = p;
-      else missing[slot] = names[slot]!;
-    });
-    next = { ...next, slots };
-
-    // The score as typed, turned round when it contradicts the verb ("lost to … 11-7").
-    const { team1Score, team2Score } = m.game;
-    const flip = m.outcome === "win" ? team1Score < team2Score : team1Score > team2Score;
-    next = setScore(setScore(next, 0, flip ? team2Score : team1Score), 1, flip ? team1Score : team2Score);
-
-    change(() => next);
-    setUnfound(missing);
-    if (m.tag) chooseEvent(m.tag);
-    setView("entry");
-  }
-
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
@@ -389,15 +352,10 @@ export default function EnterPage() {
         return;
       }
 
-      // The Event just used stays for the rest of the Club Day.
       // The server answers with an existing Event's own spelling.
       const savedEvent = data.event === undefined ? event : data.event;
-      saveEvent(savedEvent);
-      setChosenEvent(savedEvent);
-      setSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday: data.eventMatchesToday ?? null });
-      setView("saved");
-      fetchRecentPlayers();
-      fetchForEvent(savedEvent); // everyone recorded has joined its Roster
+      const matchesToday = data.eventMatchesToday ?? null;
+      showSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday, typed: false });
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -405,10 +363,25 @@ export default function EnterPage() {
     }
   }
 
+  /** The Event just used stays for the rest of the Club Day. */
+  function showSaved(next: Saved) {
+    keepEvent(next.event);
+    setSaved(next);
+    setView("saved");
+    fetchRecentPlayers();
+    fetchForEvent(next.event); // everyone recorded has joined its Roster
+  }
+
+  function recordMore() {
+    setSaved(null);
+    setTypedText("");
+    setReading(null);
+    setView("type");
+  }
+
   function recordAnother() {
     setDraft(blankDraft(recordingFor, myName));
     setScoreFocus(null);
-    setUnfound({});
     setSaved(null);
     setDuplicate(null);
     setSubmitError(null);
@@ -428,6 +401,21 @@ export default function EnterPage() {
     return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))].filter((p) => !isTaken(p.id));
   }, [event, roster, recent, recordingFor, isTaken]);
 
+  /** Who the review offers: the Roster, then everyone recent, the Recorder included. */
+  const choices = useMemo((): Choices => {
+    const me: DraftPlayer = { kind: "me", name: reading?.recorder.name ?? myName };
+    const player = (p: RecentPlayer): DraftPlayer => ({ kind: "player", id: p.id, name: p.displayName });
+    const list = (canRecordForOthers ? recent?.othersPlayers : recent?.players) ?? [];
+    const onRoster = roster ?? [];
+    return {
+      roster: onRoster.map((p) => (p.you ? me : player(p))),
+      recent: [
+        ...list.filter((p) => !onRoster.some((r) => r.id === p.id)).map(player),
+        ...(onRoster.some((p) => p.you) ? [] : [me]),
+      ],
+    };
+  }, [reading, myName, canRecordForOthers, recent, roster]);
+
   /** Opens the Roster straight from the names; null for No Event, or until it has loaded. */
   const openRoster = roster ? () => setSheet("roster") : null;
 
@@ -435,10 +423,6 @@ export default function EnterPage() {
   const scoreTeam = nextScoreTeam(draft);
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
-  const unfoundHint =
-    slot !== -1 && unfound[slot] && !draft.slots[slot]
-      ? `“${unfound[slot]}” isn't a Player here yet. Tap Search or add.`
-      : null;
 
   let body: React.ReactNode;
   if (!prefsLoaded) {
@@ -458,8 +442,8 @@ export default function EnterPage() {
           </p>
         </div>
         <div className="flex-1" />
-        <button type="button" className={primaryButton} onClick={recordAnother}>
-          Record another
+        <button type="button" className={primaryButton} onClick={saved.typed ? recordMore : recordAnother}>
+          {saved.typed ? "Record more" : "Record another"}
         </button>
         <Link href="/command" className={ghostButton}>
           Done
@@ -467,7 +451,18 @@ export default function EnterPage() {
       </>
     );
   } else if (view === "type") {
-    body = <TypeView othersMode={recordingFor === "others"} onBack={() => setView("entry")} onRead={readTypedMatch} />;
+    body = (
+      <TypeView
+        event={event}
+        text={typedText}
+        onText={setTypedText}
+        onBack={() => setView("entry")}
+        onRead={(next) => {
+          setReading(next);
+          setView("review");
+        }}
+      />
+    );
   } else {
     body = (
       <>
@@ -492,7 +487,6 @@ export default function EnterPage() {
           <TrayView
             draft={draft}
             pool={pool}
-            hint={unfoundHint}
             scoreTeam={scoreTeamFor(draft, scoreFocus)}
             onPick={pick}
             onSearch={() => setSheet("search")}
@@ -511,7 +505,7 @@ export default function EnterPage() {
               <>
                 <Question
                   text={nameQuestion(draft)!.question}
-                  hint={unfoundHint ?? nameQuestion(draft)!.hint}
+                  hint={nameQuestion(draft)!.hint}
                   action={openRoster && <RosterLink onClick={openRoster} />}
                 />
                 <div className="grid grid-cols-2 gap-[9px]">
@@ -563,7 +557,19 @@ export default function EnterPage() {
 
   return (
     <div className="enter-screen flex h-full flex-col bg-(--em-bg) text-(--em-ink)" data-scheme={scheme}>
-      <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-2 pb-3 leading-tight">{body}</div>
+      {view === "review" && reading ? (
+        <ReviewView
+          reading={reading}
+          text={typedText}
+          event={event}
+          choices={choices}
+          onEvent={() => setSheet("event")}
+          onLeave={() => setView("type")}
+          onSaved={(batch) => showSaved({ ...batch, typed: true })}
+        />
+      ) : (
+        <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-2 pb-3 leading-tight">{body}</div>
+      )}
 
       {showFooter && (
         <div className="grid gap-3 px-3.5 pt-2 pb-3">
@@ -632,7 +638,6 @@ export default function EnterPage() {
       )}
       {sheet === "search" && (
         <PlayerSearchSheet
-          initialQuery={slot !== -1 ? (unfound[slot] ?? "") : ""}
           isTaken={isTaken}
           onPick={pick}
           onClose={() => setSheet(null)}
@@ -690,7 +695,7 @@ function TopLine({
       <button
         type="button"
         onClick={onType}
-        aria-label="Type or photo a Match"
+        aria-label="Type or photo a round"
         className="inline-flex flex-none items-center gap-1.5 rounded-full border-2 border-(--em-line) px-2.5 py-1.5"
       >
         <PencilIcon />

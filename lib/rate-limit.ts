@@ -45,6 +45,14 @@ export const matchEntryLimiterTrusted = new Ratelimit({
   prefix: counterKey("rl:match-entry-admin"),
 });
 
+// Reading typed results with the AI service: 40 per hour per Account
+export const readingLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(40, "60 m"),
+  ephemeralCache: new Map(),
+  prefix: counterKey("rl:reading"),
+});
+
 // Feedback: 3 per 10 minutes per user (anti-spam)
 export const feedbackLimiter = new Ratelimit({
   redis,

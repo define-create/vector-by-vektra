@@ -1,0 +1,123 @@
+"use client";
+
+import { useState } from "react";
+import ConfirmNewPlayer from "./ConfirmNewPlayer";
+import SearchResults from "./SearchResults";
+import Sheet from "./Sheet";
+import { searchBox, sheetRow, smallText, tile } from "./ui";
+import { usePlayerSearch, type FoundPlayer } from "./usePlayerSearch";
+import type { DraftPlayer } from "@/lib/enter/draft";
+import { personKey, properName, type ReadName } from "@/lib/enter/review";
+import { normaliseName } from "@/lib/name-key";
+
+/** Who is offered in the review: the Roster first, then recent Players. */
+export interface Choices {
+  roster: DraftPlayer[];
+  recent: DraftPlayer[];
+}
+
+/**
+ * Choosing who a name on a review card is (#41), always in the same order:
+ * best guesses, the Roster, recent Players, a search over the Club, then "+
+ * '…' is a new Player", which is confirmed after the look-alike warning.
+ */
+export default function PlayerPicker({
+  name,
+  choices,
+  isTaken,
+  startAtNew = false,
+  onPick,
+  onClose,
+}: {
+  name: ReadName;
+  choices: Choices;
+  /** Whether this Player is already in the Match (not offered again). */
+  isTaken: (player: DraftPlayer) => boolean;
+  /** Opens at confirming the written name as a new Player. */
+  startAtNew?: boolean;
+  onPick: (player: DraftPlayer) => void;
+  onClose: () => void;
+}) {
+  const open = !name.player && name.written !== "";
+  const written = open ? properName(name.written) : "";
+
+  const [query, setQuery] = useState("");
+  const [confirming, setConfirming] = useState<string | null>(startAtNew ? written : null);
+
+  const typed = normaliseName(query);
+  const q = typed || written; // the written name is looked up straight away
+  const { shown, searchedIt, canAddNew } = usePlayerSearch(q, (id) => isTaken({ kind: "player", id, name: "" }));
+  const pickFound = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
+
+  const title = open ? `Who is “${name.written}”?` : name.player ? `Change ${name.player.name}` : "Choose a Player";
+
+  if (confirming) {
+    return (
+      <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
+        {searchedIt ? (
+          <ConfirmNewPlayer
+            name={confirming}
+            similar={shown}
+            onPick={pickFound}
+            onAdd={() => onPick({ kind: "new", name: confirming })}
+            onBack={() => setConfirming(null)}
+          />
+        ) : (
+          <p className={smallText}>Looking for Players with this name…</p>
+        )}
+      </Sheet>
+    );
+  }
+
+  const label = (p: DraftPlayer) => (p.kind === "me" ? `${p.name} (you)` : p.name);
+  const group = (heading: string, players: DraftPlayer[]) => {
+    const free = players.filter((p) => !isTaken(p));
+    return (
+      free.length > 0 && (
+        <section aria-label={heading} className="grid gap-2">
+          <h3 className={smallText}>{heading}</h3>
+          <div className="grid grid-cols-3 gap-2">
+            {free.map((p) => (
+              <button key={personKey(p)} type="button" className={tile} onClick={() => onPick(p)}>
+                {label(p)}
+              </button>
+            ))}
+          </div>
+        </section>
+      )
+    );
+  };
+  const guesses = open ? name.guesses.filter((p) => !isTaken(p)) : [];
+
+  return (
+    <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
+      {!typed && guesses.length > 0 && (
+        <section aria-label="Best guesses" className="grid gap-2">
+          <h3 className={smallText}>Best guesses</h3>
+          {guesses.map((p) => (
+            <button key={personKey(p)} type="button" className={sheetRow} onClick={() => onPick(p)}>
+              <span className="truncate">{label(p)}</span>
+            </button>
+          ))}
+        </section>
+      )}
+      {!typed && group("On the Roster", choices.roster)}
+      {!typed && group("Recent Players", choices.recent)}
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search or add a Player"
+        autoComplete="off"
+        aria-label="Search or add a Player"
+        className={searchBox}
+      />
+      <SearchResults
+        shown={typed ? shown : []}
+        newName={canAddNew ? q : null}
+        onPick={pickFound}
+        onNew={setConfirming}
+      />
+    </Sheet>
+  );
+}

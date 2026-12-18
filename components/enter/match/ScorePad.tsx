@@ -6,9 +6,18 @@ import { numberTile, quickTile } from "./ui";
 
 /**
  * One tap per score: 11, 15 and 21 large, then 0–14. "Other" opens an
- * on-screen number pad, so the phone keyboard never opens for a score.
+ * on-screen number pad, so the phone keyboard never opens for a score. Inside
+ * a sheet, pass `onOther` and show the number pad in its place.
  */
-export default function ScorePad({ team, onScore }: { team: string; onScore: (score: number) => void }) {
+export default function ScorePad({
+  team,
+  onScore,
+  onOther,
+}: {
+  team: string;
+  onScore: (score: number) => void;
+  onOther?: () => void;
+}) {
   const [otherOpen, setOtherOpen] = useState(false);
 
   return (
@@ -19,7 +28,7 @@ export default function ScorePad({ team, onScore }: { team: string; onScore: (sc
             {v}
           </button>
         ))}
-        <button type="button" className={numberTile} onClick={() => setOtherOpen(true)}>
+        <button type="button" className={numberTile} onClick={onOther ?? (() => setOtherOpen(true))}>
           Other
         </button>
       </div>
@@ -44,7 +53,7 @@ export default function ScorePad({ team, onScore }: { team: string; onScore: (sc
   );
 }
 
-function NumberPad({ title, onCancel, onOk }: { title: string; onCancel: () => void; onOk: (v: number) => void }) {
+export function NumberPad({ title, onCancel, onOk }: { title: string; onCancel: () => void; onOk: (v: number) => void }) {
   const [digits, setDigits] = useState("");
   const press = (key: string) => {
     if (key === "⌫") setDigits((d) => d.slice(0, -1));

@@ -17,7 +17,6 @@ interface PoolPlayer {
 export default function TrayView({
   draft,
   pool,
-  hint,
   scoreTeam,
   onPick,
   onSearch,
@@ -29,8 +28,6 @@ export default function TrayView({
   draft: Draft;
   /** The name grid, in order, without anyone already in the Match. */
   pool: PoolPlayer[];
-  /** A line under the panel's heading, e.g. a typed name that isn't a Player yet. */
-  hint: string | null;
   scoreTeam: Team | null;
   onPick: (player: DraftPlayer) => void;
   onSearch: () => void;
@@ -119,7 +116,6 @@ export default function TrayView({
               <h2 className="text-[17px] font-bold">{slotLabel(draft, next)}</h2>
               {onRoster && <RosterLink onClick={onRoster} />}
             </div>
-            {hint && <p className="-mt-1 text-[15px] text-(--em-sub)">{hint}</p>}
             <div className="grid grid-cols-3 gap-2">
               {pool.map((p) => (
                 <button

@@ -47,6 +47,18 @@ export const ghostButton = [
 export const offButton =
   "block w-full cursor-default rounded-2xl bg-(--em-soft) py-4 text-center text-[19px] font-bold text-(--em-sub)";
 
+/** The same size, for a problem to go and fix, or something to discard. */
+export const amberButton = [
+  "block w-full rounded-2xl bg-(--em-warn) py-4 text-center text-[19px] font-bold text-(--em-warn-ink)",
+  focus,
+].join(" ");
+
+/** A fix offered inside an amber line. */
+export const amberChip = [
+  "max-w-full truncate rounded-full bg-(--em-warn-ink) px-3 py-2 font-bold text-(--em-warn)",
+  focus,
+].join(" ");
+
 /** A text link in the action colour. */
 export const textLink = `font-bold text-(--em-act-text) ${focus}`;
 

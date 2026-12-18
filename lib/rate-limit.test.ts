@@ -36,7 +36,7 @@ describe("rate limiters", () => {
     ["local", {}],
   ])("prefix every limiter with %s", (name, vars) => {
     loadWith(vars);
-    expect(prefixes.length).toBe(5);
+    expect(prefixes.length).toBe(6);
     for (const prefix of prefixes) {
       expect(prefix.startsWith(`${name}:rl:`)).toBe(true);
     }

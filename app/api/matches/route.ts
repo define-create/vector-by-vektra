@@ -24,6 +24,7 @@ import { ensureEvent, findEventName } from "@/lib/services/event-record";
 import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
+import { overLimit } from "@/lib/services/limit-reply";
 import { canRecordForOthers } from "@/lib/services/scorekeepers";
 import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
@@ -79,7 +80,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     const trusted = canRecordForOthers(session.user.role, userRecord);
-    const limited = await overHourlyLimit(userId, trusted);
+    // Checked here, not in proxy.ts, which can't tell who is a Scorekeeper.
+    const limited = await overLimit(
+      trusted ? matchEntryLimiterTrusted : matchEntryLimiterUser,
+      userId,
+      "You've recorded a lot of Matches this hour.",
+    );
     if (limited) return limited;
 
     const myPlayer = userRecord.player;
@@ -345,28 +351,6 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     console.error(`${LOG} Error:`, error);
     return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
-  }
-}
-
-/**
- * The refusal when this Account has saved too often in the last hour, or null.
- * It's checked here, not in proxy.ts, which can't tell who is a Scorekeeper.
- */
-async function overHourlyLimit(userId: string, trusted: boolean): Promise<NextResponse | null> {
-  try {
-    const { success, reset } = await (trusted ? matchEntryLimiterTrusted : matchEntryLimiterUser).limit(userId);
-    if (success) return null;
-    const seconds = Math.max(1, Math.ceil((reset - Date.now()) / 1000));
-    const minutes = Math.ceil(seconds / 60);
-    return NextResponse.json(
-      {
-        error: "too_many_requests",
-        message: `You've recorded a lot of Matches this hour. Please try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`,
-      },
-      { status: 429, headers: { "Retry-After": String(seconds) } },
-    );
-  } catch {
-    return null; // Upstash unavailable: fail open
   }
 }
 

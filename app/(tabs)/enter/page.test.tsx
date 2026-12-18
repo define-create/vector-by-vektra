@@ -1,7 +1,8 @@
 /**
  * Enter Match (#33, #34): the Event and Recording for kept for the Club Day,
  * names filling in order, the score pad, the finished Match, Saved, light/dark
- * kept on the device, and the Steps and Tray layouts. Every name is made up.
+ * kept on the device, the Steps and Tray layouts, and typing a round (#41).
+ * Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -90,6 +91,8 @@ const anEvent = (name: string, more: object = {}) => ({
 /** Every Event in the Club, for the Event search. */
 const EVENTS = [anEvent("Sat Social"), anEvent("Tuesday Ladder"), anEvent("Spring Open", { matches: 0, lastMatchAt: null, madeByYou: true })];
 let matchesReply: () => Promise<Response>;
+/** What the reading of a typed round answers (app/api/matches/read/route.test.ts). */
+let readReply: () => Promise<Response>;
 
 function reply(status: number, body: unknown) {
   return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as unknown as Response);
@@ -132,6 +135,7 @@ beforeEach(() => {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { players: CLUB.filter((p) => p.displayName.toLowerCase().includes(q)) });
     }
+    if (url === "/api/matches/read") return readReply();
     if (url.startsWith("/api/matches")) return matchesReply();
     throw new Error(`unexpected fetch ${url}`);
   }) as jest.Mock;
@@ -454,11 +458,14 @@ describe("the Event", () => {
     let answer!: (r: Response) => void;
     defaultReply = () => new Promise((resolve) => (answer = resolve));
     render(<EnterPage />);
-    // Typed, as the name grid waits for the Event.
-    await tap("Type or photo a Match");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me & Jordan beat Riley & Casey 11-7" } });
-    await tap("OK");
-    await screen.findByTestId("team-1");
+    // Found by search, as the name grid waits for the Event.
+    for (const name of ["Jordan", "Riley", "Casey"]) {
+      await tap("Search or add");
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value: name } });
+      fireEvent.click(await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) }));
+    }
+    await tapScore("11");
+    await tapScore("7");
     expect(screen.getByRole("button", { name: "Submit Match" })).toBeDisabled();
 
     answer(await reply(200, { event: "Fall Classic" }));
@@ -1231,27 +1238,277 @@ describe("Steps and Tray", () => {
   });
 });
 
-describe("Type or photo (today's text mode for now)", () => {
-  it("fills the Match from a typed line", async () => {
-    render(<EnterPage />);
-    await tap("Type or photo a Match");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me & Jordan beat Riley & Casey 11-7" } });
-    await tap("OK");
+describe("Type: a whole round, reviewed and submitted together", () => {
+  const p = (name: string) => ({ kind: "player", id: `id-${name}`, name });
+  const ME = { kind: "me", name: "Sam" };
+  type Read = { written: string; player: object | null; unsure: boolean; guesses: object[] };
+  const ok = (name: string): Read => ({ written: name.toLowerCase(), player: p(name), unsure: false, guesses: [] });
+  const we: Read = { written: "we", player: ME, unsure: false, guesses: [] };
+  const unsure = (written: string, ...guesses: string[]): Read => ({ written, player: null, unsure: true, guesses: guesses.map(p) });
+  const unknown = (written: string): Read => ({ written, player: null, unsure: false, guesses: [] });
+  const match = (names: Read[], scores: (number | null)[] = [11, 7]) => ({ names, scores });
+  const reading = (matches: object[], canRecordForOthers = true) =>
+    reply(200, { matches, recorder: { playerId: "id-Sam", name: "Sam", canRecordForOthers } });
 
-    expect(await screen.findByTestId("team-1")).toHaveAttribute("data-result", "won");
-    expect(screen.getByTestId("team-1")).toHaveTextContent("Jordan");
-    expect(screen.getByTestId("team-2")).toHaveTextContent("Riley");
+  const MINE = match([we, ok("Jordan"), ok("Riley"), ok("Casey")]);
+  const OTHERS = match([ok("Morgan"), ok("Taylor"), ok("Avery"), ok("Quinn")], [9, 11]);
+  const TEXT = "we beat riley and casey 11 7 with jordan";
+
+  const textbox = () => screen.getByRole("textbox", { name: "Round results" });
+  const card = (n: number) => within(screen.getByRole("region", { name: `Match ${n}` }));
+  const picker = () => within(screen.getByRole("dialog"));
+  const readsSent = () =>
+    (global.fetch as jest.Mock).mock.calls
+      .filter(([url]: [string]) => url === "/api/matches/read")
+      .map(([, init]: [string, RequestInit]) => JSON.parse(init.body as string));
+
+  async function type(text = TEXT) {
+    render(<EnterPage />);
+    await tap("Type or photo a round");
+    fireEvent.change(textbox(), { target: { value: text } });
+    await tap("Read Matches");
+  }
+  async function reviewing(matches: object[], canRecordForOthers = true) {
+    readReply = () => reading(matches, canRecordForOthers);
+    await type();
+    await screen.findByRole("heading", { name: /^Check / });
+  }
+
+  it("goes from a typed round to a submitted batch, and 'Record more' starts the next one", async () => {
+    await reviewing([MINE, OTHERS]);
+    expect(readsSent()).toEqual([{ text: TEXT, event: autoEvent() }]);
+    expect(screen.getByRole("heading", { name: "Check 2 Matches" })).toBeInTheDocument();
+    expect(screen.getByTestId("match-1-team-1")).toHaveAttribute("data-result", "won");
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Sam (you)&JordanWON11");
+    expect(screen.getByTestId("match-2-team-1")).toHaveTextContent("Morgan&TaylorLOST9");
+
+    await tap("Submit 2 Matches");
+    expect(await screen.findByText("2 Matches saved")).toBeInTheDocument();
+    expect(sentBatches()).toEqual([
+      {
+        event: autoEvent(),
+        matches: [
+          {
+            team1: [{ me: true }, { playerId: "id-Jordan" }],
+            team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
+            score: { team1: 11, team2: 7 },
+            keep: false,
+          },
+          {
+            team1: [{ playerId: "id-Morgan" }, { playerId: "id-Taylor" }],
+            team2: [{ playerId: "id-Avery" }, { playerId: "id-Quinn" }],
+            score: { team1: 9, team2: 11 },
+            keep: false,
+          },
+        ],
+      },
+    ]);
+
+    await tap("Record more");
+    expect(textbox()).toHaveValue("");
+    await tap("‹ Back");
+    expect(eventButton()).toHaveTextContent(autoEvent());
   });
 
-  it("asks for a name it couldn't find, with the name ready in Search or add", async () => {
-    render(<EnterPage />);
-    await tap("Type or photo a Match");
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "me & Zed lost to Riley & Casey 11-7" } });
-    await tap("OK");
+  it("reviews a single Match the same way", async () => {
+    await reviewing([MINE], false);
+    expect(screen.getByRole("heading", { name: "Check your Match" })).toBeInTheDocument();
+    await tap("Submit 1 Match");
+    expect(await screen.findByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
+  });
 
-    expect(await screen.findByText("“Zed” isn't a Player here yet. Tap Search or add.")).toBeInTheDocument();
-    expect(summary()).toBe("Sam&?vsRiley&Casey");
-    await tap("Search or add");
-    expect(screen.getByRole("searchbox")).toHaveValue("Zed");
+  it("says names go to an AI service and nothing is recorded yet, with more on request", async () => {
+    render(<EnterPage />);
+    await tap("Type or photo a round");
+    expect(screen.getByText(/Names are sent to an AI service.*Nothing is recorded until you check it and submit/)).toBeInTheDocument();
+    await tap("More");
+    expect(screen.getByText(/No emails, Ratings or past results are sent/)).toBeInTheDocument();
+  });
+
+  it("keeps the text when it can't be read, and ignores an answer after going back", async () => {
+    readReply = () => reply(422, { error: "no_matches", message: "No Matches found in this text." });
+    await type("nice weather");
+    expect(await screen.findByRole("alert")).toHaveTextContent("No Matches found in this text.");
+    expect(textbox()).toHaveValue("nice weather");
+
+    let answer!: (r: Response) => void;
+    readReply = () => new Promise((resolve) => (answer = resolve));
+    await tap("Read Matches");
+    expect(screen.getByRole("button", { name: "Reading…" })).toBeDisabled();
+    await tap("‹ Back");
+    answer(await reading([MINE]));
+    expect(await screen.findByRole("heading", { name: "Who's your partner?" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Check / })).not.toBeInTheDocument();
+  });
+
+  it("fixes an unsure name in one tap, and leads to the first problem", async () => {
+    await reviewing([MINE, match([ok("Morgan"), unsure("finn", "Finley", "Finnick"), ok("Avery"), ok("Quinn")])]);
+    expect(card(2).getByRole("button", { name: "Who is finn?" })).toHaveTextContent("finn?");
+    expect(card(2).getByText("Check “finn”. Did you mean:")).toBeInTheDocument();
+    await tap("Fix 1 Match to submit");
+    expect(screen.getByRole("region", { name: "Match 2" })).toHaveFocus();
+
+    fireEvent.click(card(2).getByRole("button", { name: "Finley" }));
+    expect(screen.getByTestId("match-2-team-1")).toHaveTextContent("Morgan&Finley");
+    expect(screen.getByRole("button", { name: "Submit 2 Matches" })).toBeEnabled();
+  });
+
+  it("offers best guesses, the Roster, recent Players, then search, for any name", async () => {
+    rosters = { [autoEvent()]: [onRoster("Morgan"), onRoster("Drew"), onRoster("Sam", { you: true })] };
+    await reviewing([match([ok("Morgan"), unsure("finn", "Finley"), ok("Avery"), ok("Quinn")])]);
+    fireEvent.click(card(1).getByRole("button", { name: "Who is finn?" }));
+    const names = (group: string) =>
+      within(picker().getByRole("region", { name: group }))
+        .getAllByRole("button")
+        .map((b) => b.textContent);
+    expect(names("Best guesses")).toEqual(["Finley"]);
+    await waitFor(() => expect(names("On the Roster")).toEqual(["Drew", "Sam (you)"])); // Morgan is in the Match
+    expect(names("Recent Players")).toEqual(["Jordan", "Riley", "Casey"]);
+
+    fireEvent.change(picker().getByRole("searchbox"), { target: { value: "tay" } });
+    fireEvent.click(await picker().findByRole("button", { name: /Taylor/ }));
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Morgan&Taylor");
+  });
+
+  it("confirms a new name once for every card, after the look-alike warning", async () => {
+    CLUB.push(...players("Zeddie"));
+    try {
+      await reviewing([
+        match([we, unknown("zed"), ok("Riley"), ok("Casey")]),
+        match([ok("Morgan"), ok("Taylor"), unknown("Zed"), ok("Quinn")]),
+      ]);
+      expect(card(1).getByText("“zed” isn’t a Player here")).toBeInTheDocument();
+      fireEvent.click(card(1).getByRole("button", { name: "New Player" }));
+      expect(picker().getByText("Looking for Players with this name…")).toBeInTheDocument();
+      expect(await picker().findByText(/already exist/)).toBeInTheDocument();
+      expect(picker().getByRole("button", { name: /Zeddie/ })).toBeInTheDocument();
+      await tap("No, add “Zed” as a new Player");
+
+      await tap("Submit 2 Matches");
+      const [batch] = sentBatches();
+      expect(batch.matches[0].team1[1]).toEqual({ name: "Zed", confirmed: true });
+      expect(batch.matches[1].team2[0]).toEqual({ name: "Zed", confirmed: true });
+      await screen.findByText("2 Matches saved");
+    } finally {
+      CLUB.pop();
+    }
+  });
+
+  it("enters a missing score from the pad, never a keyboard", async () => {
+    await reviewing([match([we, ok("Jordan"), ok("Riley"), ok("Casey")], [null, null])]);
+    await tap("Enter the score");
+    expect(screen.getByRole("dialog", { name: "Score for Sam & Jordan" })).toBeInTheDocument();
+    await tap("Other");
+    for (const key of ["1", "8"]) fireEvent.click(picker().getByRole("button", { name: key }));
+    await tap("OK");
+    expect(screen.getByRole("dialog", { name: "Score for Riley & Casey" })).toBeInTheDocument();
+    fireEvent.click(picker().getByRole("button", { name: "14" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("WON18");
+  });
+
+  it("drops a card with Undo, and adds a blank one filled from the name grid", async () => {
+    await reviewing([MINE, OTHERS]);
+    await tap("Drop Match 2");
+    expect(screen.getByText("Match 2 dropped")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit 1 Match" })).toBeInTheDocument();
+    await tap("Undo dropping Match 2");
+    expect(screen.getByRole("button", { name: "Submit 2 Matches" })).toBeInTheDocument();
+
+    await tap("+ Add a Match");
+    expect(screen.getByRole("button", { name: "Fill in the Match to submit" })).toBeInTheDocument();
+    for (const name of ["Jordan", "Casey", "Morgan", "Riley"]) fireEvent.click(card(3).getByRole("button", { name }));
+    fireEvent.click(card(3).getByRole("button", { name: "15" }));
+    fireEvent.click(card(3).getByRole("button", { name: "4" }));
+    expect(screen.getByTestId("match-3-team-1")).toHaveTextContent("Jordan&CaseyWON15");
+    expect(screen.getByRole("button", { name: "Submit 3 Matches" })).toBeEnabled();
+  });
+
+  it("tells a Player why they can't record a Match they didn't play in", async () => {
+    await reviewing([MINE, OTHERS], false);
+    expect(card(2).getByText(/You didn’t play in this Match. Only a Scorekeeper or an Admin can record it/)).toBeInTheDocument();
+    await tap("Drop Match 2");
+    expect(screen.getByRole("button", { name: "Submit 1 Match" })).toBeEnabled();
+  });
+
+  it("shows what the server refused on its card, and saves nothing until it's settled", async () => {
+    matchesReply = () =>
+      reply(409, {
+        error: "duplicate_match",
+        duplicates: [
+          { index: 1, existing: { id: "m9", matchDate: new Date().toISOString(), event: null, recordedBy: "Drew", recordedByYou: false } },
+        ],
+      });
+    await reviewing([MINE, OTHERS]);
+    await tap("Submit 2 Matches");
+    expect(await card(2).findByText(/^Drew already recorded this Match today/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fix 1 Match to submit" })).toBeInTheDocument();
+
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 1 });
+    await tap("Drop Match 2");
+    await tap("Submit 1 Match");
+    expect(await screen.findByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
+  });
+
+  it("changes the Event once for the whole batch, and shows the text", async () => {
+    await reviewing([MINE, OTHERS]);
+    await tap("Show text");
+    expect(screen.getByTestId("source-text")).toHaveTextContent(TEXT);
+    await openEvents();
+    await tap(/^Sat Social/);
+    expect(eventButton()).toHaveTextContent("Sat Social");
+    await tap("Submit 2 Matches");
+    await screen.findByText("2 Matches saved");
+    expect(sentBatches()[0].event).toBe("Sat Social");
+  });
+
+  describe("leaving with Matches unsubmitted", () => {
+    const prompt = () => screen.queryByRole("dialog", { name: "Discard 2 Matches?" });
+
+    it("asks first, and keeps the text for another try", async () => {
+      await reviewing([MINE, OTHERS]);
+      await tap("‹ Back");
+      expect(prompt()).toBeInTheDocument();
+      await tap("Keep checking");
+      expect(screen.getByRole("heading", { name: "Check 2 Matches" })).toBeInTheDocument();
+
+      await tap("‹ Back");
+      await tap("Discard");
+      expect(textbox()).toHaveValue(TEXT);
+      expect(sentBatches()).toEqual([]);
+    });
+
+    it("asks on the phone's Back, on reloading, and before following a link", async () => {
+      const followed = jest.fn((e: Event) => e.preventDefault());
+      const link = document.body.appendChild(document.createElement("a"));
+      link.href = "/stats";
+      link.addEventListener("click", followed);
+      try {
+        await reviewing([MINE, OTHERS]);
+        fireEvent.popState(window);
+        expect(prompt()).toBeInTheDocument();
+        await tap("Keep checking");
+
+        const unload = new Event("beforeunload", { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+
+        fireEvent.click(link);
+        expect(followed).not.toHaveBeenCalled();
+        await tap("Discard");
+        expect(followed).toHaveBeenCalledTimes(1);
+      } finally {
+        link.remove();
+      }
+    });
+
+    it("doesn't ask when every card is dropped", async () => {
+      await reviewing([MINE, OTHERS]);
+      await tap("Drop Match 1");
+      await tap("Drop Match 2");
+      expect(screen.getByRole("button", { name: "No Matches to submit" })).toBeDisabled();
+      await tap("‹ Back");
+      expect(textbox()).toBeInTheDocument();
+    });
   });
 });

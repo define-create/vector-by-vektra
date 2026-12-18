@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import ConfirmNewPlayer, { matchesText } from "./ConfirmNewPlayer";
+import ConfirmNewPlayer from "./ConfirmNewPlayer";
+import SearchResults from "./SearchResults";
 import Sheet from "./Sheet";
-import { searchBox, sheetRow } from "./ui";
+import { searchBox } from "./ui";
 import { usePlayerSearch, type FoundPlayer } from "./usePlayerSearch";
 import type { DraftPlayer } from "@/lib/enter/draft";
 import { normaliseName } from "@/lib/name-key";
@@ -14,18 +15,16 @@ import { normaliseName } from "@/lib/name-key";
  * similar name exist, today's look-alike warning comes first.
  */
 export default function PlayerSearchSheet({
-  initialQuery = "",
   isTaken,
   onPick,
   onClose,
 }: {
-  initialQuery?: string;
   /** Whether this Player is already in the Match (hidden from the results). */
   isTaken: (id: string) => boolean;
   onPick: (player: DraftPlayer) => void;
   onClose: () => void;
 }) {
-  const [query, setQuery] = useState(initialQuery);
+  const [query, setQuery] = useState("");
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const q = normaliseName(query);
@@ -58,30 +57,7 @@ export default function PlayerSearchSheet({
         aria-label="Search or add a Player"
         className={searchBox}
       />
-      <div className="grid gap-2">
-        {shown.map((p) =>
-          p.optOutPredictions ? (
-            <div key={p.id} className={`${sheetRow} cursor-not-allowed opacity-60`} aria-disabled="true">
-              <span className="truncate">{p.displayName}</span>
-              <small className="text-sm font-medium text-(--em-sub)">Opted out of projections</small>
-            </div>
-          ) : (
-            <button key={p.id} type="button" className={sheetRow} onClick={() => pick(p)}>
-              <span className="truncate">{p.displayName}</span>
-              <small className="text-sm font-medium text-(--em-sub)">{matchesText(p.matchCount)}</small>
-            </button>
-          ),
-        )}
-        {canAddNew && (
-          <button
-            type="button"
-            className={`${sheetRow} border-dashed text-(--em-act-text)`}
-            onClick={() => setConfirming(q)}
-          >
-            + &ldquo;{q}&rdquo; is a new Player
-          </button>
-        )}
-      </div>
+      <SearchResults shown={shown} newName={canAddNew ? q : null} onPick={pick} onNew={setConfirming} />
     </Sheet>
   );
 }
