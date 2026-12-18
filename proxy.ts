@@ -8,8 +8,20 @@ import {
 } from "@/lib/rate-limit";
 import { environment } from "@/lib/environment";
 
-// Paths that don't require authentication
-const PUBLIC_PREFIXES = ["/sign-in", "/register", "/api/auth", "/s", "/api/share", "/invite", "/api/invite"];
+// Paths that don't require authentication, each with everything under it
+const PUBLIC_PATHS = [
+  "/sign-in",
+  "/register",
+  "/forgot-password",
+  "/reset-password",
+  "/resend-verification",
+  "/api/auth",
+  "/s", // shared Projections
+  "/api/share",
+  "/api/og", // their preview images, fetched by messaging apps
+  "/invite",
+  "/api/invite",
+];
 
 const AUTH_MUTATION_PATHS = new Set([
   "/api/auth/register",
@@ -22,7 +34,8 @@ function isPublic(pathname: string): boolean {
   // Outside production, crawlers must be able to read "Disallow: /".
   // Production is unchanged: there, /robots.txt still needs a session.
   if (pathname === "/robots.txt" && !environment.isProduction) return true;
-  return PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+  // Whole path segments only.
+  return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 function rateLimitedResponse(reset: number) {

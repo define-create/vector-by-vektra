@@ -14,6 +14,10 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 - An Event typed with different capitals or extra spaces now joins the Event that already exists, under its existing name, wherever you record or edit a Match. One occasion no longer splits into two Leaderboards. On the Admin Tags page, renaming a Tag onto another Event ignores capitals and spaces too, merges the two, and refreshes Leaderboards and home screens. The rename form is now above the list of Tags, and "Rename" on a Tag takes you to it ([#36](https://github.com/define-create/vector-by-vektra/issues/36)).
 - A new Event sheet opens from the top of Enter Match. Search every Event, or create one ahead of time; a name that already exists, ignoring capitals and spaces, is offered instead of created again. Below the search are the current Event with its Matches today, the Events anyone recorded under in the last 7 days (when, how many Matches, and who made them), and No Event, which stays set for the day. Each new day starts with the Event you set up in the last 7 days that has no Matches yet, or else "MM/DD · your name". It no longer carries over from the last Match you recorded on another device that day ([#37](https://github.com/define-create/vector-by-vektra/issues/37)).
 
+### Fixed
+- The "Forgot password?" link, the link in the password reset email and the page for requesting a new verification email now open when you're signed out. They used to send you back to sign-in, so a forgotten password couldn't be reset.
+- Shared matchup links show their preview image again in messages and social posts.
+
 ## [1.3.0] - 2026-12-17
 
 ### Changed
