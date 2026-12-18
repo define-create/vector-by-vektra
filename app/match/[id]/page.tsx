@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import OpenDisputeCard from "@/components/command/OpenDisputeCard";
+import { getOpenDispute } from "@/lib/services/disputes";
 
 function formatDate(date: Date): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -49,6 +51,13 @@ export default async function MatchPage({
       </div>
     );
   }
+
+  // Its Players, its Recorder and Admins see an open Dispute and its proposal.
+  const seesDispute =
+    session.user.role === "admin" ||
+    match.enteredByUserId === session.user.id ||
+    match.participants.some((p) => p.player.userId === session.user.id);
+  const dispute = seesDispute ? await getOpenDispute(match.id) : null;
 
   // ---------------------------------------------------------------------------
   // ELO delta computation
@@ -108,6 +117,8 @@ export default async function MatchPage({
             <p className="mt-0.5 text-xs text-zinc-400">{match.tag}</p>
           )}
         </div>
+
+        {dispute && <OpenDisputeCard {...dispute} />}
 
         {/* Teams */}
         <div className="flex flex-col gap-3">

@@ -171,6 +171,14 @@ export function fillNextSlot(review: Review, id: number, player: DraftPlayer): R
   return slot === -1 ? review : choosePlayer(review, id, slot, player);
 }
 
+/** Two Players change places: how wrong Teams are put right. */
+export function swapPlayers(review: Review, id: number, slot: number, other: number): Review {
+  return change(review, id, (card) => ({
+    ...card,
+    names: card.names.map((n, i) => card.names[i === slot ? other : i === other ? slot : i] ?? n) as ReadMatch["names"],
+  }));
+}
+
 export function setCardScore(review: Review, id: number, team: Team, score: number): Review {
   return change(review, id, (c) => ({ ...c, scores: team === 0 ? [score, c.scores[1]] : [c.scores[0], score] }));
 }
@@ -228,8 +236,16 @@ export function personKey(p: DraftPlayer): string {
   return p.kind === "new" ? `new:${nameKey(p.name)}` : p.id;
 }
 
+/** Whether someone is already in this card's Match, so isn't offered again. */
+export function takenIn(review: Review, id: number): (p: DraftPlayer) => boolean {
+  const names = review.cards.find((c) => c.id === id)?.names ?? [];
+  const keys = new Set(names.flatMap((n) => (n.player ? [personKey(n.player)] : [])));
+  if (keys.has("me") && review.recorder.playerId) keys.add(review.recorder.playerId);
+  return (p) => keys.has(personKey(p));
+}
+
 /** A complete Match's Players, Teams and score, the same whichever way round it's written. Null until it's complete. */
-function matchKey({ recorder }: Review, card: ReviewCard): string | null {
+export function matchKey({ recorder }: Review, card: ReviewCard): string | null {
   const [a, b] = card.scores;
   const keys = card.names.flatMap(({ player }) => {
     if (!player) return [];

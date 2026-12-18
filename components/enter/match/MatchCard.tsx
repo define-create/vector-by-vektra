@@ -40,8 +40,9 @@ export default function MatchCard({
   onFill: (player: DraftPlayer) => void;
   onScoreBox: (team: Team) => void;
   onScore: (team: Team, score: number) => void;
-  onKeep: () => void;
-  onDrop: () => void;
+  /** Left out when there's a single Match that can't be dropped: a Dispute (#47). */
+  onKeep?: () => void;
+  onDrop?: () => void;
 }) {
   const draft = asDraft(card);
   const blank = isBlank(card, problems);
@@ -187,18 +188,20 @@ export default function MatchCard({
           />
         ))
       )}
-      <div className="flex items-center justify-between text-[15px] text-(--em-sub)">
-        <span className="py-1.5">
-          Match {card.id}
-          {kept && " · Kept"}
-        </span>
-        {/* A duplicate's own line has Drop. */}
-        {!problems.some((p) => p.kind === "duplicate") && (
-          <button type="button" className={`${textLink} py-1.5`} aria-label={`Drop Match ${card.id}`} onClick={onDrop}>
-            Drop
-          </button>
-        )}
-      </div>
+      {onDrop && (
+        <div className="flex items-center justify-between text-[15px] text-(--em-sub)">
+          <span className="py-1.5">
+            Match {card.id}
+            {kept && " · Kept"}
+          </span>
+          {/* A duplicate's own line has Drop. */}
+          {!problems.some((p) => p.kind === "duplicate") && (
+            <button type="button" className={`${textLink} py-1.5`} aria-label={`Drop Match ${card.id}`} onClick={onDrop}>
+              Drop
+            </button>
+          )}
+        </div>
+      )}
     </section>
   );
 }

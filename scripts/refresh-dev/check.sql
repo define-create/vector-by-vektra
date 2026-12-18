@@ -55,6 +55,18 @@ insert into refresh_coverage values
   ('RosterEntry', 'playerId', 'safe'),
   ('RosterEntry', 'addedByUserId', 'safe'),
 
+  ('Dispute', 'id', 'safe'),
+  ('Dispute', 'matchId', 'safe'),
+  ('Dispute', 'raisedByUserId', 'safe'),
+  ('Dispute', 'note', 'cleared'),         -- typed by a Player
+  ('Dispute', 'settledByUserId', 'safe'),
+  ('Dispute', 'correctionMatchId', 'safe'),
+
+  ('DisputePlayer', 'id', 'safe'),
+  ('DisputePlayer', 'disputeId', 'safe'),
+  ('DisputePlayer', 'playerId', 'safe'),
+  ('DisputePlayer', 'newName', 'scrubbed'),
+
   ('MatchParticipant', 'id', 'safe'),
   ('MatchParticipant', 'matchId', 'safe'),
   ('MatchParticipant', 'playerId', 'safe'),

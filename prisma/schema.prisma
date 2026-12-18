@@ -67,6 +67,14 @@ enum AuditActionType {
   claim_via_invite
   grant_scorekeeper
   remove_scorekeeper
+  raise_dispute
+}
+
+enum DisputeStatus {
+  open
+  accepted // as proposed
+  adjusted // changed by an Admin, then accepted
+  rejected
 }
 
 enum AuditEntityType {
@@ -113,6 +121,8 @@ model User {
   rosterAdditions RosterEntry[]
   auditEvents     AuditEvent[]
   matchupShares   MatchupShare[]
+  disputesRaised  Dispute[]      @relation("DisputesRaised")
+  disputesSettled Dispute[]      @relation("DisputesSettled")
   invitesSent     InviteToken[]  @relation("InvitesSent")
   invitesClaimed  InviteToken[]  @relation("InvitesClaimed")
 }
@@ -142,6 +152,7 @@ model Player {
   ratingSnapshots   RatingSnapshot[]
   inviteTokens      InviteToken[]
   rosterEntries     RosterEntry[]
+  disputePlayers    DisputePlayer[]
 
   @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
@@ -169,11 +180,66 @@ model Match {
   participants    MatchParticipant[]
   games           Game[]
   ratingSnapshots RatingSnapshot[]
+  disputes        Dispute[]          @relation("DisputedMatch")
+  correctionOf    Dispute[]          @relation("DisputeCorrection")
 
   // One live match per fingerprint; a voided match frees its fingerprint.
   @@unique([fingerprint], map: "match_fingerprint_active", where: { voidedAt: null })
   @@index([voidedAt, matchDate], map: "idx_match_voided_date")
   @@index([tag, voidedAt], map: "idx_match_tag_voided")
+}
+
+// ---------------------------------------------------------------------------
+// Disputes (a Player's claim that a Match was recorded wrongly, with the
+// result they say is right). The Match keeps counting until it's settled.
+// ---------------------------------------------------------------------------
+
+model Dispute {
+  id             String   @id @default(cuid())
+  matchId        String
+  raisedByUserId String
+  raisedAt       DateTime @default(now())
+
+  // The proposed result: one Game, and the Players below.
+  team1Score Int
+  team2Score Int
+  note       String?
+
+  // All null while it's open. The Correction is only there when accepted.
+  status            DisputeStatus @default(open)
+  settledByUserId   String?
+  settledAt         DateTime?
+  correctionMatchId String?
+
+  // Relations
+  match      Match           @relation("DisputedMatch", fields: [matchId], references: [id])
+  raisedBy   User            @relation("DisputesRaised", fields: [raisedByUserId], references: [id])
+  settledBy  User?           @relation("DisputesSettled", fields: [settledByUserId], references: [id])
+  correction Match?          @relation("DisputeCorrection", fields: [correctionMatchId], references: [id])
+  players    DisputePlayer[]
+
+  // One open Dispute per Match; settling it frees the Match for another.
+  // Written as Postgres stores it, or the migration check sees a difference.
+  @@unique([matchId], map: "dispute_open_per_match", where: raw("(status = 'open'::\"DisputeStatus\")"))
+  @@index([matchId])
+  @@index([raisedByUserId])
+}
+
+/// One of the four Players in a proposed result: an existing Player, or a
+/// confirmed new name that becomes a Player only if the Dispute is accepted.
+model DisputePlayer {
+  id        String  @id @default(cuid())
+  disputeId String
+  team      Int // 1 or 2
+  playerId  String?
+  newName   String?
+
+  // Relations
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  player  Player? @relation(fields: [playerId], references: [id])
+
+  @@index([disputeId])
+  @@index([playerId])
 }
 
 // ---------------------------------------------------------------------------

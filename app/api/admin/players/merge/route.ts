@@ -69,6 +69,12 @@ export async function POST(req: NextRequest) {
       data: { playerId: keepId },
     });
 
+    // And their place in the results proposed by Disputes
+    await tx.disputePlayer.updateMany({
+      where: { playerId: mergeId },
+      data: { playerId: keepId },
+    });
+
     // Keep their place on Rosters
     await moveRosterEntries(tx, "playerId", mergeId, keepId);
 

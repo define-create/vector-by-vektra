@@ -46,6 +46,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
 
     recentMatchHistory: [
       {
+        id: "demo-1",
         matchDate: daysAgo(1),
         outcome: "win",
         partnerName: "Player A",
@@ -57,6 +58,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
         ratingDelta: 15,
       },
       {
+        id: "demo-2",
         matchDate: daysAgo(3),
         outcome: "loss",
         partnerName: "Player A",
@@ -68,6 +70,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
         ratingDelta: -9,
       },
       {
+        id: "demo-3",
         matchDate: daysAgo(6),
         outcome: "win",
         partnerName: "Player F",
@@ -79,6 +82,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
         ratingDelta: 14,
       },
       {
+        id: "demo-4",
         matchDate: daysAgo(9),
         outcome: "win",
         partnerName: "Player A",
@@ -90,6 +94,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
         ratingDelta: 12,
       },
       {
+        id: "demo-5",
         matchDate: daysAgo(12),
         outcome: "loss",
         partnerName: "Player F",
@@ -101,6 +106,7 @@ export function buildDemoCommandData(displayName: string): CommandData {
         ratingDelta: -8,
       },
       {
+        id: "demo-6",
         matchDate: daysAgo(15),
         outcome: "win",
         partnerName: "Player A",

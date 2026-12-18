@@ -13,6 +13,7 @@ import { computeDriftScore } from "@/lib/metrics/drift-score";
 import { computeUpcomingProbability } from "@/lib/metrics/upcoming-probability";
 
 export interface LastMatch {
+  id: string;
   matchDate: string;
   outcome: "win" | "loss";
   partnerName: string;
@@ -292,6 +293,7 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
       .join(", ");
 
     return {
+      id: match.id,
       matchDate: match.matchDate.toISOString(),
       outcome: myTeamWon ? "win" : "loss",
       partnerName: partner?.player.displayName ?? "Unknown",

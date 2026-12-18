@@ -69,6 +69,12 @@ pass "Events keep their Matches and name keys"
   || fail "a safe column changed"
 pass "Accounts match their Players, share the dev password and keep their roles"
 
+[ "$(val "select count(*) from \"DisputePlayer\" where \"newName\" is not null and \"newName\" <> 'Morgan Newcomer'")" = 1 ] \
+  || fail "a new name proposed in a Dispute wasn't replaced"
+[ "$(val "select count(*) from \"Dispute\" where status = 'open' and note is null")" = 1 ] \
+  || fail "a Dispute was lost or kept its note"
+pass "Disputes are kept, with made-up names and no notes"
+
 expect_check_fails "isn't in the coverage list" \
   'alter table "Player" add column nickname text'
 expect_check_fails "should be empty" \

@@ -150,3 +150,38 @@ describe("outside production", () => {
     expect(warn.mock.calls[0][0]).toContain("TEST_EMAIL_TO");
   });
 });
+
+describe("a new Dispute", () => {
+  const DISPUTE = {
+    matchId: "m1",
+    event: "Ladder <1>",
+    recordedBy: "Gray",
+    recordedResult: "Avery & Blake beat Casey & Drew 11–9",
+    raisedBy: "Casey",
+    proposedResult: "Casey & Drew beat Avery & Blake 11–9",
+    note: "<img src=x> we won",
+    adminEmails: ["admin1@example.com", "admin2@example.com"],
+  };
+
+  it("emails each Admin both results and a link, with typed text escaped", async () => {
+    const { sendDisputeNotification } = loadEmail(PROD);
+    await sendDisputeNotification(DISPUTE);
+
+    const calls = send.mock.calls.map((c) => c[0]);
+    expect(calls.map((c) => c.to)).toEqual(["admin1@example.com", "admin2@example.com"]);
+    expect(calls[0].subject).toBe("[Vector] Match disputed by Casey");
+    expect(calls[0].html).toContain("Avery &amp; Blake beat Casey &amp; Drew 11–9 (by Gray, Ladder &lt;1&gt;)");
+    expect(calls[0].html).toContain("Casey &amp; Drew beat Avery &amp; Blake 11–9");
+    expect(calls[0].html).toContain("&lt;img src=x&gt; we won");
+    expect(calls[0].html).toContain('href="https://vector.example.com/match/m1"');
+  });
+
+  it("still emails the next Admin when one address fails", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { sendDisputeNotification } = loadEmail(PROD);
+    send.mockRejectedValueOnce(new Error("bad address"));
+    await sendDisputeNotification(DISPUTE);
+    expect(send).toHaveBeenCalledTimes(2);
+    error.mockRestore();
+  });
+});

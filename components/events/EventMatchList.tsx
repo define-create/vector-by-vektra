@@ -1,3 +1,4 @@
+import DisputedMark from "@/components/command/DisputedMark";
 import { type EventMatch } from "@/lib/services/events";
 
 interface EventMatchListProps {
@@ -40,6 +41,12 @@ export function EventMatchList({ matches }: EventMatchListProps) {
                 <span className="text-zinc-200">{m.team1Names.join(" & ")}</span>
                 <span className="text-zinc-500"> vs </span>
                 <span className="text-zinc-400">{m.team2Names.join(" & ")}</span>
+                {m.disputed && (
+                  <>
+                    {" "}
+                    <DisputedMark matchId={m.id} />
+                  </>
+                )}
               </span>
 
               {/* Score */}

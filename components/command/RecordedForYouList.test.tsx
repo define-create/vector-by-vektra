@@ -21,6 +21,8 @@ const match = (id: string, over: Partial<RecordedMatch> = {}): RecordedMatch => 
   partner: "Blake",
   opponents: ["Casey", "Drew"],
   score: "11–9",
+  disputed: false,
+  canDispute: true,
   ...over,
 });
 

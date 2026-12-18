@@ -26,7 +26,9 @@ export default function PlayerPicker({
   choices,
   isTaken,
   startAtNew = false,
+  swap,
   onPick,
+  onSwap,
   onClose,
 }: {
   name: ReadName;
@@ -35,7 +37,10 @@ export default function PlayerPicker({
   isTaken: (player: DraftPlayer) => boolean;
   /** Opens at confirming the written name as a new Player. */
   startAtNew?: boolean;
+  /** The other Team's Players, offered to change places with this one. */
+  swap?: { slot: number; player: DraftPlayer }[];
   onPick: (player: DraftPlayer) => void;
+  onSwap?: (slot: number) => void;
   onClose: () => void;
 }) {
   const open = !name.player && name.written !== "";
@@ -91,6 +96,18 @@ export default function PlayerPicker({
 
   return (
     <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
+      {!typed && swap && swap.length > 0 && (
+        <section aria-label="Swap with" className="grid gap-2">
+          <h3 className={smallText}>On the other Team: swap with</h3>
+          <div className="grid grid-cols-2 gap-2">
+            {swap.map(({ slot, player }) => (
+              <button key={slot} type="button" className={tile} onClick={() => onSwap?.(slot)}>
+                {label(player)}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {!typed && guesses.length > 0 && (
         <section aria-label="Best guesses" className="grid gap-2">
           <h3 className={smallText}>Best guesses</h3>

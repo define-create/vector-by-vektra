@@ -43,6 +43,16 @@ from "Match" m cross join "Player" p;
 insert into "Game" (id, "matchId", "gameOrder", "team1Score", "team2Score")
 select 'g_' || id, id, 1, 11, 5 from "Match";
 
+insert into "Dispute" (id, "matchId", "raisedByUserId", "team1Score", "team2Score", note)
+values ('d1', 'm1', 'u_linked', 5, 11, 'Robin says Morgan played, not Casey');
+
+insert into "DisputePlayer" (id, "disputeId", team, "playerId", "newName")
+values
+  ('dp1', 'd1', 1, 'p_admin', null),
+  ('dp2', 'd1', 1, 'p_linked', null),
+  ('dp3', 'd1', 2, null, 'Morgan Newcomer'),
+  ('dp4', 'd1', 2, 'p_shadow2', null);
+
 insert into "RatingRun" (id, "runType", status, notes)
 values ('r1', 'admin', 'succeeded', 'Rerun after fixing Robin''s match, ask robin.test@example.org'),
        ('r2', 'nightly', 'succeeded', null);

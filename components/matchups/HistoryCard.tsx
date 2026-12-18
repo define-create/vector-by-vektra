@@ -7,7 +7,11 @@
 //   - Single-line rows: date · WIN/LOSS (colored) · score
 // ---------------------------------------------------------------------------
 
+import DisputedMark from "@/components/command/DisputedMark";
+
 interface HistoryRow {
+  matchId: string;
+  disputed: boolean;
   date: string;    // "YYYY-MM-DD"
   result: "W" | "L";
   score: string;   // "21–17, 18–21, 11–8"
@@ -60,6 +64,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
                 {row.result === "W" ? "WIN" : "LOSS"}
               </span>
               <span className="flex-1" />
+              {row.disputed && <DisputedMark matchId={row.matchId} />}
               <span className="text-sm text-zinc-500 tabular-nums shrink-0">{row.score}</span>
             </div>
           ))

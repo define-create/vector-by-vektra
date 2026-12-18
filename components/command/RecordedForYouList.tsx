@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import DisputedMark, { amberPill } from "@/components/command/DisputedMark";
 import type { RecordedForYou, RecordedMatch } from "@/lib/services/recorded-for-you";
 import { clubMomentLabel, clubShortDate } from "@/lib/time/club-day";
 
@@ -45,9 +47,7 @@ export default function RecordedForYouList({ matches, unseen }: RecordedForYou) 
         >
           <span className="text-sm text-zinc-400">Recorded for you ({shown.length})</span>
           {badge > 0 && (
-            <span className="rounded-full border border-amber-500/60 bg-amber-950/60 px-2 py-0.5 text-xs font-bold text-amber-300">
-              {badge} new
-            </span>
+            <span className={amberPill}>{badge} new</span>
           )}
           <span className="ml-auto shrink-0 text-xs text-zinc-500">{isOpen ? "Hide" : "Show"}</span>
         </button>
@@ -80,10 +80,25 @@ function RecordedRow({ match: m, now }: { match: RecordedMatch; now: Date }) {
       <p className="mt-0.5 text-sm text-zinc-400">
         with {m.partner} · vs. {m.opponents.join(" & ")}
       </p>
-      <p className="mt-0.5 text-xs text-zinc-500">
-        Recorded by {m.recordedBy} {clubMomentLabel(new Date(m.recordedAt), now)}
-        {m.event && ` · ${m.event}`}
-      </p>
+      <div className="mt-0.5 flex items-end justify-between gap-3">
+        <p className="text-xs text-zinc-500">
+          Recorded by {m.recordedBy} {clubMomentLabel(new Date(m.recordedAt), now)}
+          {m.event && ` · ${m.event}`}
+        </p>
+        {m.disputed ? (
+          <DisputedMark matchId={m.id} />
+        ) : (
+          m.canDispute && (
+            <Link
+              href={`/enter/dispute/${m.id}`}
+              aria-label={`Dispute ${m.outcome === "win" ? "the win" : "the loss"} ${m.score} with ${m.partner}`}
+              className="shrink-0 rounded-full border border-zinc-600 px-3 py-1 text-xs text-zinc-400 hover:border-zinc-400 hover:text-zinc-200 transition-colors"
+            >
+              Dispute
+            </Link>
+          )
+        )}
+      </div>
     </li>
   );
 }

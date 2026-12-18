@@ -1,4 +1,5 @@
 import Link from "next/link";
+import DisputedMark from "@/components/command/DisputedMark";
 import EditTimer from "@/components/command/EditTimer";
 import { clubTimeLabel } from "@/lib/time/club-day";
 import type { EditableMatch } from "@/lib/services/editable-matches";
@@ -9,9 +10,12 @@ import type { EditableMatch } from "@/lib/services/editable-matches";
  */
 export default function EditableMatchesList({
   matches,
+  disputedIds = [],
   now = new Date(),
 }: {
   matches: EditableMatch[];
+  /** The Matches with an open Dispute. */
+  disputedIds?: string[];
   now?: Date;
 }) {
   const open = matches.filter((m) => new Date(m.expiresAt) > now);
@@ -42,6 +46,12 @@ export default function EditableMatchesList({
                 </span>
                 <span className="shrink-0 text-xs text-zinc-500">Edit</span>
               </Link>
+              {/* Beside the row's own link, not inside it; under the names. */}
+              {disputedIds.includes(m.id) && (
+                <div className="-mt-1 pb-3 pl-23">
+                  <DisputedMark matchId={m.id} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

@@ -20,6 +20,7 @@ import {
   setEvent,
   startReview,
   submitState,
+  swapPlayers,
   type ReadMatch,
   type ReadName,
   type Recorder,
@@ -130,6 +131,16 @@ describe("choosing a Player", () => {
   it("never puts the new Player twice in one Match", () => {
     const r = choosePlayer(review([match(unknown("sam"), unknown("sam"), ok("Casey"), ok("Devon"))]), 1, 0, isNew("Sam"));
     expect(lines(r)).toEqual(["“sam” isn’t a Player here"]);
+  });
+});
+
+describe("swapping two Players", () => {
+  it("changes the Teams, keeps the scores, and takes back Keep and what the server refused", () => {
+    const refused = refuse(review([clean()]), [{ index: 0, text: "No" }]);
+    const r = swapPlayers(refused, 1, 1, 2);
+    expect(card(r, 1).names.map((n) => n.player?.name)).toEqual(["Avery", "Casey", "Blake", "Devon"]);
+    expect(card(r, 1).scores).toEqual([11, 7]);
+    expect(lines(r)).toEqual([]);
   });
 });
 

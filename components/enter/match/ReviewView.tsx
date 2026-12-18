@@ -3,7 +3,7 @@
 import { useState } from "react";
 import MatchCard from "./MatchCard";
 import PlayerPicker, { type Choices } from "./PlayerPicker";
-import ScorePad, { NumberPad } from "./ScorePad";
+import ScoreSheet from "./ScoreSheet";
 import Sheet from "./Sheet";
 import type { Reading } from "./TypeView";
 import { useDuplicateCheck } from "./useDuplicateCheck";
@@ -23,7 +23,6 @@ import {
   matchesText,
   newNames,
   noteEarlier,
-  personKey,
   problemsOf,
   refuse,
   setCardScore,
@@ -31,6 +30,7 @@ import {
   setEvent,
   startReview,
   submitState,
+  takenIn,
 } from "@/lib/enter/review";
 import { problemText, type MatchProblem } from "@/lib/services/match-batch";
 
@@ -101,11 +101,6 @@ export default function ReviewView({
   const live = liveCards(review);
   const state = submitState(review);
   const cardOf = (id: number) => review.cards.find((c) => c.id === id)!;
-  const takenIn = (id: number) => {
-    const keys = new Set(cardOf(id).names.flatMap((n) => (n.player ? [personKey(n.player)] : [])));
-    if (keys.has("me") && review.recorder.playerId) keys.add(review.recorder.playerId);
-    return (p: DraftPlayer) => keys.has(personKey(p));
-  };
   const pool = [...choices.roster, ...newNames(review), ...choices.recent];
 
   useLeaveGuard(live.length > 0 && !submitting, (carryOn) => setLeaving({ carryOn }));
@@ -227,7 +222,7 @@ export default function ReviewView({
               problems={problemsOf(review, card)}
               kept={isKept(review, card)}
               pool={pool}
-              isTaken={takenIn(card.id)}
+              isTaken={takenIn(review, card.id)}
               onName={(slot, startAtNew) => setPicking({ id: card.id, slot, startAtNew })}
               onPick={(slot, player) => setReview((r) => choosePlayer(r, card.id, slot, player))}
               onFill={(player) => setReview((r) => fillNextSlot(r, card.id, player))}
@@ -276,7 +271,7 @@ export default function ReviewView({
         <PlayerPicker
           name={cardOf(picking.id).names[picking.slot]!}
           choices={{ roster: choices.roster, recent: [...newNames(review), ...choices.recent] }}
-          isTaken={takenIn(picking.id)}
+          isTaken={takenIn(review, picking.id)}
           startAtNew={picking.startAtNew}
           onPick={picked}
           onClose={() => setPicking(null)}
@@ -302,17 +297,5 @@ export default function ReviewView({
         </Sheet>
       )}
     </>
-  );
-}
-
-/** The score pad in a sheet; "Other" takes its place, as one sheet can't open over another. */
-function ScoreSheet({ team, onScore, onClose }: { team: string; onScore: (score: number) => void; onClose: () => void }) {
-  const [other, setOther] = useState(false);
-  const title = `Score for ${team}`;
-  if (other) return <NumberPad title={title} onCancel={() => setOther(false)} onOk={onScore} />;
-  return (
-    <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
-      <ScorePad team={team} onScore={onScore} onOther={() => setOther(true)} />
-    </Sheet>
   );
 }

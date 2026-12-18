@@ -5,6 +5,8 @@
  */
 
 import { prisma } from "@/lib/db";
+import { disputeBar } from "@/lib/dispute";
+import { OPEN_DISPUTE } from "@/lib/services/disputes";
 import { startOfClubDayBefore } from "@/lib/time/club-day";
 
 /** A Match stays in the list until the end of the 7th Club Day after it was recorded. */
@@ -23,6 +25,10 @@ export interface RecordedMatch {
   opponents: string[];
   /** Each Game's score, the Player's own Team first, in game order. */
   score: string;
+  /** It has an open Dispute, by any of its Players. */
+  disputed: boolean;
+  /** A Correction of an older Match may be past its 7 days. */
+  canDispute: boolean;
 }
 
 export interface RecordedForYou {
@@ -40,6 +46,8 @@ const MATCH_SELECT = {
   enteredBy: { select: { displayName: true } },
   participants: { select: { playerId: true, team: true, player: { select: { displayName: true } } } },
   games: { select: { gameOrder: true, team1Score: true, team2Score: true } },
+  voidedAt: true,
+  disputes: OPEN_DISPUTE,
 } as const;
 
 interface MatchRow {
@@ -50,9 +58,11 @@ interface MatchRow {
   enteredBy: { displayName: string };
   participants: { playerId: string; team: number; player: { displayName: string } }[];
   games: { gameOrder: number; team1Score: number; team2Score: number }[];
+  voidedAt: Date | null;
+  disputes: { id: string }[];
 }
 
-function toRecordedMatch(row: MatchRow, playerId: string): RecordedMatch {
+function toRecordedMatch(row: MatchRow, playerId: string, now: Date): RecordedMatch {
   const myTeam = row.participants.find((p) => p.playerId === playerId)?.team ?? 1;
   const games = [...row.games]
     .sort((a, b) => a.gameOrder - b.gameOrder)
@@ -73,6 +83,8 @@ function toRecordedMatch(row: MatchRow, playerId: string): RecordedMatch {
       .map((p) => p.player.displayName)
       .sort(),
     score: games.map(([mine, theirs]) => `${mine}–${theirs}`).join(", "),
+    disputed: row.disputes.length > 0,
+    canDispute: disputeBar(row, playerId, now) === null,
   };
 }
 
@@ -97,7 +109,7 @@ export async function getRecordedForYou(userId: string, now: Date = new Date()):
 
   const seenAt = account.recordedForYouSeenAt;
   return {
-    matches: rows.map((row) => toRecordedMatch(row, playerId)),
+    matches: rows.map((row) => toRecordedMatch(row, playerId, now)),
     unseen: seenAt ? rows.filter((row) => row.createdAt > seenAt).length : rows.length,
   };
 }

@@ -30,6 +30,8 @@ interface MatchupResponse {
   expectationGap: number;
   expectationGapLowSample: boolean;
   history: Array<{
+    matchId: string;
+    disputed: boolean;
     date: string;
     result: "W" | "L";
     score: string;

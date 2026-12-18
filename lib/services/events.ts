@@ -27,6 +27,8 @@ export interface EventMatch {
   team2Names: string[];
   team1Won: boolean;
   score: string; // e.g. "11–6, 9–11, 11–8"
+  /** Added per Account by GET /api/events: only a Match's Players and Recorder are told. */
+  disputed?: boolean;
 }
 
 export interface EventData {

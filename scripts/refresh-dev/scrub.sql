@@ -44,6 +44,7 @@ from (
   union all select tag from "Match"
   union all select name from "Event"
   union all select "nameKey" from "Event"
+  union all select "newName" from "DisputePlayer"
   union all select "invitedEmail" from "InviteToken"
 ) s
 where v is not null and btrim(v) <> '';
@@ -135,6 +136,21 @@ from refresh.user_names n
 where n.id = u.id;
 
 -- ---------------------------------------------------------------------------
+-- New names proposed in Disputes: made-up ones, after the Accounts' names.
+-- ---------------------------------------------------------------------------
+update "DisputePlayer" d
+set "newName" = n.name
+from (
+  select id, refresh.person_name(
+           (select count(*) from "Player") + (select count(*) from "User")
+           + row_number() over (order by id) - 1
+         ) as name
+  from "DisputePlayer"
+  where "newName" is not null
+) n
+where n.id = d.id;
+
+-- ---------------------------------------------------------------------------
 -- Tags and Events: each distinct Tag becomes a made-up Event name, the same
 -- Tag always the same name, numbered in order of first use. An Event's name is
 -- the Tag on its Matches, so both get the same made-up name.
@@ -167,6 +183,7 @@ where t.tag = e.name;
 -- Free text: cleared. Working links: deleted.
 -- ---------------------------------------------------------------------------
 update "RatingRun" set notes = null where notes is not null;
+update "Dispute" set note = null where note is not null;
 update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
 delete from "InviteToken";

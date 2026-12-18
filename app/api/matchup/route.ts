@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { disputedMatchIds } from "@/lib/services/disputes";
 import { computeWinProbability, computeMoneyline } from "@/lib/matchup";
 import { computeMomentum } from "@/lib/metrics/momentum";
 import {
@@ -210,6 +211,7 @@ export async function GET(req: NextRequest) {
   // -------------------------------------------------------------------------
   // 3.8 — Format H2H rows
   // -------------------------------------------------------------------------
+  const disputed = await disputedMatchIds(session.user.id);
   const history = h2hMatches.map((match) => {
     const snap = snapshotByMatchId.get(match.id);
 
@@ -245,6 +247,8 @@ export async function GET(req: NextRequest) {
       result: p1Won ? ("W" as const) : ("L" as const),
       score,
       delta: Math.round(delta * 10) / 10, // 1 decimal place
+      matchId: match.id,
+      disputed: disputed.has(match.id),
     };
   });
 

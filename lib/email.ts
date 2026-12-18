@@ -101,6 +101,50 @@ export async function sendFlagNotification(params: {
   }
 }
 
+/** Tells each Admin about a new Dispute. One address failing doesn't stop the others. */
+export async function sendDisputeNotification(params: {
+  matchId: string;
+  event: string | null;
+  recordedBy: string;
+  recordedResult: string;
+  raisedBy: string;
+  proposedResult: string;
+  note: string | null;
+  adminEmails: string[];
+}): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    console.log(`[email] New Dispute on Match ${params.matchId}, for ${params.adminEmails.length} Admin(s).`);
+    return;
+  }
+
+  // Names, Tags and the note are typed by people.
+  const line = (label: string, value: string) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`;
+  const html = [
+    `<p><strong>${escapeHtml(params.raisedBy)} says a Match was recorded wrongly.</strong></p>`,
+    line("Recorded", `${params.recordedResult} (by ${params.recordedBy}${params.event ? `, ${params.event}` : ""})`),
+    line("Should be", params.proposedResult),
+    params.note ? line("Note", params.note) : "",
+    `<p><a href="${environment.baseUrl}/match/${params.matchId}">See the Match →</a></p>`,
+    `<p style="font-size:12px;color:#71717a;">The Match keeps counting until the Dispute is settled.</p>`,
+  ].join("");
+
+  for (const to of params.adminEmails) {
+    try {
+      await send({
+        from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+        to,
+        subject: `[Vector] Match disputed by ${params.raisedBy}`,
+        html,
+      });
+    } catch (err) {
+      console.error("[email] A Dispute notification wasn't sent:", err);
+    }
+  }
+}
+
 export async function sendInviteEmail(
   recipientEmail: string,
   inviterName: string,

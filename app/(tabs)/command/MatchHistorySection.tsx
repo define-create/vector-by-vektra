@@ -1,4 +1,5 @@
 import { getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
+import { disputedMatchIds } from "@/lib/services/disputes";
 import { FilterChip } from "@/components/command/FilterChip";
 import { RecentPerformanceDots } from "@/components/command/RecentPerformanceDots";
 import { MatchHistoryList } from "@/components/command/MatchHistoryList";
@@ -14,7 +15,9 @@ export default async function MatchHistorySection({
   filter?: CommandFilter;
   previewOverride?: CommandData;
 }) {
-  const data = previewOverride ?? (await getCommandData(userId, filter));
+  const [data, disputed] = previewOverride
+    ? [previewOverride, []]
+    : await Promise.all([getCommandData(userId, filter), disputedMatchIds(userId)]);
 
   return (
     <div className="px-5 pb-5 flex flex-col gap-4 pt-4">
@@ -34,7 +37,7 @@ export default async function MatchHistorySection({
         </div>
       )}
 
-      <MatchHistoryList matches={data.recentMatchHistory} myPlayerId={data.myPlayerId} />
+      <MatchHistoryList matches={data.recentMatchHistory} myPlayerId={data.myPlayerId} disputedIds={[...disputed]} />
     </div>
   );
 }

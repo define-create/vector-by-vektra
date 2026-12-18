@@ -42,6 +42,7 @@ function row(id: string, createdAt: string, over: Partial<Row> = {}): Row {
     enteredBy: { displayName: "Gray" },
     participants: [seat("p1", "Avery", 1), seat("p2", "Blake", 1), seat("p3", "Casey", 2), seat("p4", "Drew", 2)],
     games: [{ gameOrder: 1, team1Score: 11, team2Score: 9 }],
+    disputes: [],
     ...over,
   };
 }
@@ -115,6 +116,20 @@ it("lists a Correction by when it was recorded, even of an older Match", async (
   ]);
 });
 
+it("says which Matches are disputed, and which can be", async () => {
+  setUp([
+    row("open", "2026-12-18T18:03:00Z"),
+    row("disputed", "2026-12-18T18:02:00Z", { disputes: [{ id: "d1" }] }),
+    row("old-correction", "2026-12-18T18:01:00Z", { matchDate: new Date("2026-12-10T12:00:00Z") }),
+  ]);
+
+  expect((await open()).matches).toMatchObject([
+    { id: "open", disputed: false, canDispute: true },
+    { id: "disputed", disputed: true, canDispute: false },
+    { id: "old-correction", disputed: false, canDispute: false },
+  ]);
+});
+
 it("tells each Match from my side", async () => {
   setUp([
     row("m", "2026-12-18T18:00:00Z", {
@@ -139,6 +154,8 @@ it("tells each Match from my side", async () => {
       partner: "Blake",
       opponents: ["Casey", "Drew"],
       score: "11–9, 4–11, 8–11",
+      disputed: false,
+      canDispute: true,
     },
   ]);
 });

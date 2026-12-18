@@ -2,11 +2,14 @@
 
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
+import DisputedMark from "@/components/command/DisputedMark";
 import { type LastMatch } from "@/lib/services/command";
 
 interface Props {
   matches: LastMatch[];
   myPlayerId: string | null;
+  /** The Matches with an open Dispute. */
+  disputedIds?: string[];
 }
 
 const LONG_PRESS_MS = 500;
@@ -27,7 +30,7 @@ function signedInt(n: number): string {
  *
  * Long-press on a row navigates to /matchups with all 4 player IDs pre-populated.
  */
-export function MatchHistoryList({ matches, myPlayerId }: Props) {
+export function MatchHistoryList({ matches, myPlayerId, disputedIds = [] }: Props) {
   const router = useRouter();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -102,6 +105,12 @@ export function MatchHistoryList({ matches, myPlayerId }: Props) {
               {/* Row 2: partner + opponents */}
               <p className="text-sm text-zinc-400 mt-0.5">
                 with {m.partnerName} · vs. {m.opponentNames.join(" & ")}
+                {disputedIds.includes(m.id) && (
+                  <>
+                    {" "}
+                    <DisputedMark matchId={m.id} />
+                  </>
+                )}
               </p>
             </div>
           ))
