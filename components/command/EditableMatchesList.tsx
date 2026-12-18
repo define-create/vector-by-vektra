@@ -1,16 +1,7 @@
 import Link from "next/link";
 import EditTimer from "@/components/command/EditTimer";
-import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
+import { clubTimeLabel } from "@/lib/time/club-day";
 import type { EditableMatch } from "@/lib/services/editable-matches";
-
-const clubTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: CLUB_TIME_ZONE,
-  hour: "numeric",
-  minute: "2-digit",
-});
-
-// Newer ICU puts a narrow no-break space before AM/PM.
-const timeOf = (iso: string) => clubTime.format(new Date(iso)).replace(/\u202f/g, " ");
 
 /**
  * Every Match the Recorder can still fix, newest first, each linking to its
@@ -42,7 +33,7 @@ export default function EditableMatchesList({
                 href={`/enter/edit/${m.id}`}
                 className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-700/60 transition-colors"
               >
-                <span className="w-16 shrink-0 text-xs text-zinc-500">{timeOf(m.recordedAt)}</span>
+                <span className="w-16 shrink-0 text-xs text-zinc-500">{clubTimeLabel(new Date(m.recordedAt))}</span>
                 <span className="flex-1 min-w-0 text-sm text-zinc-200">
                   <span>{m.team1.join(" & ")}</span>{" "}
                   <span className="font-semibold tabular-nums text-zinc-50">{m.score}</span>{" "}

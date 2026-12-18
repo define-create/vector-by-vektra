@@ -63,6 +63,14 @@ export function startOfNextClubDay(instant: Date): Date {
   return startOfClubDay(new Date(start.getTime() + 36 * 60 * 60 * 1000));
 }
 
+/**
+ * The club midnight that starts the Club Day `days` days before `now`'s.
+ * Lands at midday before rounding down, so clock changes can't shift the day.
+ */
+export function startOfClubDayBefore(now: Date, days: number): Date {
+  return startOfClubDay(new Date(startOfClubDay(now).getTime() + (12 - days * 24) * 60 * 60 * 1000));
+}
+
 /** The club's calendar date at `instant`, as YYYY-MM-DD (e.g. a 9 pm game keeps its New York date). */
 export function clubDayKey(instant: Date): string {
   const { year, month, day } = wallClock(instant);
@@ -82,4 +90,29 @@ export function clubDayLabel(instant: Date, now: Date): string {
   if (day === clubDayKey(now)) return "today";
   if (day === clubDayKey(new Date(startOfClubDay(now).getTime() - 1))) return "yesterday";
   return clubDate.format(instant);
+}
+
+const shortDate = new Intl.DateTimeFormat("en-US", { timeZone: CLUB_TIME_ZONE, month: "short", day: "numeric" });
+
+/** The club's date at `instant`, as "Dec 12". */
+export function clubShortDate(instant: Date): string {
+  return shortDate.format(instant);
+}
+
+const clubTime = new Intl.DateTimeFormat("en-US", {
+  timeZone: CLUB_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+/** The club's time at `instant`, as "2:37 PM". */
+export function clubTimeLabel(instant: Date): string {
+  // Newer ICU puts a narrow no-break space before AM/PM.
+  return clubTime.format(instant).replace(/\u202f/g, " ");
+}
+
+/** "today at 2:37 PM", "yesterday at 2:37 PM" or "on Sat, Dec 12 at 2:37 PM". */
+export function clubMomentLabel(instant: Date, now: Date): string {
+  const day = clubDayLabel(instant, now);
+  return `${day === "today" || day === "yesterday" ? "" : "on "}${day} at ${clubTimeLabel(instant)}`;
 }

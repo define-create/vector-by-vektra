@@ -100,6 +100,9 @@ model User {
   scorekeeperSince           DateTime?
   scorekeeperGrantedByUserId String?
 
+  // When "Recorded for you" on the home screen was last opened; null = never.
+  recordedForYouSeenAt DateTime?
+
   // Relations
   scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
   scorekeeperGrants    User[] @relation("ScorekeeperGrants")

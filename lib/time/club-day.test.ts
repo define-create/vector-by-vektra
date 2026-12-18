@@ -1,4 +1,4 @@
-import { clubDayLabel, startOfClubDay, startOfNextClubDay, clubDayKey, CLUB_TIME_ZONE } from "./club-day";
+import { clubDayLabel, clubMomentLabel, clubShortDate, startOfClubDay, startOfClubDayBefore, startOfNextClubDay, clubDayKey, CLUB_TIME_ZONE } from "./club-day";
 
 const midnight = (iso: string) => startOfClubDay(new Date(iso)).toISOString();
 
@@ -62,6 +62,30 @@ describe("startOfNextClubDay", () => {
 
   it("is 25 hours after midnight on the day the clocks go back", () => {
     expect(next("2026-11-01T12:00:00-05:00")).toBe("2026-11-02T05:00:00.000Z");
+  });
+});
+
+describe("startOfClubDayBefore", () => {
+  const before = (iso: string, days: number) => startOfClubDayBefore(new Date(iso), days).toISOString();
+
+  it("is the club midnight that many days earlier, whatever the time of day", () => {
+    expect(before("2026-12-18T05:00:00Z", 7)).toBe("2026-12-11T05:00:00.000Z");
+    expect(before("2026-12-19T04:59:59Z", 7)).toBe("2026-12-11T05:00:00.000Z");
+  });
+
+  it("lands on the right day across both clock changes", () => {
+    expect(before("2026-03-10T04:30:00Z", 7)).toBe("2026-03-03T05:00:00.000Z");
+    expect(before("2026-11-03T05:30:00Z", 7)).toBe("2026-10-27T04:00:00.000Z");
+  });
+});
+
+describe("clubMomentLabel and clubShortDate", () => {
+  const now = new Date("2026-12-19T02:00:00.000Z"); // 9 pm on Friday, Dec 18 in New York
+
+  it("gives the club's day and time", () => {
+    expect(clubMomentLabel(new Date("2026-12-19T01:37:00Z"), now)).toBe("today at 8:37 PM");
+    expect(clubMomentLabel(new Date("2026-12-12T18:05:00Z"), now)).toBe("on Sat, Dec 12 at 1:05 PM");
+    expect(clubShortDate(new Date("2026-12-19T01:37:00Z"))).toBe("Dec 18");
   });
 });
 

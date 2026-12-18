@@ -11,6 +11,7 @@ import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
 import EditableMatchesSection from "./EditableMatchesSection";
+import RecordedForYouSection from "./RecordedForYouSection";
 import {
   RatingCardSkeleton,
   DriversGridSkeleton,
@@ -61,6 +62,11 @@ export default async function CommandPage({
       </Suspense>
 
       <div className="border-t border-zinc-800/40" />
+
+      {/* No skeleton: the card is there only when someone recorded a Match for you. */}
+      <Suspense fallback={null}>
+        <RecordedForYouSection userId={userId} />
+      </Suspense>
 
       <Suspense fallback={<MatchHistorySectionSkeleton />}>
         <MatchHistorySection userId={userId} filter={filter} previewOverride={previewData} />
