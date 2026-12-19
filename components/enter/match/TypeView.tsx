@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { RecordingFor } from "@/lib/enter/draft";
 import type { ReadMatch, Recorder } from "@/lib/enter/review";
+import { typeHint } from "@/lib/enter/type-hint";
 import { errorBox, offButton, primaryButton, textLink } from "./ui";
 
 /** What POST /api/matches/read answers. */
@@ -11,11 +13,12 @@ export interface Reading {
 }
 
 /**
- * Typing or dictating a whole round (#41). An AI service reads it into Match
- * cards, which the review then shows. Whatever goes wrong, the text stays.
+ * Typing a whole round, one Match per line (#41). It's read into Match cards,
+ * which the review then shows. Whatever goes wrong, the text stays.
  */
 export default function TypeView({
   event,
+  recordingFor,
   text,
   onText,
   onBack,
@@ -23,6 +26,8 @@ export default function TypeView({
 }: {
   /** Null for No Event, undefined while the default is loading. */
   event: string | null | undefined;
+  /** Only changes the hint. */
+  recordingFor: RecordingFor;
   text: string;
   onText: (text: string) => void;
   onBack: () => void;
@@ -30,7 +35,6 @@ export default function TypeView({
 }) {
   const [error, setError] = useState<string | null>(null);
   const [reading, setReading] = useState(false);
-  const [more, setMore] = useState(false);
 
   // Going back while it reads: the answer is no longer wanted.
   const request = useRef<AbortController | null>(null);
@@ -70,38 +74,32 @@ export default function TypeView({
         </button>
         <h2 className="text-xl font-bold">Type a round</h2>
       </div>
-      <textarea
-        autoFocus
-        aria-label="Round results"
-        value={text}
-        readOnly={reading}
-        onChange={(e) => {
-          onText(e.target.value);
-          setError(null);
-        }}
-        placeholder={"Alex and Blake beat Casey and Drew 11-7\nwe lost to Evan and Finn 9-11, I played with Gray"}
-        spellCheck={false}
-        autoCorrect="off"
-        className="min-h-[180px] w-full resize-y rounded-[14px] border-2 border-(--em-line) bg-(--em-soft) p-3 text-base leading-normal text-(--em-ink) placeholder:text-(--em-sub) placeholder:opacity-70"
-      />
-      <p className="text-[15px] text-(--em-sub)">
-        Type it, or dictate with your keyboard’s microphone. One Match or many, any wording. “We” means you.
-      </p>
-      <div className="text-[15px] text-(--em-sub)">
-        <p>
-          Names are sent to an AI service to read this. Nothing is recorded until you check it and submit.{" "}
-          <button type="button" className={textLink} aria-expanded={more} onClick={() => setMore(!more)}>
-            {more ? "Less" : "More"}
-          </button>
-        </p>
-        {more && (
-          <p className="mt-2 rounded-xl border-2 border-(--em-line) px-3 py-2.5">
-            Your text goes to Claude, an AI service by Anthropic, together with the names on this Event’s Roster and of
-            the Players you played with or recorded in the last 30 days, so it can match what you typed to the right
-            people. No emails, Ratings or past results are sent.
-          </p>
-        )}
+      <div className="grid min-h-[180px] rounded-[14px] border-2 border-(--em-line) bg-(--em-soft) text-base leading-normal">
+        {/* Behind the text box, and as tall as the text: what's still to type on the last line. */}
+        <div aria-hidden className="pointer-events-none p-3 break-words whitespace-pre-wrap [grid-area:1/1]">
+          <span className="text-transparent">{text}</span>
+          <span className="text-(--em-sub) opacity-70">{typeHint(text, recordingFor)}</span>
+        </div>
+        <textarea
+          autoFocus
+          aria-label="Round results"
+          aria-describedby="type-format"
+          value={text}
+          readOnly={reading}
+          onChange={(e) => {
+            onText(e.target.value);
+            setError(null);
+          }}
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="off"
+          className="resize-none overflow-hidden rounded-xl bg-transparent p-3 text-(--em-ink) [grid-area:1/1]"
+        />
       </div>
+      <p id="type-format" className="text-[15px] text-(--em-sub)">
+        One Match per line: two names, “beat” or “lost to”, two names and the score. “Me” is you. Nothing is recorded
+        until you check it and submit.
+      </p>
       {error && (
         <p role="alert" className={errorBox}>
           {error}

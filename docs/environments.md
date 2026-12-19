@@ -43,7 +43,6 @@ Two Supabase projects on the Free plan: **production** and **dev**. The Free pla
 | **Dev login** (`postgres` on the dev project) | `.env.local` (`DATABASE_URL`, `DIRECT_URL`). Vercel Preview scope: `DATABASE_URL`, `DIRECT_URL`. GitHub secret `DEV_DATABASE_URL` (Refresh dev, keep-alive) | Everything that isn't production uses dev. |
 | **Backup passphrase** | GitHub secret `BACKUP_PASSPHRASE`. Your password manager, as **Vector backup passphrase** | The repo is public and so are its artifacts. Only this passphrase protects the backups. |
 | **Shared dev password** for every copied Account | GitHub secret `DEV_SHARED_PASSWORD`. Your password manager, as **Vector dev shared login** | Lets you log in on staging as any Account to test roles. It's never in the repo. |
-| **Claude API key** (`ANTHROPIC_API_KEY`) | Production: Vercel Production scope. Staging and Previews: Vercel Preview scope. Local: `.env.local` | Reads typed rounds on Enter Match. One key per environment, so each can be revoked alone and its use is counted apart. Without it, Type says it isn't set up and everything else works. The local one also runs `npm run eval:type`, which measures how accurately Type reads 100 made-up texts; run it after changing the reading prompt or model. |
 | **Session secrets** (`NEXTAUTH_SECRET`) | Production: Vercel Production scope. Staging and Previews: Vercel Preview scope. Local: `.env.local` | One per environment, see above. |
 
 **Which connection string goes where:**

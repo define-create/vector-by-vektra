@@ -78,8 +78,8 @@ import {
 // Then the finished Match as two large blocks, then Saved. It saves through
 // POST /api/matches as a batch of one.
 //
-// Or Type (#41): a whole round typed or dictated, read by an AI service into
-// Match cards that are checked and submitted together.
+// Or Type (#41): a whole round typed, one Match per line, read into Match cards
+// that are checked and submitted together.
 // ---------------------------------------------------------------------------
 
 interface RecentPlayer {
@@ -454,6 +454,7 @@ export default function EnterPage() {
     body = (
       <TypeView
         event={event}
+        recordingFor={recordingFor}
         text={typedText}
         onText={setTypedText}
         onBack={() => setView("entry")}

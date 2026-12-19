@@ -1247,7 +1247,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
   const ME = { kind: "me", name: "Sam" };
   type Read = { written: string; player: object | null; unsure: boolean; guesses: object[] };
   const ok = (name: string): Read => ({ written: name.toLowerCase(), player: p(name), unsure: false, guesses: [] });
-  const we: Read = { written: "we", player: ME, unsure: false, guesses: [] };
+  const we: Read = { written: "me", player: ME, unsure: false, guesses: [] };
   const unsure = (written: string, ...guesses: string[]): Read => ({ written, player: null, unsure: true, guesses: guesses.map(p) });
   const unknown = (written: string): Read => ({ written, player: null, unsure: false, guesses: [] });
   const match = (names: Read[], scores: (number | null)[] = [11, 7]) => ({ names, scores });
@@ -1256,7 +1256,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
 
   const MINE = match([we, ok("Jordan"), ok("Riley"), ok("Casey")]);
   const OTHERS = match([ok("Morgan"), ok("Taylor"), ok("Avery"), ok("Quinn")], [9, 11]);
-  const TEXT = "we beat riley and casey 11 7 with jordan";
+  const TEXT = "me & jordan beat riley & casey 11-7\nmorgan & taylor lost to avery & quinn 11-9";
 
   const textbox = () => screen.getByRole("textbox", { name: "Round results" });
   const card = (n: number) => within(screen.getByRole("region", { name: `Match ${n}` }));
@@ -1321,12 +1321,14 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(await screen.findByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
   });
 
-  it("says names go to an AI service and nothing is recorded yet, with more on request", async () => {
+  it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {
     render(<EnterPage />);
     await tap("Type or photo a round");
-    expect(screen.getByText(/Names are sent to an AI service.*Nothing is recorded until you check it and submit/)).toBeInTheDocument();
-    await tap("More");
-    expect(screen.getByText(/No emails, Ratings or past results are sent/)).toBeInTheDocument();
+    expect(textbox()).toHaveAccessibleDescription(/One Match per line.*Nothing is recorded until you check it and submit/);
+    expect(screen.getByText("me & Partner defeated Player3 & Player4 11-7")).toBeInTheDocument();
+    fireEvent.change(textbox(), { target: { value: "me & Jordan beat" } });
+    fireEvent.change(textbox(), { target: { value: "me & Jordan beat " } });
+    expect(screen.getByText("Player3 & Player4 11-7")).toBeInTheDocument();
   });
 
   it("keeps the text when it can't be read, and ignores an answer after going back", async () => {
@@ -1510,7 +1512,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
   it("changes the Event once for the whole batch, and shows the text", async () => {
     await reviewing([MINE, OTHERS]);
     await tap("Show text");
-    expect(screen.getByTestId("source-text")).toHaveTextContent(TEXT);
+    expect(screen.getByTestId("source-text")).toHaveTextContent(TEXT.replace("\n", " "));
     await openEvents();
     await tap(/^Sat Social/);
     expect(eventButton()).toHaveTextContent("Sat Social");
