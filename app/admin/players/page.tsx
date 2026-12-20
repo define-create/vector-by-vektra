@@ -27,50 +27,40 @@ interface UserResult {
 }
 
 // ---------------------------------------------------------------------------
-// Player search hook
+// Search hooks
 // ---------------------------------------------------------------------------
 
-function useUserSearch(q: string) {
-  const [results, setResults] = useState<UserResult[]>([]);
-  const [loading, setLoading] = useState(false);
+/**
+ * What an Admin search finds. The last results stay while a longer search
+ * runs, and go when the search is emptied.
+ */
+function useAdminSearch<T>(kind: "users" | "players", q: string) {
+  const [found, setFound] = useState<{ q: string; results: T[] }>({ q: "", results: [] });
+  const empty = !q.trim();
+  if (empty && found.q !== "") setFound({ q: "", results: [] });
 
   useEffect(() => {
-    if (!q.trim()) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
+    if (!q.trim()) return;
+    let cancelled = false;
     const params = new URLSearchParams({ q });
-    fetch(`/api/admin/users?${params}`)
+    fetch(`/api/admin/${kind}?${params}`)
       .then((r) => r.json())
-      .then((d: { users: UserResult[] }) => setResults(d.users ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [q]);
+      .then((d: Partial<Record<typeof kind, T[]>>) => {
+        if (!cancelled) setFound({ q, results: d[kind] ?? [] });
+      })
+      .catch(() => {
+        if (!cancelled) setFound((last) => ({ q, results: last.results }));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [kind, q]);
 
-  return { results, loading };
+  return { results: found.results, loading: !empty && found.q !== q };
 }
 
-function usePlayerSearch(q: string) {
-  const [results, setResults] = useState<AdminPlayer[]>([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    if (!q.trim()) {
-      setResults([]);
-      return;
-    }
-    setLoading(true);
-    const params = new URLSearchParams({ q });
-    fetch(`/api/admin/players?${params}`)
-      .then((r) => r.json())
-      .then((d: { players: AdminPlayer[] }) => setResults(d.players ?? []))
-      .catch(() => {})
-      .finally(() => setLoading(false));
-  }, [q]);
-
-  return { results, loading };
-}
+const useUserSearch = (q: string) => useAdminSearch<UserResult>("users", q);
+const usePlayerSearch = (q: string) => useAdminSearch<AdminPlayer>("players", q);
 
 // ---------------------------------------------------------------------------
 // AdminPlayersPage — two panels: Merge + Identity Edit

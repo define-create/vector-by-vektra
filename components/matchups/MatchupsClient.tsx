@@ -96,9 +96,7 @@ export default function MatchupsClient({
   const [partner, setPartner] = useState<SlotPlayer | null>(initialPartner);
   const [opp1, setOpp1] = useState<SlotPlayer | null>(initialOpp1);
   const [opp2, setOpp2] = useState<SlotPlayer | null>(initialOpp2);
-  const [data, setData] = useState<MatchupResponse | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<{ url: string; data?: MatchupResponse; error?: string } | null>(null);
 
   // Collapse by default when all players are pre-populated (long-press from Command screen).
   // Expand by default when the user navigates from the bottom nav with no pre-selection.
@@ -110,10 +108,20 @@ export default function MatchupsClient({
     ? player1 !== null && partner !== null && opp1 !== null && opp2 !== null
     : partner !== null && opp1 !== null && opp2 !== null;
 
-  // Auto-collapse once all players are selected
-  useEffect(() => {
+  // Auto-collapse once all players are selected; drop the answer once they aren't
+  const [wasAllSelected, setWasAllSelected] = useState(allSelected);
+  if (allSelected !== wasAllSelected) {
+    setWasAllSelected(allSelected);
     if (allSelected) setIsCollapsed(true);
-  }, [allSelected]);
+    else setAnswer(null);
+  }
+
+  // The projection for the Players chosen. An answer for anyone else isn't shown.
+  const url = allSelected
+    ? `/api/matchup?player1=${adminMode ? player1!.id : myPlayerId}&player2=${partner!.id}&player3=${opp1!.id}&player4=${opp2!.id}`
+    : null;
+  const { data, error } = (answer?.url === url && answer) || {};
+  const loading = url !== null && !data && !error;
 
   function toggleAdminMode() {
     setAdminMode((prev) => !prev);
@@ -121,8 +129,6 @@ export default function MatchupsClient({
     setPartner(null);
     setOpp1(null);
     setOpp2(null);
-    setData(null);
-    setError(null);
     setIsCollapsed(false);
   }
 
@@ -134,18 +140,8 @@ export default function MatchupsClient({
     : "Tap to select players";
 
   useEffect(() => {
-    if (!allSelected) {
-      setData(null);
-      setError(null);
-      return;
-    }
-
-    const p1Id = adminMode ? player1?.id : myPlayerId;
-    const url = `/api/matchup?player1=${p1Id}&player2=${partner!.id}&player3=${opp1!.id}&player4=${opp2!.id}`;
+    if (!url) return;
     let cancelled = false;
-
-    setLoading(true);
-    setError(null);
 
     fetch(url)
       .then(async (r) => {
@@ -156,19 +152,16 @@ export default function MatchupsClient({
         return r.json() as Promise<MatchupResponse>;
       })
       .then((d) => {
-        if (!cancelled) setData(d);
+        if (!cancelled) setAnswer({ url, data: d });
       })
       .catch((e: Error) => {
-        if (!cancelled) setError(e.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) setAnswer({ url, error: e.message });
       });
 
     return () => {
       cancelled = true;
     };
-  }, [myPlayerId, adminMode, player1?.id, partner?.id, opp1?.id, opp2?.id, allSelected]);
+  }, [url]);
 
   return (
     <div className="flex flex-col p-5 gap-6 pb-24">
@@ -249,14 +242,14 @@ export default function MatchupsClient({
       )}
 
       {/* Error state */}
-      {error && !loading && (
+      {error && (
         <div className="rounded-xl border border-zinc-700 p-4">
           <p className="text-sm text-zinc-400">Failed to load projection: {error}</p>
         </div>
       )}
 
       {/* Projection results */}
-      {data && !loading && (
+      {data && (
         <>
           <ProjectionCard
             probability={data.probability}

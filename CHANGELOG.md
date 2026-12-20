@@ -27,6 +27,7 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 - When a Match is corrected and someone is no longer in it, their Rating now goes back straight away. It used to stay wrong until the nightly recalculation, or for good if it was their only Match ([#48](https://github.com/define-create/vector-by-vektra/issues/48)).
 - The "Forgot password?" link, the link in the password reset email and the page for requesting a new verification email now open when you're signed out. They used to send you back to sign-in, so a forgotten password couldn't be reset.
 - Shared matchup links show their preview image again in messages and social posts.
+- Matchup Projection no longer stays on "Computing projection…" when you clear a Player before the answer arrives. Changing the time range in Match Statistics, or a search on the Admin Players page, no longer lets a late answer replace the one you asked for ([#50](https://github.com/define-create/vector-by-vektra/issues/50)).
 
 ## [1.3.0] - 2026-12-17
 

@@ -76,27 +76,8 @@ describe("computeCI", () => {
   });
 
   it("returns negative CI for consistently declining performance", () => {
-    // Player keeps losing to weaker opponents (expectedScore > 0.5)
-    // → negative N (losses), positive S becomes negative
-    const snaps = [
-      snap(1000, 32, 0.6, 10),
-      snap(981, 32, 0.6, 9),  // loss vs weak: N=-0.6, S=0-0.6=-0.6 → NxS=+0.36 (hmm)
-      // Wait: loss: N = delta/K = -19.2/32 = -0.6, actual=0, S=0-0.6=-0.6, NxS=+0.36
-      // The sign: losing to easy opponent gives N<0 and S<0 → NxS>0, not negative
-      // Need: losing when expected to WIN = negative drift
-      // Let's try: player loses when expected score is HIGH (expected=0.7, loses → S=-0.7)
-      snap(981, 32, 0.7, 8),  // expected 0.7 but lost → delta = 32*(0-0.7) = -22.4
-    ];
-    // Actually let me build a more clear test:
-    // consistent losses when model expects wins → DriftScore negative (but that's drift, not CI)
-    // For CI to be negative: need NxS < 0, which means N and S have opposite signs.
-    // N<0 (loss), S>0 (actual > expected, i.e., won when expected to lose) → NxS < 0
-    // That's winning upset victories but still having negative N... impossible since win → delta>0 → N>0
-    // Actually NxS is ALWAYS ≥ 0:
-    //   win:  N>0, S = 1-E > 0 (since E<1) → NxS > 0
-    //   loss: N<0, S = 0-E < 0 (since E>0) → NxS = (-)(-)>0
-    // So M = mean(NxS) is always ≥ 0. CI sign is determined by A (slope of N series).
-    // Negative CI requires negative A (declining N values = increasingly poor normalized results)
+    // N × S is never negative: a win has N > 0 and S > 0, a loss N < 0 and S < 0.
+    // So only the slope of N, falling from wins to losses, can pull CI down.
     const slopedSnaps = [
       snap(1000, 32, 0.5, 10),
       snap(1016, 32, 0.5, 9), // N=+0.5 (win)

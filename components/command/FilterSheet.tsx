@@ -20,30 +20,12 @@ function toDateInput(d: Date | undefined): string {
   return `${year}-${month}-${day}`;
 }
 
+/** The sheet mounts on opening, so it always starts from the filter in use. */
 export function FilterSheet({ open, onClose, currentFilter }: Props) {
-  const router = useRouter();
-  const [tab, setTab] = useState<Tab>(currentFilter?.tag ? "tag" : "date");
-
-  // Date range state
-  const [from, setFrom] = useState(toDateInput(currentFilter?.from));
-  const [to, setTo] = useState(toDateInput(currentFilter?.to));
-
-  // Tag state
-  const [selectedTag, setSelectedTag] = useState(currentFilter?.tag ?? "");
+  // Kept here, so the Events are fetched once and not on every opening.
   const [tags, setTags] = useState<string[]>([]);
   const [tagsLoaded, setTagsLoaded] = useState(false);
 
-  // Reset local state when sheet opens
-  useEffect(() => {
-    if (open) {
-      setTab(currentFilter?.tag ? "tag" : "date");
-      setFrom(toDateInput(currentFilter?.from));
-      setTo(toDateInput(currentFilter?.to));
-      setSelectedTag(currentFilter?.tag ?? "");
-    }
-  }, [open, currentFilter]);
-
-  // Load tags when sheet opens on the tag tab (lazy)
   useEffect(() => {
     if (open && !tagsLoaded) {
       fetch("/api/tags")
@@ -55,6 +37,36 @@ export function FilterSheet({ open, onClose, currentFilter }: Props) {
         .catch(() => setTagsLoaded(true));
     }
   }, [open, tagsLoaded]);
+
+  if (!open) return null;
+  return (
+    <OpenFilterSheet
+      key={JSON.stringify(currentFilter)}
+      onClose={onClose}
+      currentFilter={currentFilter}
+      tags={tags}
+      tagsLoaded={tagsLoaded}
+    />
+  );
+}
+
+interface OpenProps {
+  onClose: () => void;
+  currentFilter: CommandFilter | undefined;
+  tags: string[];
+  tagsLoaded: boolean;
+}
+
+function OpenFilterSheet({ onClose, currentFilter, tags, tagsLoaded }: OpenProps) {
+  const router = useRouter();
+  const [tab, setTab] = useState<Tab>(currentFilter?.tag ? "tag" : "date");
+
+  // Date range state
+  const [from, setFrom] = useState(toDateInput(currentFilter?.from));
+  const [to, setTo] = useState(toDateInput(currentFilter?.to));
+
+  // Tag state
+  const [selectedTag, setSelectedTag] = useState(currentFilter?.tag ?? "");
 
   function applyFilter() {
     const params = new URLSearchParams();
@@ -73,8 +85,6 @@ export function FilterSheet({ open, onClose, currentFilter }: Props) {
     router.push("/command");
     onClose();
   }
-
-  if (!open) return null;
 
   return (
     <>

@@ -42,18 +42,25 @@ function StatCard({ label, value }: { label: string; value: string }) {
 export function TrajectorySection({ previewOverride }: { previewOverride?: TrajectoryData } = {}) {
   const [horizon, setHorizon] = useState<Horizon>("10games");
   const [fetched, setFetched] = useState<TrajectoryData | null>(null);
-  const [loading, setLoading] = useState(previewOverride ? false : true);
+  // The last time range fetched, or tried. Any other is still loading.
+  const [loadedHorizon, setLoadedHorizon] = useState<Horizon | null>(null);
+  const loading = !previewOverride && loadedHorizon !== horizon;
 
   useEffect(() => {
     if (previewOverride) return;
-    setLoading(true);
+    let cancelled = false;
     fetch(`/api/trajectory?horizon=${horizon}`)
       .then((r) => r.json())
       .then((d: TrajectoryData) => {
-        setFetched(d);
-        setLoading(false);
+        if (!cancelled) setFetched(d);
       })
-      .catch(() => setLoading(false));
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setLoadedHorizon(horizon);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [horizon, previewOverride]);
 
   const data = previewOverride ?? fetched;

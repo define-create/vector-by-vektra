@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -25,23 +25,27 @@ export default function AdminAuditPage() {
   const [page, setPage] = useState(1);
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(false);
+  // The last page fetched, or tried. Anything else is still loading.
+  const [loadedPage, setLoadedPage] = useState<number | null>(null);
+  const loading = loadedPage !== page;
 
-  const fetchEvents = useCallback(() => {
-    setLoading(true);
+  useEffect(() => {
+    let cancelled = false;
     fetch(`/api/admin/audit-events?page=${page}`)
       .then((r) => r.json())
       .then((data: { events: AuditEvent[]; pagination: { total: number } }) => {
+        if (cancelled) return;
         setEvents(data.events ?? []);
         setTotal(data.pagination?.total ?? 0);
       })
       .catch(() => {})
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (!cancelled) setLoadedPage(page);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [page]);
-
-  useEffect(() => {
-    fetchEvents();
-  }, [fetchEvents]);
 
   function formatDate(iso: string) {
     return new Date(iso).toLocaleString("en-US", {
