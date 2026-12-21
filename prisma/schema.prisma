@@ -113,6 +113,11 @@ model User {
   // When "Recorded for you" on the home screen was last opened; null = never.
   recordedForYouSeenAt DateTime?
 
+  // The Disputes card on the home screen: when it was last opened (for its
+  // "new" badge), and up to when it was cleared; null = never.
+  disputesSeenAt    DateTime?
+  disputesClearedAt DateTime?
+
   // Relations
   scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
   scorekeeperGrants    User[] @relation("ScorekeeperGrants")

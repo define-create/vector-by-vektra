@@ -4,10 +4,12 @@
  * The Disputes card's lists (#49).
  */
 
-jest.mock("@/lib/db", () => ({ prisma: { dispute: { findMany: jest.fn() } } }));
+jest.mock("@/lib/db", () => ({
+  prisma: { dispute: { findMany: jest.fn() }, user: { findUnique: jest.fn(), update: jest.fn() } },
+}));
 
 import { prisma } from "@/lib/db";
-import { getMyDisputes } from "./my-disputes";
+import { clearDisputes, getMyDisputes, markDisputesSeen } from "./my-disputes";
 
 const ME = "user-me";
 const NOW = new Date("2026-12-18T20:00:00Z"); // 3 pm on Dec 18 in New York
@@ -43,6 +45,12 @@ function row(id: string, over: object = {}, match: object = {}) {
     ...over,
   };
 }
+
+let account: { disputesSeenAt: Date | null; disputesClearedAt: Date | null };
+beforeEach(() => {
+  account = { disputesSeenAt: null, disputesClearedAt: null };
+  jest.mocked(prisma.user.findUnique).mockImplementation((async () => account) as never);
+});
 
 const read = async (...rows: object[]) => {
   jest.mocked(prisma.dispute.findMany).mockResolvedValue(rows as never);
@@ -111,4 +119,57 @@ it("lists either kind settled, the last settled first, with its outcome and the 
     ["already-right", "accepted", null, false],
   ]);
   expect([onMyMatches, raisedByMe]).toEqual([[], []]);
+});
+
+describe("seen and cleared (#52)", () => {
+  const at = (hour: number) => new Date(`2026-12-18T${String(hour).padStart(2, "0")}:00:00Z`);
+  const four = () => [
+    row("raised-by-avery", { raisedAt: at(10) }),
+    row("raised-by-me", { raisedAt: at(11), raisedByUserId: ME }, { enteredByUserId: "user-gray" }),
+    row("settled-by-admin", { raisedAt: at(9), status: "rejected", settledAt: at(12), settledByUserId: "user-admin" }),
+    row("settled-by-me", { raisedAt: at(9), status: "accepted", settledAt: at(13), settledByUserId: ME }),
+  ];
+  const ids = (d: Awaited<ReturnType<typeof read>>) =>
+    [...d.onMyMatches, ...d.raisedByMe, ...d.settled].map((x) => x.id).sort();
+
+  it("counts as new what others did, until the card is opened", async () => {
+    expect((await read(...four())).unseen).toBe(2);
+    account.disputesSeenAt = at(11);
+    expect((await read(...four())).unseen).toBe(1); // the rejection at noon
+    account.disputesSeenAt = at(12);
+    expect((await read(...four())).unseen).toBe(0);
+  });
+
+  it("hides what changed up to the clearing, and shows what changed since", async () => {
+    account.disputesClearedAt = at(11);
+    expect(ids(await read(...four()))).toEqual(["settled-by-admin", "settled-by-me"]);
+    account.disputesClearedAt = at(13);
+    expect(ids(await read(...four()))).toEqual([]);
+  });
+
+  it("shows a cleared open Dispute again once it's settled", async () => {
+    account.disputesClearedAt = at(12);
+    expect(ids(await read(row("d1", { raisedAt: at(10) })))).toEqual([]);
+    const later = await read(row("d1", { raisedAt: at(10), status: "rejected", settledAt: at(14), settledByUserId: "user-admin" }));
+    expect(ids(later)).toEqual(["d1"]);
+    expect(later.unseen).toBe(1);
+  });
+
+  it("says when the lists were read", async () => {
+    expect((await read()).asOf).toBe(NOW.toISOString());
+  });
+
+  it("marks the card seen", async () => {
+    await markDisputesSeen(ME, at(15));
+    expect(prisma.user.update).toHaveBeenCalledWith({ where: { id: ME }, data: { disputesSeenAt: at(15) } });
+  });
+
+  it("clears it, and never moves either time back", async () => {
+    account = { disputesSeenAt: at(16), disputesClearedAt: at(8) };
+    await clearDisputes(ME, at(12));
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: ME },
+      data: { disputesClearedAt: at(12), disputesSeenAt: at(16) },
+    });
+  });
 });

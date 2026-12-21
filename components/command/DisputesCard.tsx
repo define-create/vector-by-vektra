@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { amberPill } from "@/components/command/DisputedMark";
 import { acceptButton, sendSettlement } from "@/components/disputes/settle";
 import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
 import { clubMomentLabel } from "@/lib/time/club-day";
@@ -10,31 +11,98 @@ import { clubMomentLabel } from "@/lib/time/club-day";
  * Disputes on the home screen (#49): open ones on Matches you recorded, which
  * you can accept until midnight on the day you recorded them, open ones you
  * raised, and either kind settled in the last 7 days. Nothing without any.
+ *
+ * A closed card, like "Recorded for you" (#52), with a badge for what changed
+ * since it was last opened. Clear hides what's on it until something changes.
  */
-export default function DisputesCard({ onMyMatches, raisedByMe, settled }: MyDisputes) {
+export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen, asOf }: MyDisputes) {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [seen, setSeen] = useState(false);
+  // The lists that were cleared. Newer ones, after a refresh, show again.
+  const [clearedAsOf, setClearedAsOf] = useState<string | null>(null);
+  const [clearError, setClearError] = useState(false);
   // Said here, as the accepted Dispute moves to another list.
   const [done, setDone] = useState<string | null>(null);
   const [now] = useState(() => new Date());
-  if (onMyMatches.length + raisedByMe.length + settled.length === 0) return null;
+
+  const count = onMyMatches.length + raisedByMe.length + settled.length;
+  if (count === 0 || clearedAsOf === asOf) return null;
+  const badge = seen ? 0 : unseen;
+
+  async function open() {
+    setIsOpen(true);
+    setSeen(true);
+    try {
+      const res = await fetch("/api/disputes/mine", { method: "POST", body: JSON.stringify({ action: "open" }) });
+      // So that going back to this screen doesn't bring the old badge back.
+      if (res.ok && badge > 0) router.refresh();
+    } catch {
+      // The badge returns at the next visit.
+    }
+  }
+
+  async function clear() {
+    setClearedAsOf(asOf);
+    // If something changes and it comes back, it comes back closed, with its badge.
+    setIsOpen(false);
+    setSeen(false);
+    setClearError(false);
+    try {
+      const res = await fetch("/api/disputes/mine", { method: "POST", body: JSON.stringify({ action: "clear", asOf }) });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch {
+      setClearedAsOf(null);
+      setIsOpen(true);
+      setSeen(true);
+      setClearError(true);
+    }
+  }
 
   return (
     <div className="px-5 pt-4">
-      <section aria-label="Disputes" className="rounded-xl bg-zinc-800/60 pb-1">
-        <h2 className="px-4 pt-3 pb-2 text-sm text-zinc-400">Disputes</h2>
-        {done && (
-          <p role="status" className="mx-4 mb-2 rounded-lg bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
-            {done}
-          </p>
+      <section aria-label="Disputes" className="rounded-xl bg-zinc-800/60">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          onClick={() => (isOpen ? setIsOpen(false) : void open())}
+          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-zinc-700/60 transition-colors"
+        >
+          <span className="text-sm text-zinc-400">Disputes ({count})</span>
+          {badge > 0 && <span className={amberPill}>{badge} new</span>}
+          <span className="ml-auto shrink-0 text-xs text-zinc-500">{isOpen ? "Hide" : "Show"}</span>
+        </button>
+        {isOpen && (
+          <>
+            {done && (
+              <p role="status" className="mx-4 mb-2 rounded-lg bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
+                {done}
+              </p>
+            )}
+            <List heading="On Matches you recorded" items={onMyMatches}>
+              {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
+            </List>
+            <List heading="Raised by you" items={raisedByMe}>
+              {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
+            </List>
+            <List heading="Settled in the last 7 days" items={settled}>
+              {(d) => <SettledRow key={d.id} dispute={d} now={now} />}
+            </List>
+            <div className="flex items-center justify-between gap-3 border-t border-zinc-700/40 px-4 py-2.5">
+              <p className="text-xs text-zinc-500">
+                {clearError ? "That didn't work. Try again." : "Clear hides these until something changes."}
+              </p>
+              <button
+                type="button"
+                onClick={() => void clear()}
+                className="shrink-0 rounded-full border border-zinc-600 px-3 py-1 text-xs text-zinc-400 hover:border-zinc-400 hover:text-zinc-200 transition-colors"
+              >
+                Clear
+              </button>
+            </div>
+          </>
         )}
-        <List heading="On Matches you recorded" items={onMyMatches}>
-          {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
-        </List>
-        <List heading="Raised by you" items={raisedByMe}>
-          {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
-        </List>
-        <List heading="Settled in the last 7 days" items={settled}>
-          {(d) => <SettledRow key={d.id} dispute={d} now={now} />}
-        </List>
       </section>
     </div>
   );

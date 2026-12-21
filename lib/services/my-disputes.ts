@@ -2,6 +2,10 @@
  * The Disputes card on the home screen (spec #15, "Home screen"): the Disputes
  * that concern an Account, because it recorded the Match or raised them. Read
  * fresh each time, unlike the rest of the home screen's data.
+ *
+ * Clearing the card hides what was on it; a Dispute comes back when it
+ * changes: raised, or settled. A change counts as new until the card is opened,
+ * unless the Account made it.
  */
 
 import type { DisputeStatus } from "@/app/generated/prisma/client";
@@ -51,9 +55,21 @@ export interface MyDisputes {
   raisedByMe: MyOpenDispute[];
   /** Either kind, settled in the last 7 days. */
   settled: MySettledDispute[];
+  /** How many changed since the card was last opened, by someone else. */
+  unseen: number;
+  /** ISO time the lists were read: clearing hides what changed up to then. */
+  asOf: string;
 }
 
+/** When a Dispute last changed: settled, or else raised. */
+const changedAt = (row: { status: string; raisedAt: Date; settledAt: Date | null }) =>
+  row.status === "open" ? row.raisedAt : (row.settledAt ?? row.raisedAt);
+
 export async function getMyDisputes(userId: string, now: Date = new Date()): Promise<MyDisputes> {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { disputesSeenAt: true, disputesClearedAt: true },
+  });
   const rows = await prisma.dispute.findMany({
     where: {
       AND: [
@@ -72,6 +88,7 @@ export async function getMyDisputes(userId: string, now: Date = new Date()): Pro
       raisedByUserId: true,
       status: true,
       settledAt: true,
+      settledByUserId: true,
       match: {
         select: {
           ...MATCH_RESULT_SELECT,
@@ -86,8 +103,14 @@ export async function getMyDisputes(userId: string, now: Date = new Date()): Pro
     },
   });
 
-  const lists: MyDisputes = { onMyMatches: [], raisedByMe: [], settled: [] };
+  const lists: MyDisputes = { onMyMatches: [], raisedByMe: [], settled: [], unseen: 0, asOf: now.toISOString() };
+  const clearedAt = account?.disputesClearedAt ?? null;
+  const seenAt = account?.disputesSeenAt ?? null;
   for (const row of rows) {
+    const changed = changedAt(row);
+    if (clearedAt && changed <= clearedAt) continue;
+    const byMe = row.status === "open" ? row.raisedByUserId === userId : row.settledByUserId === userId;
+    if (!byMe && (!seenAt || changed > seenAt)) lists.unseen++;
     const { match, correction } = row;
     const { id, raisedBy, proposed, note } = toOpenDispute(row);
     const dispute: CardDispute = {
@@ -117,4 +140,25 @@ export async function getMyDisputes(userId: string, now: Date = new Date()): Pro
   }
   lists.settled.sort((a, b) => b.settledAt.localeCompare(a.settledAt));
   return lists;
+}
+
+/** The card was opened: everything on it up to `at` is seen. */
+export async function markDisputesSeen(userId: string, at: Date): Promise<void> {
+  await prisma.user.update({ where: { id: userId }, data: { disputesSeenAt: at } });
+}
+
+/**
+ * The card was cleared as it was at `asOf`: what changed by then is hidden,
+ * and seen. Never moves either time back, say from an older tab.
+ */
+export async function clearDisputes(userId: string, asOf: Date): Promise<void> {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { disputesSeenAt: true, disputesClearedAt: true },
+  });
+  const later = (a: Date | null | undefined) => (a && a > asOf ? a : asOf);
+  await prisma.user.update({
+    where: { id: userId },
+    data: { disputesClearedAt: later(account?.disputesClearedAt), disputesSeenAt: later(account?.disputesSeenAt) },
+  });
 }
