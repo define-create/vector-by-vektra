@@ -28,6 +28,7 @@ const seat = (playerId: string, displayName: string, team: number) => ({ playerI
 /** Drew & Avery (me, on Team 2) lost 9–11 to Blake & Casey. */
 function match(over: object = {}) {
   return {
+    enteredByUserId: "user-gray",
     voidedAt: null,
     matchDate: new Date(),
     createdAt: new Date(),
@@ -71,6 +72,7 @@ it("leaves the score to enter when the Match had several Games", async () => {
 it.each<[string, object, string]>([
   ["goes to the Match when it's already disputed", { disputes: [{ status: "open" }] }, "/match/m1"],
   ["goes home when a Dispute on it expired", { disputes: [{ status: "expired" }] }, "/command"],
+  ["goes home when I recorded it", { enteredByUserId: "user-me" }, "/command"],
   ["goes home from a Void Match", { voidedAt: new Date() }, "/command"],
   ["goes home after the 7 days", { matchDate: new Date(Date.now() - 9 * 864e5) }, "/command"],
   ["goes home when I'm not in the Match", { participants: [seat("p2", "Blake", 1)] }, "/command"],

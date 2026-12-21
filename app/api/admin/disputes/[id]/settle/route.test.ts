@@ -367,15 +367,17 @@ describe("a new Dispute afterwards", () => {
   it("can be raised on the Correction, within the 7 days of the original", async () => {
     await settle({ action: "accept" });
     const { matchDate, participants } = correction();
-    const corrected = { voidedAt: null, matchDate, participants: participants.create, disputes: [] };
-    expect(disputeBar(corrected, ME.id, now)).toBeNull();
-    expect(disputeBar(corrected, ME.id, new Date("2026-12-23T12:00:00Z"))).toBe("too_late");
+    const corrected = { enteredByUserId: ADMIN, voidedAt: null, matchDate, participants: participants.create, disputes: [] };
+    const me = { userId: "user-me", playerId: ME.id };
+    expect(disputeBar(corrected, me, now)).toBeNull();
+    expect(disputeBar(corrected, me, new Date("2026-12-23T12:00:00Z"))).toBe("too_late");
   });
 
   it("can be raised on the same Match after a rejection", async () => {
     await settle({ action: "reject" });
     expect(settledAs().data.status).toBe("rejected"); // no longer one of the Match's open ones
     const participants = FOUR.map((p) => ({ playerId: p.playerId! }));
-    expect(disputeBar({ voidedAt: null, matchDate: PLAYED, participants, disputes: [] }, ME.id, now)).toBeNull();
+    const match = { enteredByUserId: "user-gray", voidedAt: null, matchDate: PLAYED, participants, disputes: [] };
+    expect(disputeBar(match, { userId: "user-me", playerId: ME.id }, now)).toBeNull();
   });
 });

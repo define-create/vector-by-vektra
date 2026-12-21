@@ -38,6 +38,7 @@ function recordedMatch(over: object = {}) {
     player: { displayName: p.displayName },
   });
   return {
+    enteredByUserId: "user-gray",
     voidedAt: null,
     matchDate: new Date("2026-12-18T18:00:00Z"),
     tag: "Tuesday Ladder",
@@ -161,6 +162,11 @@ describe("who can raise a Dispute, and when", () => {
     const { select } = jest.mocked(prisma.match.findUnique).mock.calls[0]![0] as { select: { disputes: object } };
     // Settled ones don't count, except one that expired.
     expect(select.disputes).toMatchObject({ where: { status: { in: ["open", "expired"] } } });
+  });
+
+  it("refuses the Match's own Recorder, who asks an Admin instead", async () => {
+    recorded({ enteredByUserId: ME_USER });
+    await expectRefused(await dispute(), 403, "recorded_by_you");
   });
 
   it("refuses a Match whose last Dispute expired", async () => {

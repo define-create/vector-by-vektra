@@ -23,6 +23,7 @@ export default async function DisputeMatchPage({ params }: { params: Promise<{ i
     prisma.match.findUnique({
       where: { id },
       select: {
+        enteredByUserId: true,
         voidedAt: true,
         matchDate: true,
         createdAt: true,
@@ -35,7 +36,7 @@ export default async function DisputeMatchPage({ params }: { params: Promise<{ i
     }),
   ]);
   if (!me || !match) redirect("/command");
-  const bar = disputeBar(match, me.id, now);
+  const bar = disputeBar(match, { userId, playerId: me.id }, now);
   if (bar) redirect(bar === "already_disputed" ? `/match/${id}` : "/command");
 
   // The copy to change: this Player's Team first, themselves first in it.

@@ -40,6 +40,7 @@ export interface RecordedForYou {
 
 const MATCH_SELECT = {
   id: true,
+  enteredByUserId: true,
   matchDate: true,
   createdAt: true,
   tag: true,
@@ -52,6 +53,7 @@ const MATCH_SELECT = {
 
 interface MatchRow {
   id: string;
+  enteredByUserId: string;
   matchDate: Date;
   createdAt: Date;
   tag: string | null;
@@ -62,7 +64,7 @@ interface MatchRow {
   disputes: { status: string }[];
 }
 
-function toRecordedMatch(row: MatchRow, playerId: string, now: Date): RecordedMatch {
+function toRecordedMatch(row: MatchRow, userId: string, playerId: string, now: Date): RecordedMatch {
   const myTeam = row.participants.find((p) => p.playerId === playerId)?.team ?? 1;
   const games = [...row.games]
     .sort((a, b) => a.gameOrder - b.gameOrder)
@@ -84,7 +86,7 @@ function toRecordedMatch(row: MatchRow, playerId: string, now: Date): RecordedMa
       .sort(),
     score: games.map(([mine, theirs]) => `${mine}–${theirs}`).join(", "),
     disputed: row.disputes.some((d) => d.status === "open"),
-    canDispute: disputeBar(row, playerId, now) === null,
+    canDispute: disputeBar(row, { userId, playerId }, now) === null,
   };
 }
 
@@ -109,7 +111,7 @@ export async function getRecordedForYou(userId: string, now: Date = new Date()):
 
   const seenAt = account.recordedForYouSeenAt;
   return {
-    matches: rows.map((row) => toRecordedMatch(row, playerId, now)),
+    matches: rows.map((row) => toRecordedMatch(row, userId, playerId, now)),
     unseen: seenAt ? rows.filter((row) => row.createdAt > seenAt).length : rows.length,
   };
 }

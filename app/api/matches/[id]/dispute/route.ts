@@ -22,6 +22,10 @@ const LOG = "[POST /api/matches/[id]/dispute]";
 
 const BARRED: Record<DisputeBar, { status: number; message: string }> = {
   not_in_match: { status: 403, message: "Only a Player in this Match can dispute it." },
+  recorded_by_you: {
+    status: 403,
+    message: "You recorded this Match, so you can’t dispute it. Fix it on the day you recorded it, or ask an Admin.",
+  },
   void: { status: 409, message: "This Match no longer counts, so it can’t be disputed." },
   already_disputed: { status: 409, message: "This Match is already disputed." },
   too_late: { status: 403, message: "A Match can be disputed for 7 days after it was played." },
@@ -60,6 +64,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     const match = await prisma.match.findUnique({
       where: { id },
       select: {
+        enteredByUserId: true,
         voidedAt: true,
         matchDate: true,
         tag: true,
@@ -70,7 +75,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       },
     });
     if (!match) return NextResponse.json({ error: "not_found", message: "Match not found." }, { status: 404 });
-    const bar = disputeBar(match, playerId, receivedAt);
+    const bar = disputeBar(match, { userId, playerId }, receivedAt);
     if (bar) return barred(bar);
 
     // The same checks as recording it. `trusted`: the right result may be that
