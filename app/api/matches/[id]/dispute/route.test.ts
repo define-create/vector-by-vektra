@@ -156,10 +156,16 @@ describe("who can raise a Dispute, and when", () => {
   });
 
   it("refuses a Match with an open Dispute", async () => {
-    recorded({ disputes: [{ id: "d0" }] });
+    recorded({ disputes: [{ status: "open" }] });
     await expectRefused(await dispute(), 409, "already_disputed");
     const { select } = jest.mocked(prisma.match.findUnique).mock.calls[0]![0] as { select: { disputes: object } };
-    expect(select.disputes).toMatchObject({ where: { status: "open" } }); // settled ones don't count
+    // Settled ones don't count, except one that expired.
+    expect(select.disputes).toMatchObject({ where: { status: { in: ["open", "expired"] } } });
+  });
+
+  it("refuses a Match whose last Dispute expired", async () => {
+    recorded({ disputes: [{ status: "expired" }] });
+    await expectRefused(await dispute(), 409, "expired");
   });
 
   it("refuses the second of two simultaneous Disputes, which the database stops", async () => {

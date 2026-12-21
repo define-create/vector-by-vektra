@@ -156,6 +156,8 @@ export interface WaitingDispute {
   /** Whole days open, at least 1. */
   daysOpen: number;
   proposedResult: string;
+  /** The last reminder: it expires the night after. */
+  final: boolean;
 }
 
 /**
@@ -165,6 +167,13 @@ export interface WaitingDispute {
 export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; adminEmails: string[] }): Promise<void> {
   const { disputes, adminEmails } = params;
   const count = disputes.length === 1 ? "1 Dispute" : `${disputes.length} Disputes`;
+  const finals = disputes.filter((d) => d.final).length;
+  const subject =
+    finals === 0
+      ? `[Vector] ${count} waiting to be settled`
+      : finals === disputes.length
+        ? `[Vector] Final reminder: ${count} waiting to be settled`
+        : `[Vector] ${count} waiting to be settled, ${finals} for the last time`;
   if (!process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not configured.");
@@ -177,9 +186,11 @@ export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; 
   const each = disputes.map((d) => {
     const days = d.daysOpen === 1 ? "1 day" : `${d.daysOpen} days`;
     return (
-      `<p><strong>Raised by ${escapeHtml(d.raisedBy)} on ${escapeHtml(d.raisedOn)}, open ${days}</strong><br>` +
+      `<p><strong>${d.final ? "Final reminder: r" : "R"}aised by ${escapeHtml(d.raisedBy)} on ${escapeHtml(d.raisedOn)}, open ${days}</strong><br>` +
       `Recorded: ${escapeHtml(`${d.recordedResult} (by ${d.recordedBy}${d.event ? `, ${d.event}` : ""})`)}<br>` +
-      `Should be: ${escapeHtml(d.proposedResult)}</p>`
+      `Should be: ${escapeHtml(d.proposedResult)}` +
+      (d.final ? `<br><strong>If nobody settles it in the next 24 hours, it expires and the Match stays as recorded.</strong>` : "") +
+      `</p>`
     );
   });
   const html = [
@@ -187,7 +198,8 @@ export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; 
     ...each,
     `<p><a href="${environment.baseUrl}/admin/disputes">Settle ${disputes.length === 1 ? "it" : "them"} →</a></p>`,
     `<p style="font-size:12px;color:#71717a;">Each Match keeps counting as recorded until its Dispute is settled. ` +
-      `This reminder comes once a day while a Dispute has been open for more than a day.</p>`,
+      `A Dispute gets a reminder once a day for 3 days after its first day open. ` +
+      `If nobody settles it, it expires the day after the final reminder.</p>`,
   ].join("");
 
   for (const to of adminEmails) {
@@ -195,7 +207,7 @@ export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; 
       await send({
         from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
         to,
-        subject: `[Vector] ${count} waiting to be settled`,
+        subject,
         html,
       });
     } catch (err) {

@@ -11,22 +11,24 @@ export const DISPUTE_DAYS = 7;
 export const MAX_NOTE_LENGTH = 500;
 
 /** Why an Account can't raise a Dispute on a Match. */
-export type DisputeBar = "void" | "not_in_match" | "too_late" | "already_disputed";
+export type DisputeBar = "void" | "not_in_match" | "too_late" | "already_disputed" | "expired";
 
 export interface DisputableMatch {
   voidedAt: Date | null;
   /** A Correction keeps its original's, so the 7 days don't restart. */
   matchDate: Date;
   participants: { playerId: string }[];
-  /** Its open Disputes. */
-  disputes: unknown[];
+  /** Its open and expired Disputes. */
+  disputes: { status: string }[];
 }
 
 /** `playerId` is the Account's own Player, or null without one. */
 export function disputeBar(match: DisputableMatch, playerId: string | null, now: Date): DisputeBar | null {
   if (!playerId || !match.participants.some((p) => p.playerId === playerId)) return "not_in_match";
   if (match.voidedAt) return "void";
-  if (match.disputes.length > 0) return "already_disputed";
+  if (match.disputes.some((d) => d.status === "open")) return "already_disputed";
+  // Nobody settled the last one in time: the Match stays as recorded (#52).
+  if (match.disputes.some((d) => d.status === "expired")) return "expired";
   if (match.matchDate < startOfClubDayBefore(now, DISPUTE_DAYS)) return "too_late";
   return null;
 }

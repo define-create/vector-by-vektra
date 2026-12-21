@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { MAX_NOTE_LENGTH, disputeBar, resultText, type DisputeBar } from "@/lib/dispute";
 import { sendDisputeNotification } from "@/lib/email";
 import { checkBatch, isExistingPlayer } from "@/lib/services/batch-check";
-import { OPEN_DISPUTE, raiseDispute, type OpenDispute, type ProposedPlayer } from "@/lib/services/disputes";
+import { BARRING_DISPUTES, raiseDispute, type OpenDispute, type ProposedPlayer } from "@/lib/services/disputes";
 import { parseBatch } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 
@@ -25,6 +25,10 @@ const BARRED: Record<DisputeBar, { status: number; message: string }> = {
   void: { status: 409, message: "This Match no longer counts, so it can’t be disputed." },
   already_disputed: { status: 409, message: "This Match is already disputed." },
   too_late: { status: 403, message: "A Match can be disputed for 7 days after it was played." },
+  expired: {
+    status: 409,
+    message: "A Dispute on this Match expired because nobody settled it in time, so the Match stays as recorded.",
+  },
 };
 
 const barred = (bar: DisputeBar) =>
@@ -62,7 +66,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         enteredBy: { select: { displayName: true } },
         participants: { select: { playerId: true, team: true, player: { select: { displayName: true } } } },
         games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
-        disputes: OPEN_DISPUTE,
+        disputes: BARRING_DISPUTES,
       },
     });
     if (!match) return NextResponse.json({ error: "not_found", message: "Match not found." }, { status: 404 });

@@ -6,13 +6,16 @@
  * screen data, so the Disputed mark is right on every screen at once.
  */
 
-import { Prisma, type PrismaClient } from "@/app/generated/prisma/client";
+import { Prisma, type DisputeStatus, type PrismaClient } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { resultText } from "@/lib/dispute";
 import { writeAuditEvent } from "@/lib/services/audit";
 
-/** For a Match query: whether it has an open Dispute. */
-export const OPEN_DISPUTE = { where: { status: "open" }, select: { id: true }, take: 1 } as const;
+/** For a Match query: its open Dispute, and any that expired. Either bars a new one. */
+export const BARRING_DISPUTES = {
+  where: { status: { in: ["open", "expired"] as DisputeStatus[] } },
+  select: { status: true as const },
+};
 
 /** One Player of a proposed result: an existing Player's id, or a confirmed new name. */
 export type ProposedPlayer = { playerId: string } | { newName: string };
@@ -121,6 +124,8 @@ export async function getOpenDispute(matchId: string): Promise<OpenDispute | nul
 
 /** An open Dispute as an Admin settles it (#48). */
 export interface DisputeToSettle extends OpenDispute {
+  /** Daily reminders sent to Admins so far (#52). */
+  remindersSent: number;
   match: {
     event: string | null;
     recordedAt: Date;
@@ -137,16 +142,14 @@ export interface DisputeToSettle extends OpenDispute {
   };
 }
 
-/**
- * Every open Dispute on a Match that still counts, the oldest first. With
- * `raisedBefore`, only those raised before then.
- */
-export async function listOpenDisputes(raisedBefore?: Date): Promise<DisputeToSettle[]> {
+/** Every open Dispute on a Match that still counts, the oldest first; `where` narrows it. */
+export async function listOpenDisputes(where: Prisma.DisputeWhereInput = {}): Promise<DisputeToSettle[]> {
   const rows = await prisma.dispute.findMany({
-    where: { status: "open", match: { voidedAt: null }, ...(raisedBefore ? { raisedAt: { lt: raisedBefore } } : {}) },
+    where: { status: "open", match: { voidedAt: null }, ...where },
     orderBy: { raisedAt: "asc" },
     select: {
       ...DISPUTE_SELECT,
+      remindersSent: true,
       players: {
         select: { team: true, newName: true, player: { select: { id: true, displayName: true, deletedAt: true } } },
       },
@@ -172,6 +175,7 @@ export async function listOpenDisputes(raisedBefore?: Date): Promise<DisputeToSe
       .sort((a, b) => a.team - b.team || a.name.localeCompare(b.name));
     return {
       ...toOpenDispute(row),
+      remindersSent: row.remindersSent,
       match: {
         event: match.tag,
         recordedAt: match.createdAt,

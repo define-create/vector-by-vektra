@@ -119,13 +119,15 @@ it("lists a Correction by when it was recorded, even of an older Match", async (
 it("says which Matches are disputed, and which can be", async () => {
   setUp([
     row("open", "2026-12-18T18:03:00Z"),
-    row("disputed", "2026-12-18T18:02:00Z", { disputes: [{ id: "d1" }] }),
+    row("disputed", "2026-12-18T18:02:00Z", { disputes: [{ status: "open" }] }),
+    row("expired", "2026-12-18T18:01:30Z", { disputes: [{ status: "expired" }] }),
     row("old-correction", "2026-12-18T18:01:00Z", { matchDate: new Date("2026-12-10T12:00:00Z") }),
   ]);
 
   expect((await open()).matches).toMatchObject([
     { id: "open", disputed: false, canDispute: true },
     { id: "disputed", disputed: true, canDispute: false },
+    { id: "expired", disputed: false, canDispute: false },
     { id: "old-correction", disputed: false, canDispute: false },
   ]);
 });

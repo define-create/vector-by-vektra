@@ -1,21 +1,29 @@
 /**
  * @jest-environment node
  *
- * The daily reminder of Disputes left open (#52). Every name is made up.
+ * Disputes nobody settles (#52): 3 daily reminders, then expiry. Every name is made up.
  */
 
-jest.mock("@/lib/db", () => ({ prisma: { dispute: { findMany: jest.fn() }, user: { findMany: jest.fn() } } }));
+jest.mock("@/lib/db", () => ({
+  prisma: {
+    dispute: { findMany: jest.fn(), updateMany: jest.fn() },
+    user: { findMany: jest.fn() },
+    $transaction: jest.fn(),
+  },
+}));
 jest.mock("@/lib/email", () => ({ sendDisputeReminder: jest.fn() }));
+jest.mock("@/lib/services/settle-dispute", () => ({ markSettled: jest.fn() }));
 
 import { prisma } from "@/lib/db";
 import { sendDisputeReminder } from "@/lib/email";
-import { remindAdminsOfOpenDisputes } from "./dispute-reminder";
+import { markSettled } from "@/lib/services/settle-dispute";
+import { expireUnsettledDisputes, remindAdminsOfOpenDisputes, runDisputeReminders } from "./dispute-reminder";
 
 const NOW = new Date("2026-12-21T03:00:00Z"); // 10 pm on Dec 20 in New York
 const seats = (names: string[]) =>
   names.map((displayName, i) => ({ team: i < 2 ? 1 : 2, newName: null, player: { id: displayName, displayName, deletedAt: null } }));
 
-function row(id: string, raisedAt: string, tag: string | null = "Tuesday Ladder") {
+function row(id: string, raisedAt: string, remindersSent = 0, tag: string | null = "Tuesday Ladder") {
   return {
     id,
     raisedAt: new Date(raisedAt),
@@ -23,6 +31,7 @@ function row(id: string, raisedAt: string, tag: string | null = "Tuesday Ladder"
     team1Score: 9,
     team2Score: 11,
     note: null,
+    remindersSent,
     players: seats(["Avery", "Blake", "Casey", "Drew"]),
     match: {
       tag,
@@ -34,39 +43,46 @@ function row(id: string, raisedAt: string, tag: string | null = "Tuesday Ladder"
   };
 }
 
+const findMany = jest.mocked(prisma.dispute.findMany);
 const remind = async (...rows: object[]) => {
-  jest.mocked(prisma.dispute.findMany).mockResolvedValue(rows as never);
-  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin1@example.com" }, { email: "admin2@example.com" }] as never);
+  findMany.mockResolvedValue(rows as never);
   return remindAdminsOfOpenDisputes(NOW);
 };
+const sentDisputes = () => jest.mocked(sendDisputeReminder).mock.calls[0]![0].disputes;
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin1@example.com" }, { email: "admin2@example.com" }] as never);
+  jest.mocked(prisma.$transaction).mockImplementation(((fn: (tx: object) => unknown) => fn({})) as never);
+});
 
-it("asks only for open Disputes raised more than 24 hours ago, on Matches that count", async () => {
-  await remind();
-  expect(jest.mocked(prisma.dispute.findMany).mock.calls[0]![0]!.where).toEqual({
-    status: "open",
-    match: { voidedAt: null },
-    raisedAt: { lt: new Date("2026-12-20T03:00:00Z") },
+describe("reminders", () => {
+  it("asks for open Disputes over 24 hours old, with fewer than 3 reminders and none in the last 12 hours", async () => {
+    await remind();
+    expect(findMany.mock.calls[0]![0]!.where).toEqual({
+      status: "open",
+      match: { voidedAt: null },
+      raisedAt: { lt: new Date("2026-12-20T03:00:00Z") },
+      remindersSent: { lt: 3 },
+      OR: [{ lastRemindedAt: null }, { lastRemindedAt: { lt: new Date("2026-12-20T15:00:00Z") } }],
+    });
   });
-});
 
-it("sends nothing when no Dispute has waited that long", async () => {
-  expect(await remind()).toBe(0);
-  expect(sendDisputeReminder).not.toHaveBeenCalled();
-  expect(prisma.user.findMany).not.toHaveBeenCalled();
-});
+  it("sends nothing when no Dispute is due", async () => {
+    expect(await remind()).toBe(0);
+    expect(sendDisputeReminder).not.toHaveBeenCalled();
+    expect(prisma.dispute.updateMany).not.toHaveBeenCalled();
+  });
 
-it("lists every waiting Dispute in one email to the Admins", async () => {
-  const count = await remind(
-    row("d1", "2026-12-17T20:00:00Z"), // 3 days and 7 hours ago
-    row("d2", "2026-12-20T02:00:00Z", null), // 25 hours ago
-  );
-  expect(count).toBe(2);
-  expect(sendDisputeReminder).toHaveBeenCalledTimes(1);
-  expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0]).toEqual({
-    adminEmails: ["admin1@example.com", "admin2@example.com"],
-    disputes: [
+  it("lists every due Dispute in one email to the Admins, the third reminder marked final", async () => {
+    const count = await remind(
+      row("d1", "2026-12-17T20:00:00Z", 2), // 3 days and 7 hours ago, 2 reminders so far
+      row("d2", "2026-12-20T02:00:00Z", 0, null), // 25 hours ago
+    );
+    expect(count).toBe(2);
+    expect(sendDisputeReminder).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0].adminEmails).toEqual(["admin1@example.com", "admin2@example.com"]);
+    expect(sentDisputes()).toEqual([
       {
         event: "Tuesday Ladder",
         recordedBy: "Gray",
@@ -75,9 +91,46 @@ it("lists every waiting Dispute in one email to the Admins", async () => {
         raisedOn: "Dec 17",
         daysOpen: 3,
         proposedResult: "Casey & Drew beat Avery & Blake 11–9",
+        final: true,
       },
-      expect.objectContaining({ event: null, raisedOn: "Dec 19", daysOpen: 1 }),
-    ],
+      expect.objectContaining({ event: null, raisedOn: "Dec 19", daysOpen: 1, final: false }),
+    ]);
   });
-  expect(prisma.user.findMany).toHaveBeenCalledWith({ where: { role: "admin" }, select: { email: true } });
+
+  it("counts each reminder once it's sent", async () => {
+    await remind(row("d1", "2026-12-17T20:00:00Z", 1), row("d2", "2026-12-20T02:00:00Z"));
+    expect(prisma.dispute.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: ["d1", "d2"] } },
+      data: { remindersSent: { increment: 1 }, lastRemindedAt: NOW },
+    });
+  });
+
+  it("counts nothing when the email can't be sent, so it's tried again tomorrow", async () => {
+    jest.mocked(sendDisputeReminder).mockRejectedValueOnce(new Error("RESEND_API_KEY is not configured."));
+    await expect(remind(row("d1", "2026-12-17T20:00:00Z"))).rejects.toThrow();
+    expect(prisma.dispute.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("expiry", () => {
+  it("expires the open ones whose final reminder went out before tonight, as settled by nobody", async () => {
+    findMany.mockResolvedValue([{ id: "d1", matchId: "m1" }, { id: "d2", matchId: "m2" }] as never);
+    jest.mocked(markSettled).mockResolvedValueOnce(true).mockResolvedValueOnce(false); // d2 was settled meanwhile
+    expect(await expireUnsettledDisputes(NOW)).toBe(1);
+    expect(findMany.mock.calls[0]![0]!.where).toEqual({
+      status: "open",
+      remindersSent: { gte: 3 },
+      lastRemindedAt: { lt: new Date("2026-12-20T15:00:00Z") },
+    });
+    expect(markSettled).toHaveBeenCalledWith({}, { id: "d1", matchId: "m1" }, null, "expired", null);
+  });
+
+  it("expires before reminding, and reports both", async () => {
+    findMany.mockResolvedValueOnce([{ id: "d1", matchId: "m1" }] as never).mockResolvedValueOnce([row("d2", "2026-12-19T20:00:00Z")] as never);
+    jest.mocked(markSettled).mockResolvedValue(true);
+    expect(await runDisputeReminders(NOW)).toEqual({ expired: 1, reminded: 1 });
+    expect(jest.mocked(markSettled).mock.invocationCallOrder[0]).toBeLessThan(
+      jest.mocked(sendDisputeReminder).mock.invocationCallOrder[0]!,
+    );
+  });
 });

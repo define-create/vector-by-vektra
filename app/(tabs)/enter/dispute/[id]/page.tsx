@@ -5,7 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { disputeBar, resultText } from "@/lib/dispute";
 import type { DraftPlayer } from "@/lib/enter/draft";
-import { OPEN_DISPUTE } from "@/lib/services/disputes";
+import { BARRING_DISPUTES } from "@/lib/services/disputes";
 import { readRoster } from "@/lib/services/roster";
 import { clubMomentLabel } from "@/lib/time/club-day";
 
@@ -30,7 +30,7 @@ export default async function DisputeMatchPage({ params }: { params: Promise<{ i
         enteredBy: { select: { displayName: true } },
         participants: { select: { playerId: true, team: true, player: { select: { displayName: true } } } },
         games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
-        disputes: OPEN_DISPUTE,
+        disputes: BARRING_DISPUTES,
       },
     }),
   ]);

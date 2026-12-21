@@ -90,6 +90,7 @@ it("shows how settled ones ended", () => {
       settled({ id: "d3", outcome: "rejected", correction: null, mine: true }),
       settled({ id: "d4", outcome: "adjusted", correction: null, removed: true }),
       settled({ id: "d5", correction: null, recorded: "Casey & Drew beat Avery & Blake 11–9" }),
+      settled({ id: "d6", outcome: "expired", correction: null }),
     ],
   });
   const rows = within(list("Settled in the last 7 days")).getAllByRole("listitem").map((li) => li.textContent);
@@ -101,6 +102,9 @@ it("shows how settled ones ended", () => {
   expect(rows[2]).toContain("You proposed: Casey & Drew beat Avery & Blake 11–9");
   expect(rows[3]).toContain("An Admin removed the Match: Avery & Blake beat Casey & Drew 11–9");
   expect(rows[4]).toContain("The Match is now: Casey & Drew beat Avery & Blake 11–9Accepted");
+  expect(rows[5]).toContain("Nobody settled it in time, so the Match stays as recorded: Avery & Blake beat Casey & Drew 11–9Expired");
+  expect(rows[5]).toContain("Avery proposed: Casey & Drew beat Avery & Blake 11–9");
+  expect(rows[5]).toContain("Raised by Avery, expired today at 3:00 PM · Tuesday Ladder");
 });
 
 it("accepts, says so, and refreshes the home screen", async () => {

@@ -195,6 +195,7 @@ describe("the daily reminder of Disputes left open", () => {
     raisedOn: "Dec 17",
     daysOpen: 3,
     proposedResult: "Casey & Drew beat Avery & Blake 11–9",
+    final: false,
   };
   const ADMINS = ["admin1@example.com", "admin2@example.com"];
 
@@ -224,6 +225,27 @@ describe("the daily reminder of Disputes left open", () => {
     expect(sent().subject).toBe("[Vector] 1 Dispute waiting to be settled");
     expect(sent().html).toContain("1 Dispute has been open for more than a day.");
     expect(sent().html).toContain("Settle it →");
+    expect(sent().html).not.toContain("expires and the Match stays");
+  });
+
+  it("marks a final reminder, and says what happens next", async () => {
+    const { sendDisputeReminder } = loadEmail(PROD);
+    await sendDisputeReminder({ disputes: [{ ...WAITING, final: true }], adminEmails: ["admin1@example.com"] });
+    expect(sent().subject).toBe("[Vector] Final reminder: 1 Dispute waiting to be settled");
+    expect(sent().html).toContain("<strong>Final reminder: raised by Casey on Dec 17, open 3 days</strong>");
+    expect(sent().html).toContain(
+      "If nobody settles it in the next 24 hours, it expires and the Match stays as recorded.",
+    );
+  });
+
+  it("says how many are final when only some are", async () => {
+    const { sendDisputeReminder } = loadEmail(PROD);
+    await sendDisputeReminder({
+      disputes: [{ ...WAITING, final: true }, WAITING, WAITING],
+      adminEmails: ["admin1@example.com"],
+    });
+    expect(sent().subject).toBe("[Vector] 3 Disputes waiting to be settled, 1 for the last time");
+    expect(sent().html.match(/expires and the Match stays/g)).toHaveLength(1);
   });
 
   it("goes to the owner on staging, marked as a test", async () => {

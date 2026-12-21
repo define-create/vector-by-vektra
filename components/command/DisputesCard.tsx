@@ -125,6 +125,7 @@ const OUTCOME = {
   accepted: { label: "Accepted", colour: "border-emerald-500/60 bg-emerald-950/60 text-emerald-300" },
   adjusted: { label: "Adjusted", colour: "border-emerald-500/60 bg-emerald-950/60 text-emerald-300" },
   rejected: { label: "Rejected", colour: "border-zinc-600 bg-zinc-900/60 text-zinc-300" },
+  expired: { label: "Expired", colour: "border-zinc-600 bg-zinc-900/60 text-zinc-300" },
 } as const;
 
 function SettledRow({ dispute: d, now }: { dispute: MySettledDispute; now: Date }) {
@@ -137,19 +138,21 @@ function SettledRow({ dispute: d, now }: { dispute: MySettledDispute; now: Date 
             <>An Admin removed the Match: {d.recorded}</>
           ) : d.outcome === "rejected" ? (
             <>The Match stays as recorded: {d.recorded}</>
+          ) : d.outcome === "expired" ? (
+            <>Nobody settled it in time, so the Match stays as recorded: {d.recorded}</>
           ) : (
             <>The Match is now: {d.correction ?? d.recorded}</>
           )}
         </p>
         <span className={`shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${colour}`}>{label}</span>
       </div>
-      {(d.outcome === "rejected" || d.outcome === "adjusted") && (
+      {d.outcome !== "accepted" && (
         <p className="mt-0.5 text-sm text-zinc-400">
           {d.mine ? "You" : d.raisedBy} proposed: {d.proposed}
         </p>
       )}
       <p className="mt-0.5 text-xs text-zinc-400">
-        {d.mine ? "Raised by you" : `Raised by ${d.raisedBy}`}, settled {clubMomentLabel(new Date(d.settledAt), now)}
+        {d.mine ? "Raised by you" : `Raised by ${d.raisedBy}`}, {d.outcome === "expired" ? "expired" : "settled"} {clubMomentLabel(new Date(d.settledAt), now)}
         {d.event && ` · ${d.event}`}
       </p>
     </li>

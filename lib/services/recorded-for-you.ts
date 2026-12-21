@@ -6,7 +6,7 @@
 
 import { prisma } from "@/lib/db";
 import { disputeBar } from "@/lib/dispute";
-import { OPEN_DISPUTE } from "@/lib/services/disputes";
+import { BARRING_DISPUTES } from "@/lib/services/disputes";
 import { startOfClubDayBefore } from "@/lib/time/club-day";
 
 /** A Match stays in the list until the end of the 7th Club Day after it was recorded. */
@@ -47,7 +47,7 @@ const MATCH_SELECT = {
   participants: { select: { playerId: true, team: true, player: { select: { displayName: true } } } },
   games: { select: { gameOrder: true, team1Score: true, team2Score: true } },
   voidedAt: true,
-  disputes: OPEN_DISPUTE,
+  disputes: BARRING_DISPUTES,
 } as const;
 
 interface MatchRow {
@@ -59,7 +59,7 @@ interface MatchRow {
   participants: { playerId: string; team: number; player: { displayName: string } }[];
   games: { gameOrder: number; team1Score: number; team2Score: number }[];
   voidedAt: Date | null;
-  disputes: { id: string }[];
+  disputes: { status: string }[];
 }
 
 function toRecordedMatch(row: MatchRow, playerId: string, now: Date): RecordedMatch {
@@ -83,7 +83,7 @@ function toRecordedMatch(row: MatchRow, playerId: string, now: Date): RecordedMa
       .map((p) => p.player.displayName)
       .sort(),
     score: games.map(([mine, theirs]) => `${mine}–${theirs}`).join(", "),
-    disputed: row.disputes.length > 0,
+    disputed: row.disputes.some((d) => d.status === "open"),
     canDispute: disputeBar(row, playerId, now) === null,
   };
 }

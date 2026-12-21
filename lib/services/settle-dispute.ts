@@ -44,11 +44,14 @@ class Refused extends Error {
   }
 }
 
-/** Marks an open Dispute settled and writes its audit event. False when it was settled already. */
-async function markSettled(
+/**
+ * Marks an open Dispute settled and writes its audit event. False when it was
+ * settled already. `settledBy` is null when nobody settled it: it expired.
+ */
+export async function markSettled(
   tx: Pick<Prisma.TransactionClient, "dispute" | "auditEvent">,
   dispute: { id: string; matchId: string },
-  settledBy: string,
+  settledBy: string | null,
   outcome: Outcome,
   correctionMatchId: string | null,
 ): Promise<boolean> {
@@ -62,7 +65,7 @@ async function markSettled(
       entityType: "Match",
       entityId: dispute.matchId,
       actionType: "settle_dispute",
-      adminUserId: settledBy,
+      adminUserId: settledBy ?? undefined,
       metadata: { disputeId: dispute.id, outcome, correctionMatchId },
     },
     tx,

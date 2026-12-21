@@ -76,6 +76,7 @@ enum DisputeStatus {
   accepted // as proposed
   adjusted // changed by an Admin, then accepted
   rejected
+  expired // nobody settled it in time (#52); the Match stays as recorded
 }
 
 enum AuditEntityType {
@@ -207,11 +208,17 @@ model Dispute {
   note       String?
 
   // All null while it's open. Accepted or adjusted without a Correction: the
-  // Match was already right by then, or an Admin made it Void.
+  // Match was already right by then, or an Admin made it Void. Expired: settled
+  // by nobody, so settledByUserId stays null.
   status            DisputeStatus @default(open)
   settledByUserId   String?
   settledAt         DateTime?
   correctionMatchId String?
+
+  // The daily reminders to Admins while it's open (#52): how many went out, and
+  // when the last did. It expires the day after the last one.
+  remindersSent  Int       @default(0)
+  lastRemindedAt DateTime?
 
   // Relations
   match      Match           @relation("DisputedMatch", fields: [matchId], references: [id])

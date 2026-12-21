@@ -75,7 +75,7 @@ A new **Match** that replaces a **Void** one, used to fix a recorded result.
 _Avoid_: edit
 
 **Dispute**:
-An objection by a **Player** in a **Match** that it was recorded wrongly, together with the result they say is right. The **Match** keeps counting until the **Dispute** is settled.
+An objection by a **Player** in a **Match** that it was recorded wrongly, together with the result they say is right. The **Match** keeps counting until the **Dispute** is settled. One that nobody settles expires the day after the third daily reminder to Admins; the **Match** then stays as recorded and can't be disputed again.
 _Avoid_: challenge, report, contest
 
 ### Events

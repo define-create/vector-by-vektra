@@ -21,6 +21,7 @@ const dispute = (over: Partial<Dispute> = {}): Dispute => ({
   raisedBy: "Avery",
   proposed: "Casey & Drew beat Avery & Blake 11–9",
   note: "We lost",
+  remindersSent: 0,
   match: {
     event: "Tuesday Ladder",
     recordedAt: "2026-12-18T18:00:00.000Z",
