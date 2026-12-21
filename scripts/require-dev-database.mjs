@@ -1,5 +1,5 @@
-// Runs before `npm run db:migrate`. Prisma's migrate dev can offer to reset
-// the database it points at, so it must only ever reach the dev database.
+// Runs before `npm run db:migrate` (scripts/db-migrate.mjs), which applies
+// migrations to the database .env.local points at: that must only ever be dev.
 //
 // It reads the same files prisma.config.ts does and refuses if the target is
 // the production project. Production is recognised by its Supabase project

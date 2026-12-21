@@ -125,6 +125,25 @@ It has no `INSERT`, `UPDATE`, `DELETE` or `TRUNCATE` anywhere.
 
 Never give it write access. If something needs to write to production, it belongs in a workflow.
 
+## Changing the schema
+
+Edit `prisma/schema.prisma`, then run:
+
+```sh
+npm run db:migrate -- --name <what_changed>
+```
+
+It refuses to run unless `.env.local` points at dev. Then it:
+1. applies the migrations in the repo that dev doesn't have yet;
+2. writes the SQL that takes dev to the schema into `prisma/migrations/<time>_<what_changed>/migration.sql`, enabling row level security on new tables;
+3. applies it to dev, regenerates the Prisma client, and checks dev matches the schema.
+
+It never resets the database. It stops, writing nothing, if the SQL would drop, rename or retype anything, make a column required, or add a required column without a default: migrations only add ([ADR 0002](adr/0002-migrations-only-add-so-a-rollback-is-code-only.md)). It warns about a new text column that `scripts/refresh-dev/check.sql` doesn't list, which CI would fail.
+
+- **To read or edit the SQL first:** add `--create-only`. It writes the file without applying it. Run `npm run db:migrate` again to apply it.
+- **Careful:** step 1 applies every migration file in the folder, including one written with `--create-only` and not finished yet. Delete it if you don't want it.
+- **Before committing:** replace the file's second comment line with why the change is needed.
+
 ## Releasing
 
 A release backs up production, applies the new migrations, then puts the new code live. Migrations come first because they only add: the code that's live keeps working with the new schema, while new code never runs against an old schema.
