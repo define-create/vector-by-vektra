@@ -137,10 +137,13 @@ export interface DisputeToSettle extends OpenDispute {
   };
 }
 
-/** Every open Dispute on a Match that still counts, the oldest first. */
-export async function listOpenDisputes(): Promise<DisputeToSettle[]> {
+/**
+ * Every open Dispute on a Match that still counts, the oldest first. With
+ * `raisedBefore`, only those raised before then.
+ */
+export async function listOpenDisputes(raisedBefore?: Date): Promise<DisputeToSettle[]> {
   const rows = await prisma.dispute.findMany({
-    where: { status: "open", match: { voidedAt: null } },
+    where: { status: "open", match: { voidedAt: null }, ...(raisedBefore ? { raisedAt: { lt: raisedBefore } } : {}) },
     orderBy: { raisedAt: "asc" },
     select: {
       ...DISPUTE_SELECT,

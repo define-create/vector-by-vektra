@@ -145,6 +145,65 @@ export async function sendDisputeNotification(params: {
   }
 }
 
+/** A Dispute in the daily reminder. */
+export interface WaitingDispute {
+  event: string | null;
+  recordedBy: string;
+  recordedResult: string;
+  raisedBy: string;
+  /** The club's date it was raised, e.g. "Dec 18". */
+  raisedOn: string;
+  /** Whole days open, at least 1. */
+  daysOpen: number;
+  proposedResult: string;
+}
+
+/**
+ * The daily reminder of Disputes still open after a day: one email to each
+ * Admin. One address failing doesn't stop the others.
+ */
+export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; adminEmails: string[] }): Promise<void> {
+  const { disputes, adminEmails } = params;
+  const count = disputes.length === 1 ? "1 Dispute" : `${disputes.length} Disputes`;
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    console.log(`[email] Reminder of ${count} waiting, for ${adminEmails.length} Admin(s).`);
+    return;
+  }
+
+  // Names and Tags are typed by people.
+  const each = disputes.map((d) => {
+    const days = d.daysOpen === 1 ? "1 day" : `${d.daysOpen} days`;
+    return (
+      `<p><strong>Raised by ${escapeHtml(d.raisedBy)} on ${escapeHtml(d.raisedOn)}, open ${days}</strong><br>` +
+      `Recorded: ${escapeHtml(`${d.recordedResult} (by ${d.recordedBy}${d.event ? `, ${d.event}` : ""})`)}<br>` +
+      `Should be: ${escapeHtml(d.proposedResult)}</p>`
+    );
+  });
+  const html = [
+    `<p><strong>${count} ${disputes.length === 1 ? "has" : "have"} been open for more than a day.</strong></p>`,
+    ...each,
+    `<p><a href="${environment.baseUrl}/admin/disputes">Settle ${disputes.length === 1 ? "it" : "them"} →</a></p>`,
+    `<p style="font-size:12px;color:#71717a;">Each Match keeps counting as recorded until its Dispute is settled. ` +
+      `This reminder comes once a day while a Dispute has been open for more than a day.</p>`,
+  ].join("");
+
+  for (const to of adminEmails) {
+    try {
+      await send({
+        from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+        to,
+        subject: `[Vector] ${count} waiting to be settled`,
+        html,
+      });
+    } catch (err) {
+      console.error("[email] A Dispute reminder wasn't sent:", err);
+    }
+  }
+}
+
 export async function sendInviteEmail(
   recipientEmail: string,
   inviterName: string,
