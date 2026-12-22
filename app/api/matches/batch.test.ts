@@ -24,8 +24,8 @@ jest.mock("@/lib/rate-limit", () => ({
     set: jest.fn().mockResolvedValue(null),
   },
   counterKey: (key: string) => `local:${key}`,
-  matchEntryLimiterUser: { limit: jest.fn() },
-  matchEntryLimiterTrusted: { limit: jest.fn() },
+  matchEntryLimiterUser: { limit: jest.fn(), getRemaining: jest.fn() },
+  matchEntryLimiterTrusted: { limit: jest.fn(), getRemaining: jest.fn() },
 }));
 jest.mock("@/lib/email", () => ({ sendFlagNotification: jest.fn() }));
 jest.mock("@/lib/db", () => ({
@@ -92,6 +92,7 @@ beforeEach(() => {
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (t: unknown) => unknown) => fn(tx)) as never);
   for (const limiter of [matchEntryLimiterUser, matchEntryLimiterTrusted]) {
     jest.mocked(limiter.limit).mockResolvedValue({ success: true, reset: 0 } as never);
+    jest.mocked(limiter.getRemaining).mockResolvedValue({ remaining: 20, limit: 20, reset: 0 });
   }
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
@@ -502,10 +503,19 @@ describe("the high-volume flag", () => {
 // ---------------------------------------------------------------------------
 
 describe("the hourly limit on saves", () => {
-  const usedUp = { success: false, reset: new Date("2026-03-31T16:12:30.000Z").getTime() } as never;
+  const reset = new Date("2026-03-31T16:12:30.000Z").getTime();
+  const left = (remaining: number) => ({ remaining, limit: 20, reset });
+  const threeMatches = () => ({
+    matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] }), myMatch({ score: { team1: 4, team2: 11 } })],
+  });
+
+  it("counts every Match saved, not every save", async () => {
+    expect((await post(threeMatches())).status).toBe(201);
+    expect(matchEntryLimiterUser.limit).toHaveBeenCalledWith(ME_USER, { rate: 3 });
+  });
 
   it("stops a Player who saved too often, saying when to try again", async () => {
-    jest.mocked(matchEntryLimiterUser.limit).mockResolvedValue(usedUp);
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockResolvedValue(left(0));
 
     const res = await post({ matches: [myMatch()] });
 
@@ -514,7 +524,38 @@ describe("the hourly limit on saves", () => {
     expect((await res.json()).message).toBe(
       "You've recorded a lot of Matches this hour. Please try again in 13 minutes.",
     );
-    expect(matchEntryLimiterUser.limit).toHaveBeenCalledWith(ME_USER);
+    expect(matchEntryLimiterUser.limit).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses Matches beyond what's left, without using any of it up", async () => {
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockResolvedValue(left(2));
+
+    const res = await post(threeMatches());
+
+    expect(res.status).toBe(429);
+    expect((await res.json()).message).toBe(
+      "These 3 Matches are more than the 2 you can still record this hour. Please try again in 13 minutes.",
+    );
+    expect(matchEntryLimiterUser.limit).not.toHaveBeenCalled();
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("says so when there are more Matches than an hour allows", async () => {
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockResolvedValue({ remaining: 2, limit: 2, reset });
+
+    const res = await post(threeMatches());
+
+    expect(res.status).toBe(429);
+    expect((await res.json()).message).toBe("You can record at most 2 Matches an hour, and this is 3.");
+  });
+
+  it("stops a save that the limiter refuses at the last moment", async () => {
+    jest.mocked(matchEntryLimiterUser.limit).mockResolvedValue({ success: false, reset } as never);
+
+    const res = await post({ matches: [myMatch()] });
+
+    expect(res.status).toBe(429);
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
@@ -523,14 +564,14 @@ describe("the hourly limit on saves", () => {
     ["Scorekeepers", () => signInScorekeeper()],
   ])("is far higher for %s", async (_who, signInAs) => {
     signInAs();
-    jest.mocked(matchEntryLimiterUser.limit).mockResolvedValue(usedUp);
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockResolvedValue(left(0));
 
     expect((await post({ matches: [myMatch()] })).status).toBe(201);
-    expect(matchEntryLimiterTrusted.limit).toHaveBeenCalledWith(ME_USER);
+    expect(matchEntryLimiterTrusted.limit).toHaveBeenCalledWith(ME_USER, { rate: 1 });
   });
 
   it("lets everyone save when the limiter is down", async () => {
-    jest.mocked(matchEntryLimiterUser.limit).mockRejectedValue(new Error("down"));
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockRejectedValue(new Error("down"));
     expect((await post({ matches: [myMatch()] })).status).toBe(201);
   });
 });

@@ -34,7 +34,7 @@ const byHandSince = (since: Date) => ({ source: "added" as const, addedAt: { gte
 /**
  * The Event a Recorder starts with until they choose one: the one they set up
  * (created, or added Players to the Roster of) most recently this Club Day that
- * has never had a Match; otherwise the auto-named one, which gets an Event row
+ * has no Match, not counting Void ones (as for Delete); otherwise the auto-named one, which gets an Event row
  * only when it's first used.
  */
 export async function defaultEvent(db: Db, userId: string, now: Date): Promise<string | null> {
@@ -56,7 +56,7 @@ export async function defaultEvent(db: Db, userId: string, now: Date): Promise<s
   const names = setUp.sort((a, b) => setUpAt(b) - setUpAt(a)).map((e) => e.name);
   if (names.length > 0) {
     const used = await db.match.findMany({
-      where: { tag: { in: names } }, // Void ones too: the Event has been played
+      where: { tag: { in: names }, voidedAt: null },
       distinct: ["tag"],
       select: { tag: true },
     });

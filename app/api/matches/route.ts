@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       trusted ? matchEntryLimiterTrusted : matchEntryLimiterUser,
       userId,
       "You've recorded a lot of Matches this hour.",
+      matches.length,
     );
     if (limited) return limited;
 

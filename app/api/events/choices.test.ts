@@ -100,12 +100,12 @@ describe("the default Event", () => {
     });
   });
 
-  it("is auto-named again once every Event set up has a Match, Void ones included", async () => {
+  it("is auto-named again once every Event set up has a Match, not counting Void ones", async () => {
     db.event.findMany.mockResolvedValue([setUp("Sat Social", "2026-12-18T16:00:00.000Z")]);
     db.match.findMany.mockResolvedValue([{ tag: "Sat Social" }]);
 
     expect(await defaultEvent()).toBe("12/18 · Sam");
-    expect(db.match.findMany.mock.calls[0][0].where).toEqual({ tag: { in: ["Sat Social"] } });
+    expect(db.match.findMany.mock.calls[0][0].where).toEqual({ tag: { in: ["Sat Social"] }, voidedAt: null });
   });
 });
 
