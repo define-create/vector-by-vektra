@@ -7,7 +7,7 @@ import Sheet from "./Sheet";
 import { searchBox, sheetRow, smallText, tile } from "./ui";
 import { usePlayerSearch, type FoundPlayer } from "./usePlayerSearch";
 import type { DraftPlayer } from "@/lib/enter/draft";
-import { personKey, properName, type ReadName } from "@/lib/enter/review";
+import { lastPlayedText, personKey, properName, type ReadName } from "@/lib/enter/review";
 import { normaliseName } from "@/lib/name-key";
 
 /** Who is offered in the review: the Roster first, then recent Players. */
@@ -114,6 +114,9 @@ export default function PlayerPicker({
           {guesses.map((p) => (
             <button key={personKey(p)} type="button" className={sheetRow} onClick={() => onPick(p)}>
               <span className="truncate">{label(p)}</span>
+              {p.kind === "player" && name.outside && p.id in name.outside && (
+                <small className="text-sm font-medium text-(--em-sub)">{lastPlayedText(name.outside[p.id] ?? null)}</small>
+              )}
             </button>
           ))}
         </section>

@@ -5,7 +5,7 @@
  */
 
 import type { DraftPlayer } from "@/lib/enter/draft";
-import { readRound, whoIs } from "./read-round";
+import { readRound, whoIs, type OutsidePlayer } from "./read-round";
 
 const read = (text: string) => {
   const result = readRound(text);
@@ -62,7 +62,13 @@ describe("who a name is", () => {
   const me: DraftPlayer = { kind: "me", name: "Alex Reed" };
   const player = (name: string): DraftPlayer => ({ kind: "player", id: `id-${name}`, name });
   const people = [me, ...["Blake Stone", "Jordan", "Jordan Kay", "Chris Lane", "Chris Moor"].map(player)];
-  const is = (written: string, sameName: DraftPlayer[] = []) => whoIs(written, people, sameName);
+  const is = (written: string, sameName: OutsidePlayer[] = []) => whoIs(written, people, sameName);
+  const lastPlayed = { at: "2025-03-04T01:00:00.000Z", event: "Tuesday Ladder" };
+  const outside = (name: string, last: OutsidePlayer["lastPlayed"] = lastPlayed): OutsidePlayer => ({
+    id: `id-${name}`,
+    player: player(name),
+    lastPlayed: last,
+  });
 
   it("knows the Recorder: “me”, “I”, or their own name", () => {
     for (const written of ["me", "Me", "I", "alex", "Alex Reed"]) expect(is(written).player).toEqual(me);
@@ -78,9 +84,31 @@ describe("who a name is", () => {
     expect(is("Chris")).toEqual({ written: "Chris", player: null, unsure: true, guesses: [player("Chris Lane"), player("Chris Moor")] });
   });
 
-  it("takes someone else in the Club with exactly this name, unless it also fits a Player here", () => {
-    expect(is("Quinn", [player("Quinn")]).player).toEqual(player("Quinn"));
-    expect(is("Blake", [player("Blake")])).toMatchObject({ player: null, unsure: true, guesses: [player("Blake"), player("Blake Stone")] });
+  it("offers someone else in the Club with exactly this name, with their latest Match, but doesn't choose them", () => {
+    expect(is("Quinn", [outside("Quinn")])).toEqual({
+      written: "Quinn",
+      player: null,
+      unsure: true,
+      guesses: [player("Quinn")],
+      outside: { "id-Quinn": lastPlayed },
+    });
+    expect(is("Quinn", [outside("Quinn"), { ...outside("Quinn", null), id: "id-Quinn-2", player: { kind: "player", id: "id-Quinn-2", name: "Quinn" } }]).outside).toEqual({
+      "id-Quinn": lastPlayed,
+      "id-Quinn-2": null,
+    });
+  });
+
+  it("offers them beside the Players here whose name starts with it", () => {
+    expect(is("Blake", [outside("Blake")])).toMatchObject({
+      player: null,
+      unsure: true,
+      guesses: [player("Blake"), player("Blake Stone")],
+      outside: { "id-Blake": lastPlayed },
+    });
+  });
+
+  it("takes a Player here with exactly the name, whoever else in the Club has it", () => {
+    expect(is("Jordan", [outside("Jordan")])).toEqual({ written: "Jordan", player: player("Jordan"), unsure: false, guesses: [] });
   });
 
   it("leaves anyone else as a new name to confirm", () => {

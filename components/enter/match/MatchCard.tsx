@@ -1,7 +1,7 @@
 "use client";
 
 import { nextScoreTeam, nextSlot, slotLabel, teamNames, winner, type DraftPlayer, type Team } from "@/lib/enter/draft";
-import { asDraft, isBlank, personKey, type Problem, type ReviewCard } from "@/lib/enter/review";
+import { asDraft, isBlank, lastPlayedText, personKey, type Problem, type ReviewCard } from "@/lib/enter/review";
 import ScorePad from "./ScorePad";
 import { amberChip, smallSearchTile, textLink, tile, warnBox } from "./ui";
 
@@ -231,18 +231,22 @@ function ProblemLine({
   let text = problem.text;
   let fixes: React.ReactNode = null;
   if (problem.kind === "name") {
-    const { slot } = problem;
+    const { slot, outside } = problem;
     const guesses = problem.guesses.filter((p) => !isTaken(p));
     if (guesses.length > 0) text += ". Did you mean:";
+    const label = (p: DraftPlayer) => {
+      if (p.kind === "me") return `${p.name} (you)`;
+      return p.kind === "player" && outside && p.id in outside ? `${p.name} · ${lastPlayedText(outside[p.id] ?? null)}` : p.name;
+    };
     fixes = (
       <>
         {guesses.map((p) => (
           <button key={personKey(p)} type="button" className={amberChip} onClick={() => onPick(slot, p)}>
-            {p.kind === "me" ? `${p.name} (you)` : p.name}
+            {label(p)}
           </button>
         ))}
         {chip("Someone else", () => onName(slot))}
-        {!problem.unsure && chip("New Player", () => onName(slot, true))}
+        {(!problem.unsure || outside) && chip("New Player", () => onName(slot, true))}
       </>
     );
   } else if (problem.kind === "missing" || problem.kind === "twice") {

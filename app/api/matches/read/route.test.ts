@@ -31,6 +31,7 @@ let roster: string[];
 let recent: string[];
 /** Everyone else in the Club whose exact name may be typed. */
 let club: string[];
+const QUINN_PLAYED = new Date("2025-03-04T01:00:00.000Z");
 
 const entry = (displayName: string) => ({
   source: "manual",
@@ -64,7 +65,11 @@ beforeEach(() => {
   jest.mocked(prisma.rosterEntry.findMany).mockReset().mockImplementation((async () => roster.map(entry)) as never);
   jest.mocked(prisma.match.findMany).mockReset().mockImplementation((async () => [played(...recent)]) as never);
   jest.mocked(prisma.player.findMany).mockReset().mockImplementation((async () =>
-    club.map((displayName) => ({ id: `id-${displayName}`, displayName }))) as never);
+    club.map((displayName) => ({
+      id: `id-${displayName}`,
+      displayName,
+      matchParticipants: displayName === "Quinn" ? [{ match: { matchDate: QUINN_PLAYED, tag: "Tuesday Ladder" } }] : [],
+    }))) as never);
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -130,14 +135,26 @@ describe("the Players a first name can mean", () => {
   });
 });
 
-it("finds someone in the Club by their exact name, and asks when two have it", async () => {
+it("offers anyone in the Club with the exact name and their latest Match, choosing nobody", async () => {
   club = ["Quinn"];
-  expect((await nameRead("quinn")).player).toEqual(person("Quinn"));
-  expect(prisma.player.findMany).toHaveBeenLastCalledWith(
-    expect.objectContaining({ where: { deletedAt: null, OR: [{ displayName: { equals: "quinn", mode: "insensitive" } }] } }),
-  );
+  expect(await nameRead("quinn")).toEqual({
+    written: "quinn",
+    player: null,
+    unsure: true,
+    guesses: [person("Quinn")],
+    outside: { "id-Quinn": { at: QUINN_PLAYED.toISOString(), event: "Tuesday Ladder" } },
+  });
+  const search = jest.mocked(prisma.player.findMany).mock.lastCall![0] as never as { where: unknown; select: { matchParticipants: unknown } };
+  expect(search.where).toEqual({ deletedAt: null, OR: [{ displayName: { equals: "quinn", mode: "insensitive" } }] });
+  expect(search.select.matchParticipants).toMatchObject({ where: { match: { voidedAt: null } }, take: 1 });
+
   club = ["Quinn", "QUINN"];
-  expect(await nameRead("quinn")).toMatchObject({ player: null, unsure: true, guesses: [person("Quinn"), person("QUINN")] });
+  expect(await nameRead("quinn")).toMatchObject({
+    player: null,
+    unsure: true,
+    guesses: [person("Quinn"), person("QUINN")],
+    outside: { "id-QUINN": null },
+  });
 });
 
 it("doesn't search the Club when everyone is listed", async () => {

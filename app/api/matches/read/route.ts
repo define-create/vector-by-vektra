@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import type { DraftPlayer } from "@/lib/enter/draft";
 import type { ReadMatch, Recorder } from "@/lib/enter/review";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { isMe, readRound, whoIs, type TypedMatch } from "@/lib/reading/read-round";
+import { isMe, readRound, whoIs, type OutsidePlayer, type TypedMatch } from "@/lib/reading/read-round";
 import { MAX_BATCH_SIZE } from "@/lib/services/match-batch";
 import { peopleToRead } from "@/lib/services/people-to-read";
 import { canRecordForOthers } from "@/lib/services/scorekeepers";
@@ -65,7 +65,10 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** Puts the Players to the names. Someone with exactly that name counts even when they aren't recent. */
+/**
+ * Puts the Players to the names. Someone else with exactly that name is
+ * offered with their latest Match, but not chosen: they may be someone else.
+ */
 async function withPlayers(matches: TypedMatch[], people: DraftPlayer[], myId: string | null): Promise<ReadMatch[]> {
   const listed = new Set(people.map((p) => nameKey(p.name)));
   const others = [...new Set(matches.flatMap((m) => m.names))].filter(
@@ -79,13 +82,29 @@ async function withPlayers(matches: TypedMatch[], people: DraftPlayer[], myId: s
             deletedAt: null,
             OR: others.map((name) => ({ displayName: { equals: name, mode: "insensitive" as const } })),
           },
-          select: { id: true, displayName: true },
+          select: {
+            id: true,
+            displayName: true,
+            matchParticipants: {
+              where: { match: { voidedAt: null } },
+              orderBy: { match: { matchDate: "desc" } },
+              take: 1,
+              select: { match: { select: { matchDate: true, tag: true } } },
+            },
+          },
           orderBy: { createdAt: "asc" },
         });
-  const named = (written: string): DraftPlayer[] =>
+  const named = (written: string): OutsidePlayer[] =>
     found
       .filter((p) => p.id !== myId && nameKey(p.displayName) === nameKey(written))
-      .map((p) => ({ kind: "player", id: p.id, name: p.displayName }));
+      .map((p) => {
+        const last = p.matchParticipants[0]?.match;
+        return {
+          id: p.id,
+          player: { kind: "player", id: p.id, name: p.displayName },
+          lastPlayed: last ? { at: last.matchDate.toISOString(), event: last.tag } : null,
+        };
+      });
   return matches.map((m) => ({
     names: m.names.map((written) => whoIs(written, people, named(written))) as ReadMatch["names"],
     scores: m.scores,

@@ -1359,6 +1359,29 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(screen.getByRole("button", { name: "Submit 2 Matches" })).toBeEnabled();
   });
 
+  it("asks about a name only someone elsewhere in the Club has, saying when they last played", async () => {
+    const ed = {
+      written: "ed",
+      player: null,
+      unsure: true,
+      guesses: [p("Ed")],
+      outside: { "id-Ed": { at: "2025-03-04T01:00:00.000Z", event: "Tuesday Ladder" } },
+    };
+    await reviewing([MINE, match([ok("Morgan"), ed, ok("Avery"), ok("Quinn")])]);
+    expect(card(2).getByText("“ed” isn’t on the Roster or among recent Players. Did you mean:")).toBeInTheDocument();
+    expect(card(2).getByRole("button", { name: "New Player" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Fix 1 Match to submit" })).toBeInTheDocument();
+
+    fireEvent.click(card(2).getByRole("button", { name: "Who is ed?" }));
+    const guess = within(picker().getByRole("region", { name: "Best guesses" })).getByRole("button");
+    expect(guess).toHaveTextContent("Edlast played Mar 3, 2025 · Tuesday Ladder");
+    await tap("Cancel");
+
+    fireEvent.click(card(2).getByRole("button", { name: "Ed · last played Mar 3, 2025 · Tuesday Ladder" }));
+    expect(screen.getByTestId("match-2-team-1")).toHaveTextContent("Morgan&Ed");
+    expect(screen.getByRole("button", { name: "Submit 2 Matches" })).toBeEnabled();
+  });
+
   it("offers best guesses, the Roster, recent Players, then search, for any name", async () => {
     rosters = { [autoEvent()]: [onRoster("Morgan"), onRoster("Drew"), onRoster("Sam", { you: true })] };
     await reviewing([match([ok("Morgan"), unsure("finn", "Finley"), ok("Avery"), ok("Quinn")])]);

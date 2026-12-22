@@ -9,6 +9,20 @@ import { blankDraft, isInMatch, nextSlot, type Draft, type DraftPlayer, type Tea
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import { nameKey } from "@/lib/name-key";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
+import { clubDateLabel } from "@/lib/time/club-day";
+
+/** A Player's latest Match that isn't Void. */
+export interface LastPlayed {
+  /** Its match date, as an ISO string. */
+  at: string;
+  event: string | null;
+}
+
+/** "last played Mar 3 · Tuesday Ladder", or "no Matches yet". */
+export function lastPlayedText(last: LastPlayed | null, now: Date = new Date()): string {
+  if (!last) return "no Matches yet";
+  return `last played ${clubDateLabel(new Date(last.at), now)}${last.event ? ` · ${last.event}` : ""}`;
+}
 
 /** One name as it was read. */
 export interface ReadName {
@@ -20,6 +34,13 @@ export interface ReadName {
   unsure: boolean;
   /** Best guesses, most likely first. */
   guesses: DraftPlayer[];
+  /**
+   * Players with exactly this name who are neither on the Roster nor among the
+   * recent Players, by id, with their latest Match (null if none). They're
+   * offered, never chosen for the Recorder, and so is a new Player, since the
+   * name may be someone else's.
+   */
+  outside?: Record<string, LastPlayed | null>;
 }
 
 /** A Match as it was read: Team 1's two names, then Team 2's. */
@@ -61,7 +82,7 @@ export interface Review {
 }
 
 export type Problem =
-  | { kind: "name"; slot: number; text: string; unsure: boolean; guesses: DraftPlayer[] }
+  | { kind: "name"; slot: number; text: string; unsure: boolean; guesses: DraftPlayer[]; outside?: ReadName["outside"] }
   | { kind: "missing"; slot: number; text: string }
   | { kind: "twice"; slot: number; text: string }
   | { kind: "score"; team: Team; text: string }
@@ -144,21 +165,30 @@ const withPlayer = (card: ReviewCard, slot: number, player: DraftPlayer): Review
 
 /**
  * Puts a Player in a slot. A confirmed new name goes to every other card where
- * the same name is still open, so each new Player is confirmed once.
+ * the same name is still open, so each new Player is confirmed once. So does a
+ * Player chosen from those found outside the Roster and recent Players.
  */
 export function choosePlayer(review: Review, id: number, slot: number, chosen: DraftPlayer): Review {
   const { recorder } = review;
   const isRecorder = chosen.kind === "player" && chosen.id === recorder.playerId;
   const player: DraftPlayer = isRecorder ? { kind: "me", name: recorder.name } : chosen;
-  const written = review.cards.find((c) => c.id === id)?.names[slot]?.written ?? "";
+  const read = review.cards.find((c) => c.id === id)?.names[slot];
+  const written = read?.written ?? "";
   const changed = change(review, id, (c) => withPlayer(c, slot, player));
-  if (player.kind !== "new") return changed;
 
-  const keys = new Set([nameKey(written), nameKey(player.name)].filter(Boolean));
+  let sameAnswer: (n: ReadName) => boolean;
+  if (player.kind === "new") {
+    const keys = new Set([nameKey(written), nameKey(player.name)].filter(Boolean));
+    sameAnswer = (n) => keys.has(nameKey(n.written));
+  } else if (player.kind === "player" && read?.outside && player.id in read.outside) {
+    sameAnswer = (n) => nameKey(n.written) === nameKey(written) && !!n.outside && player.id in n.outside;
+  } else {
+    return changed;
+  }
   return {
     ...changed,
     cards: changed.cards.map((card) => {
-      const open = card.names.findIndex((n) => !n.player && keys.has(nameKey(n.written)));
+      const open = card.names.findIndex((n) => !n.player && sameAnswer(n));
       return open === -1 || isInMatch(asDraft(card), player) ? card : withPlayer(card, open, player);
     }),
   };
@@ -298,8 +328,13 @@ export function matchesToCheck(review: Review): { key: string; draft: Draft }[] 
 export function problemsOf(review: Review, card: ReviewCard): Problem[] {
   const problems: Problem[] = [];
 
-  card.names.forEach(({ written, player, unsure, guesses }, slot) => {
+  card.names.forEach(({ written, player, unsure, guesses, outside }, slot) => {
     if (player || !written) return;
+    if (outside) {
+      const text = `“${written}” isn’t on the Roster or among recent Players`;
+      problems.push({ kind: "name", slot, text, unsure, guesses, outside });
+      return;
+    }
     const text = unsure ? `Check “${written}”` : `“${written}” isn’t a Player here`;
     problems.push({ kind: "name", slot, text, unsure, guesses });
   });

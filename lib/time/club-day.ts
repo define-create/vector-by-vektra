@@ -99,6 +99,14 @@ export function clubShortDate(instant: Date): string {
   return shortDate.format(instant);
 }
 
+const clubYear = new Intl.DateTimeFormat("en-US", { timeZone: CLUB_TIME_ZONE, year: "numeric" });
+
+/** The club's date at `instant`, as "Dec 12", or "Dec 12, 2025" when that isn't this year. */
+export function clubDateLabel(instant: Date, now: Date): string {
+  const year = clubYear.format(instant);
+  return year === clubYear.format(now) ? shortDate.format(instant) : `${shortDate.format(instant)}, ${year}`;
+}
+
 const clubTime = new Intl.DateTimeFormat("en-US", {
   timeZone: CLUB_TIME_ZONE,
   hour: "numeric",

@@ -6,7 +6,7 @@
  */
 
 import type { DraftPlayer } from "@/lib/enter/draft";
-import type { ReadMatch, ReadName } from "@/lib/enter/review";
+import type { LastPlayed, ReadMatch, ReadName } from "@/lib/enter/review";
 import { parseMatchText, VERB_RE } from "@/lib/import/parse-match";
 import { nameKey, normaliseName } from "@/lib/name-key";
 
@@ -67,20 +67,33 @@ export function readRound(text: string): ReadRound {
 /** Words for the Recorder. */
 export const isMe = (written: string) => /^(?:me|i|myself)$/i.test(written);
 
+/** A Player of the Club with exactly a typed name, who isn't among the people the Recorder knows. */
+export interface OutsidePlayer {
+  player: DraftPlayer;
+  id: string;
+  lastPlayed: LastPlayed | null;
+}
+
 /**
  * Who a typed name is. `people` are the Recorder, the Roster and recent
- * Players; `sameName` are Players of the Club with exactly this name.
- * A full name, or a first name only one of them has, is that Player. A name
- * that fits several is left for the Recorder to choose.
+ * Players; `sameName` are other Players of the Club with exactly this name.
+ * A full name, or a first name only one of the people has, is that Player. A
+ * name that fits several is left for the Recorder to choose, and so is one
+ * that only Players outside the people have: they're offered, with a new
+ * Player, since the same name may be someone else.
  */
-export function whoIs(written: string, people: DraftPlayer[], sameName: DraftPlayer[]): ReadName {
+export function whoIs(written: string, people: DraftPlayer[], sameName: OutsidePlayer[]): ReadName {
   const key = nameKey(written);
   const me = people.find((p) => p.kind === "me");
   if (me && isMe(written)) return { written, player: me, unsure: false, guesses: [] };
 
   const exact = people.filter((p) => nameKey(p.name) === key);
-  const fits =
-    exact.length > 0 ? exact : [...sameName, ...people.filter((p) => nameKey(p.name).startsWith(`${key} `))];
+  const fits = exact.length > 0 ? exact : people.filter((p) => nameKey(p.name).startsWith(`${key} `));
+  if (exact.length === 0 && sameName.length > 0) {
+    const guesses = [...sameName.map((o) => o.player), ...fits].slice(0, MAX_GUESSES);
+    const outside = Object.fromEntries(sameName.map((o) => [o.id, o.lastPlayed]));
+    return { written, player: null, unsure: true, guesses, outside };
+  }
   if (fits.length === 1) return { written, player: fits[0]!, unsure: false, guesses: [] };
   return { written, player: null, unsure: fits.length > 0, guesses: fits.slice(0, MAX_GUESSES) };
 }

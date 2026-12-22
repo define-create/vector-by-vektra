@@ -9,6 +9,7 @@ import {
   isBlank,
   isKept,
   keep,
+  lastPlayedText,
   matchesToCheck,
   newNames,
   noteEarlier,
@@ -37,6 +38,15 @@ const ok = (player: DraftPlayer | string): ReadName => {
 };
 const unsure = (written: string, ...guesses: string[]): ReadName => ({ written, player: null, unsure: true, guesses: guesses.map(p) });
 const unknown = (written: string): ReadName => ({ written, player: null, unsure: false, guesses: [] });
+const QUINN_PLAYED = { at: "2025-03-04T01:00:00.000Z", event: "Tuesday Ladder" };
+/** A name only Players outside the Roster and recent Players have. */
+const outsider = (written: string): ReadName => ({
+  written,
+  player: null,
+  unsure: true,
+  guesses: [p("Quinn")],
+  outside: { "id-Quinn": QUINN_PLAYED },
+});
 
 const match = (a: ReadName, b: ReadName, c: ReadName, d: ReadName, s1: number | null = 11, s2: number | null = 7): ReadMatch => ({
   names: [a, b, c, d],
@@ -61,6 +71,11 @@ describe("problem lines", () => {
   it.each<[string, ReadMatch, string[]]>([
     ["an unsure name", match(ok("Avery"), unsure("finn", "Finley"), ok("Casey"), ok("Devon")), ["Check “finn”"]],
     ["an unknown name", match(ok("Avery"), unknown("Reece"), ok("Casey"), ok("Devon")), ["“Reece” isn’t a Player here"]],
+    [
+      "a name only Players elsewhere in the Club have",
+      match(ok("Avery"), outsider("quinn"), ok("Casey"), ok("Devon")),
+      ["“quinn” isn’t on the Roster or among recent Players"],
+    ],
     ["a name that wasn't given", match(ok("Avery"), unknown(""), ok("Casey"), ok("Devon")), ["Player missing"]],
     ["several of them", match(ok("Avery"), unknown(""), unknown(""), ok("Devon")), ["2 Players missing"]],
     ["the same Player twice", match(ok("Avery"), ok("Blake"), ok("Avery"), ok("Devon")), ["Avery appears twice"]],
@@ -126,6 +141,21 @@ describe("choosing a Player", () => {
   it("keeps an existing Player to the one card: two people may share a first name", () => {
     const r = choosePlayer(twoSams(), 1, 1, p("Samira"));
     expect(card(r, 2).names[2].player).toBeNull();
+  });
+
+  it("gives a Player found elsewhere in the Club to every card where the same name found them", () => {
+    const r = choosePlayer(
+      review([
+        match(ok("Avery"), outsider("Quinn"), ok("Casey"), ok("Devon")),
+        match(ok("Blake"), ok("Emery"), outsider("quinn"), ok("Devon")),
+        match(ok("Blake"), ok("Emery"), unsure("Quinn", "Quinn"), ok("Devon")),
+      ]),
+      1,
+      1,
+      p("Quinn"),
+    );
+    expect(card(r, 2).names[2].player).toEqual(p("Quinn"));
+    expect(card(r, 3).names[2].player).toBeNull(); // not found the same way: the Recorder says
   });
 
   it("never puts the new Player twice in one Match", () => {
@@ -302,4 +332,15 @@ describe("probable duplicates", () => {
 it("writes a dictated name with capitals, and leaves others alone", () => {
   expect(properName("sam de-vries")).toBe("Sam De-Vries");
   expect(properName("McKay")).toBe("McKay");
+});
+
+describe("when a Player last played", () => {
+  const now = new Date("2026-12-22T15:00:00.000Z");
+  it("gives the date, with the year when it was another year, and the Event", () => {
+    expect(lastPlayedText(QUINN_PLAYED, now)).toBe("last played Mar 3, 2025 · Tuesday Ladder");
+    expect(lastPlayedText({ at: "2026-12-04T01:00:00.000Z", event: null }, now)).toBe("last played Dec 3");
+  });
+  it("says when they have no Matches", () => {
+    expect(lastPlayedText(null, now)).toBe("no Matches yet");
+  });
 });
