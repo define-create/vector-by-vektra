@@ -3,7 +3,7 @@
 // same and comes before anything is made or sent. The proxy limits requests
 // per IP; this limits codes per address.
 
-import crypto from "crypto";
+import { sha256Hex } from "@/lib/hash";
 import { type NextRequest, NextResponse, after } from "next/server";
 import { sendSignInCodeEmail } from "@/lib/email";
 import { emailCodeAddressLimiter } from "@/lib/rate-limit";
@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
   const answer = NextResponse.json({ message: "Check your email." });
 
   try {
-    const addressKey = crypto.createHash("sha256").update(email).digest("hex");
+    const addressKey = sha256Hex(email);
     const { success } = await emailCodeAddressLimiter.limit(addressKey);
     if (!success) return answer;
   } catch {

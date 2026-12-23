@@ -6,7 +6,7 @@
 
 import "@testing-library/jest-dom";
 import React from "react";
-import { render, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const replace = jest.fn();
 let params = new URLSearchParams();
@@ -51,4 +51,26 @@ it("forgets a Guest that can't sign in any more, and goes to sign-in", async () 
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
   await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in"));
+});
+
+it.each([
+  ["the server failed", { ok: false, error: "Callback", status: 500 }],
+  ["too many tries", { ok: false, error: "Too many requests", status: 429 }],
+])("keeps the Guest when %s, and offers to try again", async (_why, result) => {
+  signIn.mockResolvedValueOnce(result).mockResolvedValueOnce({ ok: true, error: null });
+  render(<GuestReturnPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/stats?tab=events"));
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("keeps the Guest when the phone is offline", async () => {
+  signIn.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  render(<GuestReturnPage />);
+
+  expect(await screen.findByRole("button", { name: "Try again" })).toBeInTheDocument();
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
 });

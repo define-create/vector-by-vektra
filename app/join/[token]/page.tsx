@@ -1,5 +1,8 @@
 import { getServerSession } from "next-auth";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { GUEST_COOKIE } from "@/lib/guests";
 import { prisma } from "@/lib/db";
 import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
 import JoinClub from "./JoinClub";
@@ -10,6 +13,12 @@ import JoinClub from "./JoinClub";
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const [club, session] = await Promise.all([clubForJoinToken(prisma, token), getServerSession(authOptions)]);
+
+  // A Guest whose session ended signs back in first, so scanning the code
+  // again doesn't make a second Guest in its place (#60).
+  if (!session?.user?.id && (await cookies()).has(GUEST_COOKIE)) {
+    redirect(`/sign-in/guest?next=${encodeURIComponent(`/join/${token}`)}`);
+  }
 
   return (
     <div className="min-h-screen flex items-center justify-center px-4">

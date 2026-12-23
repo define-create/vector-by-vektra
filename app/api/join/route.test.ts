@@ -29,11 +29,11 @@ function signIn(userId: string | null) {
   jest.mocked(getServerSession).mockResolvedValue(userId && ({ user: { id: userId, role: "user" } } as never));
 }
 
-const join = (body: unknown) =>
+const join = (body: unknown, cookie?: string) =>
   POST(
     new NextRequest("http://localhost/api/join", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(cookie ? { cookie } : {}) },
       body: JSON.stringify(body),
     }),
   );
@@ -66,6 +66,9 @@ beforeEach(() => {
     },
     user: {
       findUnique: jest.fn(async ({ where }) => users.find((u) => u.handle === where.handle) ?? null),
+      findFirst: jest.fn(async ({ where }) =>
+        where.deviceSecretHash === sha256("live-guest-secret") ? { id: "u-old-guest", guestSince: new Date() } : null,
+      ),
       create: jest.fn(async ({ data }) => {
         const row = { id: `u-guest-${users.length + 1}`, ...data, player: { id: `p-guest-${users.length + 1}` } };
         users.push(row);
@@ -158,6 +161,19 @@ describe("a signed-out visitor (#60)", () => {
       expect.objectContaining({ entityType: "Player", entityId: "p-guest-1", actionType: "claim_profile" }),
     ]);
     expect(JSON.stringify(audits)).not.toContain("guest.invalid");
+  });
+
+  it("won't make a second Guest over this device's Guest that still works", async () => {
+    const res = await join({ token: LIVE_TOKEN, name: "Sam" }, "vector_guest=live-guest-secret");
+    expect(res.status).toBe(409);
+    expect(res.headers.get("set-cookie")).toBeNull();
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("replaces a Guest cookie that no longer works", async () => {
+    const res = await join({ token: LIVE_TOKEN, name: "Sam" }, "vector_guest=a-dead-secret");
+    expect(res.status).toBe(200);
+    expect(prisma.user.create).toHaveBeenCalled();
   });
 
   it.each([{}, { name: "" }, { name: "   " }, { name: "x".repeat(51) }])("asks for a name first: %p", async (extra) => {

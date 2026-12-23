@@ -43,7 +43,7 @@ Two Supabase projects on the Free plan: **production** and **dev**. The Free pla
 | **Dev login** (`postgres` on the dev project) | `.env.local` (`DATABASE_URL`, `DIRECT_URL`). Vercel Preview scope: `DATABASE_URL`, `DIRECT_URL`. GitHub secret `DEV_DATABASE_URL` (Refresh dev, keep-alive) | Everything that isn't production uses dev. |
 | **Backup passphrase** | GitHub secret `BACKUP_PASSPHRASE`. Your password manager, as **Vector backup passphrase** | The repo is public and so are its artifacts. Only this passphrase protects the backups. |
 | **Shared dev password** for every copied Account | GitHub secret `DEV_SHARED_PASSWORD`. Your password manager, as **Vector dev shared login** | Lets you log in on staging as any Account to test roles. It's never in the repo. |
-| **Session secrets** (`NEXTAUTH_SECRET`) | Production: Vercel Production scope. Staging and Previews: Vercel Preview scope. Local: `.env.local` | One per environment, see above. |
+| **Session secrets** (`NEXTAUTH_SECRET`) | Production: Vercel Production scope. Staging and Previews: Vercel Preview scope. Local: `.env.local` | One per environment, see above. Each Club's join link is made from it: changing it signs everyone out and changes every join link, so printed QR codes stop working. Local and Previews share the dev database, so opening Admin → Join link in one changes dev's link for the other. |
 
 **Which connection string goes where:**
 - `DATABASE_URL` is always the **transaction pooler** (port 6543) with `?pgbouncer=true&connection_limit=…`. The app uses it.

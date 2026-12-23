@@ -7,6 +7,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { MAX_NAME_LENGTH } from "@/lib/names";
 
 interface Props {
   token: string;
@@ -50,7 +51,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
           return;
         }
       }
-      router.push("/command");
+      // An Account with no Player yet finds its name first; its Player then
+      // joins the Club (until Club mode, everyone is in the Founders Club).
+      router.push(data.status === "no_player" ? "/setup" : "/command");
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -81,7 +84,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
-        maxLength={50}
+        maxLength={MAX_NAME_LENGTH}
         autoComplete="name"
         autoFocus
         className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"

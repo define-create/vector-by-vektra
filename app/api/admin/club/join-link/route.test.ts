@@ -63,6 +63,13 @@ beforeEach(() => {
         return null;
       }),
       update: jest.fn(async ({ data }) => Object.assign(club, data)),
+      updateMany: jest.fn(async ({ where, data }) => {
+        if (where.id !== club.id || ("joinTokenReplacedAt" in where && where.joinTokenReplacedAt !== club.joinTokenReplacedAt)) {
+          return { count: 0 };
+        }
+        Object.assign(club, data);
+        return { count: 1 };
+      }),
     },
     player: { findFirst: jest.fn(async () => ({ id: "p-alex" })) },
     clubMember: {
@@ -86,6 +93,33 @@ it("shows the same link every time, until it's replaced", async () => {
   const first = await linkNow();
   jest.setSystemTime(new Date(NOW.getTime() + 60_000));
   expect(await linkNow()).toBe(first);
+});
+
+it("shows two Admins opening it at once the same, working link", async () => {
+  // Both read the Club before either writes, a second apart.
+  const realFind = jest.mocked(prisma.club.findUnique).getMockImplementation()!;
+  let reads = 0;
+  let firstRead: () => void = () => {};
+  let bothRead: () => void = () => {};
+  const firstHasRead = new Promise<void>((r) => (firstRead = r));
+  const bothHaveRead = new Promise<void>((r) => (bothRead = r));
+  jest.mocked(prisma.club.findUnique).mockImplementation((async (args: never) => {
+    const snapshot = { ...(await realFind(args))! };
+    reads++;
+    if (reads === 1) firstRead();
+    if (reads === 2) bothRead();
+    if (reads <= 2) await bothHaveRead;
+    return snapshot;
+  }) as never);
+
+  const a = GET();
+  await firstHasRead;
+  jest.setSystemTime(new Date(NOW.getTime() + 1000));
+  const b = GET();
+  const [first, second] = [(await (await a).json()).url, (await (await b).json()).url];
+
+  expect(first).toBe(second);
+  expect(club.joinTokenHash).toBe(sha256(tokenOf(first)));
 });
 
 it("stores only a hash of the token", async () => {

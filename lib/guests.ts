@@ -6,6 +6,7 @@
 // ends, the app signs the Guest back in with it.
 
 import crypto from "crypto";
+import { sha256Hex } from "@/lib/hash";
 
 /** The cookie that holds a Guest's device secret. */
 export const GUEST_COOKIE = "vector_guest";
@@ -41,7 +42,12 @@ export function newDeviceSecret(): { secret: string; hash: string } {
 }
 
 export function deviceSecretHash(secret: string): string {
-  return crypto.createHash("sha256").update(secret).digest("hex");
+  return sha256Hex(secret);
+}
+
+/** A Guest is an Account marked as one; it stops being one when an email is added. */
+export function isGuest(account: { guestSince: Date | null }): boolean {
+  return Boolean(account.guestSince);
 }
 
 /** The device secret in a Cookie header, if there is one. */

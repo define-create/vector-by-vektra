@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { isGuest } from "@/lib/guests";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/users?q=<name, handle or email>
@@ -42,8 +43,8 @@ export async function GET(req: NextRequest) {
   const results = users.map((u) => ({
     id: u.id,
     // A Guest's address is a placeholder, never shown (#60).
-    email: u.guestSince ? null : u.email,
-    isGuest: Boolean(u.guestSince),
+    email: isGuest(u) ? null : u.email,
+    isGuest: isGuest(u),
     handle: u.handle,
     displayName: u.displayName,
     emailVerified: u.emailVerifiedAt !== null,

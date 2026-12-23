@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { MAX_NAME_LENGTH } from "@/lib/names";
 
 export default function WelcomeForm({ initialName }: { initialName: string }) {
   const router = useRouter();
@@ -50,7 +51,7 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"
           autoFocus
-          maxLength={50}
+          maxLength={MAX_NAME_LENGTH}
           className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
         {error && <p className="text-red-400 text-sm">{error}</p>}

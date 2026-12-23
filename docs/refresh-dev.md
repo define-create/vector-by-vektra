@@ -28,7 +28,7 @@ The workflow is `.github/workflows/refresh-dev.yml`.
    - Passwords all become the shared dev password, and reset and verification tokens are cleared.
    - Each distinct Tag becomes a made-up Event name, such as "Harbor Open". The same Tag always gets the same name.
    - Rating run notes and audit event details are cleared.
-   - Invite tokens and Matchup shares are deleted.
+   - Invite tokens, Matchup shares and sign-in codes are deleted. Club join links and Guests' device secrets are cleared, so a Guest copied from production can't sign in on dev.
    - Results, Games, dates, Ratings, Rating snapshots, roles and ids are kept.
 5. **Checks the scrubbed copy** (`scripts/refresh-dev/check.sql`).
 6. **Replaces dev in one transaction.** The transaction drops dev's tables, loads the scrubbed copy and runs the checks again. It commits only if they pass, so a failure at any point leaves dev as it was.

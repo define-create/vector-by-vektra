@@ -22,7 +22,6 @@ const PUBLIC_PATHS = [
 ];
 
 const AUTH_MUTATION_PATHS = new Set([
-  "/api/auth/register",
   "/api/auth/forgot-password",
   "/api/auth/reset-password",
   "/api/auth/resend-verification",
@@ -54,7 +53,7 @@ export async function proxy(req: NextRequest) {
 
   // --- Rate limiting ---
 
-  // Auth mutations: register, forgot-password, reset-password, resend-verification, email-code, join
+  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join
   if (AUTH_MUTATION_PATHS.has(pathname)) {
     try {
       const { success, reset } = await authMutationLimiter.limit(ip);

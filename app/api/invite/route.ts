@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { environment } from "@/lib/environment";
 import { sendInviteEmail } from "@/lib/email";
+import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
       include: { player: true },
     });
     // A Guest can't vouch for anyone (#60).
-    if (inviterUser?.guestSince) {
+    if (inviterUser && isGuest(inviterUser)) {
       return NextResponse.json(
         { error: "A Guest can't send Invites until they add an email." },
         { status: 403 },

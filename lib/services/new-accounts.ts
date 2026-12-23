@@ -1,5 +1,6 @@
-// Handles: every Account's unique, URL-safe name, made from its display name.
-// Registration, code sign-up (#56) and Guests (#60) all make them here.
+// What a new Account is made with: a unique handle from its name, and no
+// usable password until one is set. Code sign-up (#56) and Guests (#60) both
+// make Accounts this way.
 
 import crypto from "crypto";
 import { prisma } from "@/lib/db";

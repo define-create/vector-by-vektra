@@ -9,6 +9,7 @@
 import crypto from "crypto";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { environment } from "@/lib/environment";
+import { sha256Hex } from "@/lib/hash";
 
 type Db = Pick<Prisma.TransactionClient, "club">;
 
@@ -27,9 +28,7 @@ function tokenFor(clubId: string, replacedAt: Date): string {
     .toString("base64url");
 }
 
-function hashOf(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
+const hashOf = sha256Hex;
 
 export function joinUrl(token: string): string {
   return `${environment.baseUrl}/join/${token}`;
@@ -41,21 +40,28 @@ export interface JoinLink {
 }
 
 /**
- * The Club's current join link. A Club that has never had one gets it now;
- * one whose stored hash no longer matches (the server secret changed, or
- * Refresh dev cleared it) gets its hash brought up to date.
+ * The Club's current join link. A Club that has never had one gets it now:
+ * if two Admins open it at once, only the first one's link is kept, and both
+ * are shown it. A Club whose stored hash no longer matches (the server
+ * secret changed, or Refresh dev cleared it) gets its hash brought up to
+ * date, which is why changing the secret changes every join link.
  */
 export async function currentJoinLink(db: Db, clubId: string, now: Date): Promise<JoinLink | null> {
-  const club = await db.club.findUnique({ where: { id: clubId } });
+  let club = await db.club.findUnique({ where: { id: clubId } });
   if (!club) return null;
 
-  const replacedAt = club.joinTokenReplacedAt ?? now;
-  const token = tokenFor(club.id, replacedAt);
-  if (club.joinTokenHash !== hashOf(token) || !club.joinTokenReplacedAt) {
-    await db.club.update({
-      where: { id: club.id },
-      data: { joinTokenHash: hashOf(token), joinTokenReplacedAt: replacedAt },
+  if (!club.joinTokenReplacedAt) {
+    await db.club.updateMany({
+      where: { id: club.id, joinTokenReplacedAt: null },
+      data: { joinTokenHash: hashOf(tokenFor(club.id, now)), joinTokenReplacedAt: now },
     });
+    club = await db.club.findUnique({ where: { id: clubId } });
+    if (!club?.joinTokenReplacedAt) return null;
+  }
+
+  const token = tokenFor(club.id, club.joinTokenReplacedAt);
+  if (club.joinTokenHash !== hashOf(token)) {
+    await db.club.update({ where: { id: club.id }, data: { joinTokenHash: hashOf(token) } });
   }
   return { clubName: club.name, url: joinUrl(token) };
 }

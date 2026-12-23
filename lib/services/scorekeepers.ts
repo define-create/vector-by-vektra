@@ -6,6 +6,7 @@
 
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 const COUNT_DAYS = 30;
@@ -76,7 +77,7 @@ export async function grantScorekeeper(
   if (!account) return "not_found";
   if (account.role === "admin") return "is_admin";
   // A Guest has no email and lives on one phone: it can't hold a role (#60).
-  if (account.guestSince) return "is_guest";
+  if (isGuest(account)) return "is_guest";
 
   // Two Admins can give it at the same moment: only one grant counts.
   const { count } = await tx.user.updateMany({

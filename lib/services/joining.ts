@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/db";
 import { guestPlaceholderEmail, newDeviceSecret } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { generateUniqueHandle, isUniqueClash, unusablePasswordHash } from "@/lib/services/handles";
+import { generateUniqueHandle, isUniqueClash, unusablePasswordHash } from "@/lib/services/new-accounts";
 
 export type MemberJoin = "joined" | "already_member" | "no_player";
 

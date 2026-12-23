@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
-import { tidyName } from "@/lib/names";
+import { MAX_NAME_LENGTH, tidyName } from "@/lib/names";
+import { checkGuestSecret } from "@/lib/services/sign-in";
 import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
 import { createGuest, joinAsMember } from "@/lib/services/joining";
 
@@ -17,6 +18,7 @@ import { createGuest, joinAsMember } from "@/lib/services/joining";
 //   signed out   with a name, a Guest is made and the device gets its secret
 //                in a cookie; the page then signs in as the Guest
 //                { status: "guest", clubName }
+//   signed out, but this device's Guest still works: 409, and nothing is made
 //   a replaced, unknown or closed Club's link: 410, and nothing is made
 // ---------------------------------------------------------------------------
 
@@ -34,8 +36,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ status, clubName: club.name });
   }
 
+  // This device's Guest still works: it signs back in, not a second Guest (#60).
+  const deviceSecret = req.cookies.get(GUEST_COOKIE)?.value;
+  if (deviceSecret && (await checkGuestSecret(deviceSecret))) {
+    return NextResponse.json({ error: "You're already in as a Guest on this phone. Reload to sign back in." }, { status: 409 });
+  }
+
   const name = tidyName(body?.name);
-  if (!name) return NextResponse.json({ error: "Enter your name, up to 50 characters." }, { status: 400 });
+  if (!name) {
+    return NextResponse.json({ error: `Enter your name, up to ${MAX_NAME_LENGTH} characters.` }, { status: 400 });
+  }
 
   const { secret } = await createGuest(name, club.id, new Date());
   revalidateTag("command", "default");

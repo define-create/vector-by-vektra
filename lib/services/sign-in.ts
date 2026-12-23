@@ -7,8 +7,9 @@ import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import type { EmailCodePurpose } from "@/app/generated/prisma/client";
-import { deviceSecretHash, isUndeliverableEmail } from "@/lib/guests";
-import { generateUniqueHandle, isUniqueClash, isUsablePasswordHash, unusablePasswordHash } from "@/lib/services/handles";
+import { deviceSecretHash, isGuest, isUndeliverableEmail } from "@/lib/guests";
+import { sha256Hex } from "@/lib/hash";
+import { generateUniqueHandle, isUniqueClash, isUsablePasswordHash, unusablePasswordHash } from "@/lib/services/new-accounts";
 
 /** Who signed in, as the session needs them. */
 export interface SignedIn {
@@ -32,9 +33,7 @@ export function normaliseEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-function hash(value: string): string {
-  return crypto.createHash("sha256").update(value).digest("hex");
-}
+const hash = sha256Hex;
 
 /** The code is hashed with its email, so the same code for two emails differs. */
 function codeHash(email: string, code: string): string {
@@ -54,7 +53,7 @@ interface AccountRow {
 }
 
 function signedIn(user: AccountRow, isNew = false): SignedIn {
-  const guest = user.guestSince !== null;
+  const guest = isGuest(user);
   return {
     id: user.id,
     email: guest ? null : user.email,
@@ -174,7 +173,7 @@ async function accountForProvenEmail(email: string): Promise<SignedIn | null> {
       orderBy: { createdAt: "asc" },
     });
     if (user) {
-      if (user.guestSince || user.retiredAt) return null;
+      if (isGuest(user) || user.retiredAt) return null;
       if (!user.emailVerifiedAt) {
         await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
       }
@@ -229,7 +228,7 @@ export async function checkGuestSecret(secret: string): Promise<SignedIn | null>
 /** Signs in by password, as before codes existed; only an Account that has one. */
 export async function checkPassword(email: string, password: string): Promise<SignedIn | null> {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.guestSince || user.retiredAt) return null;
+  if (!user || isGuest(user) || user.retiredAt) return null;
   if (!isUsablePasswordHash(user.passwordHash)) return null;
   if (!(await bcrypt.compare(password, user.passwordHash))) return null;
   return signedIn(user);

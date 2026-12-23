@@ -9,7 +9,18 @@ import "@testing-library/jest-dom";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const push = jest.fn();
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: jest.fn() }) }));
+const redirect = jest.fn((to: string) => {
+  throw new Error(`redirect:${to}`);
+});
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh: jest.fn() }),
+  redirect: (to: string) => redirect(to),
+}));
+
+let cookieNames: string[] = [];
+jest.mock("next/headers", () => ({
+  cookies: async () => ({ has: (name: string) => cookieNames.includes(name) }),
+}));
 
 const signIn = jest.fn();
 jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
@@ -34,6 +45,7 @@ async function open(token = "live-token") {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  cookieNames = [];
   localStorage.clear();
   global.fetch = fetchMock as unknown as typeof fetch;
   jest.mocked(clubForJoinToken).mockResolvedValue({ id: "founders-club", name: "Founders Club" });
@@ -80,6 +92,11 @@ describe("signed out", () => {
   });
 });
 
+it("signs a Guest whose session ended back in first, instead of making another Guest (#60)", async () => {
+  cookieNames = ["vector_guest"];
+  await expect(open()).rejects.toThrow("redirect:/sign-in/guest?next=%2Fjoin%2Flive-token");
+});
+
 describe("signed in", () => {
   beforeEach(() => {
     jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-riley", role: "user" } } as never);
@@ -100,6 +117,14 @@ describe("signed in", () => {
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
     expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("sends an Account with no Player yet to find its name, which makes it a Member", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "no_player", clubName: "Founders Club" }) });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/setup"));
   });
 });
 
