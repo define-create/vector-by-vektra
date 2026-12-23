@@ -1,13 +1,14 @@
 # Vector by Vektra
 
-Vector tracks doubles pickleball results within one club and turns them into ratings, trajectories and projections for each player.
+Vector tracks doubles pickleball results within each club and turns them into ratings, trajectories and projections for each player.
 
 ## Language
 
 ### The club
 
 **Club**:
-The single community of players that Vector serves. Every **Player** and **Match** belongs to it.
+A group of **Players**, of any size, who play together, from four friends to a whole facility. Every **Match** belongs to one **Club**. A **Club** is free; a paid plan for **Clubs** adds organizer tools.
+_Avoid_: group, league, facility, default club
 
 **Club Day**:
 A calendar day in the **Club**'s own time zone, from midnight to midnight.
@@ -22,6 +23,10 @@ _Avoid_: profile, user
 **Account**:
 Someone's sign-in to Vector. An **Account** is linked to at most one **Player**.
 _Avoid_: user, profile, login
+
+**Guest**:
+An **Account** with no email, kept on the one device it was made on. It becomes an ordinary **Account** when an email is added.
+_Avoid_: anonymous user, visitor, temporary account
 
 **Unclaimed Player**:
 A **Player** with no **Account**, created when someone records a **Match** that includes them.
@@ -52,6 +57,19 @@ _Avoid_: entered by, submitter, reporter
 **Pro**:
 A paid plan that lets an **Account** see **Projections** involving any **Players**, not only those its **Player** has faced.
 _Avoid_: premium, paid tier
+
+### Recognition
+
+**Badge**:
+A mark shown with a **Player**'s name. Every **Badge** is an **Achievement**, an **Honour** or a Supporter badge.
+
+**Achievement**:
+A **Badge** earned automatically by what a **Player** does in their **Matches**. It can't be given or bought.
+_Avoid_: award (for this), trophy
+
+**Honour**:
+A **Badge** that an **Admin** gives to a **Player**, and can take away.
+_Avoid_: title, achievement
 
 ### Play
 
