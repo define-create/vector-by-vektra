@@ -4,7 +4,8 @@
  */
 
 import { unstable_cache } from "next/cache";
-import { prisma } from "@/lib/db";
+import { databaseSource } from "@/lib/screen-data/database";
+import type { ScreenSource } from "@/lib/screen-data/source";
 
 // ---------------------------------------------------------------------------
 // Public interfaces
@@ -200,28 +201,13 @@ export function rankPlayers(players: PlayerEntry[], matches: MatchRow[]): EventP
 // getEventData — main export
 // ---------------------------------------------------------------------------
 
-export const getEventData = unstable_cache(
-  async (tag: string): Promise<EventData> => {
-  // Fetch all non-voided matches for this tag
-  const matches = (await prisma.match.findMany({
-    where: {
-      tag,
-      voidedAt: null,
-    },
-    include: {
-      participants: {
-        include: {
-          player: {
-            select: { displayName: true },
-          },
-        },
-      },
-      games: {
-        orderBy: { gameOrder: "asc" },
-      },
-    },
-    orderBy: { matchDate: "desc" },
-  })) as MatchRow[];
+/**
+ * An Event's Leaderboard and Matches, from any ScreenSource (#73): the
+ * database for real Clubs, invented data for the demo.
+ */
+export async function buildEventData(source: ScreenSource, tag: string): Promise<EventData> {
+  // All Matches for this tag that aren't Void
+  const matches: MatchRow[] = await source.eventMatches(tag);
 
   // Build win/loss counts per player
   const playerMap = new Map<
@@ -238,10 +224,7 @@ export const getEventData = unstable_cache(
   }
 
   // Fetch current ratings for all participants
-  const playerRecords = await prisma.player.findMany({
-    where: { id: { in: [...allPlayerIds] } },
-    select: { id: true, displayName: true, rating: true },
-  });
+  const playerRecords = await source.playerRatings([...allPlayerIds]);
   const ratingMap = new Map(playerRecords.map((p) => [p.id, p.rating]));
 
   // Process each match
@@ -310,7 +293,11 @@ export const getEventData = unstable_cache(
   });
 
   return { leaderboard, matches: matchList };
-  },
+}
+
+/** An Event's Leaderboard and Matches from the database, cached for 60 seconds. */
+export const getEventData = unstable_cache(
+  async (tag: string): Promise<EventData> => buildEventData(databaseSource, tag),
   ["event-data"],
   {
     tags: ["event"],

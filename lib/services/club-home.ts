@@ -1,9 +1,11 @@
 // What a new Player's Home shows of their Club (#71), so it's never empty:
 // the Leaderboard of the Club's latest Event and its most recent Matches.
-// Everything here is real; the examples are elsewhere and labelled.
+// Everything here is real; the examples are elsewhere and labelled. It reads
+// through a ScreenSource (#73), so the demo can show its own Club the same way.
 
-import { prisma } from "@/lib/db";
-import { computeTeam1Won, getEventData, type EventPlayer } from "@/lib/services/events";
+import { buildEventData, computeTeam1Won, type EventPlayer } from "@/lib/services/events";
+import { databaseSource } from "@/lib/screen-data/database";
+import type { ScreenSource } from "@/lib/screen-data/source";
 
 const RECENT_MATCHES = 5;
 const LEADERBOARD_TOP = 5;
@@ -21,22 +23,10 @@ export interface ClubHome {
   recentMatches: ClubMatch[];
 }
 
-export async function getClubHome(clubId: string): Promise<ClubHome> {
-  const [matches, latestTagged] = await Promise.all([
-    prisma.match.findMany({
-      where: { clubId, voidedAt: null },
-      include: {
-        participants: { include: { player: { select: { displayName: true } } } },
-        games: { orderBy: { gameOrder: "asc" } },
-      },
-      orderBy: { matchDate: "desc" },
-      take: RECENT_MATCHES,
-    }),
-    prisma.match.findFirst({
-      where: { clubId, voidedAt: null, tag: { not: null } },
-      orderBy: { matchDate: "desc" },
-      select: { tag: true, matchDate: true },
-    }),
+export async function getClubHome(clubId: string, source: ScreenSource = databaseSource): Promise<ClubHome> {
+  const [matches, latest] = await Promise.all([
+    source.recentClubMatches(clubId, RECENT_MATCHES),
+    source.latestClubEvent(clubId),
   ]);
 
   const recentMatches = matches.map((m): ClubMatch => {
@@ -54,11 +44,11 @@ export async function getClubHome(clubId: string): Promise<ClubHome> {
   });
 
   let latestEvent: ClubHome["latestEvent"] = null;
-  if (latestTagged?.tag) {
-    const { leaderboard } = await getEventData(latestTagged.tag);
+  if (latest) {
+    const { leaderboard } = await buildEventData(source, latest.tag);
     latestEvent = {
-      name: latestTagged.tag,
-      date: latestTagged.matchDate.toISOString(),
+      name: latest.tag,
+      date: latest.matchDate.toISOString(),
       leaderboard: leaderboard.slice(0, LEADERBOARD_TOP),
     };
   }

@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
-import { disputedMatchIds } from "@/lib/services/disputes";
+import { databaseSource } from "@/lib/screen-data/database";
 import { deleteUnusedEvent, ensureEvent } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
 
@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
   }
 
   const data = await getEventData(tag.trim());
-  const disputed = await disputedMatchIds(session.user.id);
+  const disputed = await databaseSource.disputedMatchIds(session.user.id);
   return NextResponse.json({
     ...data,
     matches: data.matches.map((m) => ({ ...m, disputed: disputed.has(m.id) })),
