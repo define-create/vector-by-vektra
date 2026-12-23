@@ -2,12 +2,15 @@ import BottomNav from "@/components/nav/BottomNav";
 import TopHeader from "@/components/nav/TopHeader";
 import { prisma } from "@/lib/db";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { connection } from "next/server";
 
 export default async function TabsLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // Only at request time, never while building: there's no database then.
+  await connection();
   // Everyone is in the Founders Club until Club mode (#58).
   const club = await prisma.club.findUnique({ where: { id: FOUNDERS_CLUB_ID }, select: { name: true } });
 
