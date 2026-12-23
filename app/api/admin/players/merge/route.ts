@@ -3,11 +3,12 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { moveRosterEntries } from "@/lib/services/roster";
+import { mergePlayers } from "@/lib/services/merge-players";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/merge
-// Admin: merge two player profiles. All of mergeId's history moves to keepId.
+// Admin: merge two player profiles. All of mergeId's history moves to keepId,
+// through the Merge service, which refuses two Players in the same Match.
 // Protected by middleware (admin only).
 // ---------------------------------------------------------------------------
 
@@ -38,52 +39,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const [keepPlayer, mergePlayer] = await Promise.all([
-    prisma.player.findUnique({ where: { id: keepId } }),
-    prisma.player.findUnique({ where: { id: mergeId } }),
-  ]);
-
-  if (!keepPlayer) {
-    return NextResponse.json({ error: "keepId player not found" }, { status: 404 });
+  const result = await mergePlayers(keepId, mergeId);
+  if (!result.ok) {
+    const status = { same_player: 400, not_found: 404, already_merged: 409, shared_match: 409 }[result.reason];
+    return NextResponse.json({ error: result.message }, { status });
   }
-  if (!mergePlayer) {
-    return NextResponse.json({ error: "mergeId player not found" }, { status: 404 });
-  }
-  if (mergePlayer.deletedAt) {
-    return NextResponse.json(
-      { error: "mergeId player is already deleted" },
-      { status: 409 },
-    );
-  }
-
-  await prisma.$transaction(async (tx) => {
-    // Reassign all MatchParticipant records from mergeId → keepId
-    await tx.matchParticipant.updateMany({
-      where: { playerId: mergeId },
-      data: { playerId: keepId },
-    });
-
-    // Reassign all RatingSnapshot records
-    await tx.ratingSnapshot.updateMany({
-      where: { playerId: mergeId },
-      data: { playerId: keepId },
-    });
-
-    // And their place in the results proposed by Disputes
-    await tx.disputePlayer.updateMany({
-      where: { playerId: mergeId },
-      data: { playerId: keepId },
-    });
-
-    // Keep their place on Rosters
-    await moveRosterEntries(tx, "playerId", mergeId, keepId);
-
-    // Soft-delete the merged player
-    await tx.player.update({
-      where: { id: mergeId },
-      data: { deletedAt: new Date() },
-    });
-  });
 
   await writeAuditEvent(
     {
@@ -91,7 +51,7 @@ export async function POST(req: NextRequest) {
       entityId: keepId,
       actionType: "merge_player",
       adminUserId: session.user.id,
-      metadata: { keepId, mergeId, mergeDisplayName: mergePlayer.displayName },
+      metadata: { keepId, mergeId, mergeDisplayName: result.mergedName },
     },
     prisma,
   );

@@ -27,6 +27,7 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 - Sign in without a password: type your email, then the 6-digit code Vector emails you, in the same window. Your phone can offer the code from the email in one tap, and pasting it fills all six boxes. A code works once, for 15 minutes, and five wrong tries end it; ask for a new one at any time. Signing in with a code also verifies your email. "Use a password instead" signs in as before, and "Forgot password?" is there ([#54](https://github.com/define-create/vector-by-vektra/issues/54)).
 
 ### Fixed
+- Merging two Players on the Admin Players page is now refused when they played in the same Match, with a message saying so. It used to go ahead and put one Player in that Match twice ([#57](https://github.com/define-create/vector-by-vektra/issues/57)).
 - When a Match is corrected and someone is no longer in it, their Rating now goes back straight away. It used to stay wrong until the nightly recalculation, or for good if it was their only Match ([#48](https://github.com/define-create/vector-by-vektra/issues/48)).
 - The "Forgot password?" link, the link in the password reset email and the page for requesting a new verification email now open when you're signed out. They used to send you back to sign-in, so a forgotten password couldn't be reset.
 - Shared matchup links show their preview image again in messages and social posts.
