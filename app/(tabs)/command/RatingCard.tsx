@@ -2,6 +2,7 @@ import { getCommandData, type CommandFilter, type CommandData } from "@/lib/serv
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TrajectoryGraph } from "@/components/command/TrajectoryGraph";
 import { RatingContext } from "@/components/command/RatingContext";
+import { ExampleTag } from "@/components/command/ExampleTag";
 import { METRIC_INFO } from "./helpers";
 
 export default async function RatingCard({
@@ -20,6 +21,7 @@ export default async function RatingCard({
       <div className="flex items-center gap-1">
         <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Rating</p>
         <MetricInfoSheet metric={METRIC_INFO.rating} />
+        {previewOverride && <ExampleTag />}
       </div>
       <p className="text-7xl font-bold tabular-nums text-zinc-50 leading-none mt-1">
         {data.rating !== null ? Math.round(data.rating) : "—"}

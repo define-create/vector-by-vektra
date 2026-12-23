@@ -4,6 +4,7 @@ import { FilterChip } from "@/components/command/FilterChip";
 import { RecentPerformanceDots } from "@/components/command/RecentPerformanceDots";
 import { MatchHistoryList } from "@/components/command/MatchHistoryList";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { ExampleTag } from "@/components/command/ExampleTag";
 import { METRIC_INFO, pct } from "./helpers";
 
 export default async function MatchHistorySection({
@@ -22,6 +23,12 @@ export default async function MatchHistorySection({
   return (
     <div className="px-5 pb-5 flex flex-col gap-4 pt-4">
       <FilterChip filter={filter} />
+      {previewOverride && (
+        <div className="flex items-center gap-2">
+          <p className="text-xs uppercase tracking-widest text-zinc-500">Your Matches</p>
+          <ExampleTag />
+        </div>
+      )}
 
       {data.recentMatchHistory.length > 0 && (
         <div>

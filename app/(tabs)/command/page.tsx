@@ -4,9 +4,13 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { type CommandFilter } from "@/lib/services/command";
-import { shouldShowPreview } from "@/lib/services/preview-mode";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { getClubHome } from "@/lib/services/club-home";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { buildDemoCommandData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
+import { ClubSnapshot } from "@/components/command/ClubSnapshot";
+import { FirstMatchPrompt } from "@/components/command/FirstMatchPrompt";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
@@ -39,20 +43,31 @@ export default async function CommandPage({
         }
       : undefined;
 
-  // Direct uncached check — cache cannot interfere with this redirect
-  const playerExists = await prisma.player.findFirst({
-    where: { userId: session.user.id, deletedAt: null },
-    select: { id: true, displayName: true },
-  });
-  if (!playerExists) redirect("/setup");
-
   const userId = session.user.id;
-  const showPreview = await shouldShowPreview(userId);
-  const previewData = showPreview ? buildDemoCommandData(playerExists.displayName) : undefined;
+  // A new Player (fewer than 5 Matches, or no Player yet) sees their Club, a
+  // clear next step and labelled examples instead of empty cards (#71).
+  const newPlayer = await getNewPlayerState(userId);
+  const showPreview = newPlayer.isNew;
+  let previewData: ReturnType<typeof buildDemoCommandData> | undefined;
+  if (showPreview) {
+    const player = await prisma.player.findFirst({
+      where: { userId, deletedAt: null },
+      select: { displayName: true },
+    });
+    previewData = buildDemoCommandData(player?.displayName ?? session.user.name ?? "You");
+  }
 
   return (
     <div className="flex flex-col">
-      {showPreview && <PreviewBanner />}
+      {showPreview && (
+        <>
+          <FirstMatchPrompt matchCount={newPlayer.matchCount} hasPlayer={newPlayer.hasPlayer} />
+          <Suspense fallback={null}>
+            <NewPlayerClub />
+          </Suspense>
+          <PreviewBanner />
+        </>
+      )}
 
       <Suspense fallback={<RatingCardSkeleton />}>
         <RatingCard userId={userId} filter={filter} previewOverride={previewData} />
@@ -84,4 +99,13 @@ export default async function CommandPage({
       )}
     </div>
   );
+}
+
+/** The Founders Club, real, on a new Player's Home (#71). */
+async function NewPlayerClub() {
+  const [club, home] = await Promise.all([
+    prisma.club.findUnique({ where: { id: FOUNDERS_CLUB_ID }, select: { name: true } }),
+    getClubHome(FOUNDERS_CLUB_ID),
+  ]);
+  return <ClubSnapshot clubName={club?.name ?? "Your Club"} home={home} />;
 }

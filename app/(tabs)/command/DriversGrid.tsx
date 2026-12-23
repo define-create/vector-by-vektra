@@ -1,5 +1,6 @@
 import { getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
 import { DriverTile } from "@/components/command/DriverTile";
+import { ExampleTag } from "@/components/command/ExampleTag";
 import { METRIC_INFO, pct, signedFixed, ciToFormState } from "./helpers";
 
 export default async function DriversGrid({
@@ -16,7 +17,10 @@ export default async function DriversGrid({
 
   return (
     <div className="px-5 pb-3">
-      <p className="text-xs font-medium uppercase tracking-widest text-zinc-500 mb-2">Key Drivers</p>
+      <div className="flex items-center gap-2 mb-2">
+        <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Key Drivers</p>
+        {previewOverride && <ExampleTag />}
+      </div>
       <div className="grid grid-cols-3 gap-2">
         <DriverTile
           label="Win Rate"

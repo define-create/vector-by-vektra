@@ -11,7 +11,7 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { shouldShowPreview, DEMO_PREVIEW_MATCH_THRESHOLD } from "./preview-mode";
+import { getNewPlayerState, shouldShowPreview, DEMO_PREVIEW_MATCH_THRESHOLD } from "./preview-mode";
 
 const mockFindFirst = prisma.player.findFirst as jest.Mock;
 
@@ -20,10 +20,10 @@ beforeEach(() => {
 });
 
 describe("shouldShowPreview", () => {
-  it("returns false when no player exists for the user", async () => {
+  it("returns true for an Account with no Player yet: it's a new Player too (#71)", async () => {
     mockFindFirst.mockResolvedValueOnce(null);
     const result = await shouldShowPreview("user-1");
-    expect(result).toBe(false);
+    expect(result).toBe(true);
   });
 
   it("returns false when match count is at the threshold", async () => {
@@ -78,6 +78,27 @@ describe("shouldShowPreview", () => {
     const call = mockFindFirst.mock.calls[0][0];
     expect(call.select._count.select.matchParticipants.where).toEqual({
       match: { voidedAt: null },
+    });
+  });
+});
+
+describe("getNewPlayerState (#71)", () => {
+  it("tells Home whether there's a Player and how many Matches count", async () => {
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 3 } });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: true, matchCount: 3 });
+
+    mockFindFirst.mockResolvedValueOnce(null);
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: false, matchCount: 0 });
+
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 5 } });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: false, hasPlayer: true, matchCount: 5 });
+  });
+
+  it("counts only Matches that aren't Void", async () => {
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 0 } });
+    await getNewPlayerState("user-1");
+    expect(mockFindFirst.mock.calls[0][0].select._count.select.matchParticipants).toEqual({
+      where: { match: { voidedAt: null } },
     });
   });
 });
