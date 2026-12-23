@@ -1,75 +1,10 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/db";
+import { databaseSource } from "@/lib/screen-data/database";
+import { recentOpponents } from "@/lib/services/projection-setup";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
-
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface RecentPlayer {
-  id: string;
-  displayName: string;
-  rating: number;
-  claimed: boolean;
-  matchCount: number;
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-async function getRecentOpponents(myPlayerId: string): Promise<RecentPlayer[]> {
-  const participations = await prisma.matchParticipant.findMany({
-    where: { playerId: myPlayerId, match: { voidedAt: null } },
-    include: {
-      match: {
-        include: {
-          participants: {
-            include: {
-              player: {
-                select: {
-                  id: true,
-                  displayName: true,
-                  rating: true,
-                  claimed: true,
-                  optOutPredictions: true,
-                  _count: { select: { matchParticipants: true } },
-                },
-              },
-            },
-          },
-        },
-      },
-    },
-    orderBy: { match: { matchDate: "desc" } },
-    take: 50,
-  });
-
-  const seen = new Set<string>();
-  const opponents: RecentPlayer[] = [];
-
-  for (const participation of participations) {
-    for (const p of participation.match.participants) {
-      if (p.playerId === myPlayerId) continue;
-      if (!p.player.optOutPredictions && !seen.has(p.player.id) && opponents.length < 8) {
-        seen.add(p.player.id);
-        opponents.push({
-          id: p.player.id,
-          displayName: p.player.displayName,
-          rating: p.player.rating,
-          claimed: p.player.claimed,
-          matchCount: p.player._count.matchParticipants,
-        });
-      }
-    }
-    if (opponents.length >= 8) break;
-  }
-
-  return opponents;
-}
 
 // ---------------------------------------------------------------------------
 // Page — server component wrapper
@@ -84,10 +19,7 @@ export default async function MatchupsPage({
   if (!session?.user?.id) redirect("/sign-in");
   const isAdmin = session.user.role === "admin";
 
-  const myPlayer = await prisma.player.findFirst({
-    where: { userId: session.user.id, deletedAt: null },
-    select: { id: true, displayName: true },
-  });
+  const myPlayer = await databaseSource.playerOfAccount(session.user.id);
 
   if (!myPlayer) {
     return (
@@ -100,7 +32,7 @@ export default async function MatchupsPage({
     );
   }
 
-  const recentOpponents = await getRecentOpponents(myPlayer.id);
+  const recentOpponentList = await recentOpponents(databaseSource, myPlayer.id, { skipOptedOut: true });
 
   // Pre-population from URL params (e.g., long-press from Command screen)
   const params = await searchParams;
@@ -113,10 +45,7 @@ export default async function MatchupsPage({
   const playerMap = new Map<string, { id: string; displayName: string }>();
 
   if (idsToFetch.length > 0) {
-    const players = await prisma.player.findMany({
-      where: { id: { in: idsToFetch }, deletedAt: null },
-      select: { id: true, displayName: true },
-    });
+    const players = await databaseSource.players(idsToFetch);
     for (const p of players) playerMap.set(p.id, p);
   }
 
@@ -129,7 +58,7 @@ export default async function MatchupsPage({
   return (
     <MatchupsClient
       myPlayerId={myPlayer.id}
-      recentOpponents={recentOpponents}
+      recentOpponents={recentOpponentList}
       initialPartner={toSlot(p2Id)}
       initialOpp1={toSlot(p3Id)}
       initialOpp2={toSlot(p4Id)}

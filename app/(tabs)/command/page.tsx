@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { type CommandFilter } from "@/lib/services/command";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { getClubHome } from "@/lib/services/club-home";
+import { databaseSource } from "@/lib/screen-data/database";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { buildDemoCommandData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
@@ -103,9 +104,9 @@ export default async function CommandPage({
 
 /** The Founders Club, real, on a new Player's Home (#71). */
 async function NewPlayerClub() {
-  const [club, home] = await Promise.all([
-    prisma.club.findUnique({ where: { id: FOUNDERS_CLUB_ID }, select: { name: true } }),
+  const [clubName, home] = await Promise.all([
+    databaseSource.clubName(FOUNDERS_CLUB_ID),
     getClubHome(FOUNDERS_CLUB_ID),
   ]);
-  return <ClubSnapshot clubName={club?.name ?? "Your Club"} home={home} />;
+  return <ClubSnapshot clubName={clubName ?? "Your Club"} home={home} />;
 }

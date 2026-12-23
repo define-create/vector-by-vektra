@@ -6,8 +6,9 @@
 
 import { unstable_cache } from "next/cache";
 import { startOfClubDay } from "@/lib/time/club-day";
-import { EDITABLE_MATCH_INCLUDE, toEditableMatch, type EditableMatch } from "@/lib/services/editable-matches";
-import { prisma } from "@/lib/db";
+import { toEditableMatch, type EditableMatch } from "@/lib/services/editable-matches";
+import { databaseSource } from "@/lib/screen-data/database";
+import type { ScreenSource } from "@/lib/screen-data/source";
 import { computeCI } from "@/lib/metrics/compounding-index";
 import { computeDriftScore } from "@/lib/metrics/drift-score";
 import { computeUpcomingProbability } from "@/lib/metrics/upcoming-probability";
@@ -66,14 +67,12 @@ export interface CommandData {
   dominantDriver: "winRate" | "ci" | "drift" | null;
 }
 
-const _cacheMap = new Map<string, (filter?: CommandFilter) => Promise<CommandData>>();
-
-function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Promise<CommandData> {
-  if (!_cacheMap.has(userId)) {
-    _cacheMap.set(
-      userId,
-      unstable_cache(
-        async (filter?: CommandFilter): Promise<CommandData> => {
+/** Home's data for an Account, read through a ScreenSource (#73). */
+export async function buildCommandData(
+  source: ScreenSource,
+  userId: string,
+  filter?: CommandFilter,
+): Promise<CommandData> {
   const empty: Omit<CommandData, "hasPlayer" | "emailVerified" | "userDisplayName"> = {
     myPlayerId: null,
     myPlayerDisplayName: null,
@@ -92,8 +91,8 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
   };
 
   const [myPlayer, userRecord] = await Promise.all([
-    prisma.player.findFirst({ where: { userId, deletedAt: null } }),
-    prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, displayName: true } }),
+    source.playerOfAccount(userId),
+    source.accountSummary(userId),
   ]);
 
   const emailVerified = userRecord?.emailVerifiedAt != null;
@@ -105,35 +104,6 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
   // Matches recorded today (club time) can still be fixed by their Recorder.
   const startOfToday = startOfClubDay(now);
 
-  // Build the match filter clause based on the active filter
-  // Always exclude voided matches
-  const matchWhere = {
-    voidedAt: null,
-    ...(filter?.from || filter?.to
-      ? {
-          matchDate: {
-            ...(filter.from ? { gte: filter.from } : {}),
-            ...(filter.to ? { lte: filter.to } : {}),
-          },
-        }
-      : {}),
-    ...(filter?.tag ? { tag: filter.tag } : {}),
-  };
-
-  // Snapshot filter: for date range use matchDate, for tag use match.tag relation
-  const snapshotWhere = {
-    playerId: myPlayer.id,
-    ...(filter?.from || filter?.to
-      ? {
-          matchDate: {
-            ...(filter?.from ? { gte: filter.from } : {}),
-            ...(filter?.to ? { lte: filter.to } : {}),
-          },
-        }
-      : {}),
-    ...(filter?.tag ? { match: { tag: filter.tag } } : {}),
-  };
-
   const [
     allFilteredParticipants,
     filteredSnapshots,
@@ -141,64 +111,16 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
     recentOpponentParticipants,
     statsRow,
   ] = await Promise.all([
-    // Combined: win% + match history (replaces filteredMatches + historyParticipants)
-    prisma.matchParticipant.findMany({
-      where: {
-        playerId: myPlayer.id,
-        match: matchWhere,
-      },
-      include: {
-        match: {
-          include: {
-            participants: { include: { player: { select: { id: true, displayName: true } } } },
-            games: true,
-            ratingSnapshots: { where: { playerId: myPlayer.id }, take: 1 },
-          },
-        },
-      },
-      orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
-    }),
-
-    // Filtered snapshots — used for CI + Drift (up to 20 most recent in the window)
-    prisma.ratingSnapshot.findMany({
-      where: snapshotWhere,
-      orderBy: { matchDate: "desc" },
-      take: 20,
-    }),
-
-    // Editable Matches — always unfiltered (every Match recorded today, club time, regardless of active filter)
-    prisma.match.findMany({
-      where: {
-        enteredByUserId: userId,
-        createdAt: { gte: startOfToday },
-        voidedAt: null,
-      },
-      include: EDITABLE_MATCH_INCLUDE,
-      orderBy: { createdAt: "desc" },
-    }),
-
-    // Upcoming probability — always unfiltered (uses recent opponents for forward-looking calc)
-    prisma.matchParticipant.findMany({
-      where: { playerId: myPlayer.id, match: { voidedAt: null } },
-      include: {
-        match: {
-          include: {
-            participants: {
-              select: {
-                playerId: true,
-                team: true,
-                player: { select: { rating: true } },
-              },
-            },
-          },
-        },
-      },
-      orderBy: { match: { matchDate: "desc" } },
-      take: 20,
-    }),
-
-    // Community stats singleton (populated by recompute)
-    prisma.communityStats.findUnique({ where: { id: 1 } }),
+    // Win % and Match history (filtered)
+    source.homeMatches(myPlayer.id, filter),
+    // CI + Drift: up to 20 most recent snapshots in the window
+    source.homeSnapshots(myPlayer.id, filter),
+    // Editable Matches: always unfiltered (every Match recorded today, club time)
+    source.matchesRecordedSince(userId, startOfToday),
+    // Upcoming probability: always unfiltered (recent opponents, forward-looking)
+    source.recentMatchesWithRatings(myPlayer.id),
+    // Community stats (populated by recompute)
+    source.communityStats(),
   ]);
 
   const filteredMatches = allFilteredParticipants;
@@ -440,7 +362,16 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
     driverDeltas,
     dominantDriver,
   };
-        },
+}
+
+const _cacheMap = new Map<string, (filter?: CommandFilter) => Promise<CommandData>>();
+
+function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Promise<CommandData> {
+  if (!_cacheMap.has(userId)) {
+    _cacheMap.set(
+      userId,
+      unstable_cache(
+        (filter?: CommandFilter) => buildCommandData(databaseSource, userId, filter),
         [`command-data:${userId}`],
         {
           tags: ["command-data", `command-data:${userId}`],

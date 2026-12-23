@@ -7,8 +7,14 @@
 //
 // Each method returns rows in the shape the screens already use, so moving a
 // screen onto the source changes nothing it shows.
+//
+// Left out on purpose: what only an Account's own screens read, which the
+// demo never shows: the new-Player examples, Disputes and "Recorded for
+// you". The demo has no Disputes and no Claims (#74).
 
 import type { Prisma } from "@/app/generated/prisma/client";
+import type { CommandFilter } from "@/lib/services/command";
+import type { EditableMatchRow } from "@/lib/services/editable-matches";
 
 // ---------------------------------------------------------------------------
 // Row shapes
@@ -59,12 +65,72 @@ export type ProjectionMatch = Prisma.MatchGetPayload<{
   include: { participants: { select: { playerId: true; team: true } }; games: true };
 }>;
 
+export type AccountSummary = Prisma.UserGetPayload<{ select: { emailVerifiedAt: true; displayName: true } }>;
+
+/** One of a Player's Matches for Home: names, Games and their Rating after it. */
+export type HomeParticipation = Prisma.MatchParticipantGetPayload<{
+  include: {
+    match: {
+      include: {
+        participants: { include: { player: { select: { id: true; displayName: true } } } };
+        games: true;
+        ratingSnapshots: true;
+      };
+    };
+  };
+}>;
+
+export type HomeSnapshot = Prisma.RatingSnapshotGetPayload<object>;
+
+/** One of a Player's Matches with everyone's current Rating: the upcoming probability. */
+export type ParticipationWithRatings = Prisma.MatchParticipantGetPayload<{
+  include: {
+    match: {
+      include: { participants: { select: { playerId: true; team: true; player: { select: { rating: true } } } } };
+    };
+  };
+}>;
+
+export type CommunityStatsRow = Prisma.CommunityStatsGetPayload<object>;
+
+/** One of a Player's Matches with who played: the recent opponents before a Projection. */
+export type ParticipationWithPlayers = Prisma.MatchParticipantGetPayload<{
+  include: {
+    match: {
+      include: {
+        participants: {
+          include: {
+            player: {
+              select: {
+                id: true;
+                displayName: true;
+                rating: true;
+                claimed: true;
+                optOutPredictions: true;
+                _count: { select: { matchParticipants: true } };
+              };
+            };
+          };
+        };
+      };
+    };
+  };
+}>;
+
 // ---------------------------------------------------------------------------
 // The source
 // ---------------------------------------------------------------------------
 
 export interface ScreenSource {
+  // --- Every screen ---
+
+  /** The Club's name, for the header and the Club on Home. */
+  clubName(clubId: string): Promise<string | null>;
+
   // --- Events and Podiums, and the Club on Home ---
+
+  /** The Event and date of each Match that has one and isn't Void, newest first; only this Player's if given. */
+  taggedMatches(playerId?: string): Promise<{ tag: string | null; matchDate: Date }[]>;
 
   /** An Event's Matches that aren't Void, newest first. */
   eventMatches(tag: string): Promise<NamedMatchRow[]>;
@@ -84,12 +150,29 @@ export interface ScreenSource {
   /** The Player's Rating after each of these Matches. */
   ratingsAfter(playerId: string, matchIds: string[]): Promise<SnapshotRow[]>;
 
+  // --- Home ---
+
+  /** The Account's verified-email state and display name. */
+  accountSummary(userId: string): Promise<AccountSummary | null>;
+  /** A Player's Matches that aren't Void in the filter, newest first. */
+  homeMatches(playerId: string, filter?: CommandFilter): Promise<HomeParticipation[]>;
+  /** A Player's 20 most recent Rating snapshots in the filter, newest first. */
+  homeSnapshots(playerId: string, filter?: CommandFilter): Promise<HomeSnapshot[]>;
+  /** Matches that aren't Void this Account recorded since then, newest first. The demo has none. */
+  matchesRecordedSince(userId: string, since: Date): Promise<EditableMatchRow[]>;
+  /** A Player's 20 most recent Matches that aren't Void, with everyone's current Rating. */
+  recentMatchesWithRatings(playerId: string): Promise<ParticipationWithRatings[]>;
+  /** The Ratings across every Player, kept up to date by each recompute. */
+  communityStats(): Promise<CommunityStatsRow | null>;
+
   // --- Projections ---
 
   /** These Players, if none was merged or removed. */
   players(ids: string[]): Promise<PlayerRow[]>;
   /** All of a Player's Rating snapshots, oldest first. */
   projectionSnapshots(playerId: string): Promise<ProjectionSnapshot[]>;
+  /** A Player's 50 most recent Matches that aren't Void, with who played. */
+  recentMatchesWithPlayers(playerId: string): Promise<ParticipationWithPlayers[]>;
   /** All of a Player's Matches that aren't Void, newest first. */
   projectionMatches(playerId: string): Promise<ProjectionMatch[]>;
 

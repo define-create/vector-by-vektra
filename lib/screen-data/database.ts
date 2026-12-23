@@ -3,9 +3,36 @@
 
 import { prisma } from "@/lib/db";
 import { disputedMatchIds } from "@/lib/services/disputes";
+import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
+import type { CommandFilter } from "@/lib/services/command";
 import type { ScreenSource } from "./source";
 
+// Home's filter: a date range on the Match, and an Event.
+const dateRange = (filter?: CommandFilter) =>
+  filter?.from || filter?.to
+    ? {
+        matchDate: {
+          ...(filter.from ? { gte: filter.from } : {}),
+          ...(filter.to ? { lte: filter.to } : {}),
+        },
+      }
+    : {};
+
 export const databaseSource: ScreenSource = {
+  clubName: async (clubId) =>
+    (await prisma.club.findUnique({ where: { id: clubId }, select: { name: true } }))?.name ?? null,
+
+  taggedMatches: (playerId) =>
+    prisma.match.findMany({
+      where: {
+        voidedAt: null,
+        tag: { not: null },
+        ...(playerId ? { participants: { some: { playerId } } } : {}),
+      },
+      select: { tag: true, matchDate: true },
+      orderBy: [{ matchDate: "desc" }, { tag: "asc" }],
+    }),
+
   eventMatches: (tag) =>
     prisma.match.findMany({
       where: { tag, voidedAt: null },
@@ -63,6 +90,57 @@ export const databaseSource: ScreenSource = {
         })
       : Promise.resolve([]),
 
+  accountSummary: (userId) =>
+    prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, displayName: true } }),
+
+  homeMatches: (playerId, filter) =>
+    prisma.matchParticipant.findMany({
+      where: {
+        playerId,
+        match: { voidedAt: null, ...dateRange(filter), ...(filter?.tag ? { tag: filter.tag } : {}) },
+      },
+      include: {
+        match: {
+          include: {
+            participants: { include: { player: { select: { id: true, displayName: true } } } },
+            games: true,
+            ratingSnapshots: { where: { playerId }, take: 1 },
+          },
+        },
+      },
+      orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
+    }),
+
+  homeSnapshots: (playerId, filter) =>
+    prisma.ratingSnapshot.findMany({
+      where: { playerId, ...dateRange(filter), ...(filter?.tag ? { match: { tag: filter.tag } } : {}) },
+      orderBy: { matchDate: "desc" },
+      take: 20,
+    }),
+
+  matchesRecordedSince: (userId, since) =>
+    prisma.match.findMany({
+      where: { enteredByUserId: userId, createdAt: { gte: since }, voidedAt: null },
+      include: EDITABLE_MATCH_INCLUDE,
+      orderBy: { createdAt: "desc" },
+    }),
+
+  recentMatchesWithRatings: (playerId) =>
+    prisma.matchParticipant.findMany({
+      where: { playerId, match: { voidedAt: null } },
+      include: {
+        match: {
+          include: {
+            participants: { select: { playerId: true, team: true, player: { select: { rating: true } } } },
+          },
+        },
+      },
+      orderBy: { match: { matchDate: "desc" } },
+      take: 20,
+    }),
+
+  communityStats: () => prisma.communityStats.findUnique({ where: { id: 1 } }),
+
   players: (ids) => prisma.player.findMany({ where: { id: { in: ids }, deletedAt: null } }),
 
   projectionSnapshots: (playerId) =>
@@ -70,6 +148,33 @@ export const databaseSource: ScreenSource = {
       where: { playerId },
       select: { matchId: true, matchDate: true, rating: true, effectiveK: true, expectedScore: true, runId: true, playerId: true },
       orderBy: { matchDate: "asc" },
+    }),
+
+  recentMatchesWithPlayers: (playerId) =>
+    prisma.matchParticipant.findMany({
+      where: { playerId, match: { voidedAt: null } },
+      include: {
+        match: {
+          include: {
+            participants: {
+              include: {
+                player: {
+                  select: {
+                    id: true,
+                    displayName: true,
+                    rating: true,
+                    claimed: true,
+                    optOutPredictions: true,
+                    _count: { select: { matchParticipants: true } },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { match: { matchDate: "desc" } },
+      take: 50,
     }),
 
   projectionMatches: (playerId) =>

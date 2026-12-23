@@ -24,7 +24,7 @@ export const EDITABLE_MATCH_INCLUDE = {
   games: { select: { gameOrder: true, team1Score: true, team2Score: true } },
 } as const;
 
-interface EditableMatchRow {
+export interface EditableMatchRow {
   id: string;
   createdAt: Date;
   tag: string | null;
