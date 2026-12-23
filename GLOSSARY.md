@@ -20,6 +20,10 @@ _Avoid_: today (unqualified), UTC day
 A person who plays in **Matches** and has a rating.
 _Avoid_: profile, user
 
+**Member**:
+A **Player** who belongs to a **Club**. A **Player** can be a **Member** of several **Clubs** and is the same **Player** in each.
+_Avoid_: participant, subscriber
+
 **Account**:
 Someone's sign-in to Vector. An **Account** is linked to at most one **Player**.
 _Avoid_: user, profile, login
@@ -44,10 +48,15 @@ To combine two **Players** found to be the same person into one, keeping all the
 _Avoid_: dedupe, combine
 
 **Admin**:
-An **Account** allowed to manage other people's **Matches** and **Players**.
+An **Account** allowed to manage a **Club**'s **Matches**, **Players** and **Members**, whether or not it plays there. "Admin" alone always means a **Club**'s **Admin**.
+_Avoid_: owner, manager
+
+**Vector Team**:
+The people who run Vector itself, able to act in any **Club**.
+_Avoid_: Master Admin, operator, Vector (for a person)
 
 **Scorekeeper**:
-An **Account** that an **Admin** has allowed to record **Matches** it did not play in.
+An **Account** that an **Admin** of a **Club** has allowed to record that **Club**'s **Matches** it did not play in.
 _Avoid_: scorer, official, organiser
 
 **Recorder**:
@@ -124,7 +133,7 @@ _Avoid_: H2H (in prose)
 ### Ratings
 
 **Rating**:
-A number estimating a **Player**'s playing strength, updated as their **Matches** are counted.
+A number estimating a **Player**'s playing strength, updated as their **Matches** are counted. A **Player** has one **Rating** across all their **Clubs**.
 
 **Trajectory**:
 The path of a **Player**'s **Rating** over time.
