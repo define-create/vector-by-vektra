@@ -48,6 +48,12 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
     await tx.disputePlayer.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place on Rosters
     await moveRosterEntries(tx, "playerId", mergeId, keepId);
+    // Their Club memberships, where the kept Player isn't already a Member (#58)
+    const keptClubs = await tx.clubMember.findMany({ where: { playerId: keepId }, select: { clubId: true } });
+    await tx.clubMember.updateMany({
+      where: { playerId: mergeId, clubId: { notIn: keptClubs.map((m) => m.clubId) } },
+      data: { playerId: keepId },
+    });
 
     await tx.player.update({ where: { id: mergeId }, data: { deletedAt: new Date() } });
     return { ok: true, mergedName: merge.displayName };

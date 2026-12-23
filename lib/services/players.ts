@@ -3,6 +3,7 @@
  */
 
 import { type PrismaClient } from "@/app/generated/prisma/client";
+import { joinFoundersClub } from "@/lib/clubs";
 
 /**
  * Compute win percentage for a player across all non-voided matches.
@@ -72,6 +73,7 @@ export async function findOrCreateShadowPlayer(
         claimed: false,
         trustTier: "unverified",
         rating: 1000,
+        ...joinFoundersClub,
       },
     });
   } catch (err: unknown) {

@@ -44,11 +44,13 @@ insert into refresh_coverage values
   ('Match', 'flagReason', 'safe'),        -- set by the app, e.g. anomaly:high_volume
   ('Match', 'fingerprint', 'safe'),       -- Player ids, date and scores
   ('Match', 'replacesMatchId', 'safe'),
+  ('Match', 'clubId', 'safe'),
 
   ('Event', 'id', 'safe'),
   ('Event', 'name', 'scrubbed'),
   ('Event', 'nameKey', 'scrubbed'),
   ('Event', 'createdByUserId', 'safe'),
+  ('Event', 'clubId', 'safe'),
 
   ('RosterEntry', 'id', 'safe'),
   ('RosterEntry', 'eventId', 'safe'),
@@ -100,6 +102,21 @@ insert into refresh_coverage values
   ('InviteToken', 'invitedByUserId', 'deleted'),
   ('InviteToken', 'invitedEmail', 'deleted'),
   ('InviteToken', 'claimedByUserId', 'deleted'),
+
+  ('Club', 'id', 'safe'),
+  ('Club', 'name', 'safe'),
+  ('Club', 'timeZone', 'safe'),
+  ('Club', 'joinTokenHash', 'cleared'),
+  ('Club', 'createdByUserId', 'safe'),
+
+  ('ClubMember', 'id', 'safe'),
+  ('ClubMember', 'clubId', 'safe'),
+  ('ClubMember', 'playerId', 'safe'),
+
+  ('ClubRole', 'id', 'safe'),
+  ('ClubRole', 'clubId', 'safe'),
+  ('ClubRole', 'userId', 'safe'),
+  ('ClubRole', 'grantedByUserId', 'safe'),
 
   ('EmailCode', 'id', 'deleted'),
   ('EmailCode', 'email', 'deleted'),

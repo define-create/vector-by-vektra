@@ -73,6 +73,7 @@ describe("findOrCreateShadowPlayer", () => {
         claimed: false,
         trustTier: "unverified",
         rating: 1000,
+        clubMemberships: { create: { clubId: "founders-club" } }, // a Member of the Founders Club (#58)
       }),
     });
   });

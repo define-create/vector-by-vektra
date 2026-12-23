@@ -15,6 +15,7 @@ const tx = {
   ratingSnapshot: { updateMany: jest.fn() },
   disputePlayer: { updateMany: jest.fn() },
   rosterEntry: { findMany: jest.fn(), updateMany: jest.fn() },
+  clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
   player: { update: jest.fn() },
 };
 
@@ -51,6 +52,7 @@ beforeEach(() => {
   (prisma.player.findUnique as jest.Mock).mockImplementation(async ({ where }) => players[where.id] ?? null);
   tx.matchParticipant.findFirst.mockResolvedValue(null);
   tx.rosterEntry.findMany.mockResolvedValue([]);
+  tx.clubMember.findMany.mockResolvedValue([]);
 });
 
 it("moves everything from the merged Player to the kept one and retires the merged one", async () => {
@@ -65,6 +67,18 @@ it("moves everything from the merged Player to the kept one and retires the merg
   );
   expect(tx.player.update).toHaveBeenCalledWith({ where: { id: "dupe" }, data: { deletedAt: expect.any(Date) } });
   expect(writeAuditEvent).toHaveBeenCalled();
+});
+
+it("moves the merged Player's Club memberships, except in Clubs the kept Player is already in (#58)", async () => {
+  tx.clubMember.findMany.mockResolvedValue([{ clubId: "founders-club" }]);
+
+  await merge({ keepId: "keep", mergeId: "dupe" });
+
+  expect(tx.clubMember.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { playerId: "keep" } }));
+  expect(tx.clubMember.updateMany).toHaveBeenCalledWith({
+    where: { playerId: "dupe", clubId: { notIn: ["founders-club"] } },
+    data: { playerId: "keep" },
+  });
 });
 
 it("refuses two Players who played in the same Match, and changes nothing", async () => {

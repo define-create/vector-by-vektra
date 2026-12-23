@@ -2,25 +2,14 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { FeedbackSheet } from "@/components/nav/FeedbackSheet";
 
-const SCREEN_NAMES: Record<string, string> = {
-  "/command": " ",
-  "/enter": " ",
-  "/stats": " ",
-};
-
-export default function TopHeader() {
-  const pathname = usePathname();
+/** clubName: the Club you're in, shown in the middle (#58). */
+export default function TopHeader({ clubName }: { clubName: string | null }) {
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "admin";
   const [feedbackOpen, setFeedbackOpen] = useState(false);
-
-  // Match on the first path segment (e.g. "/stats/..." → "/stats")
-  const segment = "/" + (pathname.split("/")[1] ?? "");
-  const screenName = SCREEN_NAMES[segment] ?? "";
 
   return (
     <header className="pt-safe-top shrink-0 border-b border-zinc-800 bg-zinc-950">
@@ -31,8 +20,8 @@ export default function TopHeader() {
           <span className="text-base font-bold text-zinc-50">Vector</span>
         </div>
 
-        {/* Center: screen name */}
-        <span className="text-sm font-medium text-zinc-400">{screenName}</span>
+        {/* Center: the Club */}
+        <span className="text-sm font-medium text-zinc-400">{clubName ?? ""}</span>
 
         {/* Right: admin gear + profile */}
         <div className="flex items-center gap-3">

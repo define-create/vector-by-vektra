@@ -188,6 +188,7 @@ update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
 delete from "InviteToken";
 delete from "EmailCode";
+update "Club" set "joinTokenHash" = null where "joinTokenHash" is not null;
 
 -- Only the hashes of the originals stay, for check.sql.
 drop table refresh.player_names, refresh.user_names, refresh.tag_names;

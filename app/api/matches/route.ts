@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
+import { joinFoundersClub } from "@/lib/clubs";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { EARLIER_MATCH_SELECT, describeEarlierMatch, type EarlierMatch } from "@/lib/services/duplicates";
 import {
@@ -91,13 +92,14 @@ export async function POST(req: NextRequest) {
                 claimedAt: new Date(),
                 trustTier: account.emailVerifiedAt ? "verified_email" : "unverified",
                 rating: 1000,
+                ...joinFoundersClub,
               },
             });
             newIds.set("me", mine.id);
           }
           for (const [key, name] of newNames) {
             const player = await tx.player.create({
-              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000 },
+              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000, ...joinFoundersClub },
             });
             newIds.set(`new:${key}`, player.id);
           }

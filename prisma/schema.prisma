@@ -118,6 +118,10 @@ model User {
   disputesSeenAt    DateTime?
   disputesClearedAt DateTime?
 
+  // The Vector Team runs Vector itself and can act in any Club (#58). Set only
+  // in the database dashboard, never in the app; null for everyone else.
+  vectorTeamSince DateTime?
+
   // Relations
   scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
   scorekeeperGrants    User[] @relation("ScorekeeperGrants")
@@ -132,6 +136,9 @@ model User {
   disputesSettled Dispute[]      @relation("DisputesSettled")
   invitesSent     InviteToken[]  @relation("InvitesSent")
   invitesClaimed  InviteToken[]  @relation("InvitesClaimed")
+  clubRoles       ClubRole[]     @relation("ClubRoleHolder")
+  clubRoleGrants  ClubRole[]     @relation("ClubRoleGrants")
+  clubsCreated    Club[]
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +167,7 @@ model Player {
   inviteTokens      InviteToken[]
   rosterEntries     RosterEntry[]
   disputePlayers    DisputePlayer[]
+  clubMemberships   ClubMember[]
 
   @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
@@ -181,8 +189,12 @@ model Match {
   replacesMatchId String? // set when this match was created by an admin edit (points to the voided original)
   dataSource      DataSource @default(manual)
   createdAt       DateTime   @default(now())
+  // Every Match belongs to one Club. The default is the Founders Club, so code
+  // from before Clubs (after a rollback, say) still records into it (#58).
+  clubId          String     @default("founders-club")
 
   // Relations
+  club            Club               @relation(fields: [clubId], references: [id])
   enteredBy       User               @relation(fields: [enteredByUserId], references: [id])
   participants    MatchParticipant[]
   games           Game[]
@@ -267,8 +279,10 @@ model Event {
   nameKey         String   @unique // lib/name-key.ts: lower-cased, spaces collapsed and trimmed
   createdByUserId String
   createdAt       DateTime @default(now())
+  clubId          String   @default("founders-club") // as on Match (#58)
 
   // Relations
+  club      Club          @relation(fields: [clubId], references: [id])
   createdBy User          @relation(fields: [createdByUserId], references: [id])
   roster    RosterEntry[]
 }
@@ -464,4 +478,65 @@ model EmailCode {
   createdAt  DateTime         @default(now())
 
   @@index([email, purpose])
+}
+
+// ---------------------------------------------------------------------------
+// Clubs (#58). A Club is any group of Players who play together. Today's data
+// is the Founders Club, whose id is fixed (lib/clubs.ts). A Player is a Member
+// of a Club; an Account holds a role (Admin or Scorekeeper) in a Club.
+// ---------------------------------------------------------------------------
+
+enum ClubRoleKind {
+  admin
+  scorekeeper
+}
+
+model Club {
+  id                  String    @id @default(cuid())
+  name                String
+  timeZone            String // IANA, e.g. America/New_York: where its Club Days start
+  joinTokenHash       String?   @unique // the join link's token, hashed
+  joinTokenReplacedAt DateTime?
+  closedAt            DateTime?
+  createdByUserId     String?
+  createdAt           DateTime  @default(now())
+
+  // Relations
+  createdBy User?        @relation(fields: [createdByUserId], references: [id])
+  members   ClubMember[]
+  roles     ClubRole[]
+  matches   Match[]
+  events    Event[]
+}
+
+model ClubMember {
+  id       String    @id @default(cuid())
+  clubId   String
+  playerId String
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime? // left or removed; their Matches stay
+
+  // Relations
+  club   Club   @relation(fields: [clubId], references: [id])
+  player Player @relation(fields: [playerId], references: [id])
+
+  @@unique([clubId, playerId])
+  @@index([playerId])
+}
+
+model ClubRole {
+  id              String       @id @default(cuid())
+  clubId          String
+  userId          String
+  role            ClubRoleKind
+  grantedByUserId String?
+  since           DateTime     @default(now())
+
+  // Relations
+  club      Club  @relation(fields: [clubId], references: [id])
+  user      User  @relation("ClubRoleHolder", fields: [userId], references: [id])
+  grantedBy User? @relation("ClubRoleGrants", fields: [grantedByUserId], references: [id])
+
+  @@unique([clubId, userId, role])
+  @@index([userId])
 }

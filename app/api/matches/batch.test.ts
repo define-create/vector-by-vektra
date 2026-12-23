@@ -437,6 +437,16 @@ describe("new names", () => {
     expect(team2Of(1).map((p: { playerId: string }) => p.playerId)).toEqual(["new-0", "new-1"]);
   });
 
+  it("creates new Players, and the Recorder's own first Player, as Members of the Founders Club (#58)", async () => {
+    signIn("user", null);
+    await post({ matches: [myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] })] });
+
+    expect(tx.player.create).toHaveBeenCalledTimes(2);
+    for (const [{ data }] of tx.player.create.mock.calls) {
+      expect(data.clubMemberships).toEqual({ create: { clubId: "founders-club" } });
+    }
+  });
+
   it("reuses an Unclaimed Player with the same name, ignoring case", async () => {
     jest.mocked(prisma.player.findFirst).mockResolvedValue({ ...OTHER1, displayName: "Emery" } as never);
 

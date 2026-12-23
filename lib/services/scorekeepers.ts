@@ -5,6 +5,7 @@
  */
 
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 const COUNT_DAYS = 30;
@@ -59,7 +60,7 @@ export async function listScorekeepers(db: Pick<PrismaClient, "user" | "match">,
   }));
 }
 
-type Tx = Pick<Prisma.TransactionClient, "user" | "auditEvent">;
+type Tx = Pick<Prisma.TransactionClient, "user" | "auditEvent" | "clubRole">;
 
 /** Gives the permission and audits it. Giving it twice keeps the first grant. */
 export async function grantScorekeeper(
@@ -78,6 +79,12 @@ export async function grantScorekeeper(
     data: { scorekeeperSince: now, scorekeeperGrantedByUserId: adminUserId },
   });
   if (count === 0) return "already";
+  // Kept in step with the Founders Club's role until Club mode reads it (#58).
+  await tx.clubRole.upsert({
+    where: { clubId_userId_role: { clubId: FOUNDERS_CLUB_ID, userId, role: "scorekeeper" } },
+    create: { clubId: FOUNDERS_CLUB_ID, userId, role: "scorekeeper", grantedByUserId: adminUserId, since: now },
+    update: {},
+  });
   await audit(tx, "grant_scorekeeper", userId, account.handle, adminUserId);
   return "granted";
 }
@@ -90,6 +97,7 @@ export async function removeScorekeeper(tx: Tx, userId: string, adminUserId: str
     data: { scorekeeperSince: null, scorekeeperGrantedByUserId: null },
   });
   if (!account || count === 0) return "already";
+  await tx.clubRole.deleteMany({ where: { clubId: FOUNDERS_CLUB_ID, userId, role: "scorekeeper" } });
   await audit(tx, "remove_scorekeeper", userId, account.handle, adminUserId);
   return "removed";
 }

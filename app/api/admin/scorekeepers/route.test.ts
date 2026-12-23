@@ -27,6 +27,8 @@ interface Account {
 
 let accounts: Account[];
 let audited: object[];
+/** Club roles (#58): the permission is kept in step in the Founders Club. */
+let clubRoles: { clubId: string; userId: string; role: string; grantedByUserId: string | null; since: Date }[];
 const groupBy = jest.fn();
 
 const account = (id: string, displayName: string, more: Partial<Account> = {}): Account => ({
@@ -53,6 +55,9 @@ beforeEach(() => {
     account("u-drew", "Drew"),
   ];
   audited = [];
+  clubRoles = [
+    { clubId: "founders-club", userId: "u-casey", role: "scorekeeper", grantedByUserId: "u-alex", since: EARLIER },
+  ];
   groupBy.mockReset().mockResolvedValue([{ enteredByUserId: "u-casey", _count: { id: 12 } }]);
 
   Object.assign(prisma, {
@@ -72,6 +77,17 @@ beforeEach(() => {
       }),
     },
     match: { groupBy },
+    clubRole: {
+      upsert: jest.fn(async ({ where, create }) => {
+        const k = where.clubId_userId_role;
+        if (!clubRoles.some((r) => r.clubId === k.clubId && r.userId === k.userId && r.role === k.role)) {
+          clubRoles.push(create);
+        }
+      }),
+      deleteMany: jest.fn(async ({ where }) => {
+        clubRoles = clubRoles.filter((r) => !(r.clubId === where.clubId && r.userId === where.userId && r.role === where.role));
+      }),
+    },
     auditEvent: { create: jest.fn(async ({ data }) => audited.push(data)) },
     $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   });
@@ -140,4 +156,28 @@ it.each([
 ])("refuses %s", async (_what, body, status) => {
   expect((await give(body)).status).toBe(status);
   expect(audited).toEqual([]);
+});
+
+describe("in the Founders Club (#58)", () => {
+  it("giving the permission gives the Club's Scorekeeper role too, with who and when", async () => {
+    await give({ userId: "u-drew" });
+    expect(clubRoles).toContainEqual({
+      clubId: "founders-club",
+      userId: "u-drew",
+      role: "scorekeeper",
+      grantedByUserId: "u-alex",
+      since: NOW,
+    });
+  });
+
+  it("removing the permission removes the Club's role too", async () => {
+    await remove("u-casey");
+    expect(clubRoles).toEqual([]);
+  });
+
+  it("leaves Club roles alone when nothing changes", async () => {
+    await give({ userId: "u-casey" });
+    expect(clubRoles).toHaveLength(1);
+    expect(clubRoles[0].since).toEqual(EARLIER);
+  });
 });
