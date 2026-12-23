@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { databaseSource } from "@/lib/screen-data/database";
-import { recentOpponents } from "@/lib/services/projection-setup";
+import { recentOpponents } from "@/lib/services/pickers";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
 

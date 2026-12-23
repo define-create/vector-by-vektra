@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { prisma } from "@/lib/db";
 import { type CommandFilter } from "@/lib/services/command";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { getClubHome } from "@/lib/services/club-home";
@@ -51,11 +50,7 @@ export default async function CommandPage({
   const showPreview = newPlayer.isNew;
   let previewData: ReturnType<typeof buildDemoCommandData> | undefined;
   if (showPreview) {
-    const player = await prisma.player.findFirst({
-      where: { userId, deletedAt: null },
-      select: { displayName: true },
-    });
-    previewData = buildDemoCommandData(player?.displayName ?? session.user.name ?? "You");
+    previewData = buildDemoCommandData(newPlayer.displayName ?? session.user.name ?? "You");
   }
 
   return (

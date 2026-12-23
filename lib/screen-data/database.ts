@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { disputedMatchIds } from "@/lib/services/disputes";
 import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
 import type { CommandFilter } from "@/lib/services/command";
-import type { ScreenSource } from "./source";
+import type { PlayerSearch, ScreenSource } from "./source";
 
 // Home's filter: a date range on the Match, and an Event.
 const dateRange = (filter?: CommandFilter) =>
@@ -17,6 +17,19 @@ const dateRange = (filter?: CommandFilter) =>
         },
       }
     : {};
+
+// A Match with its Players' names and its Games, in order.
+const NAMED_MATCH_INCLUDE = {
+  participants: { include: { player: { select: { displayName: true } } } },
+  games: { orderBy: { gameOrder: "asc" } },
+} as const;
+
+// The Player picker: names containing the query, ignoring case.
+const searchWhere = ({ query, unclaimedOnly }: PlayerSearch) => ({
+  displayName: { contains: query, mode: "insensitive" as const },
+  deletedAt: null,
+  ...(unclaimedOnly ? { userId: null } : {}),
+});
 
 export const databaseSource: ScreenSource = {
   clubName: async (clubId) =>
@@ -36,10 +49,7 @@ export const databaseSource: ScreenSource = {
   eventMatches: (tag) =>
     prisma.match.findMany({
       where: { tag, voidedAt: null },
-      include: {
-        participants: { include: { player: { select: { displayName: true } } } },
-        games: { orderBy: { gameOrder: "asc" } },
-      },
+      include: NAMED_MATCH_INCLUDE,
       orderBy: { matchDate: "desc" },
     }),
 
@@ -52,10 +62,7 @@ export const databaseSource: ScreenSource = {
   recentClubMatches: (clubId, take) =>
     prisma.match.findMany({
       where: { clubId, voidedAt: null },
-      include: {
-        participants: { include: { player: { select: { displayName: true } } } },
-        games: { orderBy: { gameOrder: "asc" } },
-      },
+      include: NAMED_MATCH_INCLUDE,
       orderBy: { matchDate: "desc" },
       take,
     }),
@@ -67,6 +74,71 @@ export const databaseSource: ScreenSource = {
       select: { tag: true, matchDate: true },
     });
     return m?.tag ? { tag: m.tag, matchDate: m.matchDate } : null;
+  },
+
+  taggedMatchesRecordedBy: (userId) =>
+    prisma.match.findMany({
+      where: { enteredByUserId: userId, tag: { not: null }, voidedAt: null },
+      select: { tag: true, matchDate: true },
+      orderBy: { matchDate: "desc" },
+    }),
+
+  searchPlayers: (search) =>
+    prisma.player.findMany({
+      where: searchWhere(search),
+      select: {
+        id: true,
+        displayName: true,
+        rating: true,
+        claimed: true,
+        optOutPredictions: true,
+        _count: { select: { matchParticipants: true } },
+      },
+      orderBy: { displayName: "asc" },
+      take: 10,
+    }),
+
+  searchPlayersWithStats: (search) =>
+    prisma.player.findMany({
+      where: searchWhere(search),
+      select: {
+        id: true,
+        displayName: true,
+        rating: true,
+        claimed: true,
+        optOutPredictions: true,
+        winPct: true,
+        _count: { select: { matchParticipants: true } },
+        matchParticipants: {
+          select: { match: { select: { matchDate: true } } },
+          orderBy: { match: { matchDate: "desc" } },
+          take: 1,
+        },
+      },
+      orderBy: { displayName: "asc" },
+      take: 10,
+    }),
+
+  playedWithAccount: async (userId, playerIds) => {
+    const account = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { player: { select: { id: true } } },
+    });
+    const myPlayerId = account?.player?.id ?? null;
+    if (!myPlayerId || playerIds.length === 0) return new Set();
+
+    const myMatches = await prisma.matchParticipant.findMany({
+      where: { playerId: myPlayerId, match: { voidedAt: null } },
+      select: { matchId: true },
+    });
+    const matchIds = new Set(myMatches.map((m) => m.matchId));
+    if (matchIds.size === 0) return new Set();
+
+    const shared = await prisma.matchParticipant.findMany({
+      where: { playerId: { in: playerIds }, matchId: { in: Array.from(matchIds) } },
+      select: { playerId: true },
+    });
+    return new Set(shared.map((p) => p.playerId));
   },
 
   playerOfAccount: (userId) => prisma.player.findFirst({ where: { userId, deletedAt: null } }),

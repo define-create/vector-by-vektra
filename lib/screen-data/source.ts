@@ -9,8 +9,9 @@
 // screen onto the source changes nothing it shows.
 //
 // Left out on purpose: what only an Account's own screens read, which the
-// demo never shows: the new-Player examples, Disputes and "Recorded for
-// you". The demo has no Disputes and no Claims (#74).
+// demo never shows: the new-Player examples, the Disputes card and "Recorded
+// for you". The demo has no Disputes and no Claims (#74), so its
+// disputedMatchIds is always empty.
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { CommandFilter } from "@/lib/services/command";
@@ -117,6 +118,37 @@ export type ParticipationWithPlayers = Prisma.MatchParticipantGetPayload<{
   };
 }>;
 
+/** A Player found by name in the Player picker. */
+export type PlayerSearchRow = Prisma.PlayerGetPayload<{
+  select: {
+    id: true;
+    displayName: true;
+    rating: true;
+    claimed: true;
+    optOutPredictions: true;
+    _count: { select: { matchParticipants: true } };
+  };
+}>;
+
+/** The same, with their win rate and their last Match's date. */
+export type PlayerSearchStatsRow = Prisma.PlayerGetPayload<{
+  select: {
+    id: true;
+    displayName: true;
+    rating: true;
+    claimed: true;
+    optOutPredictions: true;
+    winPct: true;
+    _count: { select: { matchParticipants: true } };
+    matchParticipants: { select: { match: { select: { matchDate: true } } } };
+  };
+}>;
+
+export interface PlayerSearch {
+  query: string;
+  unclaimedOnly: boolean;
+}
+
 // ---------------------------------------------------------------------------
 // The source
 // ---------------------------------------------------------------------------
@@ -131,10 +163,21 @@ export interface ScreenSource {
 
   /** The Event and date of each Match that has one and isn't Void, newest first; only this Player's if given. */
   taggedMatches(playerId?: string): Promise<{ tag: string | null; matchDate: Date }[]>;
+  /** The same for the Matches this Account recorded: Home's filter. */
+  taggedMatchesRecordedBy(userId: string): Promise<{ tag: string | null; matchDate: Date }[]>;
+
+  // --- The Player picker ---
+
+  /** Up to 10 Players whose name contains the query, by name. */
+  searchPlayers(search: PlayerSearch): Promise<PlayerSearchRow[]>;
+  /** The same, with their win rate and last Match. */
+  searchPlayersWithStats(search: PlayerSearch): Promise<PlayerSearchStatsRow[]>;
+  /** Which of these Players played a Match that isn't Void with this Account's Player. */
+  playedWithAccount(userId: string, playerIds: string[]): Promise<Set<string>>;
 
   /** An Event's Matches that aren't Void, newest first. */
   eventMatches(tag: string): Promise<NamedMatchRow[]>;
-  /** Players' current Ratings, Void or merged Players included. */
+  /** Players' current Ratings, merged or removed Players included. */
   playerRatings(ids: string[]): Promise<PlayerRating[]>;
   /** A Club's most recent Matches that aren't Void, newest first. */
   recentClubMatches(clubId: string, take: number): Promise<NamedMatchRow[]>;

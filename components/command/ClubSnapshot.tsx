@@ -1,9 +1,9 @@
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { type ClubHome } from "@/lib/services/club-home";
+import { clubShortDate } from "@/lib/time/club-day";
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "America/New_York" });
-}
+// The Club's date, as "Dec 12".
+const formatDate = (iso: string) => clubShortDate(new Date(iso));
 
 /**
  * The Club on a new Player's Home (#71), so it's never empty: the Leaderboard

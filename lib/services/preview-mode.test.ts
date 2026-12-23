@@ -1,5 +1,5 @@
 /**
- * Unit tests for shouldShowPreview.
+ * Unit tests for getNewPlayerState: who sees the labelled examples.
  */
 
 jest.mock("@/lib/db", () => ({
@@ -11,7 +11,7 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { getNewPlayerState, shouldShowPreview, DEMO_PREVIEW_MATCH_THRESHOLD } from "./preview-mode";
+import { getNewPlayerState, DEMO_PREVIEW_MATCH_THRESHOLD } from "./preview-mode";
 
 const mockFindFirst = prisma.player.findFirst as jest.Mock;
 
@@ -19,10 +19,10 @@ beforeEach(() => {
   mockFindFirst.mockReset();
 });
 
-describe("shouldShowPreview", () => {
+describe("getNewPlayerState: isNew", () => {
   it("returns true for an Account with no Player yet: it's a new Player too (#71)", async () => {
     mockFindFirst.mockResolvedValueOnce(null);
-    const result = await shouldShowPreview("user-1");
+    const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(true);
   });
 
@@ -30,7 +30,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD },
     });
-    const result = await shouldShowPreview("user-1");
+    const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(false);
   });
 
@@ -38,7 +38,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD + 10 },
     });
-    const result = await shouldShowPreview("user-1");
+    const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(false);
   });
 
@@ -46,7 +46,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: 0 },
     });
-    const result = await shouldShowPreview("user-1");
+    const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(true);
   });
 
@@ -54,7 +54,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD - 1 },
     });
-    const result = await shouldShowPreview("user-1");
+    const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(true);
   });
 
@@ -62,7 +62,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: 0 },
     });
-    await shouldShowPreview("user-1");
+    (await getNewPlayerState("user-1")).isNew;
     expect(mockFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId: "user-1", deletedAt: null },
@@ -74,7 +74,7 @@ describe("shouldShowPreview", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: 0 },
     });
-    await shouldShowPreview("user-1");
+    (await getNewPlayerState("user-1")).isNew;
     const call = mockFindFirst.mock.calls[0][0];
     expect(call.select._count.select.matchParticipants.where).toEqual({
       match: { voidedAt: null },
@@ -84,14 +84,14 @@ describe("shouldShowPreview", () => {
 
 describe("getNewPlayerState (#71)", () => {
   it("tells Home whether there's a Player and how many Matches count", async () => {
-    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 3 } });
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: true, matchCount: 3 });
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", displayName: "Riley", _count: { matchParticipants: 3 } });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: true, matchCount: 3, displayName: "Riley" });
 
     mockFindFirst.mockResolvedValueOnce(null);
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: false, matchCount: 0 });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: false, matchCount: 0, displayName: null });
 
-    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 5 } });
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: false, hasPlayer: true, matchCount: 5 });
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", displayName: "Riley", _count: { matchParticipants: 5 } });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: false, hasPlayer: true, matchCount: 5, displayName: "Riley" });
   });
 
   it("counts only Matches that aren't Void", async () => {

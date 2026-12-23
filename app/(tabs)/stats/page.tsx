@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { databaseSource } from "@/lib/screen-data/database";
-import { eventTags, recentOpponents, type RecentPlayer } from "@/lib/services/projection-setup";
+import { eventTags, recentOpponents, type RecentPlayer } from "@/lib/services/pickers";
 import StatsTabView from "@/components/stats/StatsTabView";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
@@ -25,10 +25,10 @@ export default async function StatsPage({
   const myPlayer = await databaseSource.playerOfAccount(session.user.id);
 
   // A new Player sees labelled example numbers in Match Stats (#72).
-  const { isNew } = await getNewPlayerState(session.user.id);
-  const preview = isNew ? buildDemoTrajectoryData(myPlayer?.displayName ?? session.user.name ?? "You") : undefined;
+  const newPlayer = await getNewPlayerState(session.user.id);
+  const preview = newPlayer.isNew ? buildDemoTrajectoryData(newPlayer.displayName ?? session.user.name ?? "You") : undefined;
 
-  const tournamentTags = await eventTags(databaseSource, { isAdmin, playerId: myPlayer?.id ?? null });
+  const eventTagList = await eventTags(databaseSource, { isAdmin, playerId: myPlayer?.id ?? null });
 
   const params = await searchParams;
   const p2Id = typeof params.player2 === "string" ? params.player2 : undefined;
@@ -71,7 +71,7 @@ export default async function StatsPage({
       initialOpp2={initialOpp2}
       initialTab={p2Id || p3Id || p4Id ? "matchup" : "stats"}
       isAdmin={isAdmin}
-      eventTags={tournamentTags}
+      eventTags={eventTagList}
       preview={preview}
     />
   );

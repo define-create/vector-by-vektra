@@ -7,6 +7,8 @@ export interface NewPlayerState {
   isNew: boolean;
   hasPlayer: boolean;
   matchCount: number;
+  /** The Player's name, for the examples; null with no Player yet. */
+  displayName: string | null;
 }
 
 /**
@@ -20,6 +22,7 @@ export async function getNewPlayerState(userId: string): Promise<NewPlayerState>
     where: { userId, deletedAt: null },
     select: {
       id: true,
+      displayName: true,
       _count: {
         select: {
           matchParticipants: { where: { match: { voidedAt: null } } },
@@ -28,12 +31,12 @@ export async function getNewPlayerState(userId: string): Promise<NewPlayerState>
     },
   });
 
-  if (!player) return { isNew: true, hasPlayer: false, matchCount: 0 };
+  if (!player) return { isNew: true, hasPlayer: false, matchCount: 0, displayName: null };
   const matchCount = player._count.matchParticipants;
-  return { isNew: matchCount < DEMO_PREVIEW_MATCH_THRESHOLD, hasPlayer: true, matchCount };
-}
-
-/** Whether the labelled examples are shown: see getNewPlayerState. */
-export async function shouldShowPreview(userId: string): Promise<boolean> {
-  return (await getNewPlayerState(userId)).isNew;
+  return {
+    isNew: matchCount < DEMO_PREVIEW_MATCH_THRESHOLD,
+    hasPlayer: true,
+    matchCount,
+    displayName: player.displayName ?? null,
+  };
 }

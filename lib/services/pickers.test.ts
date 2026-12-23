@@ -14,7 +14,7 @@ jest.mock("@/lib/db", () => ({
 
 import { prisma } from "@/lib/db";
 import { databaseSource } from "@/lib/screen-data/database";
-import { eventTags, recentOpponents } from "./projection-setup";
+import { eventTags, recentOpponents } from "./pickers";
 
 const person = (id: string, displayName: string, more: object = {}) => ({
   id,
