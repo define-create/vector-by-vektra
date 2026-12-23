@@ -73,8 +73,9 @@ export async function issueEmailCode(
 
 /**
  * Uses up the live code for this email and purpose if `code` is right.
- * A wrong code counts against the record, and the fifth ends it.
- * Returns whether the code was right.
+ * Every try counts against the record, and it allows MAX_WRONG_TRIES: the
+ * try is counted before the code is compared, so guesses sent all at once
+ * get no more. Returns whether the code was right.
  */
 async function consumeCode(email: string, purpose: EmailCodePurpose, code: string): Promise<boolean> {
   if (!/^\d{6}$/.test(code)) return false;
@@ -86,12 +87,15 @@ async function consumeCode(email: string, purpose: EmailCodePurpose, code: strin
   });
   if (!record) return false;
 
+  // Count the try first, and only while tries are left.
+  const claimed = await prisma.emailCode.updateMany({
+    where: { id: record.id, usedAt: null, wrongTries: { lt: MAX_WRONG_TRIES } },
+    data: { wrongTries: { increment: 1 } },
+  });
+  if (claimed.count === 0) return false;
+
   if (!sameHash(record.codeHash, codeHash(email, code))) {
-    // Count the try; the fifth also ends the record.
-    await prisma.emailCode.updateMany({
-      where: { id: record.id, usedAt: null },
-      data: { wrongTries: { increment: 1 } },
-    });
+    // The last try also ends the record.
     await prisma.emailCode.updateMany({
       where: { id: record.id, usedAt: null, wrongTries: { gte: MAX_WRONG_TRIES } },
       data: { usedAt: now },

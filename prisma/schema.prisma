@@ -473,7 +473,7 @@ model EmailCode {
   codeHash   String
   tokenHash  String?          @unique
   expiresAt  DateTime
-  wrongTries Int              @default(0)
+  wrongTries Int              @default(0) // every try, right or wrong (#54)
   usedAt     DateTime?
   createdAt  DateTime         @default(now())
 

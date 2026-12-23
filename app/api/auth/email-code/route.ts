@@ -1,9 +1,10 @@
-// Asks for a sign-in code (#54). The answer is always the same, so nobody can
-// learn whether an email has an Account. The proxy limits requests per IP;
-// this limits codes per address.
+// Asks for a sign-in code (#54). The answer is always the same, and it comes
+// before the Account is looked up, so neither its words nor its timing tell
+// whether an email has an Account. The proxy limits requests per IP; this
+// limits codes per address.
 
 import crypto from "crypto";
-import { type NextRequest, NextResponse } from "next/server";
+import { type NextRequest, NextResponse, after } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendSignInCodeEmail } from "@/lib/email";
 import { emailCodeAddressLimiter } from "@/lib/rate-limit";
@@ -35,17 +36,19 @@ export async function POST(req: NextRequest) {
     /* Upstash unavailable — fail open, as the proxy does */
   }
 
-  const user = await prisma.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" } },
-    select: { id: true },
-  });
-  if (!user) return answer;
+  after(async () => {
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true },
+    });
+    if (!user) return;
 
-  const { code } = await issueEmailCode(email, "sign_in");
-  try {
-    await sendSignInCodeEmail(email, code);
-  } catch (err) {
-    console.error("[email-code] Failed to send the code:", err);
-  }
+    const { code } = await issueEmailCode(email, "sign_in");
+    try {
+      await sendSignInCodeEmail(email, code);
+    } catch (err) {
+      console.error("[email-code] Failed to send the code:", err);
+    }
+  });
   return answer;
 }

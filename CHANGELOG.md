@@ -30,7 +30,7 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 - Match Stats on the Stats screen now shows a new Player example numbers, labelled "Example", instead of an empty chart, until they have 5 Matches. An Account with no Player sees them too ([#72](https://github.com/define-create/vector-by-vektra/issues/72)).
 
 ### Fixed
-- Merging two Players on the Admin Players page is now refused when they played in the same Match, with a message saying so. It used to go ahead and put one Player in that Match twice ([#57](https://github.com/define-create/vector-by-vektra/issues/57)).
+- Merging two Players on the Admin Players page is now refused when they played in the same Match, with a message saying so. It used to go ahead and put one Player in that Match twice. Merging into a Player who was already merged away is refused too, and of two Merges of the same Player at once, only one goes through ([#57](https://github.com/define-create/vector-by-vektra/issues/57)).
 - When a Match is corrected and someone is no longer in it, their Rating now goes back straight away. It used to stay wrong until the nightly recalculation, or for good if it was their only Match ([#48](https://github.com/define-create/vector-by-vektra/issues/48)).
 - The "Forgot password?" link, the link in the password reset email and the page for requesting a new verification email now open when you're signed out. They used to send you back to sign-in, so a forgotten password couldn't be reset.
 - Shared matchup links show their preview image again in messages and social posts.

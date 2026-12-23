@@ -21,6 +21,7 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
       }
       if ("gt" in cond) return (row[k] as Date) > (cond.gt as Date);
       if ("gte" in cond) return (row[k] as number) >= (cond.gte as number);
+      if ("lt" in cond) return (row[k] as number) < (cond.lt as number);
       return false;
     }
     return row[k] === v;
@@ -140,6 +141,18 @@ describe("an emailed code", () => {
     const next = await issueEmailCode("riley@example.com", "sign_in");
     for (let i = 0; i < 5; i++) expect(await checkEmailCode("riley@example.com", wrong)).toBeNull();
     expect(await checkEmailCode("riley@example.com", next.code)).toBeNull();
+  });
+
+  it("allows only five tries, even when the guesses arrive all at once", async () => {
+    addUser("riley@example.com");
+    const { code } = await issueEmailCode("riley@example.com", "sign_in");
+    const wrong = code === "000000" ? "111111" : "000000";
+
+    const results = await Promise.all([
+      ...Array.from({ length: 5 }, () => checkEmailCode("riley@example.com", wrong)),
+      checkEmailCode("riley@example.com", code),
+    ]);
+    expect(results.every((r) => r === null)).toBe(true);
   });
 
   it("is replaced by a newer code for the same email", async () => {

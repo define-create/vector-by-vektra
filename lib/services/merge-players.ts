@@ -23,9 +23,13 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
   if (!keep || !merge) {
     return { ok: false, reason: "not_found", message: "Player not found." };
   }
-  if (merge.deletedAt) {
-    return { ok: false, reason: "already_merged", message: `${merge.displayName} was already merged or removed.` };
-  }
+  const alreadyMerged = (name: string): MergeResult => ({
+    ok: false,
+    reason: "already_merged",
+    message: `${name} was already merged or removed.`,
+  });
+  if (merge.deletedAt) return alreadyMerged(merge.displayName);
+  if (keep.deletedAt) return alreadyMerged(keep.displayName);
 
   return prisma.$transaction(async (tx): Promise<MergeResult> => {
     // Two Players in one Match (Void ones too) can't become one Player: they'd
@@ -42,6 +46,11 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
       };
     }
 
+    // Retire the merged Player first, and only if nothing else has: of two
+    // Merges at once, only one moves anything.
+    const retired = await tx.player.updateMany({ where: { id: mergeId, deletedAt: null }, data: { deletedAt: new Date() } });
+    if (retired.count === 0) return alreadyMerged(merge.displayName);
+
     await tx.matchParticipant.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     await tx.ratingSnapshot.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place in the results proposed by Disputes
@@ -55,7 +64,6 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
       data: { playerId: keepId },
     });
 
-    await tx.player.update({ where: { id: mergeId }, data: { deletedAt: new Date() } });
     return { ok: true, mergedName: merge.displayName };
   });
 }

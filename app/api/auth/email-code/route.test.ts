@@ -3,7 +3,10 @@
  * an Account, and one address can't be flooded with codes. Every email is made up.
  */
 
-import { NextRequest } from "next/server";
+import { NextRequest, after } from "next/server";
+
+// Looking up the Account and sending the code happen after the answer.
+jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 
 jest.mock("@/lib/db", () => ({
   prisma: {
@@ -27,18 +30,26 @@ const findUser = prisma.user.findFirst as jest.Mock;
 const sendCode = sendSignInCodeEmail as jest.Mock;
 const addressLimit = emailCodeAddressLimiter.limit as jest.Mock;
 
-function ask(body: unknown) {
-  return POST(
+let afterTasks: (() => unknown)[];
+
+async function ask(body: unknown) {
+  const res = await POST(
     new NextRequest("http://localhost/api/auth/email-code", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
+  for (const task of afterTasks.splice(0)) await task();
+  return res;
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
+  afterTasks = [];
+  jest.mocked(after).mockImplementation((task) => {
+    afterTasks.push(task as () => unknown);
+  });
   (prisma.emailCode.create as jest.Mock).mockResolvedValue({});
   (prisma.emailCode.updateMany as jest.Mock).mockResolvedValue({ count: 0 });
   addressLimit.mockResolvedValue({ success: true });
@@ -65,6 +76,22 @@ it("gives the same answer for an email with no Account, and sends nothing", asyn
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual(known);
   expect(sendCode).not.toHaveBeenCalled();
+});
+
+it("answers before looking up the Account, so the time taken gives nothing away", async () => {
+  findUser.mockResolvedValue({ id: "user-1", email: "riley@example.com" });
+  const res = await POST(
+    new NextRequest("http://localhost/api/auth/email-code", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "riley@example.com" }),
+    }),
+  );
+
+  expect(res.status).toBe(200);
+  expect(findUser).not.toHaveBeenCalled();
+  expect(sendCode).not.toHaveBeenCalled();
+  expect(after).toHaveBeenCalledTimes(1);
 });
 
 it("stops sending to an address over its limit, with the same answer", async () => {

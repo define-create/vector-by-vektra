@@ -7,7 +7,7 @@ import { mergePlayers } from "@/lib/services/merge-players";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/merge
-// Admin: merge two player profiles. All of mergeId's history moves to keepId,
+// Admin: merge two Players. All of mergeId's history moves to keepId,
 // through the Merge service, which refuses two Players in the same Match.
 // Protected by middleware (admin only).
 // ---------------------------------------------------------------------------

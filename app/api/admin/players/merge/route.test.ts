@@ -16,7 +16,7 @@ const tx = {
   disputePlayer: { updateMany: jest.fn() },
   rosterEntry: { findMany: jest.fn(), updateMany: jest.fn() },
   clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
-  player: { update: jest.fn() },
+  player: { updateMany: jest.fn() },
 };
 
 jest.mock("@/lib/db", () => ({
@@ -53,6 +53,7 @@ beforeEach(() => {
   tx.matchParticipant.findFirst.mockResolvedValue(null);
   tx.rosterEntry.findMany.mockResolvedValue([]);
   tx.clubMember.findMany.mockResolvedValue([]);
+  tx.player.updateMany.mockResolvedValue({ count: 1 });
 });
 
 it("moves everything from the merged Player to the kept one and retires the merged one", async () => {
@@ -65,7 +66,7 @@ it("moves everything from the merged Player to the kept one and retires the merg
   expect(tx.rosterEntry.updateMany).toHaveBeenCalledWith(
     expect.objectContaining({ data: { playerId: "keep" } }),
   );
-  expect(tx.player.update).toHaveBeenCalledWith({ where: { id: "dupe" }, data: { deletedAt: expect.any(Date) } });
+  expect(tx.player.updateMany).toHaveBeenCalledWith({ where: { id: "dupe", deletedAt: null }, data: { deletedAt: expect.any(Date) } });
   expect(writeAuditEvent).toHaveBeenCalled();
 });
 
@@ -89,7 +90,7 @@ it("refuses two Players who played in the same Match, and changes nothing", asyn
   expect(res.status).toBe(409);
   expect((await res.json()).error).toMatch(/same Match/);
   expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
-  expect(tx.player.update).not.toHaveBeenCalled();
+  expect(tx.player.updateMany).not.toHaveBeenCalled();
   expect(writeAuditEvent).not.toHaveBeenCalled();
 });
 
@@ -110,13 +111,28 @@ it.each([
 ])("refuses %p", async (body, status) => {
   const res = await merge(body);
   expect(res.status).toBe(status);
-  expect(tx.player.update).not.toHaveBeenCalled();
+  expect(tx.player.updateMany).not.toHaveBeenCalled();
 });
 
 it("refuses a Player who was already merged away", async () => {
   players.gone = { id: "gone", displayName: "Old", deletedAt: new Date() };
   const res = await merge({ keepId: "keep", mergeId: "gone" });
   expect(res.status).toBe(409);
+});
+
+it("refuses to merge into a Player who was already merged away", async () => {
+  players.gone = { id: "gone", displayName: "Old", deletedAt: new Date() };
+  const res = await merge({ keepId: "gone", mergeId: "dupe" });
+  expect(res.status).toBe(409);
+  expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
+});
+
+it("moves nothing when another Merge retired the merged Player first", async () => {
+  tx.player.updateMany.mockResolvedValue({ count: 0 });
+  const res = await merge({ keepId: "keep", mergeId: "dupe" });
+  expect(res.status).toBe(409);
+  expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
+  expect(writeAuditEvent).not.toHaveBeenCalled();
 });
 
 it("is for Admins only", async () => {
