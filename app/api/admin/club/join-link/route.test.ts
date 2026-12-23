@@ -1,0 +1,116 @@
+/**
+ * The Club's join link (#59): only Admins see or replace it, only its hash is
+ * stored, and replacing it stops the old link at once. The Club is in memory.
+ */
+
+import crypto from "crypto";
+
+jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
+jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("@/lib/db", () => ({ prisma: {} }));
+
+import { NextRequest } from "next/server";
+import { getServerSession } from "next-auth";
+import { prisma } from "@/lib/db";
+import { GET, POST } from "./route";
+import { POST as JOIN } from "@/app/api/join/route";
+
+const NOW = new Date("2026-12-23T18:00:00Z");
+
+interface ClubRow {
+  id: string;
+  name: string;
+  joinTokenHash: string | null;
+  joinTokenReplacedAt: Date | null;
+  closedAt: Date | null;
+}
+let club: ClubRow;
+
+const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
+
+function signIn(role: "admin" | "user" | null) {
+  jest.mocked(getServerSession).mockResolvedValue(role && ({ user: { id: "u-alex", role } } as never));
+}
+
+const tokenOf = (url: string) => new URL(url).pathname.split("/").pop()!;
+
+async function linkNow(): Promise<string> {
+  const res = await GET();
+  expect(res.status).toBe(200);
+  return (await res.json()).url;
+}
+
+async function join(token: string) {
+  return JOIN(
+    new NextRequest("http://localhost/api/join", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    }),
+  );
+}
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: NOW });
+  process.env.NEXTAUTH_SECRET = "a-test-secret";
+  signIn("admin");
+  club = { id: "founders-club", name: "Founders Club", joinTokenHash: null, joinTokenReplacedAt: null, closedAt: null };
+  Object.assign(prisma, {
+    club: {
+      findUnique: jest.fn(async ({ where }) => {
+        if (where.id && where.id === club.id) return club;
+        if (where.joinTokenHash && where.joinTokenHash === club.joinTokenHash) return club;
+        return null;
+      }),
+      update: jest.fn(async ({ data }) => Object.assign(club, data)),
+    },
+    player: { findFirst: jest.fn(async () => ({ id: "p-alex" })) },
+    clubMember: {
+      findUnique: jest.fn(async () => ({ leftAt: null })),
+      upsert: jest.fn(),
+    },
+  });
+});
+
+afterEach(() => jest.useRealTimers());
+
+it("shows Admins the Club's name and its join link", async () => {
+  const res = await GET();
+  const body = await res.json();
+
+  expect(body.clubName).toBe("Founders Club");
+  expect(body.url).toMatch(/^http:\/\/localhost:3000\/join\/[A-Za-z0-9_-]{20,}$/);
+});
+
+it("shows the same link every time, until it's replaced", async () => {
+  const first = await linkNow();
+  jest.setSystemTime(new Date(NOW.getTime() + 60_000));
+  expect(await linkNow()).toBe(first);
+});
+
+it("stores only a hash of the token", async () => {
+  const token = tokenOf(await linkNow());
+  expect(JSON.stringify(club)).not.toContain(token);
+  expect(club.joinTokenHash).toBe(sha256(token));
+});
+
+it("replaces the link: the old one stops working at once, the new one works", async () => {
+  const old = tokenOf(await linkNow());
+  expect((await join(old)).status).toBe(200);
+
+  jest.setSystemTime(new Date(NOW.getTime() + 60_000));
+  const res = await POST();
+  const fresh = tokenOf((await res.json()).url);
+
+  expect(fresh).not.toBe(old);
+  expect(await linkNow()).toContain(fresh);
+  expect((await join(old)).status).toBe(410);
+  expect((await join(fresh)).status).toBe(200);
+});
+
+it.each([["a Member", "user" as const], ["nobody", null]])("refuses %s who isn't an Admin", async (_who, role) => {
+  signIn(role);
+  expect((await GET()).status).toBe(403);
+  expect((await POST()).status).toBe(403);
+  expect(prisma.club.update).not.toHaveBeenCalled();
+});

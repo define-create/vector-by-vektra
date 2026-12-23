@@ -4,7 +4,8 @@
 
 import { type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { checkEmailCode, checkPassword } from "@/lib/services/sign-in";
+import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword } from "@/lib/services/sign-in";
+import { guestSecretFromCookieHeader } from "@/lib/guests";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
@@ -34,14 +35,43 @@ export const authOptions: NextAuthOptions = {
         return checkEmailCode(credentials.email, credentials.code);
       },
     }),
+    // The link in the sign-in email (#55): its page sends the token.
+    CredentialsProvider({
+      id: "email-link",
+      name: "email link",
+      credentials: { token: { label: "Token", type: "text" } },
+      async authorize(credentials) {
+        if (!credentials?.token) return null;
+        return checkEmailLink(credentials.token);
+      },
+    }),
+    // A Guest signing back in (#60): the secret is in an http-only cookie,
+    // so it's read from the request, never sent by the page.
+    CredentialsProvider({
+      id: "guest",
+      name: "guest",
+      credentials: {},
+      async authorize(_credentials, req) {
+        const cookie = (req?.headers as Record<string, string | undefined> | undefined)?.cookie;
+        const secret = guestSecretFromCookieHeader(cookie);
+        return secret ? checkGuestSecret(secret) : null;
+      },
+    }),
   ],
 
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        token.role = (user as any).role as string;
+        token.role = user.role;
+        token.guest = user.guest ?? false;
+        // An Account made by this sign-in is asked for its name once (#56).
+        token.askForName = user.isNew ?? false;
+      }
+      // The name page clears it once the name is given. Nothing else in the
+      // token can be changed from the browser.
+      if (trigger === "update" && (session as { nameGiven?: unknown } | undefined)?.nameGiven === true) {
+        token.askForName = false;
       }
       return token;
     },
@@ -50,6 +80,7 @@ export const authOptions: NextAuthOptions = {
       if (token) {
         session.user.id = token.id;
         session.user.role = token.role;
+        session.user.guest = token.guest ?? false;
       }
       return session;
     },

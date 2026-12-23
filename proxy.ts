@@ -2,6 +2,7 @@ import { getToken } from "next-auth/jwt";
 import { type NextRequest, NextResponse } from "next/server";
 import { authMutationLimiter, signInLimiter } from "@/lib/rate-limit";
 import { environment } from "@/lib/environment";
+import { GUEST_COOKIE } from "@/lib/guests";
 
 // Paths that don't require authentication, each with everything under it
 const PUBLIC_PATHS = [
@@ -16,6 +17,8 @@ const PUBLIC_PATHS = [
   "/api/og", // their preview images, fetched by messaging apps
   "/invite",
   "/api/invite",
+  "/join", // a Club's join link (#59)
+  "/api/join",
 ];
 
 const AUTH_MUTATION_PATHS = new Set([
@@ -24,6 +27,7 @@ const AUTH_MUTATION_PATHS = new Set([
   "/api/auth/reset-password",
   "/api/auth/resend-verification",
   "/api/auth/email-code",
+  "/api/join", // makes a Guest, so limited like making an Account (#60)
 ]);
 
 function isPublic(pathname: string): boolean {
@@ -50,7 +54,7 @@ export async function proxy(req: NextRequest) {
 
   // --- Rate limiting ---
 
-  // Auth mutations: register, forgot-password, reset-password, resend-verification, email-code
+  // Auth mutations: register, forgot-password, reset-password, resend-verification, email-code, join
   if (AUTH_MUTATION_PATHS.has(pathname)) {
     try {
       const { success, reset } = await authMutationLimiter.limit(ip);
@@ -97,9 +101,22 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // All other routes require authentication
+  const isPage = !pathname.startsWith("/api");
+
+  // All other routes require authentication. A Guest whose session ended is
+  // signed back in silently from its device's cookie, then returned (#60).
   if (!token) {
+    if (isPage && req.cookies.has(GUEST_COOKIE)) {
+      const back = new URL("/sign-in/guest", req.url);
+      back.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
+      return NextResponse.redirect(back);
+    }
     return NextResponse.redirect(new URL("/sign-in", req.url));
+  }
+
+  // An Account made by its first code sign-in is asked for its name once (#56).
+  if (token.askForName && isPage && pathname !== "/welcome") {
+    return NextResponse.redirect(new URL("/welcome", req.url));
   }
 
   return NextResponse.next();

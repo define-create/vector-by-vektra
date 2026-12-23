@@ -27,6 +27,11 @@ const LINKS = [
     description: "Rename or merge event tags across all matches.",
   },
   {
+    href: "/admin/join-link",
+    title: "Join link",
+    description: "Show the Club's join link and QR code to bring newcomers in.",
+  },
+  {
     href: "/admin/scorekeepers",
     title: "Scorekeepers",
     description: "Choose who can record Matches they didn't play in.",

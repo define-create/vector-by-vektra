@@ -264,3 +264,33 @@ describe("the daily reminder of Disputes left open", () => {
     error.mockRestore();
   });
 });
+
+describe("Guests (#60)", () => {
+  const GUEST = "guest-0a1b2c@guest.invalid";
+
+  it.each([
+    ["in production", PROD],
+    ["outside production", { ...PREVIEW, TEST_EMAIL_TO: OWNER }],
+  ])("are never sent anything %s, and the placeholder isn't logged", async (_where, vars) => {
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    const { sendPasswordResetEmail, sendInviteClaimedEmail } = loadEmail(vars);
+    await sendPasswordResetEmail(GUEST, "tok123");
+    await sendInviteClaimedEmail(GUEST, "Alex", "Sam");
+
+    expect(send).not.toHaveBeenCalled();
+    const logged = JSON.stringify([...warn.mock.calls, ...log.mock.calls]);
+    expect(logged).not.toContain("guest-0a1b2c");
+    log.mockRestore();
+  });
+});
+
+describe("the sign-in email", () => {
+  it("carries the code and a link whose token isn't sent to the server (#55)", async () => {
+    const { sendSignInCodeEmail } = loadEmail(PROD);
+    await sendSignInCodeEmail(PLAYER, "123456", "tok-abc_123");
+    const { subject, html } = sent();
+    expect(subject).toBe("123456 is your Vector sign-in code");
+    expect(html).toContain("123456");
+    expect(html).toContain('href="https://vector.example.com/sign-in/link#tok-abc_123"');
+  });
+});

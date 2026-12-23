@@ -21,6 +21,7 @@ interface Account {
   displayName: string;
   handle: string;
   role: "user" | "admin";
+  guestSince: Date | null;
   scorekeeperSince: Date | null;
   scorekeeperGrantedByUserId: string | null;
 }
@@ -36,6 +37,7 @@ const account = (id: string, displayName: string, more: Partial<Account> = {}): 
   displayName,
   handle: displayName.toLowerCase(),
   role: "user",
+  guestSince: null,
   scorekeeperSince: null,
   scorekeeperGrantedByUserId: null,
   ...more,
@@ -53,6 +55,7 @@ beforeEach(() => {
     account("u-alex", "Alex", { role: "admin" }),
     account("u-casey", "Casey", { scorekeeperSince: EARLIER, scorekeeperGrantedByUserId: "u-alex" }),
     account("u-drew", "Drew"),
+    account("u-sam", "Sam", { guestSince: EARLIER }),
   ];
   audited = [];
   clubRoles = [
@@ -151,11 +154,13 @@ it("changes and audits nothing the second time", async () => {
 it.each([
   ["an Account that doesn't exist", { userId: "nobody" }, 404],
   ["an Admin, who can already", { userId: "u-alex" }, 409],
+  ["a Guest (#60)", { userId: "u-sam" }, 409],
   ["no Account", {}, 400],
   ["a broken body", null, 400],
 ])("refuses %s", async (_what, body, status) => {
   expect((await give(body)).status).toBe(status);
   expect(audited).toEqual([]);
+  expect(clubRoles).toHaveLength(1);
 });
 
 describe("in the Founders Club (#58)", () => {

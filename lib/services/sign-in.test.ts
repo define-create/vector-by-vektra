@@ -1,6 +1,7 @@
 /**
- * The sign-in service (#54): the one place that checks an emailed code and a
- * password. The database is a small in-memory stand-in. Every name is made up.
+ * The sign-in service (#54, #55, #56, #60): the one place that checks an
+ * emailed code or link, a Guest's device secret and a password. The database
+ * is a small in-memory stand-in. Every name is made up.
  */
 
 import bcrypt from "bcryptjs";
@@ -22,6 +23,7 @@ function matches(row: Row, where: Record<string, unknown>): boolean {
       if ("gt" in cond) return (row[k] as Date) > (cond.gt as Date);
       if ("gte" in cond) return (row[k] as number) >= (cond.gte as number);
       if ("lt" in cond) return (row[k] as number) < (cond.lt as number);
+      if ("not" in cond) return row[k] !== cond.not && row[k] !== undefined;
       return false;
     }
     return row[k] === v;
@@ -37,6 +39,12 @@ jest.mock("@/lib/db", () => ({
         const u = db.users.find((x) => x.id === where.id)!;
         Object.assign(u, data);
         return u;
+      }),
+      create: jest.fn(async ({ data }) => {
+        if (db.users.some((u) => u.email === data.email)) throw new Error("Unique constraint failed on email");
+        const row: Row = { id: `user-${db.users.length + 1}`, role: "user", emailVerifiedAt: null, guestSince: null, retiredAt: null, ...data };
+        db.users.push(row);
+        return row;
       }),
     },
     emailCode: {
@@ -64,7 +72,8 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-import { checkEmailCode, checkPassword, issueEmailCode } from "./sign-in";
+import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, issueEmailCode } from "./sign-in";
+import crypto from "crypto";
 
 const NOW = new Date("2026-12-23T18:00:00Z");
 
@@ -76,6 +85,9 @@ function addUser(email: string, more: Partial<Row> = {}) {
     role: "user",
     emailVerifiedAt: new Date("2026-01-01"),
     passwordHash: bcrypt.hashSync("correct horse", 4),
+    guestSince: null,
+    deviceSecretHash: null,
+    retiredAt: null,
     ...more,
   };
   db.users.push(user);
@@ -172,9 +184,40 @@ describe("an emailed code", () => {
     expect(riley.emailVerifiedAt).toEqual(NOW);
   });
 
-  it("signs nobody in for an email with no Account", async () => {
-    const { code } = await issueEmailCode("nobody@example.com", "sign_in");
-    expect(await checkEmailCode("nobody@example.com", code)).toBeNull();
+  it("creates an Account for an email with none, and signs it in (#56)", async () => {
+    addUser("jordan@another.example", { handle: "jordan" }); // already has the handle "jordan"
+    const { code } = await issueEmailCode("Jordan@Example.com", "sign_in");
+
+    const result = await checkEmailCode("jordan@example.com", code);
+    expect(result).toMatchObject({ isNew: true });
+    const created = db.users.find((u) => u.id === result!.id)!;
+    expect(created).toMatchObject({
+      email: "jordan@example.com",
+      emailVerifiedAt: NOW,
+      displayName: "jordan",
+      handle: "jordan2",
+    });
+  });
+
+  it("gives a new Account no password that can sign in, until one is set (#56)", async () => {
+    const { code } = await issueEmailCode("jordan@example.com", "sign_in");
+    const { id } = (await checkEmailCode("jordan@example.com", code))!;
+    const hash = db.users.find((u) => u.id === id)!.passwordHash as string;
+
+    expect(hash).toBeTruthy();
+    for (const guess of ["", hash, "password", "!"]) {
+      expect(await checkPassword("jordan@example.com", guess)).toBeNull();
+    }
+
+    // The existing reset flow sets a real one.
+    db.users.find((u) => u.id === id)!.passwordHash = bcrypt.hashSync("a new password", 4);
+    expect(await checkPassword("jordan@example.com", "a new password")).toMatchObject({ id });
+  });
+
+  it("isn't new when the Account already existed", async () => {
+    addUser("riley@example.com");
+    const { code } = await issueEmailCode("riley@example.com", "sign_in");
+    expect(await checkEmailCode("riley@example.com", code)).toMatchObject({ isNew: false });
   });
 
   it("can't be used to sign in when it was sent to add an email", async () => {
@@ -194,5 +237,127 @@ describe("a password", () => {
     addUser("casey@example.com");
     expect(await checkPassword("casey@example.com", "wrong")).toBeNull();
     expect(await checkPassword("nobody@example.com", "correct horse")).toBeNull();
+  });
+});
+
+describe("the link in the email (#55)", () => {
+  it("signs in the Account with that email", async () => {
+    const riley = addUser("riley@example.com");
+    const { token } = await issueEmailCode("riley@example.com", "sign_in");
+
+    expect(token).toMatch(/^[A-Za-z0-9_-]{40,}$/);
+    expect(await checkEmailLink(token)).toMatchObject({ id: riley.id });
+  });
+
+  it("stores only a hash of the token", async () => {
+    const { token, code } = await issueEmailCode("riley@example.com", "sign_in");
+    const stored = JSON.stringify(db.codes);
+    expect(stored).not.toContain(token);
+    expect(stored).not.toContain(code);
+  });
+
+  it("works only once, and then the code doesn't work either", async () => {
+    addUser("riley@example.com");
+    const { token, code } = await issueEmailCode("riley@example.com", "sign_in");
+
+    expect(await checkEmailLink(token)).not.toBeNull();
+    expect(await checkEmailLink(token)).toBeNull();
+    expect(await checkEmailCode("riley@example.com", code)).toBeNull();
+  });
+
+  it("stops working once the code has been used", async () => {
+    addUser("riley@example.com");
+    const { token, code } = await issueEmailCode("riley@example.com", "sign_in");
+
+    expect(await checkEmailCode("riley@example.com", code)).not.toBeNull();
+    expect(await checkEmailLink(token)).toBeNull();
+  });
+
+  it("stops working after 15 minutes", async () => {
+    addUser("riley@example.com");
+    const { token } = await issueEmailCode("riley@example.com", "sign_in");
+
+    jest.setSystemTime(new Date(NOW.getTime() + 15 * 60_000 + 1));
+    expect(await checkEmailLink(token)).toBeNull();
+  });
+
+  it("stops working after five wrong codes", async () => {
+    addUser("riley@example.com");
+    const { token, code } = await issueEmailCode("riley@example.com", "sign_in");
+    const wrong = code === "000000" ? "111111" : "000000";
+
+    for (let i = 0; i < 5; i++) await checkEmailCode("riley@example.com", wrong);
+    expect(await checkEmailLink(token)).toBeNull();
+  });
+
+  it("refuses a made-up token, and one sent to add an email", async () => {
+    addUser("riley@example.com");
+    const { token } = await issueEmailCode("riley@example.com", "add_email");
+
+    expect(await checkEmailLink("made-up-token-made-up-token-made-up-token-123")).toBeNull();
+    expect(await checkEmailLink(token)).toBeNull();
+  });
+
+  it("creates an Account for an email with none, as the code does", async () => {
+    const { token } = await issueEmailCode("jordan@example.com", "sign_in");
+    expect(await checkEmailLink(token)).toMatchObject({ isNew: true });
+    expect(db.users.map((u) => u.email)).toEqual(["jordan@example.com"]);
+  });
+});
+
+describe("a Guest's device secret (#60)", () => {
+  const secretHash = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
+
+  it("signs the Guest in, without an email in the session", async () => {
+    const guest = addUser("guest-abc@guest.invalid", {
+      displayName: "Sam",
+      guestSince: new Date("2026-12-20"),
+      deviceSecretHash: secretHash("the-device-secret"),
+    });
+
+    expect(await checkGuestSecret("the-device-secret")).toEqual({
+      id: guest.id,
+      email: null,
+      name: "Sam",
+      role: "user",
+      guest: true,
+      isNew: false,
+    });
+  });
+
+  it("refuses a wrong secret", async () => {
+    addUser("guest-abc@guest.invalid", { guestSince: new Date("2026-12-20"), deviceSecretHash: secretHash("right") });
+    expect(await checkGuestSecret("wrong")).toBeNull();
+    expect(await checkGuestSecret("")).toBeNull();
+  });
+
+  it("refuses the secret of a retired Guest", async () => {
+    addUser("guest-abc@guest.invalid", {
+      guestSince: new Date("2026-12-20"),
+      deviceSecretHash: secretHash("the-device-secret"),
+      retiredAt: new Date("2026-12-22"),
+    });
+    expect(await checkGuestSecret("the-device-secret")).toBeNull();
+  });
+
+  it("refuses it once the Guest has become an ordinary Account", async () => {
+    addUser("sam@example.com", { guestSince: null, deviceSecretHash: secretHash("the-device-secret") });
+    expect(await checkGuestSecret("the-device-secret")).toBeNull();
+  });
+
+  it("can't be signed in to by password or by its placeholder email", async () => {
+    addUser("guest-abc@guest.invalid", { guestSince: new Date("2026-12-20"), passwordHash: "!unusable" });
+    expect(await checkPassword("guest-abc@guest.invalid", "!unusable")).toBeNull();
+    const { code } = await issueEmailCode("guest-abc@guest.invalid", "sign_in");
+    expect(await checkEmailCode("guest-abc@guest.invalid", code)).toBeNull();
+  });
+});
+
+describe("a retired Account", () => {
+  it("can't sign in by code or password", async () => {
+    addUser("riley@example.com", { retiredAt: new Date("2026-12-22") });
+    const { code } = await issueEmailCode("riley@example.com", "sign_in");
+    expect(await checkEmailCode("riley@example.com", code)).toBeNull();
+    expect(await checkPassword("riley@example.com", "correct horse")).toBeNull();
   });
 });

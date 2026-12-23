@@ -49,6 +49,13 @@ export async function POST(req: NextRequest) {
       where: { id: session.user.id },
       include: { player: true },
     });
+    // A Guest can't vouch for anyone (#60).
+    if (inviterUser?.guestSince) {
+      return NextResponse.json(
+        { error: "A Guest can't send Invites until they add an email." },
+        { status: 403 },
+      );
+    }
     if (!inviterUser?.player) {
       return NextResponse.json(
         { error: "You must have a player profile to send invites." },

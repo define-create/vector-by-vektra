@@ -68,10 +68,15 @@ export async function grantScorekeeper(
   userId: string,
   adminUserId: string,
   now: Date,
-): Promise<"granted" | "already" | "not_found" | "is_admin"> {
-  const account = await tx.user.findUnique({ where: { id: userId }, select: { role: true, handle: true } });
+): Promise<"granted" | "already" | "not_found" | "is_admin" | "is_guest"> {
+  const account = await tx.user.findUnique({
+    where: { id: userId },
+    select: { role: true, handle: true, guestSince: true },
+  });
   if (!account) return "not_found";
   if (account.role === "admin") return "is_admin";
+  // A Guest has no email and lives on one phone: it can't hold a role (#60).
+  if (account.guestSince) return "is_guest";
 
   // Two Admins can give it at the same moment: only one grant counts.
   const { count } = await tx.user.updateMany({

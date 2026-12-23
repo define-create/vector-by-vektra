@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
       emailVerifiedAt: true,
       role: true,
       scorekeeperSince: true,
+      guestSince: true,
       player: { select: { id: true, deletedAt: true } },
     },
     take: 10,
@@ -40,7 +41,9 @@ export async function GET(req: NextRequest) {
 
   const results = users.map((u) => ({
     id: u.id,
-    email: u.email,
+    // A Guest's address is a placeholder, never shown (#60).
+    email: u.guestSince ? null : u.email,
+    isGuest: Boolean(u.guestSince),
     handle: u.handle,
     displayName: u.displayName,
     emailVerified: u.emailVerifiedAt !== null,

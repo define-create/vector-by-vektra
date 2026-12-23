@@ -16,7 +16,8 @@ interface FoundAccount {
   id: string;
   displayName: string;
   handle: string;
-  email: string;
+  /** Null for a Guest, whose address is only a placeholder (#60). */
+  email: string | null;
   isAdmin: boolean;
   canRecordForOthers: boolean;
 }
@@ -138,7 +139,7 @@ export default function AdminScorekeepersPage() {
                 <div className="min-w-0">
                   <p className="truncate text-zinc-100">{a.displayName}</p>
                   <p className="truncate text-sm text-zinc-400">
-                    @{a.handle} · {a.email}
+                    @{a.handle} · {a.email ?? "Guest"}
                   </p>
                 </div>
                 {a.canRecordForOthers ? (

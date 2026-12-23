@@ -1,18 +1,25 @@
-// The sign-in service (#54): the one place that decides whether someone may
-// sign in, by an emailed code or by a password. The auth configuration
-// (lib/auth.ts) only wires these in, so this is what the tests drive.
+// The sign-in service (#54, #55, #56, #60): the one place that decides whether
+// someone may sign in, by an emailed code or link, by a Guest's device secret,
+// or by a password. The auth configuration (lib/auth.ts) only wires these in,
+// so this is what the tests drive.
 
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import type { EmailCodePurpose } from "@/app/generated/prisma/client";
+import { deviceSecretHash, isUndeliverableEmail } from "@/lib/guests";
+import { generateUniqueHandle, isUniqueClash, isUsablePasswordHash, unusablePasswordHash } from "@/lib/services/handles";
 
 /** Who signed in, as the session needs them. */
 export interface SignedIn {
   id: string;
-  email: string;
+  /** Null for a Guest: its placeholder address is never shown. */
+  email: string | null;
   name: string;
   role: string;
+  guest: boolean;
+  /** The Account was made just now, by this sign-in (#56). */
+  isNew: boolean;
 }
 
 /** A code and its link stop working this long after they're sent. */
@@ -38,22 +45,40 @@ function sameHash(a: string, b: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-function signedIn(user: { id: string; email: string; displayName: string; role: string }): SignedIn {
-  return { id: user.id, email: user.email, name: user.displayName, role: user.role };
+interface AccountRow {
+  id: string;
+  email: string;
+  displayName: string;
+  role: string;
+  guestSince: Date | null;
+}
+
+function signedIn(user: AccountRow, isNew = false): SignedIn {
+  const guest = user.guestSince !== null;
+  return {
+    id: user.id,
+    email: guest ? null : user.email,
+    name: user.displayName,
+    role: user.role,
+    guest,
+    isNew,
+  };
 }
 
 /**
- * Makes a new code for this email and purpose, ending any earlier one that's
- * still live, and returns the code to email. Doesn't check that an Account
+ * Makes a new code and link token for this email and purpose, ending any
+ * earlier ones still live, and returns both to email. Only their hashes are
+ * kept. Doesn't check that an Account
  * exists: the caller decides whether to send it.
  */
 export async function issueEmailCode(
   rawEmail: string,
   purpose: EmailCodePurpose,
-): Promise<{ code: string }> {
+): Promise<{ code: string; token: string }> {
   const email = normaliseEmail(rawEmail);
   const now = new Date();
   const code = crypto.randomInt(0, 1_000_000).toString().padStart(6, "0");
+  const token = crypto.randomBytes(32).toString("base64url");
 
   await prisma.emailCode.updateMany({
     where: { email, purpose, usedAt: null },
@@ -64,11 +89,12 @@ export async function issueEmailCode(
       email,
       purpose,
       codeHash: codeHash(email, code),
+      tokenHash: hash(token),
       expiresAt: new Date(now.getTime() + CODE_LIFETIME_MS),
     },
   });
 
-  return { code };
+  return { code, token };
 }
 
 /**
@@ -112,29 +138,99 @@ async function consumeCode(email: string, purpose: EmailCodePurpose, code: strin
 }
 
 /**
- * Signs in by an emailed code: the Account with that email, if the code is
- * right. Signing in this way proves the email, so it's marked verified.
+ * Uses up the live record whose link token this is. The link and the code are
+ * one record, so using either ends both. Returns the record's email.
  */
+async function consumeToken(token: string, purpose: EmailCodePurpose): Promise<string | null> {
+  if (!token) return null;
+  const now = new Date();
+
+  const record = await prisma.emailCode.findFirst({
+    where: { tokenHash: hash(token), purpose, usedAt: null, expiresAt: { gt: now } },
+  });
+  if (!record) return null;
+
+  // Only one request can use it, even if two arrive together.
+  const { count } = await prisma.emailCode.updateMany({
+    where: { id: record.id, usedAt: null },
+    data: { usedAt: now },
+  });
+  return count === 1 ? record.email : null;
+}
+
+/**
+ * The Account for an email that a code or link has just proved, made now if
+ * there's none (#56). Proving the email verifies it. A new Account has the
+ * email's first part as its name and handle, as registration does, and no
+ * password until one is set through the reset flow. A Guest or retired
+ * Account can't be signed in to this way.
+ */
+async function accountForProvenEmail(email: string): Promise<SignedIn | null> {
+  if (isUndeliverableEmail(email)) return null;
+
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const user = await prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      orderBy: { createdAt: "asc" },
+    });
+    if (user) {
+      if (user.guestSince || user.retiredAt) return null;
+      if (!user.emailVerifiedAt) {
+        await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
+      }
+      return signedIn(user);
+    }
+
+    const displayName = email.split("@")[0];
+    try {
+      const created = await prisma.user.create({
+        data: {
+          email,
+          displayName,
+          handle: await generateUniqueHandle(displayName),
+          passwordHash: unusablePasswordHash(),
+          emailVerifiedAt: new Date(),
+        },
+      });
+      return signedIn(created, true);
+    } catch (err) {
+      // Someone took the handle (or made this Account) a moment ago: look again.
+      if (!isUniqueClash(err)) throw err;
+    }
+  }
+  return null;
+}
+
+/** Signs in by an emailed code, making the Account if the email has none. */
 export async function checkEmailCode(rawEmail: string, code: string): Promise<SignedIn | null> {
   const email = normaliseEmail(rawEmail);
   if (!(await consumeCode(email, "sign_in", code.trim()))) return null;
-
-  const user = await prisma.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" } },
-    orderBy: { createdAt: "asc" },
-  });
-  if (!user) return null;
-
-  if (!user.emailVerifiedAt) {
-    await prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: new Date() } });
-  }
-  return signedIn(user);
+  return accountForProvenEmail(email);
 }
 
-/** Signs in by password, exactly as before codes existed. */
+/** Signs in by the link in the email (#55), as the code would. */
+export async function checkEmailLink(token: string): Promise<SignedIn | null> {
+  const email = await consumeToken(token.trim(), "sign_in");
+  return email ? accountForProvenEmail(email) : null;
+}
+
+/**
+ * Signs a Guest back in by the secret its device keeps (#60). A Guest that
+ * has become an ordinary Account, or has been retired, can't be.
+ */
+export async function checkGuestSecret(secret: string): Promise<SignedIn | null> {
+  if (!secret) return null;
+  const user = await prisma.user.findFirst({
+    where: { deviceSecretHash: deviceSecretHash(secret), guestSince: { not: null }, retiredAt: null },
+  });
+  return user ? signedIn(user) : null;
+}
+
+/** Signs in by password, as before codes existed; only an Account that has one. */
 export async function checkPassword(email: string, password: string): Promise<SignedIn | null> {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user) return null;
+  if (!user || user.guestSince || user.retiredAt) return null;
+  if (!isUsablePasswordHash(user.passwordHash)) return null;
   if (!(await bcrypt.compare(password, user.passwordHash))) return null;
   return signedIn(user);
 }

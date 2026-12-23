@@ -1,0 +1,84 @@
+// A Club's join link (#59). Newcomers open it, or scan its QR code, to join.
+//
+// Only a hash of the token is stored, yet Admins can show the link at any
+// time: the token is made from a server secret, the Club and when the link
+// was last replaced, so it's worked out again whenever it's needed.
+// Replacing the link changes that time, so the old token stops matching at
+// once.
+
+import crypto from "crypto";
+import type { Prisma } from "@/app/generated/prisma/client";
+import { environment } from "@/lib/environment";
+
+type Db = Pick<Prisma.TransactionClient, "club">;
+
+function secret(): string {
+  const value = process.env.NEXTAUTH_SECRET ?? process.env.AUTH_SECRET;
+  if (!value) throw new Error("NEXTAUTH_SECRET is not set.");
+  return value;
+}
+
+function tokenFor(clubId: string, replacedAt: Date): string {
+  return crypto
+    .createHmac("sha256", secret())
+    .update(`join:${clubId}:${replacedAt.getTime()}`)
+    .digest()
+    .subarray(0, 16)
+    .toString("base64url");
+}
+
+function hashOf(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
+}
+
+export function joinUrl(token: string): string {
+  return `${environment.baseUrl}/join/${token}`;
+}
+
+export interface JoinLink {
+  clubName: string;
+  url: string;
+}
+
+/**
+ * The Club's current join link. A Club that has never had one gets it now;
+ * one whose stored hash no longer matches (the server secret changed, or
+ * Refresh dev cleared it) gets its hash brought up to date.
+ */
+export async function currentJoinLink(db: Db, clubId: string, now: Date): Promise<JoinLink | null> {
+  const club = await db.club.findUnique({ where: { id: clubId } });
+  if (!club) return null;
+
+  const replacedAt = club.joinTokenReplacedAt ?? now;
+  const token = tokenFor(club.id, replacedAt);
+  if (club.joinTokenHash !== hashOf(token) || !club.joinTokenReplacedAt) {
+    await db.club.update({
+      where: { id: club.id },
+      data: { joinTokenHash: hashOf(token), joinTokenReplacedAt: replacedAt },
+    });
+  }
+  return { clubName: club.name, url: joinUrl(token) };
+}
+
+/** A new join link; the old one stops working at once. */
+export async function replaceJoinLink(db: Db, clubId: string, now: Date): Promise<JoinLink | null> {
+  const club = await db.club.findUnique({ where: { id: clubId } });
+  if (!club) return null;
+
+  const token = tokenFor(club.id, now);
+  await db.club.update({
+    where: { id: club.id },
+    data: { joinTokenHash: hashOf(token), joinTokenReplacedAt: now },
+  });
+  return { clubName: club.name, url: joinUrl(token) };
+}
+
+/** The open Club this token joins, or null for a replaced or unknown one. */
+export async function clubForJoinToken(db: Db, token: string): Promise<{ id: string; name: string } | null> {
+  if (!token) return null;
+  const club = await db.club.findUnique({ where: { joinTokenHash: hashOf(token) } });
+  return club && !club.closedAt ? { id: club.id, name: club.name } : null;
+}
+
+/** What someone sees when a join link doesn't work. */
+export const DEAD_LINK_MESSAGE = "This link no longer works. Ask a member for the current one.";

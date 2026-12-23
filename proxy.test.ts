@@ -36,6 +36,10 @@ describe("signed out", () => {
     "/api/og/matchup?p1=A",
     "/invite/abc",
     "/api/invite/abc",
+    "/sign-in/link", // the emailed link (#55)
+    "/sign-in/guest?next=%2Fstats", // a Guest signing back in (#60)
+    "/join/abc", // a Club's join link (#59)
+    "/api/join",
   ])("opens %s", async (path) => {
     expect(await sentTo(path)).toBeNull();
   });
@@ -58,4 +62,56 @@ it("limits asking for sign-in codes per IP, like the other account actions (#54)
   jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
   const res = await proxy(new NextRequest("http://localhost/api/auth/email-code", { method: "POST" }));
   expect(res.status).toBe(429);
+});
+
+it("limits joining per IP, like the other account actions (#60)", async () => {
+  jest.mocked(getToken).mockResolvedValue(null);
+  jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
+  const res = await proxy(new NextRequest("http://localhost/api/join", { method: "POST" }));
+  expect(res.status).toBe(429);
+});
+
+describe("an Account made by its first code sign-in (#56)", () => {
+  beforeEach(() =>
+    jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user", askForName: true }),
+  );
+
+  it.each(["/command", "/stats", "/profile"])("is asked for its name before %s", async (path) => {
+    expect(await sentTo(path)).toBe("/welcome");
+  });
+
+  it.each(["/welcome", "/api/account/name", "/api/players/me", "/invite/abc", "/join/abc"])(
+    "still reaches %s",
+    async (path) => {
+      expect(await sentTo(path)).toBeNull();
+    },
+  );
+
+  it("isn't asked once the name is given", async () => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user", askForName: false });
+    expect(await sentTo("/command")).toBeNull();
+  });
+});
+
+describe("a Guest whose session has ended (#60)", () => {
+  beforeEach(() => jest.mocked(getToken).mockResolvedValue(null));
+
+  const withGuestCookie = (path: string) =>
+    proxy(new NextRequest(`http://localhost${path}`, { headers: { cookie: "vector_guest=the-secret" } }));
+
+  it("is signed back in silently, then returned to the page", async () => {
+    const location = new URL((await withGuestCookie("/stats?tab=events")).headers.get("location")!);
+    expect(location.pathname).toBe("/sign-in/guest");
+    expect(location.searchParams.get("next")).toBe("/stats?tab=events");
+    expect(location.toString()).not.toContain("the-secret");
+  });
+
+  it("isn't redirected for API calls or public pages", async () => {
+    expect((await withGuestCookie("/api/players")).headers.get("location")).not.toContain("/sign-in/guest");
+    expect((await withGuestCookie("/sign-in")).headers.get("location")).toBeNull();
+  });
+
+  it("goes to sign-in as before without the cookie", async () => {
+    expect(await sentTo("/stats")).toBe("/sign-in");
+  });
 });

@@ -4,30 +4,17 @@ import { Suspense, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import CodeBoxes, { emptyCode } from "@/components/auth/CodeBoxes";
-
-function redirectAfterSignIn(router: ReturnType<typeof useRouter>) {
-  if (typeof window !== "undefined") {
-    const pending = localStorage.getItem("pendingInviteToken");
-    if (pending) {
-      router.push(`/invite/${pending}`);
-      router.refresh();
-      return;
-    }
-  }
-  router.push("/command");
-  router.refresh();
-}
+import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
+import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 
 function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const registered = searchParams.get("registered") === "true";
-  const registeredEmail = searchParams.get("email") ?? "";
   const verified = searchParams.get("verified") === "true";
   const reset = searchParams.get("reset") === "true";
   const errorParam = searchParams.get("error");
+  const next = searchParams.get("next");
 
   // Persist invite token from URL so post-login redirect picks it up
   const inviteTokenParam = searchParams.get("inviteToken");
@@ -37,79 +24,20 @@ function SignInForm() {
 
   // Signing in by an emailed code is the default (#54); a password still works.
   const [usePassword, setUsePassword] = useState(false);
-  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
-  const [digits, setDigits] = useState<string[]>(emptyCode);
   const [form, setForm] = useState({ email: "", password: "" });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [showPassword, setShowPassword] = useState(false);
 
-  async function handleResend() {
-    if (!registeredEmail || resendStatus !== "idle") return;
-    setResendStatus("sending");
-    try {
-      await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: registeredEmail }),
-      });
-    } finally {
-      setResendStatus("sent");
-      setTimeout(() => setResendStatus("idle"), 3000);
-    }
+  async function signedIn() {
+    await forgetGuestOnThisDevice();
+    router.push(pathAfterSignIn(next));
+    router.refresh();
   }
 
   function update(field: keyof typeof form) {
     return (e: React.ChangeEvent<HTMLInputElement>) =>
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
-  }
-
-  async function askForCode(e?: React.FormEvent) {
-    e?.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/email-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.email }),
-      });
-      if (res.status === 429) {
-        setError("Too many tries. Wait a minute and try again.");
-        return;
-      }
-      if (!res.ok) {
-        const data = (await res.json().catch(() => ({}))) as { error?: string };
-        setError(data.error ?? "Something went wrong. Please try again.");
-        return;
-      }
-      setDigits(emptyCode());
-      setCodeSentTo(form.email);
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function signInWithCode(code: string) {
-    if (!codeSentTo) return;
-    setError(null);
-    setLoading(true);
-    try {
-      const result = await signIn("email-code", { email: codeSentTo, code, redirect: false });
-      if (!result || result.error) {
-        setDigits(emptyCode());
-        setError("That code didn't work. Check it, or send a new one.");
-        return;
-      }
-      redirectAfterSignIn(router);
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setLoading(false);
-    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -129,7 +57,7 @@ function SignInForm() {
         return;
       }
 
-      redirectAfterSignIn(router);
+      await signedIn();
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
@@ -145,22 +73,6 @@ function SignInForm() {
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-semibold mb-8">Sign in</h1>
 
-        {registered && (
-          <div className="mb-4 bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-sm text-zinc-300 space-y-2">
-            <p className="font-medium">Account created — check your email</p>
-            <p className="text-zinc-500">
-              We sent a verification link{registeredEmail ? <> to <span className="text-zinc-300">{registeredEmail}</span></> : ""}.
-            </p>
-            <button
-              onClick={handleResend}
-              disabled={resendStatus !== "idle"}
-              className="text-zinc-400 hover:text-zinc-200 disabled:opacity-50 underline underline-offset-2 text-sm"
-            >
-              {resendStatus === "sent" ? "Sent!" : resendStatus === "sending" ? "Sending…" : "Resend email"}
-            </button>
-          </div>
-        )}
-
         {verified && (
           <div className="mb-4 bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-base text-green-400">
             Email verified. You can now sign in.
@@ -175,62 +87,12 @@ function SignInForm() {
 
         {(errorParam === "InvalidToken" || errorParam === "InvalidOrExpiredToken") && (
           <div className="mb-4 bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-red-400">
-            Verification link is invalid or expired. Please register again.
+            That verification link has expired. Sign in with a code to verify your email.
           </div>
         )}
 
-        {!usePassword && codeSentTo && (
-          <div className="space-y-4">
-            <div className="text-base text-zinc-300">
-              <p className="font-medium">Check your email</p>
-              <p className="text-sm text-zinc-500 mt-1">
-                We sent a 6-digit code to <span className="text-zinc-300">{codeSentTo}</span>.
-              </p>
-            </div>
-            <CodeBoxes digits={digits} onChange={setDigits} onComplete={signInWithCode} disabled={loading} />
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-            <div className="flex justify-between text-sm">
-              <button
-                type="button"
-                onClick={() => askForCode()}
-                disabled={loading}
-                className="text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
-              >
-                Send a new code
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCodeSentTo(null);
-                  setError(null);
-                }}
-                className="text-zinc-500 hover:text-zinc-300"
-              >
-                Use a different email
-              </button>
-            </div>
-          </div>
-        )}
-
-        {!usePassword && !codeSentTo && (
-          <form onSubmit={askForCode} className="space-y-3">
-            <input
-              type="email"
-              placeholder="Email"
-              value={form.email}
-              onChange={update("email")}
-              required
-              autoComplete="email"
-              className={inputClass}
-            />
-            {error && <p className="text-red-400 text-sm">{error}</p>}
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50 mt-1"
-            >
-              {loading ? "Sending…" : "Email me a code"}
-            </button>
+        {!usePassword && (
+          <EmailCodeSignIn onSignedIn={signedIn}>
             <button
               type="button"
               onClick={() => {
@@ -241,7 +103,7 @@ function SignInForm() {
             >
               Use a password instead
             </button>
-          </form>
+          </EmailCodeSignIn>
         )}
 
         {usePassword && (
@@ -312,6 +174,9 @@ function SignInForm() {
         )}
 
         <p className="mt-6 text-sm text-zinc-500 text-center">
+          New to the Club? Ask a member for its link or QR code.
+        </p>
+        <p className="mt-2 text-sm text-zinc-500 text-center">
           Don&apos;t have an account?{" "}
           <Link href="/register" className="text-zinc-300 hover:text-white">
             Create one

@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
   const result = await prisma.$transaction((tx) => grantScorekeeper(tx, userId, adminId, new Date()));
   if (result === "not_found") return refuse(404, "This Account doesn't exist any more.");
   if (result === "is_admin") return refuse(409, "Admins can already record any Match.");
+  if (result === "is_guest") return refuse(409, "A Guest can't be a Scorekeeper until they add an email.");
   return listReply();
 }
 

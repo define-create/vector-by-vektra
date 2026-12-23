@@ -1,4 +1,5 @@
 import { environment } from "@/lib/environment";
+import { isUndeliverableEmail } from "@/lib/guests";
 
 type Message = {
   from: string;
@@ -17,8 +18,16 @@ function escapeHtml(s: string): string {
  * Outside production the app must never email a real person: it goes to the
  * owner's address (TEST_EMAIL_TO), marked as a test and naming who it was
  * meant for. Without that address, nothing is sent.
+ *
+ * A Guest has no email (#60): its placeholder address is never sent to, and
+ * never logged.
  */
 async function send(message: Message): Promise<void> {
+  if (isUndeliverableEmail(message.to)) {
+    console.warn(`[email] Not sent: "${message.subject}" was for a Guest, who has no email.`);
+    return;
+  }
+
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -359,13 +368,20 @@ export async function sendVerificationEmail(email: string, rawToken: string): Pr
   });
 }
 
-export async function sendSignInCodeEmail(email: string, code: string): Promise<void> {
+/**
+ * The code, and a link that signs in on the device that opens it (#55). The
+ * token is after the #, so it never reaches a server or its logs: the page
+ * reads it and sends it only when Sign in is pressed.
+ */
+export async function sendSignInCodeEmail(email: string, code: string, token: string): Promise<void> {
+  const linkUrl = `${environment.baseUrl}/sign-in/link#${token}`;
+
   if (!process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not configured.");
     }
     // Development fallback: log to console so the developer can sign in
-    console.log(`[email] Sign-in code for ${email}: ${code}`);
+    console.log(`[email] Sign-in code for ${email}: ${code}\n  ${linkUrl}`);
     return;
   }
 
@@ -376,7 +392,8 @@ export async function sendSignInCodeEmail(email: string, code: string): Promise<
     html: `
       <p>Your Vector sign-in code:</p>
       <p style="font-size:28px;font-weight:600;letter-spacing:6px;">${code}</p>
-      <p>Type it into the window where you asked for it. It works once, for 15 minutes.</p>
+      <p>Type it into the window where you asked for it. Or, on this device, <a href="${linkUrl}">sign in with this link</a>.</p>
+      <p>The code and the link work once, for 15 minutes.</p>
       <p>If you didn't ask for it, you can ignore this email.</p>
     `,
   });

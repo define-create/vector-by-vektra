@@ -1,6 +1,7 @@
 /**
  * Signing in with an emailed code (#54): the email step, six code boxes that
  * the phone can fill, pasting, a wrong code, and "Use a password instead".
+ * Also the hint for newcomers (#59) and what happens to a Guest (#60).
  * Every email is made up.
  * @jest-environment jsdom
  */
@@ -10,9 +11,10 @@ import React from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 const push = jest.fn();
+let params = new URLSearchParams();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push, refresh: jest.fn() }),
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => params,
 }));
 
 const signIn = jest.fn();
@@ -24,6 +26,7 @@ const fetchMock = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
+  params = new URLSearchParams();
   localStorage.clear();
   global.fetch = fetchMock as unknown as typeof fetch;
   fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ message: "Check your email." }) });
@@ -114,4 +117,36 @@ it("still signs in with a password for those who prefer it", async () => {
     }),
   );
   await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+});
+
+it("tells visitors without a link to ask a member for the Club's link or QR code (#59)", () => {
+  render(<SignInPage />);
+  expect(screen.getByText("New to the Club? Ask a member for its link or QR code.")).toBeInTheDocument();
+});
+
+it("offers no verification email to resend (#56)", () => {
+  params = new URLSearchParams("registered=true&email=riley%40example.com");
+  render(<SignInPage />);
+  expect(screen.queryByText(/resend/i)).not.toBeInTheDocument();
+});
+
+it("returns to the page the visitor came from, but never to another site", async () => {
+  params = new URLSearchParams("next=/join/abc");
+  await askForCode();
+  fireEvent.change(boxes()[0], { target: { value: "482913" } });
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/join/abc"));
+
+  jest.clearAllMocks();
+  params = new URLSearchParams("next=//elsewhere.example/x");
+  document.body.innerHTML = "";
+  await askForCode();
+  fireEvent.change(boxes()[0], { target: { value: "482913" } });
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+});
+
+it("ends this device's Guest once an Account with an email signs in (#60)", async () => {
+  await askForCode();
+  fireEvent.change(boxes()[0], { target: { value: "482913" } });
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
 });

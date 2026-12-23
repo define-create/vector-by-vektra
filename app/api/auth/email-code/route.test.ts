@@ -1,16 +1,17 @@
 /**
- * Asking for a sign-in code (#54). The answer never tells whether an email has
- * an Account, and one address can't be flooded with codes. Every email is made up.
+ * Asking for a sign-in code (#54). Every email gets one, because a code for an
+ * email with no Account makes one (#56). The answer never tells whether an
+ * email has an Account, and one address can't be flooded with codes. Every
+ * email is made up.
  */
 
 import { NextRequest, after } from "next/server";
 
-// Looking up the Account and sending the code happen after the answer.
+// Making and sending the code happen after the answer.
 jest.mock("next/server", () => ({ ...jest.requireActual("next/server"), after: jest.fn() }));
 
 jest.mock("@/lib/db", () => ({
   prisma: {
-    user: { findFirst: jest.fn() },
     emailCode: { create: jest.fn(), updateMany: jest.fn() },
   },
 }));
@@ -26,7 +27,6 @@ import { sendSignInCodeEmail } from "@/lib/email";
 import { emailCodeAddressLimiter } from "@/lib/rate-limit";
 import { POST } from "./route";
 
-const findUser = prisma.user.findFirst as jest.Mock;
 const sendCode = sendSignInCodeEmail as jest.Mock;
 const addressLimit = emailCodeAddressLimiter.limit as jest.Mock;
 
@@ -56,30 +56,29 @@ beforeEach(() => {
   sendCode.mockResolvedValue(undefined);
 });
 
-it("emails a 6-digit code to an email that has an Account", async () => {
-  findUser.mockResolvedValue({ id: "user-1", email: "riley@example.com" });
-
+it("emails a 6-digit code and a link token", async () => {
   const res = await ask({ email: "riley@example.com" });
 
   expect(res.status).toBe(200);
-  expect(sendCode).toHaveBeenCalledWith("riley@example.com", expect.stringMatching(/^\d{6}$/));
+  expect(sendCode).toHaveBeenCalledWith(
+    "riley@example.com",
+    expect.stringMatching(/^\d{6}$/),
+    expect.stringMatching(/^[A-Za-z0-9_-]{40,}$/),
+  );
 });
 
-it("gives the same answer for an email with no Account, and sends nothing", async () => {
-  findUser.mockResolvedValue({ id: "user-1", email: "riley@example.com" });
+it("sends one to an email with no Account too, with the same answer, so it can sign up (#56)", async () => {
   const known = await (await ask({ email: "riley@example.com" })).json();
 
-  findUser.mockResolvedValue(null);
   sendCode.mockClear();
-  const res = await ask({ email: "nobody@example.com" });
+  const res = await ask({ email: "newcomer@example.com" });
 
   expect(res.status).toBe(200);
   expect(await res.json()).toEqual(known);
-  expect(sendCode).not.toHaveBeenCalled();
+  expect(sendCode).toHaveBeenCalledWith("newcomer@example.com", expect.any(String), expect.any(String));
 });
 
-it("answers before looking up the Account, so the time taken gives nothing away", async () => {
-  findUser.mockResolvedValue({ id: "user-1", email: "riley@example.com" });
+it("answers before making or sending the code", async () => {
   const res = await POST(
     new NextRequest("http://localhost/api/auth/email-code", {
       method: "POST",
@@ -89,13 +88,12 @@ it("answers before looking up the Account, so the time taken gives nothing away"
   );
 
   expect(res.status).toBe(200);
-  expect(findUser).not.toHaveBeenCalled();
+  expect(prisma.emailCode.create).not.toHaveBeenCalled();
   expect(sendCode).not.toHaveBeenCalled();
   expect(after).toHaveBeenCalledTimes(1);
 });
 
 it("stops sending to an address over its limit, with the same answer", async () => {
-  findUser.mockResolvedValue({ id: "user-1", email: "riley@example.com" });
   const known = await (await ask({ email: "riley@example.com" })).json();
 
   addressLimit.mockResolvedValue({ success: false });
@@ -108,7 +106,6 @@ it("stops sending to an address over its limit, with the same answer", async () 
 });
 
 it("limits per address whatever the case or spacing", async () => {
-  findUser.mockResolvedValue(null);
   await ask({ email: " Riley@Example.com " });
   await ask({ email: "riley@example.com" });
 

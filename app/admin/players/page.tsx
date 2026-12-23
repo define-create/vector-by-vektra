@@ -19,7 +19,8 @@ interface AdminPlayer {
 
 interface UserResult {
   id: string;
-  email: string;
+  /** Null for a Guest, whose address is only a placeholder (#60). */
+  email: string | null;
   handle: string;
   displayName: string;
   emailVerified: boolean;
@@ -411,7 +412,7 @@ function IdentityEditPanel() {
       if (!res.ok) {
         setLinkError(data.error ?? "Link failed");
       } else {
-        setLinkSuccess(`Linked "${selected.displayName}" to ${selectedUser.email}`);
+        setLinkSuccess(`Linked "${selected.displayName}" to ${selectedUser.email ?? `${selectedUser.displayName} (Guest)`}`);
         setSelected(null);
         setQ("");
         setNewName("");
@@ -573,7 +574,7 @@ function IdentityEditPanel() {
                 <>
                   <div className="flex items-center justify-between rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-2 max-w-sm">
                     <div>
-                      <p className="text-sm text-zinc-200">{selectedUser.email}</p>
+                      <p className="text-sm text-zinc-200">{selectedUser.email ?? "Guest"}</p>
                       <p className="text-xs text-zinc-500">@{selectedUser.handle}</p>
                     </div>
                     <button
@@ -597,7 +598,7 @@ function IdentityEditPanel() {
                     <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3 max-w-sm">
                       <p className="text-sm text-amber-300">
                         Link <strong>{selected.displayName}</strong> to{" "}
-                        <strong>{selectedUser.email}</strong>? The profile will be marked as claimed
+                        <strong>{selectedUser.email ?? selectedUser.displayName}</strong>? The profile will be marked as claimed
                         and the user will gain access to this match history.
                       </p>
                       <div className="flex gap-3">
@@ -648,7 +649,7 @@ function IdentityEditPanel() {
                             className="flex w-full items-start justify-between rounded-lg border border-zinc-700 bg-zinc-800/60 px-4 py-2 text-left hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <div>
-                              <p className="text-sm text-zinc-200">{u.email}</p>
+                              <p className="text-sm text-zinc-200">{u.email ?? "Guest"}</p>
                               <p className="text-xs text-zinc-500">@{u.handle}</p>
                             </div>
                             {u.hasActivePlayer && (

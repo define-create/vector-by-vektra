@@ -165,3 +165,24 @@ describe("GET /api/admin/users — results", () => {
     expect(body.users[0].hasActivePlayer).toBe(false);
   });
 });
+
+describe("GET /api/admin/users — Guests (#60)", () => {
+  it("never shows a Guest's placeholder address, and marks it as a Guest", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockFindMany.mockResolvedValue([
+      {
+        id: "u5",
+        email: "guest-0a1b2c@guest.invalid",
+        handle: "sam",
+        displayName: "Sam",
+        emailVerifiedAt: null,
+        guestSince: new Date("2026-12-20"),
+        player: { id: "p5", deletedAt: null },
+      },
+    ]);
+    const res = await GET(makeRequest("sam"));
+    const text = await res.text();
+    expect(text).not.toContain("guest.invalid");
+    expect(JSON.parse(text).users[0]).toMatchObject({ email: null, isGuest: true });
+  });
+});

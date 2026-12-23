@@ -3,21 +3,7 @@ import bcrypt from "bcryptjs";
 import crypto from "crypto";
 import { prisma } from "@/lib/db";
 import { sendVerificationEmail } from "@/lib/email";
-
-function slugify(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30) || "user";
-}
-
-async function generateUniqueHandle(displayName: string): Promise<string> {
-  const base = slugify(displayName);
-  if (!(await prisma.user.findUnique({ where: { handle: base } }))) return base;
-  let n = 2;
-  while (true) {
-    const candidate = `${base}${n}`;
-    if (!(await prisma.user.findUnique({ where: { handle: candidate } }))) return candidate;
-    n++;
-  }
-}
+import { generateUniqueHandle } from "@/lib/services/handles";
 
 export async function POST(req: NextRequest) {
   let body: unknown;

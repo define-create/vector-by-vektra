@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import InviteButton from "@/components/players/InviteButton";
+import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
 
 interface Player {
   id: string;
@@ -34,75 +35,33 @@ const label = "text-xs font-medium uppercase tracking-widest text-zinc-500";
 const body = "text-sm text-zinc-400 leading-relaxed";
 
 // ---------------------------------------------------------------------------
-// State A — email not verified
+// State A — email not verified (Accounts from before codes). A code sent to
+// the email verifies it (#56).
 // ---------------------------------------------------------------------------
 
 function UnverifiedState({ userEmail }: { userEmail?: string }) {
-  const [email, setEmail] = useState(userEmail ?? "");
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
-
-  async function handleResend(e: React.FormEvent) {
-    e.preventDefault();
-    setResendError(null);
-    setSending(true);
-    try {
-      const res = await fetch("/api/auth/resend-verification", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        setResendError(data.error ?? "Something went wrong. Please try again.");
-        return;
-      }
-      setSent(true);
-    } catch {
-      setResendError("Something went wrong. Please try again.");
-    } finally {
-      setSending(false);
-    }
-  }
+  const router = useRouter();
 
   return (
     <div className="flex flex-col gap-5 pt-12">
       <div className={card}>
         <p className="text-sm text-zinc-300 leading-relaxed">
           Your stats will appear here once your profile is set up.
-          To proceed, verify your email — check your inbox before continuing.
+          First, verify your email.
         </p>
       </div>
 
       <div className={card}>
         <p className={label}>Verify Your Email</p>
-        <p className={body}>
-          We sent a verification link when you registered. Check your inbox and
-          click the link, then return here to set up your profile.
-        </p>
-
-        {sent ? (
-          <p className="text-sm text-zinc-300">Check your inbox for a new verification link. NOTE: Check your spam folder if you don&apos;t see it.</p>
+        {userEmail ? (
+          <>
+            <p className={body}>
+              We&apos;ll email a 6-digit code to <span className="text-zinc-300">{userEmail}</span>.
+            </p>
+            <EmailCodeSignIn fixedEmail={userEmail} onSignedIn={() => router.refresh()} />
+          </>
         ) : (
-          <form onSubmit={handleResend} className="flex flex-col gap-2">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => { setEmail(e.target.value); setResendError(null); }}
-              placeholder="Your email…"
-              required
-              className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
-            />
-            {resendError && <p className="text-sm text-red-400">{resendError}</p>}
-            <button
-              type="submit"
-              disabled={sending}
-              className="w-full rounded-lg bg-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-100 hover:bg-zinc-600 disabled:opacity-50"
-            >
-              {sending ? "Sending…" : "Resend verification email"}
-            </button>
-          </form>
+          <p className={body}>Sign out, then sign in with a code sent to your email.</p>
         )}
       </div>
     </div>

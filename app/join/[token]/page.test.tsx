@@ -1,0 +1,112 @@
+/**
+ * The join page (#59, #60): a newcomer types only their name and is in as a
+ * Guest; someone signed in joins with one tap; a replaced link says to ask a
+ * member. Every name is made up.
+ * @jest-environment jsdom
+ */
+
+import "@testing-library/jest-dom";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+const push = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: jest.fn() }) }));
+
+const signIn = jest.fn();
+jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
+
+jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
+jest.mock("@/lib/auth", () => ({ authOptions: {} }));
+jest.mock("@/lib/db", () => ({ prisma: {} }));
+jest.mock("@/lib/services/join-link", () => ({
+  ...jest.requireActual("@/lib/services/join-link"),
+  clubForJoinToken: jest.fn(),
+}));
+
+import { getServerSession } from "next-auth";
+import { clubForJoinToken } from "@/lib/services/join-link";
+import JoinPage from "./page";
+
+const fetchMock = jest.fn();
+
+async function open(token = "live-token") {
+  render(await JoinPage({ params: Promise.resolve({ token }) }));
+}
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  global.fetch = fetchMock as unknown as typeof fetch;
+  jest.mocked(clubForJoinToken).mockResolvedValue({ id: "founders-club", name: "Founders Club" });
+  jest.mocked(getServerSession).mockResolvedValue(null);
+  signIn.mockResolvedValue({ ok: true, error: null });
+});
+
+describe("signed out", () => {
+  it("joins with only a name, as a Guest, and goes Home", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "guest", clubName: "Founders Club" }) });
+    await open();
+
+    expect(screen.getByRole("heading", { name: "Join Founders Club" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Rivera" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/join",
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ token: "live-token", name: "Sam Rivera" }) }),
+      ),
+    );
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("guest", { redirect: false }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  });
+
+  it("offers members with an Account a way to sign in, coming back here after", async () => {
+    await open();
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fjoin%2Flive-token");
+  });
+
+  it("says why joining was refused", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 410,
+      json: async () => ({ error: "This link no longer works. Ask a member for the current one." }),
+    });
+    await open();
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+
+    expect(await screen.findByText("This link no longer works. Ask a member for the current one.")).toBeInTheDocument();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+});
+
+describe("signed in", () => {
+  beforeEach(() => {
+    jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-riley", role: "user" } } as never);
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "joined", clubName: "Founders Club" }) });
+  });
+
+  it("joins with one tap, without a name, and goes Home", async () => {
+    await open();
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/join",
+        expect.objectContaining({ body: JSON.stringify({ token: "live-token" }) }),
+      ),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+    expect(signIn).not.toHaveBeenCalled();
+  });
+});
+
+it("tells someone with a replaced or unknown link to ask a member", async () => {
+  jest.mocked(clubForJoinToken).mockResolvedValue(null);
+  await open("old-token");
+
+  expect(screen.getByText("This link no longer works. Ask a member for the current one.")).toBeInTheDocument();
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+});

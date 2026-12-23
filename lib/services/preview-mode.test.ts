@@ -62,7 +62,7 @@ describe("getNewPlayerState: isNew", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: 0 },
     });
-    (await getNewPlayerState("user-1")).isNew;
+    await getNewPlayerState("user-1");
     expect(mockFindFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { userId: "user-1", deletedAt: null },
@@ -74,7 +74,7 @@ describe("getNewPlayerState: isNew", () => {
     mockFindFirst.mockResolvedValueOnce({
       _count: { matchParticipants: 0 },
     });
-    (await getNewPlayerState("user-1")).isNew;
+    await getNewPlayerState("user-1");
     const call = mockFindFirst.mock.calls[0][0];
     expect(call.select._count.select.matchParticipants.where).toEqual({
       match: { voidedAt: null },

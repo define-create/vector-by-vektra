@@ -122,6 +122,16 @@ model User {
   // in the database dashboard, never in the app; null for everyone else.
   vectorTeamSince DateTime?
 
+  // Guests (#60, ADR 0003): an Account with no email, kept on the device it
+  // was made on. Its email is a reserved, undeliverable placeholder, and the
+  // device holds a secret that signs it back in; only the secret's hash is
+  // kept. guestSince is null for every other Account.
+  guestSince       DateTime?
+  deviceSecretHash String?   @unique
+  // When a Guest's work moved into another Account and the Guest stopped
+  // being used (#63, #65). A retired Account can't sign in.
+  retiredAt DateTime?
+
   // Relations
   scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
   scorekeeperGrants    User[] @relation("ScorekeeperGrants")

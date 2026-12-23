@@ -5,11 +5,16 @@ declare module "next-auth" {
     user: {
       id: string;
       role: string;
+      /** A Guest (#60): an Account with no email, kept on this device. */
+      guest: boolean;
     } & DefaultSession["user"];
   }
 
   interface User {
     role: string;
+    guest?: boolean;
+    /** Made by this sign-in (#56). */
+    isNew?: boolean;
   }
 }
 
@@ -17,5 +22,8 @@ declare module "next-auth/jwt" {
   interface JWT extends DefaultJWT {
     id: string;
     role: string;
+    guest?: boolean;
+    /** Ask for the Account's name before anything else (#56). */
+    askForName?: boolean;
   }
 }

@@ -33,7 +33,8 @@ export default async function ProfilePage() {
       {/* Email */}
       <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex items-center justify-between">
         <span className="text-sm text-zinc-400">Email</span>
-        <span className="text-sm text-zinc-200">{session.user.email}</span>
+        {/* A Guest has none: its placeholder address is never shown (#60). */}
+        <span className="text-sm text-zinc-200">{session.user.guest ? "None yet (Guest)" : session.user.email}</span>
       </div>
 
       {/* Display Name */}
@@ -49,16 +50,18 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      {/* Change Password */}
-      <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-4">
-        <p className="text-sm font-semibold text-zinc-200 mb-3">Change Password</p>
-        <ChangePasswordForm />
-      </div>
+      {/* Change Password: a Guest has none */}
+      {!session.user.guest && (
+        <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-4">
+          <p className="text-sm font-semibold text-zinc-200 mb-3">Change Password</p>
+          <ChangePasswordForm />
+        </div>
+      )}
 
 
       {/* Sign Out + Close */}
       <div className="mx-5 mb-5 mt-auto pt-4 flex gap-3">
-        <SignOutButton />
+        <SignOutButton guest={session.user.guest} />
         <Link
           href="/command"
           className="flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-center text-sm font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"

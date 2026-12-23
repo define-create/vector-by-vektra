@@ -1,11 +1,10 @@
-// Asks for a sign-in code (#54). The answer is always the same, and it comes
-// before the Account is looked up, so neither its words nor its timing tell
-// whether an email has an Account. The proxy limits requests per IP; this
-// limits codes per address.
+// Asks for a sign-in code and link (#54, #55). Every email gets one: for an
+// email with no Account, using it makes one (#56). The answer is always the
+// same and comes before anything is made or sent. The proxy limits requests
+// per IP; this limits codes per address.
 
 import crypto from "crypto";
 import { type NextRequest, NextResponse, after } from "next/server";
-import { prisma } from "@/lib/db";
 import { sendSignInCodeEmail } from "@/lib/email";
 import { emailCodeAddressLimiter } from "@/lib/rate-limit";
 import { issueEmailCode, normaliseEmail } from "@/lib/services/sign-in";
@@ -37,15 +36,9 @@ export async function POST(req: NextRequest) {
   }
 
   after(async () => {
-    const user = await prisma.user.findFirst({
-      where: { email: { equals: email, mode: "insensitive" } },
-      select: { id: true },
-    });
-    if (!user) return;
-
-    const { code } = await issueEmailCode(email, "sign_in");
+    const { code, token } = await issueEmailCode(email, "sign_in");
     try {
-      await sendSignInCodeEmail(email, code);
+      await sendSignInCodeEmail(email, code, token);
     } catch (err) {
       console.error("[email-code] Failed to send the code:", err);
     }
