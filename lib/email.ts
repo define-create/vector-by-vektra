@@ -358,3 +358,26 @@ export async function sendVerificationEmail(email: string, rawToken: string): Pr
     `,
   });
 }
+
+export async function sendSignInCodeEmail(email: string, code: string): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    // Development fallback: log to console so the developer can sign in
+    console.log(`[email] Sign-in code for ${email}: ${code}`);
+    return;
+  }
+
+  await send({
+    from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+    to: email,
+    subject: `${code} is your Vector sign-in code`,
+    html: `
+      <p>Your Vector sign-in code:</p>
+      <p style="font-size:28px;font-weight:600;letter-spacing:6px;">${code}</p>
+      <p>Type it into the window where you asked for it. It works once, for 15 minutes.</p>
+      <p>If you didn't ask for it, you can ignore this email.</p>
+    `,
+  });
+}

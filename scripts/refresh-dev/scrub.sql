@@ -187,6 +187,7 @@ update "Dispute" set note = null where note is not null;
 update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
 delete from "InviteToken";
+delete from "EmailCode";
 
 -- Only the hashes of the originals stay, for check.sql.
 drop table refresh.player_names, refresh.user_names, refresh.tag_names;

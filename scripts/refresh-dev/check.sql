@@ -101,6 +101,10 @@ insert into refresh_coverage values
   ('InviteToken', 'invitedEmail', 'deleted'),
   ('InviteToken', 'claimedByUserId', 'deleted'),
 
+  ('EmailCode', 'id', 'deleted'),
+  ('EmailCode', 'email', 'deleted'),
+  ('EmailCode', 'codeHash', 'deleted'),
+  ('EmailCode', 'tokenHash', 'deleted'),
   ('_prisma_migrations', 'id', 'safe'),
   ('_prisma_migrations', 'checksum', 'safe'),
   ('_prisma_migrations', 'migration_name', 'safe'),

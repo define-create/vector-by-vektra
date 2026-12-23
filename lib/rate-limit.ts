@@ -52,3 +52,12 @@ export const feedbackLimiter = new Ratelimit({
   ephemeralCache: new Map(),
   prefix: counterKey("rl:feedback"),
 });
+
+// Sign-in codes: 5 per hour to one address, so nobody can flood an inbox
+// through Vector (#54). Keyed by a hash of the address, never the address.
+export const emailCodeAddressLimiter = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(5, "60 m"),
+  ephemeralCache: new Map(),
+  prefix: counterKey("rl:email-code-address"),
+});

@@ -440,3 +440,28 @@ model InviteToken {
 
   @@index([playerId])
 }
+
+// ---------------------------------------------------------------------------
+// One-time email codes (#54): a 6-digit code, and a link token, emailed to sign
+// in or to add an email to a Guest. Using either ends the record, and so does
+// the fifth wrong code. Both are stored only as hashes. Refresh dev empties it.
+// ---------------------------------------------------------------------------
+
+enum EmailCodePurpose {
+  sign_in
+  add_email
+}
+
+model EmailCode {
+  id         String           @id @default(cuid())
+  email      String // lower-cased
+  purpose    EmailCodePurpose
+  codeHash   String
+  tokenHash  String?          @unique
+  expiresAt  DateTime
+  wrongTries Int              @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime         @default(now())
+
+  @@index([email, purpose])
+}

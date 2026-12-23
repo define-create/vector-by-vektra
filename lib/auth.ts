@@ -4,12 +4,12 @@
 
 import { type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import bcrypt from "bcryptjs";
-import { prisma } from "@/lib/db";
+import { checkEmailCode, checkPassword } from "@/lib/services/sign-in";
 
 export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
 
+  // Each way of signing in only asks the sign-in service (lib/services/sign-in.ts).
   providers: [
     CredentialsProvider({
       name: "credentials",
@@ -19,22 +19,19 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
-
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email },
-        });
-
-        if (!user) return null;
-
-        const valid = await bcrypt.compare(credentials.password, user.passwordHash);
-        if (!valid) return null;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.displayName,
-          role: user.role,
-        };
+        return checkPassword(credentials.email, credentials.password);
+      },
+    }),
+    CredentialsProvider({
+      id: "email-code",
+      name: "email code",
+      credentials: {
+        email: { label: "Email", type: "email" },
+        code: { label: "Code", type: "text" },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.code) return null;
+        return checkEmailCode(credentials.email, credentials.code);
       },
     }),
   ],

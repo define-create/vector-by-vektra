@@ -6,12 +6,13 @@
 import { NextRequest } from "next/server";
 
 jest.mock("next-auth/jwt", () => ({ getToken: jest.fn() }));
-jest.mock("@/lib/rate-limit", () => {
-  const limiter = { limit: jest.fn().mockResolvedValue({ success: true, reset: 0 }) };
-  return { authMutationLimiter: limiter, signInLimiter: limiter };
-});
+jest.mock("@/lib/rate-limit", () => ({
+  authMutationLimiter: { limit: jest.fn().mockResolvedValue({ success: true, reset: 0 }) },
+  signInLimiter: { limit: jest.fn().mockResolvedValue({ success: true, reset: 0 }) },
+}));
 
 import { getToken } from "next-auth/jwt";
+import { authMutationLimiter } from "@/lib/rate-limit";
 import { proxy } from "./proxy";
 
 /** Where a visitor is sent, or null when the page opens. */
@@ -50,4 +51,11 @@ describe("signed out", () => {
 it("opens the app's pages when signed in", async () => {
   jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user" });
   for (const path of ["/stats", "/setup", "/enter"]) expect(await sentTo(path)).toBeNull();
+});
+
+it("limits asking for sign-in codes per IP, like the other account actions (#54)", async () => {
+  jest.mocked(getToken).mockResolvedValue(null);
+  jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
+  const res = await proxy(new NextRequest("http://localhost/api/auth/email-code", { method: "POST" }));
+  expect(res.status).toBe(429);
 });

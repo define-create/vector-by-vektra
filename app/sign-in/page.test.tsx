@@ -1,0 +1,117 @@
+/**
+ * Signing in with an emailed code (#54): the email step, six code boxes that
+ * the phone can fill, pasting, a wrong code, and "Use a password instead".
+ * Every email is made up.
+ * @jest-environment jsdom
+ */
+
+import "@testing-library/jest-dom";
+import React from "react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+
+const push = jest.fn();
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push, refresh: jest.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+const signIn = jest.fn();
+jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
+
+import SignInPage from "./page";
+
+const fetchMock = jest.fn();
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  localStorage.clear();
+  global.fetch = fetchMock as unknown as typeof fetch;
+  fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ message: "Check your email." }) });
+  signIn.mockResolvedValue({ ok: true, error: null });
+});
+
+async function askForCode(email = "riley@example.com") {
+  render(<SignInPage />);
+  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: email } });
+  fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+  await screen.findByText(/check your email/i);
+}
+
+const boxes = () => screen.getAllByRole("textbox", { name: /digit/i });
+
+it("asks for a code for the email and then shows six code boxes", async () => {
+  await askForCode();
+
+  expect(fetchMock).toHaveBeenCalledWith(
+    "/api/auth/email-code",
+    expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "riley@example.com" }) }),
+  );
+  expect(boxes()).toHaveLength(6);
+  expect(boxes()[0]).toHaveAttribute("autocomplete", "one-time-code");
+  expect(screen.getByText("riley@example.com")).toBeInTheDocument();
+});
+
+it("signs in once all six digits are typed", async () => {
+  await askForCode();
+
+  "482913".split("").forEach((d, i) => fireEvent.change(boxes()[i], { target: { value: d } }));
+
+  await waitFor(() =>
+    expect(signIn).toHaveBeenCalledWith("email-code", { email: "riley@example.com", code: "482913", redirect: false }),
+  );
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+});
+
+it("fills every box when the phone autofills the whole code into the first", async () => {
+  await askForCode();
+
+  fireEvent.change(boxes()[0], { target: { value: "482913" } });
+
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith("email-code", expect.objectContaining({ code: "482913" })));
+});
+
+it("fills every box when a whole code is pasted", async () => {
+  await askForCode();
+
+  fireEvent.paste(boxes()[2], { clipboardData: { getData: () => " 482 913 " } });
+
+  await waitFor(() => expect(signIn).toHaveBeenCalledWith("email-code", expect.objectContaining({ code: "482913" })));
+});
+
+it("says so when the code doesn't work, and empties the boxes", async () => {
+  signIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
+  await askForCode();
+
+  fireEvent.change(boxes()[0], { target: { value: "000000" } });
+
+  expect(await screen.findByText(/that code didn't work/i)).toBeInTheDocument();
+  expect(boxes().map((b) => (b as HTMLInputElement).value).join("")).toBe("");
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("can send a new code", async () => {
+  await askForCode();
+  fetchMock.mockClear();
+
+  fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/email-code", expect.anything()));
+});
+
+it("still signs in with a password for those who prefer it", async () => {
+  render(<SignInPage />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
+  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "casey@example.com" } });
+  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "correct horse" } });
+  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+  await waitFor(() =>
+    expect(signIn).toHaveBeenCalledWith("credentials", {
+      email: "casey@example.com",
+      password: "correct horse",
+      redirect: false,
+    }),
+  );
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+});
