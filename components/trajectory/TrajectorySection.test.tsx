@@ -65,3 +65,14 @@ it("shows a preview without fetching", () => {
   expect(screen.getByText("7–2")).toBeInTheDocument();
   expect(global.fetch).not.toHaveBeenCalled();
 });
+
+it("labels a preview \"Example\" (#72)", () => {
+  render(<TrajectorySection previewOverride={stats(7)} />);
+  expect(screen.getByText("Example")).toBeInTheDocument();
+});
+
+it("doesn't label real numbers", async () => {
+  render(<TrajectorySection />);
+  await asked["10games"]!.resolve(stats(5));
+  expect(screen.queryByText("Example")).not.toBeInTheDocument();
+});

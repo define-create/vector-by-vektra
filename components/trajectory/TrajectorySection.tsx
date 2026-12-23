@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import RatingChart from "@/components/trajectory/RatingChart";
+import { ExampleTag } from "@/components/command/ExampleTag";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -78,7 +79,10 @@ export function TrajectorySection({ previewOverride }: { previewOverride?: Traje
     <div className="flex flex-col p-5 gap-5">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-zinc-50">Match Statistics</h1>
+        <div className="flex items-center gap-3">
+          <h1 className="text-3xl font-bold text-zinc-50">Match Statistics</h1>
+          {previewOverride && <ExampleTag />}
+        </div>
         <p className="text-sm text-zinc-500 mt-0.5">Select a time range to see how your results have changed across recent matches.</p>
       </div>
 

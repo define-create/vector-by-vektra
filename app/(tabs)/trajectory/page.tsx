@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { shouldShowPreview } from "@/lib/services/preview-mode";
-import { buildDemoCommandData } from "@/lib/services/demo-command-data";
+import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { TrajectorySection, type TrajectoryData } from "@/components/trajectory/TrajectorySection";
 
@@ -11,25 +11,15 @@ export default async function TrajectoryPage() {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/sign-in");
 
-  const player = await prisma.player.findFirst({
-    where: { userId: session.user.id, deletedAt: null },
-    select: { displayName: true },
-  });
-  if (!player) redirect("/setup");
-
+  // A new Player, or an Account with no Player yet, sees labelled examples (#72).
   const showPreview = await shouldShowPreview(session.user.id);
-
   let preview: TrajectoryData | undefined;
   if (showPreview) {
-    const demo = buildDemoCommandData(player.displayName);
-    const wins = demo.recentMatchHistory.filter((m) => m.outcome === "win").length;
-    const losses = demo.recentMatchHistory.length - wins;
-    preview = {
-      ratingSeries: demo.ratingHistory.map((p) => ({ matchDate: p.date, rating: p.rating })),
-      winRate: demo.winPct,
-      record: { wins, losses },
-      pointDifferential: 18, // plausible positive value matching the demo trajectory's mild upward trend
-    };
+    const player = await prisma.player.findFirst({
+      where: { userId: session.user.id, deletedAt: null },
+      select: { displayName: true },
+    });
+    preview = buildDemoTrajectoryData(player?.displayName ?? session.user.name ?? "You");
   }
 
   return (

@@ -1,4 +1,5 @@
 import type { CommandData } from "./command";
+import type { TrajectoryData } from "@/components/trajectory/TrajectorySection";
 
 /**
  * Builds the demo `CommandData` shown to new users during the preview window.
@@ -134,5 +135,20 @@ export function buildDemoCommandData(displayName: string): CommandData {
     // The editable-Matches list is hidden during preview per PRD requirement 14;
     // this field is unused but required by the CommandData type.
     editableMatches: [],
+  };
+}
+
+/**
+ * The example numbers for Match Stats (Stats and Trajectory) shown to a new
+ * Player (#72), drawn from the same example dashboard.
+ */
+export function buildDemoTrajectoryData(displayName: string): TrajectoryData {
+  const demo = buildDemoCommandData(displayName);
+  const wins = demo.recentMatchHistory.filter((m) => m.outcome === "win").length;
+  return {
+    ratingSeries: demo.ratingHistory.map((p) => ({ matchDate: p.date, rating: p.rating })),
+    winRate: demo.winPct,
+    record: { wins, losses: demo.recentMatchHistory.length - wins },
+    pointDifferential: 18, // plausible positive value matching the demo trajectory's mild upward trend
   };
 }

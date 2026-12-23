@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TrajectorySection } from "@/components/trajectory/TrajectorySection";
+import { TrajectorySection, type TrajectoryData } from "@/components/trajectory/TrajectorySection";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import EventsTab from "@/components/stats/EventsTab";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
@@ -23,6 +23,8 @@ interface StatsTabViewProps {
   initialTab?: "stats" | "matchup";
   isAdmin: boolean;
   eventTags: string[];
+  /** A new Player's labelled example numbers for Match Stats (#72). */
+  preview?: TrajectoryData;
 }
 
 export default function StatsTabView({
@@ -34,6 +36,7 @@ export default function StatsTabView({
   initialTab = "stats",
   isAdmin,
   eventTags,
+  preview,
 }: StatsTabViewProps) {
   const [tab, setTab] = useState<"stats" | "matchup" | "events">(initialTab);
 
@@ -84,7 +87,7 @@ export default function StatsTabView({
 
       {/* Tab content */}
       <div className="flex-1 overflow-y-auto">
-        {tab === "stats" && <TrajectorySection />}
+        {tab === "stats" && <TrajectorySection previewOverride={preview} />}
         {tab === "matchup" && (
           myPlayerId ? (
             <MatchupsClient

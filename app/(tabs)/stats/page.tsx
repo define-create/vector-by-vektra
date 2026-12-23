@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import StatsTabView from "@/components/stats/StatsTabView";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
 
 // ---------------------------------------------------------------------------
@@ -86,8 +88,12 @@ export default async function StatsPage({
 
   const myPlayer = await prisma.player.findFirst({
     where: { userId: session.user.id, deletedAt: null },
-    select: { id: true },
+    select: { id: true, displayName: true },
   });
+
+  // A new Player sees labelled example numbers in Match Stats (#72).
+  const { isNew } = await getNewPlayerState(session.user.id);
+  const preview = isNew ? buildDemoTrajectoryData(myPlayer?.displayName ?? session.user.name ?? "You") : undefined;
 
   const tagMatchRows = await prisma.match.findMany({
     where: {
@@ -153,6 +159,7 @@ export default async function StatsPage({
       initialTab={p2Id || p3Id || p4Id ? "matchup" : "stats"}
       isAdmin={isAdmin}
       eventTags={tournamentTags}
+      preview={preview}
     />
   );
 }
