@@ -130,25 +130,28 @@ model User {
   deviceSecretHash String?   @unique
   // When a Guest's work moved into another Account and the Guest stopped
   // being used (#63, #65). A retired Account can't sign in.
-  retiredAt DateTime?
+  retiredAt        DateTime?
 
   // Relations
   scorekeeperGrantedBy User?  @relation("ScorekeeperGrants", fields: [scorekeeperGrantedByUserId], references: [id])
   scorekeeperGrants    User[] @relation("ScorekeeperGrants")
 
-  player          Player?
-  enteredMatches  Match[]
-  createdEvents   Event[]
-  rosterAdditions RosterEntry[]
-  auditEvents     AuditEvent[]
-  matchupShares   MatchupShare[]
-  disputesRaised  Dispute[]      @relation("DisputesRaised")
-  disputesSettled Dispute[]      @relation("DisputesSettled")
-  invitesSent     InviteToken[]  @relation("InvitesSent")
-  invitesClaimed  InviteToken[]  @relation("InvitesClaimed")
-  clubRoles       ClubRole[]     @relation("ClubRoleHolder")
-  clubRoleGrants  ClubRole[]     @relation("ClubRoleGrants")
-  clubsCreated    Club[]
+  player               Player?
+  enteredMatches       Match[]
+  createdEvents        Event[]
+  rosterAdditions      RosterEntry[]
+  auditEvents          AuditEvent[]
+  matchupShares        MatchupShare[]
+  disputesRaised       Dispute[]      @relation("DisputesRaised")
+  disputesSettled      Dispute[]      @relation("DisputesSettled")
+  invitesSent          InviteToken[]  @relation("InvitesSent")
+  invitesClaimed       InviteToken[]  @relation("InvitesClaimed")
+  clubRoles            ClubRole[]     @relation("ClubRoleHolder")
+  clubRoleGrants       ClubRole[]     @relation("ClubRoleGrants")
+  clubsCreated         Club[]
+  mergeRequestsKeeping MergeRequest[] @relation("MergeRequestKeepUser")
+  mergeRequestsMerging MergeRequest[] @relation("MergeRequestMergeUser")
+  mergeRequestsDecided MergeRequest[] @relation("MergeRequestDecidedBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -171,13 +174,15 @@ model Player {
   deletedAt         DateTime?
 
   // Relations
-  user              User?              @relation(fields: [userId], references: [id])
-  matchParticipants MatchParticipant[]
-  ratingSnapshots   RatingSnapshot[]
-  inviteTokens      InviteToken[]
-  rosterEntries     RosterEntry[]
-  disputePlayers    DisputePlayer[]
-  clubMemberships   ClubMember[]
+  user                 User?              @relation(fields: [userId], references: [id])
+  matchParticipants    MatchParticipant[]
+  ratingSnapshots      RatingSnapshot[]
+  inviteTokens         InviteToken[]
+  rosterEntries        RosterEntry[]
+  disputePlayers       DisputePlayer[]
+  clubMemberships      ClubMember[]
+  mergeRequestsKeeping MergeRequest[]     @relation("MergeRequestKeepPlayer")
+  mergeRequestsMerging MergeRequest[]     @relation("MergeRequestMergePlayer")
 
   @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
@@ -512,11 +517,12 @@ model Club {
   createdAt           DateTime  @default(now())
 
   // Relations
-  createdBy User?        @relation(fields: [createdByUserId], references: [id])
-  members   ClubMember[]
-  roles     ClubRole[]
-  matches   Match[]
-  events    Event[]
+  createdBy     User?          @relation(fields: [createdByUserId], references: [id])
+  members       ClubMember[]
+  roles         ClubRole[]
+  matches       Match[]
+  events        Event[]
+  mergeRequests MergeRequest[]
 }
 
 model ClubMember {
@@ -549,4 +555,37 @@ model ClubRole {
 
   @@unique([clubId, userId, role])
   @@index([userId])
+}
+
+// A merge review request (#64): a merge that shouldn't happen on its own, for
+// an Admin to Approve (the Merge service merges) or Decline. The keep side is
+// the Account that keeps its Player; the merge side is the Player that would
+// move into it, and its Account if it has one (a Guest, say). Until Club mode,
+// requests go to the Founders Club's Admins.
+model MergeRequest {
+  id              String    @id @default(cuid())
+  clubId          String    @default("founders-club")
+  keepUserId      String
+  keepPlayerId    String
+  mergeUserId     String?
+  mergePlayerId   String
+  // The merge side's Player was claimed with an Invite: on Decline it goes
+  // back to Unclaimed, and the keep side's Account keeps its own Player.
+  inviteClaimed   Boolean   @default(false)
+  reason          String // why it needs a review, in the app's words; never a name
+  createdAt       DateTime  @default(now())
+  // Decided once: when, by whom, and whether it was approved.
+  decidedAt       DateTime?
+  decidedByUserId String?
+  approved        Boolean?
+
+  // Relations
+  club        Club   @relation(fields: [clubId], references: [id])
+  keepUser    User   @relation("MergeRequestKeepUser", fields: [keepUserId], references: [id])
+  keepPlayer  Player @relation("MergeRequestKeepPlayer", fields: [keepPlayerId], references: [id])
+  mergeUser   User?  @relation("MergeRequestMergeUser", fields: [mergeUserId], references: [id])
+  mergePlayer Player @relation("MergeRequestMergePlayer", fields: [mergePlayerId], references: [id])
+  decidedBy   User?  @relation("MergeRequestDecidedBy", fields: [decidedByUserId], references: [id])
+
+  @@index([clubId, decidedAt])
 }

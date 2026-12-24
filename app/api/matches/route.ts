@@ -1,7 +1,9 @@
 import { type NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
-import { joinFoundersClub } from "@/lib/clubs";
+import { FOUNDERS_CLUB_ID, joinFoundersClub } from "@/lib/clubs";
+import { isGuest } from "@/lib/guests";
+import { guestLimitMessage, guestMatchesLeftToday } from "@/lib/services/guest-limit";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { EARLIER_MATCH_SELECT, describeEarlierMatch, type EarlierMatch } from "@/lib/services/duplicates";
 import {
@@ -48,6 +50,20 @@ export async function POST(req: NextRequest) {
     if (request.refusal) return request.refusal;
     const { userId, account, trusted, batch } = request;
     const { matches } = batch;
+
+    // A Guest records at most 3 Matches per Club Day in each Club (#62). A
+    // group that would go over is refused whole, before the hourly limit
+    // counts it. Until Club mode, every Match is recorded in the Founders Club.
+    if (isGuest(account)) {
+      const left = await guestMatchesLeftToday(userId, FOUNDERS_CLUB_ID, receivedAt);
+      if (matches.length > left) {
+        return NextResponse.json(
+          { error: "guest_limit", message: guestLimitMessage(left, matches.length) },
+          { status: 403 },
+        );
+      }
+    }
+
     // Checked here, not in proxy.ts, which can't tell who is a Scorekeeper.
     const limited = await overLimit(
       trusted ? matchEntryLimiterTrusted : matchEntryLimiterUser,

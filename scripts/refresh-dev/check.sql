@@ -123,6 +123,16 @@ insert into refresh_coverage values
   ('EmailCode', 'email', 'deleted'),
   ('EmailCode', 'codeHash', 'deleted'),
   ('EmailCode', 'tokenHash', 'deleted'),
+
+  ('MergeRequest', 'id', 'safe'),
+  ('MergeRequest', 'clubId', 'safe'),
+  ('MergeRequest', 'keepUserId', 'safe'),
+  ('MergeRequest', 'keepPlayerId', 'safe'),
+  ('MergeRequest', 'mergeUserId', 'safe'),
+  ('MergeRequest', 'mergePlayerId', 'safe'),
+  ('MergeRequest', 'reason', 'safe'),          -- set by the app, never a name
+  ('MergeRequest', 'decidedByUserId', 'safe'),
+
   ('_prisma_migrations', 'id', 'safe'),
   ('_prisma_migrations', 'checksum', 'safe'),
   ('_prisma_migrations', 'migration_name', 'safe'),

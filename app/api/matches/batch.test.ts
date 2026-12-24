@@ -34,6 +34,7 @@ jest.mock("@/lib/db", () => ({
     player: { findMany: jest.fn(), findFirst: jest.fn() },
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     event: { findUnique: jest.fn().mockResolvedValue(null) },
+    club: { findUnique: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -69,11 +70,16 @@ let tx: ReturnType<typeof fakeTx>;
 let events: ReturnType<typeof fakeEvents>;
 let anomalyCount: number;
 
-function signIn(role: "user" | "admin", player: typeof ME | null = ME, scorekeeperSince: Date | null = null) {
+function signIn(
+  role: "user" | "admin",
+  player: typeof ME | null = ME,
+  scorekeeperSince: Date | null = null,
+  guestSince: Date | null = null,
+) {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role } } as never);
   jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: unknown }) =>
     args.include
-      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince }
+      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince, guestSince }
       : { handle: "avery", displayName: "Avery" }) as never);
 }
 
@@ -94,6 +100,8 @@ beforeEach(() => {
     jest.mocked(limiter.limit).mockResolvedValue({ success: true, reset: 0 } as never);
     jest.mocked(limiter.getRemaining).mockResolvedValue({ remaining: 20, limit: 20, reset: 0 });
   }
+  jest.mocked(prisma.club.findUnique).mockResolvedValue({ timeZone: "America/New_York" } as never);
+  jest.mocked(prisma.match.count).mockResolvedValue(0);
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
 });
@@ -583,5 +591,83 @@ describe("the hourly limit on saves", () => {
   it("lets everyone save when the limiter is down", async () => {
     jest.mocked(matchEntryLimiterUser.getRemaining).mockRejectedValue(new Error("down"));
     expect((await post({ matches: [myMatch()] })).status).toBe(201);
+  });
+});
+
+describe("the Guest limit: 3 Matches per Club Day in each Club (#62)", () => {
+  /** Matches this Guest recorded in the Club earlier today. */
+  let recordedToday: number;
+  const signInGuest = () => signIn("user", ME, null, new Date("2026-03-30T12:00:00.000Z"));
+  const twoMatches = () => ({ matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] })] });
+
+  beforeEach(() => {
+    recordedToday = 0;
+    // The Guest's own count asks by Recorder; the Event's count for the Saved screen doesn't.
+    jest.mocked(prisma.match.count).mockImplementation((async (args: { where: { enteredByUserId?: string } }) =>
+      args.where.enteredByUserId === ME_USER ? recordedToday : 0) as never);
+    signInGuest();
+  });
+
+  it("saves a Guest's 3rd Match of the day", async () => {
+    recordedToday = 2;
+    expect((await post({ matches: [myMatch()] })).status).toBe(201);
+  });
+
+  it("counts the Guest's Matches in this Club since the Club Day began", async () => {
+    recordedToday = 2;
+    await post({ matches: [myMatch()] });
+    expect(prisma.match.count).toHaveBeenCalledWith({
+      where: {
+        enteredByUserId: ME_USER,
+        clubId: "founders-club",
+        voidedAt: null,
+        // 4 am UTC is midnight in New York in March.
+        createdAt: { gte: new Date("2026-03-31T04:00:00.000Z") },
+      },
+    });
+  });
+
+  it("refuses the 4th, saving nothing and offering to add an email", async () => {
+    recordedToday = 3;
+    const res = await post({ matches: [myMatch()] });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "guest_limit",
+      message: "A Guest can record 3 Matches a day, and you've recorded them all today. Add your email to keep going.",
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("refuses a group of 2 after 2 saved, whole, saying how many are left", async () => {
+    recordedToday = 2;
+    const res = await post(twoMatches());
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).message).toBe(
+      "You can record 1 more Match today as a Guest, and this is 2. Add your email to keep going.",
+    );
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.match.create).not.toHaveBeenCalled();
+  });
+
+  it("uses none of the hourly limit when it refuses", async () => {
+    recordedToday = 3;
+    await post({ matches: [myMatch()] });
+    expect(matchEntryLimiterUser.limit).not.toHaveBeenCalled();
+  });
+
+  it("still applies the hourly limit on top", async () => {
+    jest.mocked(matchEntryLimiterUser.getRemaining).mockResolvedValue({ remaining: 0, limit: 20, reset: 0 });
+    expect((await post({ matches: [myMatch()] })).status).toBe(429);
+  });
+
+  it("doesn't limit Accounts that aren't Guests", async () => {
+    signIn("user");
+    recordedToday = 10;
+    expect((await post(twoMatches())).status).toBe(201);
+    expect(prisma.match.count).not.toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ enteredByUserId: ME_USER }) }),
+    );
   });
 });

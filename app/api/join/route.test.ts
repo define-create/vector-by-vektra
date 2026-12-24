@@ -22,6 +22,12 @@ const LIVE_TOKEN = "live-token-123";
 const CLUB = { id: "founders-club", name: "Founders Club", joinTokenHash: sha256(LIVE_TOKEN), closedAt: null as Date | null };
 
 let members: { clubId: string; playerId: string; leftAt: Date | null }[];
+/** Members of Clubs with their Players, for the name check (#61). */
+let clubPlayers: {
+  clubId: string;
+  leftAt: Date | null;
+  player: { id: string; displayName: string; userId: string | null; deletedAt: Date | null; user: { guestSince: Date | null } | null };
+}[];
 let users: Record<string, unknown>[];
 let audits: Record<string, unknown>[];
 
@@ -41,6 +47,7 @@ const join = (body: unknown, cookie?: string) =>
 beforeEach(() => {
   jest.clearAllMocks();
   members = [];
+  clubPlayers = [];
   users = [];
   audits = [];
   CLUB.closedAt = null;
@@ -57,6 +64,11 @@ beforeEach(() => {
         const { clubId, playerId } = where.clubId_playerId;
         return members.find((m) => m.clubId === clubId && m.playerId === playerId) ?? null;
       }),
+      findMany: jest.fn(async ({ where }) =>
+        clubPlayers.filter(
+          (m) => m.clubId === where.clubId && m.leftAt === null && m.player.deletedAt === null,
+        ),
+      ),
       upsert: jest.fn(async ({ where, create, update }) => {
         const { clubId, playerId } = where.clubId_playerId;
         const found = members.find((m) => m.clubId === clubId && m.playerId === playerId);
@@ -180,6 +192,95 @@ describe("a signed-out visitor (#60)", () => {
     const res = await join({ token: LIVE_TOKEN, ...extra });
     expect(res.status).toBe(400);
     expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("the name check (#61)", () => {
+  const member = (
+    displayName: string,
+    who: "account" | "unclaimed" | "guest",
+    extra: { clubId?: string; leftAt?: Date | null; deletedAt?: Date | null } = {},
+  ) =>
+    clubPlayers.push({
+      clubId: extra.clubId ?? "founders-club",
+      leftAt: extra.leftAt ?? null,
+      player: {
+        id: `p-${clubPlayers.length + 1}`,
+        displayName,
+        deletedAt: extra.deletedAt ?? null,
+        userId: who === "unclaimed" ? null : `u-${clubPlayers.length + 1}`,
+        user: who === "unclaimed" ? null : { guestSince: who === "guest" ? new Date("2026-12-20") : null },
+      },
+    });
+
+  it("asks whether a Member with an Account is them, and makes nothing", async () => {
+    member("Ed Park", "account");
+    const res = await join({ token: LIVE_TOKEN, name: "Ed Park" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      status: "name_match",
+      clubName: "Founders Club",
+      name: "Ed Park",
+      found: { account: true, unclaimed: false, guest: false },
+    });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+    expect(res.headers.get("set-cookie")).toBeNull();
+  });
+
+  it("points to an Invite when the Member is Unclaimed", async () => {
+    member("Ed Park", "unclaimed");
+    expect(await (await join({ token: LIVE_TOKEN, name: "Ed Park" })).json()).toMatchObject({
+      status: "name_match",
+      found: { account: false, unclaimed: true, guest: false },
+    });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it("tells a Guest Member apart, since a Guest can't sign in with an email", async () => {
+    member("Ed Park", "guest");
+    expect(await (await join({ token: LIVE_TOKEN, name: "Ed Park" })).json()).toMatchObject({
+      found: { account: false, unclaimed: false, guest: true },
+    });
+  });
+
+  it("reports every kind of match when several Members share the name", async () => {
+    member("Ed Park", "account");
+    member("ed park", "unclaimed");
+    expect(await (await join({ token: LIVE_TOKEN, name: "Ed Park" })).json()).toMatchObject({
+      found: { account: true, unclaimed: true, guest: false },
+    });
+  });
+
+  it("matches by the name key, ignoring case and spacing on both sides", async () => {
+    member("ED  park ", "account");
+    expect(await (await join({ token: LIVE_TOKEN, name: "  ed   Park" })).json()).toMatchObject({
+      status: "name_match",
+      found: { account: true },
+    });
+  });
+
+  it.each([
+    ["no one has the name", "Riley Chen", {}],
+    ["the match is in another Club", "Ed Park", { clubId: "another-club" }],
+    ["the match left the Club", "Ed Park", { leftAt: new Date("2026-12-01") }],
+    ["the match was merged or removed", "Ed Park", { deletedAt: new Date("2026-12-01") }],
+  ])("makes the Guest when %s", async (_why, name, extra) => {
+    member("Ed Park", "account", extra);
+    const res = await join({ token: LIVE_TOKEN, name });
+    expect(await res.json()).toMatchObject({ status: "guest" });
+    expect(prisma.user.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a new Player for "I\'m a different Ed Park", linked to no one', async () => {
+    member("Ed Park", "account");
+    member("Ed Park", "unclaimed");
+    const res = await join({ token: LIVE_TOKEN, name: "Ed Park", differentPerson: true });
+    expect(await res.json()).toEqual({ status: "guest", clubName: "Founders Club" });
+
+    const { data } = (prisma.user.create as jest.Mock).mock.calls[0][0];
+    expect(data.player).toEqual({ create: expect.objectContaining({ displayName: "Ed Park" }) });
+    // A new Player, never one of theirs.
+    expect(JSON.stringify(data)).not.toMatch(/p-1|p-2|u-1/);
   });
 });
 

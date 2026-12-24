@@ -47,6 +47,10 @@ A link that lets its recipient **Claim** one specific **Unclaimed Player**.
 To combine two **Players** found to be the same person into one, keeping all their **Matches**.
 _Avoid_: dedupe, combine
 
+**Merge review request**:
+A **Merge** that shouldn't happen on its own, waiting for an **Admin** to approve or decline it.
+_Avoid_: merge queue, pending merge
+
 **Admin**:
 An **Account** allowed to manage a **Club**'s **Matches**, **Players** and **Members**, whether or not it plays there. "Admin" alone always means a **Club**'s **Admin**.
 _Avoid_: owner, manager

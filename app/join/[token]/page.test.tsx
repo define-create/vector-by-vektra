@@ -92,6 +92,70 @@ describe("signed out", () => {
   });
 });
 
+describe('"Is this you?" (#61)', () => {
+  const nameMatch = (found: { account: boolean; unclaimed: boolean; guest: boolean }) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ status: "name_match", clubName: "Founders Club", name: "Ed Park", found }),
+  });
+  const guestMade = { ok: true, status: 200, json: async () => ({ status: "guest", clubName: "Founders Club" }) };
+
+  async function joinAs(name: string) {
+    await open();
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: name } });
+    fireEvent.click(screen.getByRole("button", { name: "Join" }));
+  }
+
+  it("offers a Member with an Account their way in: signing in with their email", async () => {
+    fetchMock.mockResolvedValueOnce(nameMatch({ account: true, unclaimed: false, guest: false }));
+    await joinAs("Ed Park");
+
+    expect(await screen.findByRole("heading", { name: "Is this you?" })).toBeInTheDocument();
+    expect(screen.getByText("Someone in Founders Club is already called Ed Park.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in with your email" })).toHaveAttribute(
+      "href",
+      "/sign-in?next=%2Fjoin%2Flive-token",
+    );
+    expect(screen.queryByText(/Invite/)).not.toBeInTheDocument();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it("tells an Unclaimed Member to ask for their Invite", async () => {
+    fetchMock.mockResolvedValueOnce(nameMatch({ account: false, unclaimed: true, guest: false }));
+    await joinAs("Ed Park");
+
+    expect(await screen.findByText("If that's you, ask a member or Admin for your Invite.")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sign in with your email" })).not.toBeInTheDocument();
+  });
+
+  it("tells a Guest on another phone to ask an Admin", async () => {
+    fetchMock.mockResolvedValueOnce(nameMatch({ account: false, unclaimed: false, guest: true }));
+    await joinAs("Ed Park");
+
+    expect(
+      await screen.findByText("If you joined as a Guest on another phone, ask an Admin to reconnect you."),
+    ).toBeInTheDocument();
+  });
+
+  it('carries on with "I\'m a different Ed Park", making a new Guest', async () => {
+    fetchMock.mockResolvedValueOnce(nameMatch({ account: true, unclaimed: true, guest: false })).mockResolvedValueOnce(guestMade);
+    await joinAs("Ed Park");
+
+    fireEvent.click(await screen.findByRole("button", { name: "I'm a different Ed Park" }));
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        "/api/join",
+        expect.objectContaining({
+          body: JSON.stringify({ token: "live-token", name: "Ed Park", differentPerson: true }),
+        }),
+      ),
+    );
+    await waitFor(() => expect(signIn).toHaveBeenCalledWith("guest", { redirect: false }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  });
+});
+
 it("signs a Guest whose session ended back in first, instead of making another Guest (#60)", async () => {
   cookieNames = ["vector_guest"];
   await expect(open()).rejects.toThrow("redirect:/sign-in/guest?next=%2Fjoin%2Flive-token");

@@ -7,23 +7,28 @@ import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { MAX_NAME_LENGTH, tidyName } from "@/lib/names";
 import { checkGuestSecret } from "@/lib/services/sign-in";
 import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
-import { createGuest, joinAsMember } from "@/lib/services/joining";
+import { createGuest, findNameMatches, joinAsMember } from "@/lib/services/joining";
 
 // ---------------------------------------------------------------------------
-// POST /api/join { token, name? } — joins a Club with its link (#59, #60).
+// POST /api/join { token, name?, differentPerson? } — joins a Club with its
+// link (#59, #60, #61).
 // Public, and limited per IP in the proxy.
 //
 //   signed in    the Account's Player becomes a Member, once
 //                { status: "joined" | "already_member" | "no_player", clubName }
-//   signed out   with a name, a Guest is made and the device gets its secret
-//                in a cookie; the page then signs in as the Guest
+//   signed out   with a name, the Club's Members are checked for it first
+//                (#61): if any has it, nothing is made and the page asks
+//                "Is this you?" { status: "name_match", clubName, name, found }.
+//                Otherwise, or with differentPerson: true ("I'm a different
+//                <name>"), a Guest is made and the device gets its secret in
+//                a cookie; the page then signs in as the Guest
 //                { status: "guest", clubName }
 //   signed out, but this device's Guest still works: 409, and nothing is made
 //   a replaced, unknown or closed Club's link: 410, and nothing is made
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { token?: unknown; name?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { token?: unknown; name?: unknown; differentPerson?: unknown } | null;
   const token = typeof body?.token === "string" ? body.token : "";
 
   const club = await clubForJoinToken(prisma, token);
@@ -45,6 +50,11 @@ export async function POST(req: NextRequest) {
   const name = tidyName(body?.name);
   if (!name) {
     return NextResponse.json({ error: `Enter your name, up to ${MAX_NAME_LENGTH} characters.` }, { status: 400 });
+  }
+
+  if (body?.differentPerson !== true) {
+    const found = await findNameMatches(name, club.id);
+    if (found) return NextResponse.json({ status: "name_match", clubName: club.name, name, found });
   }
 
   const { secret } = await createGuest(name, club.id, new Date());

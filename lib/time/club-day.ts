@@ -9,20 +9,30 @@
 
 export const CLUB_TIME_ZONE = "America/New_York";
 
-const clubClock = new Intl.DateTimeFormat("en-US", {
-  timeZone: CLUB_TIME_ZONE,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hourCycle: "h23",
-});
+const clocks = new Map<string, Intl.DateTimeFormat>();
 
-/** The club's wall-clock reading at `instant`. */
-function wallClock(instant: Date) {
-  const parts = clubClock.formatToParts(instant);
+/** A wall clock for a time zone, made once per zone. */
+function clockFor(timeZone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+    clocks.set(timeZone, clock);
+  }
+  return clock;
+}
+
+/** The wall-clock reading at `instant` in a Club's time zone. */
+function wallClock(instant: Date, timeZone = CLUB_TIME_ZONE) {
+  const parts = clockFor(timeZone).formatToParts(instant);
   const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)!.value);
   return {
     year: get("year"),
@@ -35,21 +45,24 @@ function wallClock(instant: Date) {
 }
 
 /** The club's offset from UTC at `instant`, in ms (e.g. −4 h during daylight saving). */
-function clubOffsetMs(instant: Date): number {
-  const w = wallClock(instant);
+function clubOffsetMs(instant: Date, timeZone = CLUB_TIME_ZONE): number {
+  const w = wallClock(instant, timeZone);
   const wallAsUtc = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second);
   return wallAsUtc - Math.floor(instant.getTime() / 1000) * 1000;
 }
 
-/** The UTC instant of the most recent midnight in the club's time zone. */
-export function startOfClubDay(now: Date): Date {
-  const { year, month, day } = wallClock(now);
+/**
+ * The UTC instant of the most recent midnight in the club's time zone: the
+ * Founders Club's unless another Club's `timeZone` (IANA) is given.
+ */
+export function startOfClubDay(now: Date, timeZone = CLUB_TIME_ZONE): Date {
+  const { year, month, day } = wallClock(now, timeZone);
   const midnightAsUtc = Date.UTC(year, month - 1, day);
   // First guess uses the offset at UTC midnight; the second pass re-reads the
   // offset at that guess, so a day on which the clocks change still lands on
   // the club's real midnight.
-  const guess = midnightAsUtc - clubOffsetMs(new Date(midnightAsUtc));
-  return new Date(midnightAsUtc - clubOffsetMs(new Date(guess)));
+  const guess = midnightAsUtc - clubOffsetMs(new Date(midnightAsUtc), timeZone);
+  return new Date(midnightAsUtc - clubOffsetMs(new Date(guess), timeZone));
 }
 
 /**

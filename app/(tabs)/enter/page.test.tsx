@@ -423,6 +423,18 @@ describe("saving", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Each Player can be in a Match only once");
   });
 
+  it("tells a Guest at the limit how many Matches are left today, and that an email keeps them going (#62)", async () => {
+    const message =
+      "A Guest can record 3 Matches a day, and you've recorded them all today. Add your email to keep going.";
+    matchesReply = () => reply(403, { error: "guest_limit", message });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+
   it("names who recorded a probable duplicate, and 'Save anyway' sends it marked Keep", async () => {
     matchesReply = () =>
       reply(409, {

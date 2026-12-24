@@ -1,0 +1,185 @@
+// Merge review requests (#64): merges that shouldn't happen on their own wait
+// here for an Admin. Approve merges through the Merge service; Decline puts an
+// Invite-claimed Player back to Unclaimed, and the Account keeps its own
+// Player. Each request is decided once. Until Club mode (part 6 of #53),
+// requests go to the Founders Club's Admins.
+
+import type { Prisma } from "@/app/generated/prisma/client";
+import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { writeAuditEvent } from "@/lib/services/audit";
+import { MATCH_RESULT_SELECT, matchResult } from "@/lib/services/disputes";
+import { mergePlayers } from "@/lib/services/merge-players";
+
+/** How many of each Player's Matches the list shows, newest first. */
+const MATCHES_SHOWN = 10;
+
+const LIVE_MATCH = { match: { voidedAt: null } } as const;
+
+const PLAYER_SELECT = {
+  id: true,
+  displayName: true,
+  _count: { select: { matchParticipants: { where: LIVE_MATCH } } },
+  matchParticipants: {
+    where: LIVE_MATCH,
+    orderBy: { match: { matchDate: "desc" } },
+    take: MATCHES_SHOWN,
+    select: { match: { select: { id: true, matchDate: true, ...MATCH_RESULT_SELECT } } },
+  },
+} as const;
+
+const REQUEST_SELECT = {
+  id: true,
+  reason: true,
+  createdAt: true,
+  inviteClaimed: true,
+  keepUser: { select: { displayName: true } },
+  mergeUser: { select: { displayName: true, guestSince: true } },
+  keepPlayer: { select: PLAYER_SELECT },
+  mergePlayer: { select: PLAYER_SELECT },
+} as const;
+
+type ListedPlayer = Prisma.PlayerGetPayload<{ select: typeof PLAYER_SELECT }>;
+
+/** One side of a request, as the Admin screen shows it. */
+export interface MergeSide {
+  playerId: string;
+  name: string;
+  /** The Player's Account's name, or null for none. */
+  account: string | null;
+  guest: boolean;
+  /** Claimed with an Invite: Decline puts it back to Unclaimed. */
+  inviteClaimed: boolean;
+  matchCount: number;
+  /** The newest few, e.g. "Jo & Sam beat Kit & Lee 11–7". */
+  matches: { id: string; date: Date; result: string }[];
+}
+
+export interface MergeRequestToReview {
+  id: string;
+  reason: string;
+  createdAt: Date;
+  /** The Account that keeps its Player. */
+  keep: MergeSide;
+  /** The Player that would move into it. */
+  merge: MergeSide;
+}
+
+function side(
+  player: ListedPlayer,
+  account: { displayName: string; guestSince?: Date | null } | null,
+  inviteClaimed: boolean,
+): MergeSide {
+  return {
+    playerId: player.id,
+    name: player.displayName,
+    account: account?.displayName ?? null,
+    guest: Boolean(account?.guestSince),
+    inviteClaimed,
+    matchCount: player._count.matchParticipants,
+    matches: player.matchParticipants.map(({ match }) => ({ id: match.id, date: match.matchDate, result: matchResult(match) })),
+  };
+}
+
+/** The requests waiting for a decision, the oldest first. */
+export async function listWaitingMergeRequests(): Promise<MergeRequestToReview[]> {
+  const rows = await prisma.mergeRequest.findMany({
+    where: { clubId: FOUNDERS_CLUB_ID, decidedAt: null },
+    orderBy: { createdAt: "asc" },
+    select: REQUEST_SELECT,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    reason: r.reason,
+    createdAt: r.createdAt,
+    keep: side(r.keepPlayer, r.keepUser, false),
+    merge: side(r.mergePlayer, r.mergeUser, r.inviteClaimed),
+  }));
+}
+
+export type MergeDecision = "approve" | "decline";
+
+export type DecideResult =
+  | { ok: true; message: string }
+  | { ok: false; reason: "not_found" | "already_decided" | "merge_refused"; message: string };
+
+const ALREADY_DECIDED: DecideResult = { ok: false, reason: "already_decided", message: "This request was already decided." };
+
+/** Decides a request once. A refused merge leaves it waiting. */
+export async function decideMergeRequest(id: string, decision: MergeDecision, adminUserId: string): Promise<DecideResult> {
+  const request = await prisma.mergeRequest.findUnique({ where: { id } });
+  if (!request) return { ok: false, reason: "not_found", message: "Request not found." };
+  if (request.decidedAt) return ALREADY_DECIDED;
+  return decision === "approve" ? approve(request, adminUserId) : decline(request, adminUserId);
+}
+
+type Request = NonNullable<Awaited<ReturnType<typeof prisma.mergeRequest.findUnique>>>;
+
+/** Closes the request, only if no one else has: of two decisions at once, one wins. */
+async function close(db: Pick<typeof prisma, "mergeRequest">, id: string, adminUserId: string, approved: boolean) {
+  const { count } = await db.mergeRequest.updateMany({
+    where: { id, decidedAt: null },
+    data: { decidedAt: new Date(), decidedByUserId: adminUserId, approved },
+  });
+  return count === 1;
+}
+
+async function approve(request: Request, adminUserId: string): Promise<DecideResult> {
+  // Taken first, so a Decline at the same moment can't also go through. The
+  // Merge service runs its own transaction, so a refusal hands it back.
+  if (!(await close(prisma, request.id, adminUserId, true))) return ALREADY_DECIDED;
+
+  const merged = await mergePlayers(request.keepPlayerId, request.mergePlayerId);
+  if (!merged.ok) {
+    await prisma.mergeRequest.updateMany({
+      where: { id: request.id, decidedByUserId: adminUserId },
+      data: { decidedAt: null, decidedByUserId: null, approved: null },
+    });
+    return { ok: false, reason: "merge_refused", message: merged.message };
+  }
+
+  const keep = await prisma.player.findUnique({ where: { id: request.keepPlayerId }, select: { displayName: true } });
+  await writeAuditEvent(
+    {
+      entityType: "Player",
+      entityId: request.keepPlayerId,
+      actionType: "merge_player",
+      adminUserId,
+      metadata: {
+        keepId: request.keepPlayerId,
+        mergeId: request.mergePlayerId,
+        mergeDisplayName: merged.mergedName,
+        mergeRequestId: request.id,
+      },
+    },
+    prisma,
+  );
+  return { ok: true, message: `Merged ${merged.mergedName} into ${keep?.displayName ?? "their Player"}.` };
+}
+
+async function decline(request: Request, adminUserId: string): Promise<DecideResult> {
+  return prisma.$transaction(async (tx): Promise<DecideResult> => {
+    if (!(await close(tx, request.id, adminUserId, false))) return ALREADY_DECIDED;
+    if (!request.inviteClaimed) return { ok: true, message: "Declined." };
+
+    // Back to Unclaimed, if it's still the Player the Invite gave that Account.
+    const { count } = await tx.player.updateMany({
+      where: { id: request.mergePlayerId, userId: request.mergeUserId, deletedAt: null },
+      data: { userId: null, claimed: false, claimedAt: null, trustTier: "unverified" },
+    });
+    if (count === 0) return { ok: true, message: "Declined." };
+
+    const player = await tx.player.findUnique({ where: { id: request.mergePlayerId }, select: { displayName: true } });
+    await writeAuditEvent(
+      {
+        entityType: "Player",
+        entityId: request.mergePlayerId,
+        actionType: "unclaim_profile",
+        adminUserId,
+        metadata: { unclaimedUserId: request.mergeUserId, mergeRequestId: request.id },
+      },
+      tx,
+    );
+    return { ok: true, message: `Declined. ${player?.displayName ?? "The Player"} is Unclaimed again.` };
+  });
+}

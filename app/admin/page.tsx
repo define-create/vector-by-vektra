@@ -17,6 +17,11 @@ const LINKS = [
     description: "Accept, adjust or reject the results Players say are right.",
   },
   {
+    href: "/admin/merge-requests",
+    title: "Merge requests",
+    description: "Approve or decline merges that need a second look.",
+  },
+  {
     href: "/admin/players",
     title: "Merge / Edit Players",
     description: "Merge duplicate profiles or edit player display names.",
