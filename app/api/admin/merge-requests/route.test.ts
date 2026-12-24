@@ -20,6 +20,7 @@ const tx = {
   rosterEntry: { findMany: jest.fn(), updateMany: jest.fn() },
   clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
   player: { updateMany: jest.fn(), findUnique: jest.fn() },
+  user: { findUnique: jest.fn() },
 };
 
 jest.mock("@/lib/db", () => ({ prisma: {} }));
@@ -46,6 +47,8 @@ interface Request {
 }
 
 let requests: Request[];
+/** The merge side's Account: retired once its work moved to the keep side's Account (#65). */
+let mergeUserRetiredAt: Date | null;
 let players: Record<string, { id: string; displayName: string; userId: string | null; claimed: boolean; deletedAt: Date | null }>;
 
 const aRequest = (over: Partial<Request> = {}): Request => ({
@@ -121,6 +124,10 @@ beforeEach(() => {
   tx.clubMember.findMany.mockResolvedValue([]);
   tx.player.updateMany.mockImplementation(updatePlayers);
   tx.player.findUnique.mockImplementation(async ({ where }) => players[where.id] ?? null);
+  mergeUserRetiredAt = null;
+  tx.user.findUnique.mockImplementation(async ({ where }) =>
+    where.id === "u-guest" ? { id: "u-guest", retiredAt: mergeUserRetiredAt } : null,
+  );
 
   Object.assign(prisma, {
     $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn({ ...tx, mergeRequest: prisma.mergeRequest, auditEvent: {} })),
@@ -299,6 +306,16 @@ describe("Decline", () => {
     expect(await res.json()).toEqual({ ok: true, message: "Declined." });
     expect(players["p-sam-invite"]).toMatchObject({ userId: "u-guest", claimed: true });
     expect(requests[0].approved).toBe(false);
+  });
+
+  it("puts the Player back to Unclaimed when its Guest was retired, so no one is left holding it (#65)", async () => {
+    requests[0] = aRequest({ inviteClaimed: false });
+    mergeUserRetiredAt = new Date("2026-12-24");
+
+    const res = await decide("req-1", { decision: "decline" });
+
+    expect(await res.json()).toEqual({ ok: true, message: "Declined. Sam R is Unclaimed again." });
+    expect(players["p-sam-invite"]).toMatchObject({ userId: null, claimed: false });
   });
 });
 

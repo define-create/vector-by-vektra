@@ -14,7 +14,8 @@ import { mergePlayers } from "@/lib/services/merge-players";
 // Opening an Invite while signed in. An Account without a Player claims the
 // Invite's Player. An Account with a Player gets the Invite's Player merged
 // into it through the Merge service, or a merge review request when the two
-// played in the same Match (#68). Nobody claims with an Invite they made.
+// played in the same Match (#68), which leaves the Invite unused. Nobody
+// claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
 export async function POST(
@@ -52,7 +53,7 @@ export async function POST(
 
   const invited = invite.player;
   if (invited.userId !== null || invited.claimed || invited.deletedAt) {
-    return NextResponse.json({ error: "This profile has already been claimed." }, { status: 409 });
+    return NextResponse.json({ error: "This Player has already been claimed." }, { status: 409 });
   }
 
   // The Invite is used first, and only once: of two opened at the same moment,
@@ -78,7 +79,10 @@ export async function POST(
       return NextResponse.json({ error: answer.error }, { status: 409 });
     }
 
-    if (answer.outcome !== "review") {
+    if (answer.outcome === "review") {
+      // Nothing was claimed: if an Admin declines, the Invite still works.
+      await handBack();
+    } else {
       sendInviteClaimedEmail(invite.invitedBy.email, invite.invitedBy.displayName, invited.displayName).catch((err) =>
         console.error("[claim invite] Failed to send claimed email:", err),
       );
@@ -90,7 +94,7 @@ export async function POST(
   } catch (error) {
     console.error("[POST /api/invite/[token]/claim] Error:", error);
     await handBack().catch(() => {});
-    return NextResponse.json({ error: "Failed to claim profile" }, { status: 500 });
+    return NextResponse.json({ error: "That didn't work. Please try again." }, { status: 500 });
   }
 }
 
@@ -104,7 +108,7 @@ async function claim(playerId: string, inviteId: string, userId: string): Promis
     where: { id: playerId, userId: null, deletedAt: null },
     data: { userId, claimed: true, claimedAt: new Date(), trustTier: "verified_email" },
   });
-  if (count === 0) return { ok: false, error: "This profile has already been claimed." };
+  if (count === 0) return { ok: false, error: "This Player has already been claimed." };
 
   await writeAuditEvent(
     {

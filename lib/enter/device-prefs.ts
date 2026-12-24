@@ -2,7 +2,8 @@
  * Choices the Enter Match screen keeps on the device (spec #15):
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
- * - light or dark, and the Steps or Tray layout, until changed.
+ * - light or dark, and the Steps or Tray layout, until changed;
+ * - whether this phone's Guest was offered to add an email (#63).
  *
  * Storage can be missing or full (private browsing): reads fall back to the
  * default and writes are dropped.
@@ -18,6 +19,7 @@ const EVENT_KEY = "vector.enter.event";
 const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
+const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
 
 function read(key: string): string | null {
   try {
@@ -98,4 +100,13 @@ export function loadLayout(): Layout {
 
 export function saveLayout(layout: Layout) {
   write(LAYOUT_KEY, layout);
+}
+
+/** Whether a Guest on this phone was already offered to add an email, after its first Match (#63). */
+export function wasAddEmailOffered(): boolean {
+  return read(ADD_EMAIL_OFFERED_KEY) === "1";
+}
+
+export function noteAddEmailOffered() {
+  write(ADD_EMAIL_OFFERED_KEY, "1");
 }

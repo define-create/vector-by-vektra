@@ -176,6 +176,37 @@ describe("an email whose Account has no Player", () => {
 
     expect(await checkEmailLink(signInToken)).toMatchObject({ id: "u-riley", guest: false });
   });
+
+  it("tells the Account's email when the Player it got has Matches, and not when it has none", async () => {
+    await addWithCode("riley@example.com");
+    expect(sendMergeNoticeEmail).not.toHaveBeenCalled();
+
+    // Another Guest, this time with a Match.
+    db.user.push(user("u-guest-2", { email: "guest-2@guest.invalid", guestSince: new Date("2026-12-21") }));
+    db.player.push(player("p-guest-2", "u-guest-2", "Riley P"));
+    db.player.find((p) => p.id === "p-guest")!.deletedAt = new Date(); // the Account's Player is gone again
+    match("m1", "u-guest-2", "p-guest-2", "p-kit");
+    signInAs("u-guest-2");
+
+    await addWithCode("riley@example.com");
+
+    expect(sendMergeNoticeEmail).toHaveBeenCalledWith({ email: "riley@example.com", keptName: "Riley P", mergedName: "Riley P" });
+  });
+});
+
+describe("two codes checked at the same moment", () => {
+  it("lets only one of them move the Guest", async () => {
+    db.user.push(user("u-riley", { email: "riley@example.com" }));
+    db.player.push(player("p-riley", "u-riley", "Riley Park"));
+    match("m1", GUEST_ID, "p-guest", "p-kit");
+
+    const answers = await Promise.all([addWithCode("casey@example.com"), addWithCode("riley@example.com")]);
+
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
+    const guest = findUser(GUEST_ID);
+    // Either it became an ordinary Account, or it was retired into Riley's: never both.
+    expect(guest.guestSince === null).not.toBe(guest.retiredAt instanceof Date);
+  });
 });
 
 describe("an email whose Account has a Player", () => {
@@ -197,6 +228,17 @@ describe("an email whose Account has a Player", () => {
     expect(findPlayer("p-guest").deletedAt).toEqual(expect.any(Date));
     expect(db.clubMember.find((m) => m.id === "cm-guest")!.playerId).toBe("p-riley");
     expect(sendMergeNoticeEmail).not.toHaveBeenCalled();
+  });
+
+  it("hands the Guest back, unchanged, when the merge is refused", async () => {
+    // The Account's Player was merged away a moment ago.
+    jest.spyOn(prisma.player, "findUnique").mockImplementation((async ({ where }: { where: { id: string } }) =>
+      where.id === "p-riley" ? { ...findPlayer("p-riley"), deletedAt: new Date() } : findPlayer(where.id)) as never);
+
+    const res = await addWithCode("riley@example.com");
+
+    expect(res.status).toBe(409);
+    expect(findUser(GUEST_ID)).toMatchObject({ retiredAt: null, deviceSecretHash: "device-hash" });
   });
 
   it("merges a Player the Guest made into the Account's, gives the Account its recorded Matches, and retires the Guest", async () => {
@@ -268,6 +310,14 @@ describe("an email whose Account has a Player", () => {
 
       expect(await (await addWithCode("riley@example.com")).json()).toMatchObject({ outcome: "merged" });
       expect(db.mergeRequest).toHaveLength(0);
+    });
+
+    it("still asks when the Invite's Player was merged into the Guest's own Player", async () => {
+      db.inviteToken[0]!.playerId = "p-invited";
+      db.player.push({ ...player("p-invited", null, "Riley L"), deletedAt: new Date("2026-12-21") });
+
+      expect(await (await addWithCode("riley@example.com")).json()).toMatchObject({ outcome: "review" });
+      expect(db.mergeRequest).toEqual([expect.objectContaining({ mergePlayerId: "p-guest", inviteClaimed: true })]);
     });
 
     it("asks only once while the request waits", async () => {

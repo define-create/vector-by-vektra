@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 
 interface Props {
   token: string;
-  /** What pressing it does: claim the profile, or add its Matches to yours (#68). */
+  /** What pressing it does: Claim the Player, or add its Matches to yours (#68). */
   label: string;
 }
 
@@ -27,7 +27,7 @@ export default function InviteClaimButton({ token, label }: Props) {
       const res = await fetch(`/api/invite/${token}/claim`, { method: "POST" });
       const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
       if (!res.ok) {
-        setError(data.error ?? "Failed to claim profile. Please try again.");
+        setError(data.error ?? "That didn't work. Please try again.");
         return;
       }
       // Clear pending invite token from localStorage

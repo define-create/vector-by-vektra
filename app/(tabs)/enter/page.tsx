@@ -28,6 +28,8 @@ import {
 import {
   forgetEvent,
   loadEvent,
+  noteAddEmailOffered,
+  wasAddEmailOffered,
   loadLayout,
   loadRecordingFor,
   loadScheme,
@@ -104,9 +106,11 @@ export default function EnterPage() {
   const { data: session, status: sessionStatus } = useSession();
   const sessionName = session?.user?.name?.trim() || undefined;
   const myName = sessionName ?? "Me";
-  /** A Guest is offered to add an email: after a Match, and at the Guest limit (#63). */
+  /** A Guest is offered to add an email: after its first Match, and at the Guest limit (#63). */
   const isGuest = session?.user?.guest === true;
   const [addingEmail, setAddingEmail] = useState(false);
+  /** The gentle offer, on Saved after a Guest's first Match. */
+  const [offerEmail, setOfferEmail] = useState(false);
 
   // Choices kept on the device, read once mounted (storage isn't there on the server).
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -372,6 +376,10 @@ export default function EnterPage() {
 
   /** The Event just used stays for the rest of the Club Day. */
   function showSaved(next: Saved) {
+    if (isGuest && !wasAddEmailOffered()) {
+      noteAddEmailOffered();
+      setOfferEmail(true);
+    }
     keepEvent(next.event);
     setSaved(next);
     setView("saved");
@@ -381,6 +389,7 @@ export default function EnterPage() {
 
   function recordMore() {
     setSaved(null);
+    setOfferEmail(false);
     setTypedText("");
     setReading(null);
     setView("type");
@@ -390,6 +399,7 @@ export default function EnterPage() {
     setDraft(blankDraft(recordingFor, myName));
     setScoreFocus(null);
     setSaved(null);
+    setOfferEmail(false);
     setDuplicate(null);
     setSubmitError(null);
     setView("entry");
@@ -449,7 +459,7 @@ export default function EnterPage() {
           </p>
         </div>
         <div className="flex-1" />
-        {isGuest && (
+        {offerEmail && isGuest && (
           <div className="grid gap-1 rounded-xl border-2 border-(--em-line) px-3.5 py-3 text-[15px]">
             <p>Add your email to keep your Account if you lose your phone.</p>
             <button type="button" className={`${textLink} justify-self-start py-1`} onClick={() => setAddingEmail(true)}>

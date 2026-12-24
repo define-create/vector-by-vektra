@@ -298,7 +298,7 @@ export default async function InvitePage(
             <p className="font-mono text-xs text-zinc-400 text-center">
               Is <span className="text-zinc-200">{player.displayName}</span>&apos;s profile yours?
             </p>
-            <InviteClaimButton token={token} label={`Claim ${player.displayName}'s profile →`} />
+            <InviteClaimButton token={token} label={`Claim ${player.displayName} →`} />
             <Link
               href="/command"
               className="text-center font-mono text-xs text-zinc-500 hover:text-zinc-400"

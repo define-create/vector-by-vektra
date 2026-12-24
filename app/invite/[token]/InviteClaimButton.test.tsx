@@ -23,9 +23,9 @@ beforeEach(() => push.mockReset());
 
 it("goes Home once an Account without a Player has claimed it, as before", async () => {
   answer(200, { ok: true, outcome: "claimed" });
-  render(<InviteClaimButton token="tok" label="Claim Jo's profile →" />);
+  render(<InviteClaimButton token="tok" label="Claim Jo →" />);
 
-  fireEvent.click(screen.getByRole("button", { name: "Claim Jo's profile →" }));
+  fireEvent.click(screen.getByRole("button", { name: "Claim Jo →" }));
 
   await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
   expect(global.fetch).toHaveBeenCalledWith("/api/invite/tok/claim", { method: "POST" });

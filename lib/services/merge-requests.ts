@@ -1,8 +1,8 @@
 // Merge review requests (#64): merges that shouldn't happen on their own wait
 // here for an Admin. Approve merges through the Merge service; Decline puts an
-// Invite-claimed Player back to Unclaimed, and the Account keeps its own
-// Player. Each request is decided once. Until Club mode (part 6 of #53),
-// requests go to the Founders Club's Admins.
+// Invite-claimed Player, or one whose Guest was retired, back to Unclaimed,
+// and the Account keeps its own Player. Each request is decided once. Until
+// Club mode (part 6 of #53), requests go to the Founders Club's Admins.
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
@@ -106,6 +106,8 @@ export const REVIEW_REASONS = {
   inviteSharedMatch: "This Account opened an Invite for a Player who played in the same Match as its own Player.",
 } as const;
 
+export type ReviewReason = (typeof REVIEW_REASONS)[keyof typeof REVIEW_REASONS];
+
 /**
  * Asks an Admin to decide a merge (#65, #68). One request waits per pair of
  * Players: asking again while one waits adds nothing.
@@ -116,7 +118,7 @@ export async function requestMergeReview(request: {
   mergeUserId: string | null;
   mergePlayerId: string;
   inviteClaimed: boolean;
-  reason: string;
+  reason: ReviewReason;
 }): Promise<void> {
   const waiting = await prisma.mergeRequest.findFirst({
     where: { keepPlayerId: request.keepPlayerId, mergePlayerId: request.mergePlayerId, decidedAt: null },
@@ -198,9 +200,14 @@ async function approve(request: StoredRequest, adminUserId: string): Promise<Dec
 async function decline(request: StoredRequest, adminUserId: string): Promise<DecideResult> {
   return prisma.$transaction(async (tx): Promise<DecideResult> => {
     if (!(await claimDecision(tx, request.id, adminUserId, false))) return ALREADY_DECIDED;
-    if (!request.inviteClaimed) return { ok: true, message: "Declined." };
+    // A Guest retired when its work moved (#65) can't use its Player any more.
+    const mergeUser = request.mergeUserId
+      ? await tx.user.findUnique({ where: { id: request.mergeUserId }, select: { retiredAt: true } })
+      : null;
+    if (!request.inviteClaimed && !mergeUser?.retiredAt) return { ok: true, message: "Declined." };
 
-    // Back to Unclaimed, if it's still the Player the Invite gave that Account.
+    // Back to Unclaimed, if it's still that Account's Player: an Invite can
+    // hand it to its owner later.
     const { count } = await tx.player.updateMany({
       where: { id: request.mergePlayerId, userId: request.mergeUserId, deletedAt: null },
       data: { userId: null, claimed: false, claimedAt: null, trustTier: "unverified" },

@@ -11,12 +11,14 @@
 //      decides if the two played in the same Match.
 //
 // In every case but the first the Guest is retired, its recorded Matches get
-// the Account as their Recorder, and the phone signs into the Account.
+// the Account as their Recorder, and the phone signs into the Account. After
+// a Player with Matches joins the Account, its email is told.
 
 import { prisma } from "@/lib/db";
 import { isUndeliverableEmail } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
+import type { MergeNotice } from "@/lib/email";
+import { REVIEW_REASONS, requestMergeReview, type ReviewReason } from "@/lib/services/merge-requests";
 import { mergePlayers } from "@/lib/services/merge-players";
 import { isUniqueClash } from "@/lib/services/new-accounts";
 import { normaliseEmail } from "@/lib/services/sign-in";
@@ -43,8 +45,8 @@ export type AddEmailResult =
       message: string;
       /** The Account the phone signs in to now. */
       signInEmail: string;
-      /** After a merge, the Account is told: "Not you? Tell us." */
-      mergeNotice?: { email: string; keptName: string; mergedName: string };
+      /** After a phone's Matches join the Account, it's told: "Not you? Tell us." */
+      mergeNotice?: MergeNotice;
     }
   | { ok: false; message: string };
 
@@ -88,51 +90,96 @@ export async function addEmailToGuest(guestId: string, rawEmail: string): Promis
 
 type AccountRow = { id: string; email: string; guestSince: Date | null; retiredAt: Date | null };
 
-/** The email already has an Account: the Guest's work joins it. */
+/**
+ * The email already has an Account: the Guest's work joins it. The Guest is
+ * claimed first, so of two codes checked at once only one moves its work;
+ * if the move is refused or fails, the Guest is handed back unchanged.
+ */
 async function joinAccount(guestId: string, account: AccountRow): Promise<AddEmailResult> {
   if (account.guestSince || account.retiredAt) {
     return { ok: false, message: "That email can't be added. Try another." };
   }
 
+  const claimed = await prisma.user.updateMany({
+    where: { id: guestId, guestSince: { not: null }, retiredAt: null },
+    data: { retiredAt: new Date() },
+  });
+  if (claimed.count === 0) return NO_LONGER_A_GUEST;
+  const handBack = () => prisma.user.update({ where: { id: guestId }, data: { retiredAt: null } });
+
+  let result: AddEmailResult;
+  try {
+    result = await moveGuestWork(guestId, account);
+  } catch (err) {
+    await handBack();
+    throw err;
+  }
+  if (!result.ok) {
+    await handBack();
+    return result;
+  }
+
+  // The Matches the Guest recorded get the Account as their Recorder, and
+  // the Guest's phone can't sign back in to it.
+  await prisma.$transaction([
+    prisma.match.updateMany({ where: { enteredByUserId: guestId }, data: { enteredByUserId: account.id } }),
+    prisma.user.update({ where: { id: guestId }, data: { deviceSecretHash: null } }),
+  ]);
+  return result;
+}
+
+const ALREADY_HAS_ONE = "This email already has an Account";
+const MEANWHILE = "Meanwhile you're signed in to your Account.";
+
+/** Moves the Guest's Player to the Account, as the cases at the top say. */
+async function moveGuestWork(guestId: string, account: AccountRow): Promise<AddEmailResult> {
   const [guestPlayer, accountPlayer, recorded] = await Promise.all([
     prisma.player.findFirst({ where: { userId: guestId, deletedAt: null } }),
     prisma.player.findFirst({ where: { userId: account.id, deletedAt: null } }),
     prisma.match.count({ where: { enteredByUserId: guestId } }),
   ]);
-  const done = (outcome: AddEmailOutcome, message: string, extra: Partial<AddEmailResult> = {}) =>
-    retireGuest(guestId, account.id).then(
-      (): AddEmailResult => ({ ok: true, outcome, message, signInEmail: account.email, ...extra }),
-    );
-  const ALREADY = "This email already has an Account";
+  const guestHistory = guestPlayer ? await prisma.matchParticipant.count({ where: { playerId: guestPlayer.id } }) : 0;
+  const answer = (outcome: AddEmailOutcome, message: string, mergeNotice?: MergeNotice): AddEmailResult => ({
+    ok: true,
+    outcome,
+    message,
+    signInEmail: account.email,
+    ...(mergeNotice && { mergeNotice }),
+  });
+  const signedIn = () => answer("signed_in", `${ALREADY_HAS_ONE}, so you're now signed in to it.`);
 
   // The Account has no Player: the Guest's becomes its Player.
   if (!accountPlayer) {
-    if (!guestPlayer) return done("signed_in", `${ALREADY}, so you're now signed in to it.`);
+    if (!guestPlayer) return signedIn();
     const { count } = await prisma.player.updateMany({
       where: { id: guestPlayer.id, userId: guestId, deletedAt: null },
       data: { userId: account.id },
     });
     if (count === 0) return NO_LONGER_A_GUEST;
-    return done(
+    const name = guestPlayer.displayName;
+    return answer(
       "player_moved",
-      `${ALREADY}, so ${guestPlayer.displayName} is now its Player and you're signed in to it.`,
+      `${ALREADY_HAS_ONE}, so ${name} is now its Player and you're signed in to it.`,
+      guestHistory > 0 ? { email: account.email, keptName: name, mergedName: name } : undefined,
     );
   }
-
-  const guestHistory = guestPlayer ? await prisma.matchParticipant.count({ where: { playerId: guestPlayer.id } }) : 0;
 
   // Nothing to keep: the phone simply signs in to the Account. The empty
   // Player goes, its Club memberships passing to the Account's Player.
   if (!guestPlayer || (guestHistory === 0 && recorded === 0)) {
-    if (guestPlayer) await mergePlayers(accountPlayer.id, guestPlayer.id);
-    return done("signed_in", `${ALREADY}, so you're now signed in to it.`);
+    if (guestPlayer) {
+      const merged = await mergePlayers(accountPlayer.id, guestPlayer.id);
+      if (!merged.ok) return { ok: false, message: merged.message };
+    }
+    return signedIn();
   }
 
+  // An Invite the Guest claimed: its Player is in the Guest's, by Claim or Merge.
   const invite = await prisma.inviteToken.findFirst({
-    where: { playerId: guestPlayer.id, claimedByUserId: guestId, claimedAt: { not: null } },
+    where: { claimedByUserId: guestId, claimedAt: { not: null } },
     select: { id: true },
   });
-  const review = (reason: string) =>
+  const review = (reason: ReviewReason) =>
     requestMergeReview({
       keepUserId: account.id,
       keepPlayerId: accountPlayer.id,
@@ -141,16 +188,15 @@ async function joinAccount(guestId: string, account: AccountRow): Promise<AddEma
       inviteClaimed: invite !== null,
       reason,
     });
-  const meanwhile = "Meanwhile you're signed in to your Account.";
 
   // Two real histories are never joined without an Admin.
   if (invite) {
     const accountHistory = await prisma.matchParticipant.count({ where: { playerId: accountPlayer.id } });
     if (accountHistory > 0) {
       await review(REVIEW_REASONS.guestInviteClaimed);
-      return done(
+      return answer(
         "review",
-        `${ALREADY}, and its Player, ${accountPlayer.displayName}, has Matches. An Admin will check whether ${guestPlayer.displayName} is also you before anything is merged. ${meanwhile}`,
+        `${ALREADY_HAS_ONE}, and its Player, ${accountPlayer.displayName}, has Matches. An Admin will check whether ${guestPlayer.displayName} is also you before anything is merged. ${MEANWHILE}`,
       );
     }
   }
@@ -158,9 +204,9 @@ async function joinAccount(guestId: string, account: AccountRow): Promise<AddEma
   const merged = await mergePlayers(accountPlayer.id, guestPlayer.id);
   if (!merged.ok && merged.reason === "shared_match") {
     await review(REVIEW_REASONS.guestSharedMatch);
-    return done(
+    return answer(
       "review",
-      `${ALREADY}. ${guestPlayer.displayName} and ${accountPlayer.displayName} played in the same Match, so an Admin will check before they're merged. ${meanwhile}`,
+      `${ALREADY_HAS_ONE}. ${guestPlayer.displayName} and ${accountPlayer.displayName} played in the same Match, so an Admin will check before they're merged. ${MEANWHILE}`,
     );
   }
   if (!merged.ok) return { ok: false, message: merged.message };
@@ -179,20 +225,9 @@ async function joinAccount(guestId: string, account: AccountRow): Promise<AddEma
     },
     prisma,
   );
-  return done(
+  return answer(
     "merged",
-    `${ALREADY}, so your Matches as ${guestPlayer.displayName} are now ${accountPlayer.displayName}'s, and you're signed in to it.`,
-    { mergeNotice: { email: account.email, keptName: accountPlayer.displayName, mergedName: merged.mergedName } },
+    `${ALREADY_HAS_ONE}, so your Matches as ${guestPlayer.displayName} are now ${accountPlayer.displayName}'s, and you're signed in to it.`,
+    { email: account.email, keptName: accountPlayer.displayName, mergedName: merged.mergedName },
   );
-}
-
-/**
- * The Guest's work now belongs to the Account: the Matches it recorded get
- * the Account as their Recorder, and the Guest can't be signed in to again.
- */
-async function retireGuest(guestId: string, accountId: string): Promise<void> {
-  await prisma.$transaction([
-    prisma.match.updateMany({ where: { enteredByUserId: guestId }, data: { enteredByUserId: accountId } }),
-    prisma.user.update({ where: { id: guestId }, data: { retiredAt: new Date(), deviceSecretHash: null } }),
-  ]);
 }

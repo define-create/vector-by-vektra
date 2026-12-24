@@ -9,6 +9,9 @@ type Message = {
   replyTo?: string;
 };
 
+/** The Vector Team's inbox: feedback, and replies to "Not you? Tell us." */
+const TEAM_EMAIL = "vectorbyvektra@gmail.com";
+
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -328,7 +331,7 @@ export async function sendFeedbackEmail(params: {
 
   await send({
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
-    to: "vectorbyvektra@gmail.com",
+    to: TEAM_EMAIL,
     replyTo: fromEmail,
     subject: `[Vector Feedback] ${esc(subject) || "(no subject)"}`,
     html: `
@@ -422,14 +425,21 @@ export async function sendAddEmailCodeEmail(email: string, code: string): Promis
   });
 }
 
-/** Where "Not you? Tell us." replies go. */
-const TEAM_EMAIL = "vectorbyvektra@gmail.com";
+/** Who to tell after a phone's Matches join an Account (#65), and the names. */
+export interface MergeNotice {
+  /** The Account's email. */
+  email: string;
+  /** The Account's Player, now holding the Matches. */
+  keptName: string;
+  /** The name the Matches were recorded under on the phone. */
+  mergedName: string;
+}
 
 /**
- * After a phone's Matches are merged into an Account (#65): the Account's
- * email is told, in case someone else got into that inbox.
+ * After a phone's Matches join an Account (#65): the Account's email is told,
+ * in case someone else got into that inbox.
  */
-export async function sendMergeNoticeEmail(params: { email: string; keptName: string; mergedName: string }): Promise<void> {
+export async function sendMergeNoticeEmail(params: MergeNotice): Promise<void> {
   const keptName = escapeHtml(params.keptName);
   const mergedName = escapeHtml(params.mergedName);
 

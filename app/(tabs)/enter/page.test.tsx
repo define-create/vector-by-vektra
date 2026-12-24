@@ -1657,7 +1657,7 @@ describe("adding an email to a Guest (#63)", () => {
     fireEvent.change(first, { target: { value: code } });
   }
 
-  it("gently offers it once a Guest's Match is saved", async () => {
+  it("gently offers it once, after a Guest's first Match is saved", async () => {
     render(<EnterPage />);
     await recordMatch();
     await tap("Submit Match");
@@ -1665,6 +1665,13 @@ describe("adding an email to a Guest (#63)", () => {
     await screen.findByRole("heading", { name: "Saved" });
     expect(screen.getByText("Add your email to keep your Account if you lose your phone.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add your email" })).toBeInTheDocument();
+
+    await tap("Record another");
+    await recordMatch();
+    await tap("Submit Match");
+
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
   });
 
   it("doesn't offer it to an Account that has an email", async () => {
