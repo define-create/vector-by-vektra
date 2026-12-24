@@ -1,9 +1,11 @@
 import crypto from "crypto";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { GUEST_COOKIE } from "@/lib/guests";
 import InviteClaimButton from "./InviteClaimButton";
 
 // ---------------------------------------------------------------------------
@@ -68,11 +70,12 @@ export default async function InvitePage(
     },
   });
 
-  if (!invite) notFound();
+  if (!invite) return <Refused message="This Invite link doesn't work. Ask the member who sent it for a new one." />;
 
   const now = new Date();
   let status: InviteData["status"];
-  if (invite.claimedAt) {
+  // A Player claimed some other way, or merged away, has no use for an older Invite.
+  if (invite.claimedAt || invite.player.userId !== null || invite.player.deletedAt) {
     status = "claimed";
   } else if (invite.expiresAt < now) {
     status = "expired";
@@ -104,34 +107,16 @@ export default async function InvitePage(
   // ── Terminal states ──────────────────────────────────────────────────────
 
   if (status === "claimed") {
-    return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-        <NavBar />
-        <div className="w-full max-w-xl px-4 py-16 flex flex-col items-center gap-4">
-          <div className="w-10 h-10 rounded-full bg-emerald-400/10 border border-emerald-400/20 flex items-center justify-center">
-            <span className="text-emerald-400 text-lg">✓</span>
-          </div>
-          <p className="text-zinc-200 font-medium text-center">This profile has already been claimed.</p>
-          <Link href="/register" className="text-sm text-emerald-400 hover:text-emerald-300 underline underline-offset-2">
-            Create your own account →
-          </Link>
-        </div>
-        <Footer />
-      </div>
-    );
+    return <Refused message={`This Invite has already been used. Ask ${inviterName} for a new one.`} />;
+  }
+  if (status === "expired") {
+    return <Refused message={`This Invite has expired. Ask ${inviterName} for a new one.`} />;
   }
 
-  if (status === "expired") {
-    return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-        <NavBar />
-        <div className="w-full max-w-xl px-4 py-16 flex flex-col items-center gap-3">
-          <p className="text-zinc-400 text-center">This invite link has expired.</p>
-          <p className="text-zinc-500 text-sm text-center">Ask <span className="text-zinc-300">{inviterName}</span> to send a new one.</p>
-        </div>
-        <Footer />
-      </div>
-    );
+  // A Guest whose session ended signs back in first, so opening the Invite
+  // makes no second Guest in its place (#60, #67).
+  if (!currentUserId && (await cookies()).has(GUEST_COOKIE)) {
+    redirect(`/sign-in/guest?next=${encodeURIComponent(`/invite/${token}`)}`);
   }
 
   // ── Active invite ─────────────────────────────────────────────────────────
@@ -332,17 +317,14 @@ export default async function InvitePage(
           matchCount={matchCount}
         />
 
-         {/* CTA */}
+        {/* A newcomer is in at once, as a Guest who owns this Player (#67). */}
         <div className="flex flex-col gap-3 pt-1 pb-2">
-          <Link
-            href={`/register?inviteToken=${token}`}
-            className="block w-full text-center bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors"
-          >
-            Create account to claim your stats →
-          </Link>
-          <p className="text-center font-mono text-xs text-zinc-500">or</p>
+          <InviteClaimButton token={token} label="This is me — see my history →" />
+          <p className="text-center font-mono text-xs text-zinc-500">
+            No email or password needed. You can add your email later.
+          </p>
           <p className="text-center font-mono text-xs text-zinc-400">
-            Already a member?{" "}
+            Already have an Account?{" "}
             <Link
               href={`/sign-in?inviteToken=${token}`}
               className="text-emerald-400 hover:text-emerald-300"
@@ -351,7 +333,6 @@ export default async function InvitePage(
             </Link>
           </p>
         </div>
-        
 
         <PlayerProofCard
           player={{ ...player, matchCount, winPct }}
@@ -372,6 +353,19 @@ export default async function InvitePage(
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
+
+/** An Invite that can't be used: unknown, used or expired. */
+function Refused({ message }: { message: string }) {
+  return (
+    <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
+      <NavBar />
+      <div className="w-full max-w-xl px-4 py-16 flex flex-col items-center gap-3">
+        <p className="text-zinc-300 text-center">{message}</p>
+      </div>
+      <Footer />
+    </div>
+  );
+}
 
 function NavBar() {
   return (

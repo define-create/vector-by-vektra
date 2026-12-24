@@ -1,76 +1,158 @@
 /**
- * Creating an Invite. A Guest can't (#60): a Claim needs someone vouching who
- * isn't a throwaway Account. The database is mocked. Every name is made up.
+ * Creating an Invite (#66). Whoever vouches must know the Player: someone who
+ * played a Match with them, the Account that recorded a Match they're in, or
+ * an Admin or Scorekeeper. A Guest never can (#60), and the Player must still
+ * be Unclaimed. The database is a small in-memory stand-in. Every name is
+ * made up.
  */
 
 import { NextRequest } from "next/server";
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
-jest.mock("@/lib/email", () => ({ sendInviteEmail: jest.fn() }));
-jest.mock("@/lib/db", () => ({
-  prisma: {
-    player: { findUnique: jest.fn() },
-    user: { findUnique: jest.fn() },
-    matchParticipant: { findFirst: jest.fn(), count: jest.fn() },
-    inviteToken: { create: jest.fn() },
-    auditEvent: { create: jest.fn() },
-  },
-}));
+jest.mock("@/lib/email", () => ({ sendInviteEmail: jest.fn().mockResolvedValue(undefined) }));
+jest.mock("@/lib/db", () => ({ prisma: {} }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { sendInviteEmail } from "@/lib/email";
+import { fakePrisma, type Row } from "@/lib/testing/fake-prisma";
 import { POST } from "./route";
 
-const invite = () =>
+const { db, reset } = fakePrisma();
+
+const invite = (body: Record<string, unknown> = { playerId: "p-drew" }) =>
   POST(
     new NextRequest("http://localhost/api/invite", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ playerId: "p-unclaimed" }),
+      body: JSON.stringify(body),
     }),
   );
 
+function signInAs(id: string) {
+  jest.mocked(getServerSession).mockResolvedValue({ user: { id } } as never);
+}
+
+const user = (id: string, displayName: string, extra: Partial<Row> = {}): Row => ({
+  id, email: `${id}@example.com`, displayName, role: "user", scorekeeperSince: null, guestSince: null, retiredAt: null, ...extra,
+});
+const player = (id: string, userId: string | null, displayName: string): Row => ({
+  id, userId, displayName, claimed: userId !== null, deletedAt: null,
+});
+
+/** A Match recorded by `by`, with these four Players. */
+function match(id: string, by: string, players: string[], voidedAt: Date | null = null) {
+  db.match.push({ id, enteredByUserId: by, voidedAt });
+  players.forEach((playerId, i) => db.matchParticipant.push({ id: `${id}-${playerId}`, matchId: id, playerId, team: i < 2 ? 1 : 2 }));
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-sam", role: "user" } } as never);
-  jest.mocked(prisma.player.findUnique).mockResolvedValue({
-    id: "p-unclaimed",
-    displayName: "Drew",
-    userId: null,
-    claimed: false,
-    deletedAt: null,
-  } as never);
-  jest.mocked(prisma.matchParticipant.findFirst).mockResolvedValue({ id: "mp-1" } as never);
-  jest.mocked(prisma.matchParticipant.count).mockResolvedValue(3 as never);
-  jest.mocked(prisma.inviteToken.create).mockResolvedValue({ id: "inv-1" } as never);
+  Object.assign(prisma, reset());
+  db.player.push(player("p-drew", null, "Drew"), player("p-a", null, "Ash"), player("p-b", null, "Bo"), player("p-c", null, "Cy"));
 });
 
-it("is refused to a Guest, and nothing is made", async () => {
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({
-    id: "u-sam",
-    displayName: "Sam",
-    guestSince: new Date("2026-12-20"),
-    player: { id: "p-sam", displayName: "Sam" },
-  } as never);
+describe("who can create an Invite", () => {
+  it("someone who played a Match with the Player", async () => {
+    db.user.push(user("u-riley", "Riley"));
+    db.player.push(player("p-riley", "u-riley", "Riley"));
+    match("m1", "u-other", ["p-riley", "p-a", "p-drew", "p-b"]);
+    signInAs("u-riley");
 
-  const res = await invite();
+    const res = await invite();
 
-  expect(res.status).toBe(403);
-  expect(await res.json()).toEqual({ error: "A Guest can't send Invites until they add an email." });
-  expect(prisma.inviteToken.create).not.toHaveBeenCalled();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ token: expect.any(String), url: expect.stringMatching(/^\/invite\//) });
+    expect(db.inviteToken).toEqual([expect.objectContaining({ playerId: "p-drew", invitedByUserId: "u-riley" })]);
+  });
+
+  it("the Account that recorded a Match the Player is in, even without playing or having a Player", async () => {
+    db.user.push(user("u-rec", "Rec"));
+    match("m1", "u-rec", ["p-a", "p-b", "p-drew", "p-c"]);
+    signInAs("u-rec");
+
+    const res = await invite();
+
+    expect(res.status).toBe(200);
+    expect(db.inviteToken).toEqual([expect.objectContaining({ playerId: "p-drew", invitedByUserId: "u-rec" })]);
+  });
+
+  it("an Admin, with no Match in common", async () => {
+    db.user.push(user("u-admin", "Ada", { role: "admin" }));
+    signInAs("u-admin");
+
+    expect((await invite()).status).toBe(200);
+    expect(db.inviteToken).toHaveLength(1);
+  });
+
+  it("a Scorekeeper, with no Match in common", async () => {
+    db.user.push(user("u-keeper", "Kee", { scorekeeperSince: new Date("2026-12-01") }));
+    signInAs("u-keeper");
+
+    expect((await invite()).status).toBe(200);
+    expect(db.inviteToken).toHaveLength(1);
+  });
 });
 
-it("is made for an Account with an email who played with the Player, as before", async () => {
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({
-    id: "u-riley",
-    displayName: "Riley",
-    guestSince: null,
-    player: { id: "p-riley", displayName: "Riley" },
-  } as never);
+describe("who can't", () => {
+  it("anyone else, and nothing is made", async () => {
+    db.user.push(user("u-stranger", "Stan"));
+    db.player.push(player("p-stranger", "u-stranger", "Stan"));
+    match("m1", "u-other", ["p-a", "p-b", "p-drew", "p-c"]);
+    signInAs("u-stranger");
 
-  const res = await invite();
+    const res = await invite();
 
-  expect(res.status).toBeLessThan(300);
-  expect(prisma.inviteToken.create).toHaveBeenCalled();
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "You can send an Invite for someone you played with or recorded in a Match.",
+    });
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
+  it("the Recorder of a Match that was made Void", async () => {
+    db.user.push(user("u-rec", "Rec"));
+    match("m1", "u-rec", ["p-a", "p-b", "p-drew", "p-c"], new Date("2026-12-20"));
+    signInAs("u-rec");
+
+    expect((await invite()).status).toBe(403);
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
+  it("a Guest, even one who recorded and played in a Match with the Player", async () => {
+    db.user.push(user("u-guest", "Sam", { guestSince: new Date("2026-12-20") }));
+    db.player.push(player("p-guest", "u-guest", "Sam"));
+    match("m1", "u-guest", ["p-guest", "p-a", "p-drew", "p-b"]);
+    signInAs("u-guest");
+
+    const res = await invite();
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "A Guest can't send Invites until they add an email." });
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
+  it("anyone, for a Player who is already Claimed", async () => {
+    db.user.push(user("u-admin", "Ada", { role: "admin" }), user("u-drew", "Drew"));
+    db.player.find((p) => p.id === "p-drew")!.userId = "u-drew";
+    db.player.find((p) => p.id === "p-drew")!.claimed = true;
+    signInAs("u-admin");
+
+    expect((await invite()).status).toBe(400);
+    expect(db.inviteToken).toHaveLength(0);
+  });
+});
+
+it("sends the optional email with the Player's Match count and the Invite's link", async () => {
+  db.user.push(user("u-rec", "Rec"));
+  match("m1", "u-rec", ["p-a", "p-b", "p-drew", "p-c"]);
+  match("m2", "u-other", ["p-a", "p-drew", "p-b", "p-c"]);
+  signInAs("u-rec");
+
+  const res = await invite({ playerId: "p-drew", email: "drew@example.com" });
+  const { url } = (await res.json()) as { url: string };
+
+  expect(sendInviteEmail).toHaveBeenCalledWith("drew@example.com", "Rec", "Drew", 2, expect.stringContaining(url));
+  expect(db.inviteToken[0]).toMatchObject({ invitedEmail: "drew@example.com" });
 });

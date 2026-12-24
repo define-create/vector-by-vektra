@@ -1,6 +1,12 @@
 "use client";
 
-import { useState } from "react";
+// The Invite sheet (#66): it makes the Invite as it opens and shows its QR
+// code, drawn here in the browser as for the join link, so it can be handed
+// over at the court. Share (where the phone offers it) and Copy link send it
+// by text; email stays optional. Reopening shows the same Invite.
+
+import { useEffect, useState } from "react";
+import QRCode from "qrcode";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -12,6 +18,24 @@ interface Props {
   playerFirstName: string;
 }
 
+const FAILED = "Something went wrong. Please try again.";
+
+/** Makes an Invite, emailed too when there's an address; its full link, or why not. */
+async function createInvite(playerId: string, email?: string): Promise<{ link: string } | { error: string }> {
+  try {
+    const res = await fetch("/api/invite", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(email ? { playerId, email } : { playerId }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
+    if (!res.ok || !data.token) return { error: data.error ?? FAILED };
+    return { link: `${window.location.origin}/invite/${data.token}` };
+  } catch {
+    return { error: "Network error. Please try again." };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // InviteButton
 // ---------------------------------------------------------------------------
@@ -20,40 +44,33 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [inviteToken, setInviteToken] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
 
-  async function getOrCreateToken(): Promise<string | null> {
-    if (inviteToken) return inviteToken;
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        setError(data.error ?? "Failed to generate invite link.");
-        return null;
-      }
-      const { token } = await res.json() as { token: string };
-      setInviteToken(token);
-      return token;
-    } catch {
-      setError("Network error. Please try again.");
-      return null;
-    } finally {
-      setLoading(false);
-    }
-  }
+  useEffect(() => {
+    if (!link) return;
+    let current = true;
+    QRCode.toString(link, { type: "svg", margin: 1 }).then((svg) => {
+      if (current) setQr(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    });
+    return () => {
+      current = false;
+    };
+  }, [link]);
 
   async function openSheet() {
     setSheetOpen(true);
+    if (link) return;
+    setLoading(true);
+    setError(null);
+    const made = await createInvite(playerId);
+    if ("link" in made) setLink(made.link);
+    else setError(made.error);
+    setLoading(false);
   }
 
   function closeSheet() {
@@ -65,11 +82,9 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
   }
 
   async function copyLink() {
-    const token = await getOrCreateToken();
-    if (!token) return;
-    const fullUrl = `${window.location.origin}/invite/${token}`;
+    if (!link) return;
     try {
-      await navigator.clipboard.writeText(fullUrl);
+      await navigator.clipboard.writeText(link);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -77,34 +92,26 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
     }
   }
 
+  async function shareLink() {
+    if (!link) return;
+    try {
+      await navigator.share({ title: `${playerName}'s history on Vector`, url: link });
+    } catch {
+      /* closed without sharing */
+    }
+  }
+
   async function sendEmail() {
     if (!email.trim()) return;
     setEmailSending(true);
     setError(null);
-    try {
-      const res = await fetch("/api/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId, email: email.trim() }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({})) as { error?: string };
-        setError(data.error ?? "Failed to send invite email.");
-        return;
-      }
-      const { token } = await res.json() as { token: string };
-      if (!inviteToken) setInviteToken(token);
-      setEmailSent(true);
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setEmailSending(false);
-    }
+    const made = await createInvite(playerId, email.trim());
+    if ("link" in made) setEmailSent(true);
+    else setError(made.error);
+    setEmailSending(false);
   }
 
-  const truncatedUrl = inviteToken
-    ? `vector.app/invite/${inviteToken.slice(0, 6)}…`
-    : "vector.app/invite/…";
+  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
     <>
@@ -135,57 +142,73 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
               {/* Header */}
               <h2 className="text-xl font-bold text-zinc-50 tracking-tight">Invite {playerName}</h2>
               <p className="font-mono text-xs text-zinc-500 mt-1 mb-6">
-                to join Vector and claim their stats.
+                Show them this code at the court, or send them the link.
               </p>
 
-              {/* Copy invite link */}
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
-                Copy invite link
-              </p>
-              <div className="bg-[#18181b] border border-zinc-800 rounded-2xl p-3.5 mb-5">
-                <div className="flex items-center justify-between gap-2 mb-2.5">
-                  <span className="font-mono text-xs text-zinc-500 flex-1 truncate">{truncatedUrl}</span>
-                  <button
-                    type="button"
-                    onClick={copyLink}
-                    disabled={loading}
-                    className="bg-zinc-50 text-zinc-900 font-mono text-xs font-bold rounded-lg px-3 py-1.5 flex-shrink-0 disabled:opacity-50"
-                  >
-                    {loading ? "…" : copied ? "Copied!" : "Copy"}
-                  </button>
-                </div>
-                <p className="font-mono text-[11px] text-zinc-600">
-                  Paste into WhatsApp, iMessage, or any group chat
-                </p>
-              </div>
+              {loading && <p className="font-mono text-xs text-zinc-500 mb-5">Making the Invite…</p>}
 
-              {/* Divider */}
-              <div className="h-px bg-[#1c1c1f] mb-5" />
-
-              {/* Send by email */}
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
-                Send by email{" "}
-                <span className="font-normal normal-case tracking-normal text-zinc-500">— optional</span>
-              </p>
-              {emailSent ? (
-                <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
-              ) : (
+              {link && (
                 <>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="their@email.com"
-                    className="w-full bg-[#18181b] border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
-                  />
-                  <button
-                    type="button"
-                    onClick={sendEmail}
-                    disabled={emailSending || !email.trim()}
-                    className="w-full bg-[#18181b] border border-zinc-800 rounded-xl py-3 text-sm font-semibold text-zinc-400 disabled:opacity-50"
-                  >
-                    {emailSending ? "Sending…" : "Send invite email →"}
-                  </button>
+                  <div className="mx-auto mb-4 w-fit rounded-2xl bg-white p-3">
+                    {qr ? (
+                      // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
+                      <img src={qr} alt={`QR code for ${playerName}'s Invite`} className="h-48 w-48" />
+                    ) : (
+                      <div className="h-48 w-48" />
+                    )}
+                  </div>
+                  <div className="flex gap-2 mb-5">
+                    <button
+                      type="button"
+                      onClick={copyLink}
+                      className="flex-1 bg-zinc-50 text-zinc-900 font-mono text-xs font-bold rounded-xl py-3"
+                    >
+                      {copied ? "Copied" : "Copy link"}
+                    </button>
+                    {canShare && (
+                      <button
+                        type="button"
+                        onClick={shareLink}
+                        className="flex-1 bg-[#18181b] border border-zinc-800 text-zinc-200 font-mono text-xs font-bold rounded-xl py-3"
+                      >
+                        Share
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {link && (
+                <>
+                  {/* Divider */}
+                  <div className="h-px bg-[#1c1c1f] mb-5" />
+
+                  {/* Send by email */}
+                  <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
+                    Send by email{" "}
+                    <span className="font-normal normal-case tracking-normal text-zinc-500">— optional</span>
+                  </p>
+                  {emailSent ? (
+                    <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
+                  ) : (
+                    <>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="their@email.com"
+                        className="w-full bg-[#18181b] border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
+                      />
+                      <button
+                        type="button"
+                        onClick={sendEmail}
+                        disabled={emailSending || !email.trim()}
+                        className="w-full bg-[#18181b] border border-zinc-800 rounded-xl py-3 text-sm font-semibold text-zinc-400 disabled:opacity-50"
+                      >
+                        {emailSending ? "Sending…" : "Send invite email →"}
+                      </button>
+                    </>
+                  )}
                 </>
               )}
 
@@ -198,7 +221,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
                 onClick={closeSheet}
                 className="w-full text-center font-mono text-[11px] uppercase tracking-widest text-zinc-600 mt-5"
               >
-                Cancel
+                Close
               </button>
             </div>
           </div>

@@ -4,30 +4,37 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { sendInviteClaimedEmail } from "@/lib/email";
+import { INVITE_USED, createGuestForInvite, makeMember } from "@/lib/services/joining";
+import { checkGuestSecret } from "@/lib/services/sign-in";
 import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
 import { mergePlayers } from "@/lib/services/merge-players";
 
 // ---------------------------------------------------------------------------
 // POST /api/invite/[token]/claim
-// Opening an Invite while signed in. An Account without a Player claims the
-// Invite's Player. An Account with a Player gets the Invite's Player merged
-// into it through the Merge service, or a merge review request when the two
-// played in the same Match (#68), which leaves the Invite unused. Nobody
-// claims with an Invite they made.
+// Opening an Invite. Public, and limited per IP in the proxy.
+//   signed out     a Guest is made that owns the Invite's Player (#67), and
+//                  the phone gets its secret in a cookie: { outcome: "guest" }.
+//                  The page then signs in as the Guest. A phone whose Guest
+//                  still works signs back in first, so this refuses it.
+//   no Player      the Account claims the Invite's Player.
+//   a Player       the Invite's Player is merged into it through the Merge
+//                  service, or a merge review request is made when the two
+//                  played in the same Match (#68), which leaves the Invite
+//                  unused.
+// A claimed Player becomes a Member of the Invite's Club (#66); until Club
+// mode, that's the Founders Club. Nobody claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
+const ASK_FOR_A_NEW_ONE = "Ask the member who sent it for a new one.";
+
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ token: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-  const userId = session.user.id;
-
   const { token } = await params;
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
 
@@ -36,14 +43,19 @@ export async function POST(
     include: { player: true, invitedBy: true },
   });
   if (!invite) {
-    return NextResponse.json({ error: "Invalid invite link." }, { status: 404 });
+    return NextResponse.json({ error: `This Invite link doesn't work. ${ASK_FOR_A_NEW_ONE}` }, { status: 404 });
   }
   if (invite.claimedAt) {
-    return NextResponse.json({ error: "This invite has already been used." }, { status: 409 });
+    return NextResponse.json({ error: INVITE_USED }, { status: 409 });
   }
   if (invite.expiresAt < new Date()) {
-    return NextResponse.json({ error: "This invite link has expired." }, { status: 400 });
+    return NextResponse.json({ error: `This Invite has expired. ${ASK_FOR_A_NEW_ONE}` }, { status: 400 });
   }
+
+  const session = await getServerSession(authOptions);
+  if (!session?.user?.id) return openAsNewcomer(req, invite);
+  const userId = session.user.id;
+
   if (invite.invitedByUserId === userId) {
     return NextResponse.json(
       { error: "You made this Invite, so you can't claim with it. Send it to the person it's for." },
@@ -63,7 +75,7 @@ export async function POST(
     data: { claimedAt: new Date(), claimedByUserId: userId },
   });
   if (used.count === 0) {
-    return NextResponse.json({ error: "This invite has already been used." }, { status: 409 });
+    return NextResponse.json({ error: INVITE_USED }, { status: 409 });
   }
   const handBack = () =>
     prisma.inviteToken.updateMany({
@@ -83,9 +95,8 @@ export async function POST(
       // Nothing was claimed: if an Admin declines, the Invite still works.
       await handBack();
     } else {
-      sendInviteClaimedEmail(invite.invitedBy.email, invite.invitedBy.displayName, invited.displayName).catch((err) =>
-        console.error("[claim invite] Failed to send claimed email:", err),
-      );
+      await makeMember(prisma, FOUNDERS_CLUB_ID, own?.id ?? invited.id);
+      tellInviter(invite, invited.displayName);
     }
     revalidateTag("command", "default");
     revalidateTag("command-data", "default");
@@ -94,6 +105,51 @@ export async function POST(
   } catch (error) {
     console.error("[POST /api/invite/[token]/claim] Error:", error);
     await handBack().catch(() => {});
+    return NextResponse.json({ error: "That didn't work. Please try again." }, { status: 500 });
+  }
+}
+
+type OpenedInvite = {
+  id: string;
+  player: { id: string; displayName: string; userId: string | null; claimed: boolean; deletedAt: Date | null };
+  invitedBy: { email: string; displayName: string };
+};
+
+/** Whoever made the Invite hears that it was used, as before. */
+function tellInviter(invite: OpenedInvite, playerName: string) {
+  sendInviteClaimedEmail(invite.invitedBy.email, invite.invitedBy.displayName, playerName).catch((err) =>
+    console.error("[claim invite] Failed to send claimed email:", err),
+  );
+}
+
+/**
+ * Nobody signed in (#67): a Guest is made that owns the Invite's Player, and
+ * the phone gets the Guest's secret.
+ */
+async function openAsNewcomer(req: NextRequest, invite: OpenedInvite): Promise<NextResponse> {
+  // This phone's Guest still works: it signs back in, not a second Guest (#60).
+  const deviceSecret = req.cookies.get(GUEST_COOKIE)?.value;
+  if (deviceSecret && (await checkGuestSecret(deviceSecret))) {
+    return NextResponse.json({ error: "You're already in as a Guest on this phone. Reload to sign back in." }, { status: 409 });
+  }
+
+  const { player } = invite;
+  if (player.userId !== null || player.claimed || player.deletedAt) {
+    return NextResponse.json({ error: "This Player has already been claimed." }, { status: 409 });
+  }
+
+  try {
+    const made = await createGuestForInvite(invite, FOUNDERS_CLUB_ID, new Date());
+    if (!made.ok) return NextResponse.json({ error: made.error }, { status: 409 });
+
+    tellInviter(invite, player.displayName);
+    revalidateTag("command", "default");
+    revalidateTag("command-data", "default");
+    const res = NextResponse.json({ ok: true, outcome: "guest" });
+    res.cookies.set(GUEST_COOKIE, made.secret, guestCookieOptions);
+    return res;
+  } catch (error) {
+    console.error("[POST /api/invite/[token]/claim] Error:", error);
     return NextResponse.json({ error: "That didn't work. Please try again." }, { status: 500 });
   }
 }

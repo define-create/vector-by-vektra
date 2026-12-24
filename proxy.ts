@@ -31,6 +31,13 @@ const AUTH_MUTATION_PATHS = new Set([
   "/api/account/email", // and checks it
 ]);
 
+/** Opening an Invite can make a Guest (#67), so it's limited the same way. */
+const INVITE_CLAIM = /^\/api\/invite\/[^/]+\/claim$/;
+
+function isAuthMutation(pathname: string): boolean {
+  return AUTH_MUTATION_PATHS.has(pathname) || INVITE_CLAIM.test(pathname);
+}
+
 function isPublic(pathname: string): boolean {
   // Outside production, crawlers must be able to read "Disallow: /".
   // Production is unchanged: there, /robots.txt still needs a session.
@@ -55,8 +62,8 @@ export async function proxy(req: NextRequest) {
 
   // --- Rate limiting ---
 
-  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join, adding an email
-  if (AUTH_MUTATION_PATHS.has(pathname)) {
+  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join, adding an email, opening an Invite
+  if (isAuthMutation(pathname)) {
     try {
       const { success, reset } = await authMutationLimiter.limit(ip);
       if (!success) return rateLimitedResponse(reset);

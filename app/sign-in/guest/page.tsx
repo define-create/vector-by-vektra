@@ -12,6 +12,9 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { forgetGuestOnThisDevice, safeNextPath } from "@/lib/after-sign-in";
 
+/** Pages a newcomer can use signed out: an Invite (#67) or a Club's join link. */
+const OPEN_TO_NEWCOMERS = /^\/(invite|join)\//;
+
 /** What next-auth answers when the guest method itself said no. */
 const REFUSED = "CredentialsSignin";
 
@@ -35,7 +38,8 @@ function GuestReturn() {
         router.refresh();
       } else if (outcome === "refused") {
         await forgetGuestOnThisDevice();
-        router.replace("/sign-in");
+        const back = safeNextPath(next);
+        router.replace(back && OPEN_TO_NEWCOMERS.test(back) ? back : "/sign-in");
       } else {
         setFailed(true);
       }

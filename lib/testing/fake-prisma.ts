@@ -20,6 +20,8 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   emailCode: { wrongTries: 0, usedAt: null },
   mergeRequest: { decidedAt: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
+  clubMember: { leftAt: null },
+  user: { role: "user", scorekeeperSince: null, guestSince: null, retiredAt: null },
 };
 
 export function fakePrisma() {
@@ -28,6 +30,15 @@ export function fakePrisma() {
   /** Whether a row meets a Prisma `where`. */
   function fits(row: Row, where: Record<string, unknown> = {}): boolean {
     return Object.entries(where).every(([k, v]) => {
+      // A compound unique key, such as clubId_playerId: { clubId, playerId }.
+      if (k.includes("_") && v && typeof v === "object" && Object.keys(v).every((f) => k.split("_").includes(f))) {
+        return fits(row, v as Record<string, unknown>);
+      }
+      if (k === "participants" && v && typeof v === "object") {
+        // A Match with "some participant is this Player".
+        const some = (v as { some?: Record<string, unknown> }).some;
+        return Boolean(some) && db.matchParticipant.some((p) => p.matchId === row.id && fits(p, some));
+      }
       if (k === "match" && v && typeof v === "object") {
         // A participant's Match: "some participant is this Player", or the Match's own fields.
         const some = (v as { participants?: { some?: Record<string, unknown> } }).participants?.some;
@@ -98,6 +109,16 @@ export function fakePrisma() {
         if (!row) throw new Error(`No ${name} to update`);
         apply(row, data);
         return row;
+      }),
+      upsert: jest.fn(async ({ where, create, update }) => {
+        const row = rows().find((r) => fits(r, where));
+        if (row) {
+          apply(row, update);
+          return row;
+        }
+        const made = { id: `${name}-${rows().length + 1}`, createdAt: new Date(), ...DEFAULTS[name], ...create } as Row;
+        rows().push(made);
+        return made;
       }),
       updateMany: jest.fn(async ({ where, data }) => {
         const found = rows().filter((r) => fits(r, where));

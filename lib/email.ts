@@ -249,10 +249,10 @@ export async function sendInviteEmail(
     to: recipientEmail,
     subject: `${inviterName} invites you to join Vector and see your pickleball stats`,
     html: `
-      <p>${inviterName} played with you and entered the match into Vector app.</p>
-      <p>${shadowPlayerName}'s profile has ${matchCount} match${matchCount === 1 ? "" : "es"} tracked — including rating and win history.</p>
-      <p><a href="${inviteUrl}">Claim your stats →</a></p>
-      <p style="font-size:12px;color:#71717a;">This invite was sent by ${inviterName} via Vector. Link expires in 30 days. — vector.app</p>
+      <p>${escapeHtml(inviterName)} sent you an Invite to your pickleball history on Vector.</p>
+      <p>${escapeHtml(shadowPlayerName)} has ${matchCount} Match${matchCount === 1 ? "" : "es"} recorded, with a Rating and win history.</p>
+      <p><a href="${inviteUrl}">See your history →</a></p>
+      <p style="font-size:12px;color:#71717a;">This Invite was sent by ${escapeHtml(inviterName)} through Vector. The link expires in 30 days.</p>
     `,
   });
 }

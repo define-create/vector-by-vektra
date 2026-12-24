@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signIn } from "next-auth/react";
 
 interface Props {
   token: string;
@@ -11,8 +12,9 @@ interface Props {
 }
 
 /**
- * Opens the Invite for whoever is signed in. Claiming goes straight Home; a
- * merge, or a merge an Admin will check first, is said on the spot (#68).
+ * Opens the Invite. A newcomer becomes a Guest who owns the Player (#67) and
+ * is signed in as it. Claiming goes straight Home; a merge, or a merge an
+ * Admin will check first, is said on the spot (#68).
  */
 export default function InviteClaimButton({ token, label }: Props) {
   const router = useRouter();
@@ -25,7 +27,7 @@ export default function InviteClaimButton({ token, label }: Props) {
     setError(null);
     try {
       const res = await fetch(`/api/invite/${token}/claim`, { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string; outcome?: string };
       if (!res.ok) {
         setError(data.error ?? "That didn't work. Please try again.");
         return;
@@ -33,6 +35,14 @@ export default function InviteClaimButton({ token, label }: Props) {
       // Clear pending invite token from localStorage
       if (typeof window !== "undefined") {
         localStorage.removeItem("pendingInviteToken");
+      }
+      if (data.outcome === "guest") {
+        // The phone now holds the new Guest's secret in a cookie. If signing
+        // in with it fails here, Home signs it in again on the way.
+        await signIn("guest", { redirect: false });
+        router.push("/command");
+        router.refresh();
+        return;
       }
       if (data.message) setDone(data.message);
       else router.push("/command");

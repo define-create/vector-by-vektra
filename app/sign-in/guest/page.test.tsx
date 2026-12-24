@@ -53,6 +53,18 @@ it("forgets a Guest that can't sign in any more, and goes to sign-in", async () 
   await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in"));
 });
 
+it.each(["/invite/tok-1", "/join/tok-2"])(
+  "forgets a Guest that can't sign in any more, and goes back to %s, where a newcomer can still get in (#67)",
+  async (page) => {
+    params = new URLSearchParams(`next=${encodeURIComponent(page)}`);
+    signIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
+    render(<GuestReturnPage />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(page));
+  },
+);
+
 it.each([
   ["the server failed", { ok: false, error: "Callback", status: 500 }],
   ["too many tries", { ok: false, error: "Too many requests", status: 429 }],

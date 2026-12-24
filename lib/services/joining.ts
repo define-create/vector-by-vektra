@@ -1,5 +1,6 @@
-// Joining a Club with its link (#59, #60).
+// Joining a Club with its link (#59, #60), or as a Guest with an Invite (#67).
 
+import type { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { guestPlaceholderEmail, newDeviceSecret } from "@/lib/guests";
 import { nameKey } from "@/lib/name-key";
@@ -17,13 +18,27 @@ export async function joinAsMember(userId: string, clubId: string): Promise<Memb
   const player = await prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } });
   if (!player) return "no_player";
 
-  const key = { clubId_playerId: { clubId, playerId: player.id } };
-  const existing = await prisma.clubMember.findUnique({ where: key });
+  const existing = await prisma.clubMember.findUnique({ where: { clubId_playerId: { clubId, playerId: player.id } } });
   if (existing && !existing.leftAt) return "already_member";
 
-  // Upsert, so two taps at once make one membership.
-  await prisma.clubMember.upsert({ where: key, create: { clubId, playerId: player.id }, update: { leftAt: null } });
+  await makeMember(prisma, clubId, player.id);
   return "joined";
+}
+
+/**
+ * Makes the Player a current Member of the Club: someone who left comes back.
+ * An upsert, so two at once make one membership.
+ */
+export async function makeMember(
+  db: Pick<Prisma.TransactionClient, "clubMember">,
+  clubId: string,
+  playerId: string,
+): Promise<void> {
+  await db.clubMember.upsert({
+    where: { clubId_playerId: { clubId, playerId } },
+    create: { clubId, playerId },
+    update: { leftAt: null },
+  });
 }
 
 /** Which kinds of current Member of the Club already have a name (#61). */
@@ -71,12 +86,7 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
     try {
       const guest = await prisma.user.create({
         data: {
-          email: guestPlaceholderEmail(),
-          displayName: name,
-          handle: await generateUniqueHandle(name),
-          passwordHash: unusablePasswordHash(),
-          guestSince: now,
-          deviceSecretHash: hash,
+          ...(await guestAccount(name, hash, now)),
           player: {
             create: {
               displayName: name,
@@ -105,4 +115,76 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
       if (!isUniqueClash(err) || attempt >= 2) throw err;
     }
   }
+}
+
+/** The Invite a newcomer opened (#67), and its Unclaimed Player. */
+export interface OpenedInvite {
+  id: string;
+  player: { id: string; displayName: string };
+}
+
+export type InviteGuest = { ok: true; secret: string; guestId: string } | { ok: false; error: string };
+
+/** Thrown inside the transaction to undo it, with what to tell the newcomer. */
+class Refused extends Error {}
+
+/**
+ * A newcomer opened an Invite (#67): makes a Guest that has already claimed
+ * the Invite's Player, under the Player's name, as a Member of the Club. All
+ * of it happens at once or not at all. The Invite is used first, so of two
+ * opened at the same moment only one goes on. Returns the device secret, as
+ * createGuest does.
+ */
+export async function createGuestForInvite(invite: OpenedInvite, clubId: string, now: Date): Promise<InviteGuest> {
+  const { secret, hash } = newDeviceSecret();
+  const { player } = invite;
+
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const guestId = await prisma.$transaction(async (tx) => {
+        const used = await tx.inviteToken.updateMany({ where: { id: invite.id, claimedAt: null }, data: { claimedAt: now } });
+        if (used.count === 0) throw new Refused(INVITE_USED);
+
+        const guest = await tx.user.create({ data: await guestAccount(player.displayName, hash, now), select: { id: true } });
+        const claimed = await tx.player.updateMany({
+          where: { id: player.id, userId: null, deletedAt: null },
+          data: { userId: guest.id, claimed: true, claimedAt: now, trustTier: "unverified" },
+        });
+        if (claimed.count === 0) throw new Refused("This Player has already been claimed.");
+
+        await tx.inviteToken.update({ where: { id: invite.id }, data: { claimedByUserId: guest.id } });
+        await makeMember(tx, clubId, player.id);
+        await writeAuditEvent(
+          {
+            entityType: "Player",
+            entityId: player.id,
+            actionType: "claim_via_invite",
+            metadata: { claimedByUserId: guest.id, inviteTokenId: invite.id, type: "guest_via_invite", clubId },
+          },
+          tx,
+        );
+        return guest.id;
+      });
+      return { ok: true, secret, guestId };
+    } catch (err) {
+      if (err instanceof Refused) return { ok: false, error: err.message };
+      // Someone took the same handle a moment ago: try the next one.
+      if (!isUniqueClash(err) || attempt >= 2) throw err;
+    }
+  }
+}
+
+/** Shown when an Invite was used already. */
+export const INVITE_USED = "This Invite has already been used. Ask the member who sent it for a new one.";
+
+/** A new Guest Account's own fields (ADR 0003): a name, and no email or password. */
+async function guestAccount(name: string, deviceSecretHash: string, now: Date) {
+  return {
+    email: guestPlaceholderEmail(),
+    displayName: name,
+    handle: await generateUniqueHandle(name),
+    passwordHash: unusablePasswordHash(),
+    guestSince: now,
+    deviceSecretHash,
+  };
 }

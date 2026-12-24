@@ -1,10 +1,11 @@
 /**
- * Opening an Invite while signed in (#68). An Account without a Player claims
- * the Invite's Player, as before. An Account that has a Player gets the
- * Invite's Player merged into it through the Merge service, or, when the two
- * played in the same Match, a merge review request for an Admin. Nobody
- * claims with an Invite they made. The database is a small in-memory
- * stand-in. Every name is made up.
+ * Opening an Invite. Signed out (#67), a Guest is made that owns the Invite's
+ * Player. An Account without a Player claims it. An Account that has a Player
+ * gets the Invite's Player merged into it through the Merge service, or, when
+ * the two played in the same Match, a merge review request for an Admin (#68).
+ * A claimed Player becomes a Member of the Invite's Club (#66). Nobody claims
+ * with an Invite they made. The database is a small in-memory stand-in. Every
+ * name is made up.
  */
 
 import crypto from "crypto";
@@ -29,10 +30,17 @@ function signInAs(id: string | null) {
   jest.mocked(getServerSession).mockResolvedValue(id ? ({ user: { id } } as never) : null);
 }
 
-const open = () =>
-  POST(new NextRequest(`http://localhost/api/invite/${TOKEN}/claim`, { method: "POST" }), {
-    params: Promise.resolve({ token: TOKEN }),
-  });
+const open = (token = TOKEN, cookie?: string) =>
+  POST(
+    new NextRequest(`http://localhost/api/invite/${token}/claim`, {
+      method: "POST",
+      headers: cookie ? { cookie } : {},
+    }),
+    { params: Promise.resolve({ token }) },
+  );
+
+const memberships = (playerId: string) =>
+  db.clubMember.filter((m) => m.playerId === playerId && m.clubId === "founders-club" && !m.leftAt);
 
 const user = (id: string, displayName: string): Row => ({ id, email: `${id}@example.com`, displayName, guestSince: null, retiredAt: null });
 const player = (id: string, userId: string | null, displayName: string): Row => ({
@@ -78,6 +86,12 @@ describe("an Account without a Player", () => {
     expect(invite()).toMatchObject({ claimedAt: expect.any(Date), claimedByUserId: "u-jo" });
     expect(sendInviteClaimedEmail).toHaveBeenCalledWith("u-kit@example.com", "Kit", "Jo");
   });
+
+  it("makes the Player a Member of the Invite's Club (#66)", async () => {
+    await open();
+
+    expect(memberships("p-jo-shadow")).toHaveLength(1);
+  });
 });
 
 describe("an Account with a Player", () => {
@@ -96,6 +110,7 @@ describe("an Account with a Player", () => {
     ]);
     expect(sendInviteClaimedEmail).toHaveBeenCalledWith("u-kit@example.com", "Kit", "Jo");
     expect(db.mergeRequest).toHaveLength(0);
+    expect(memberships("p-jo")).toHaveLength(1);
   });
 
   it("asks an Admin instead when the two Players played in the same Match, and merges nothing", async () => {
@@ -150,7 +165,7 @@ describe("refusals", () => {
     expect(invite().claimedAt).toBeNull();
   });
 
-  it("refuses an Invite that's used or expired, and someone signed out", async () => {
+  it("refuses an Invite that's used, expired or unknown", async () => {
     invite().claimedAt = new Date();
     expect((await open()).status).toBe(409);
 
@@ -158,8 +173,7 @@ describe("refusals", () => {
     invite().expiresAt = new Date(Date.now() - 1000);
     expect((await open()).status).toBe(400);
 
-    signInAs(null);
-    expect((await open()).status).toBe(401);
+    expect((await open("no-such-token")).status).toBe(404);
   });
 
   it("hands the Invite back when the merge is refused for another reason", async () => {
@@ -172,6 +186,85 @@ describe("refusals", () => {
     const res = await open();
 
     expect(res.status).toBe(409);
+    expect(invite().claimedAt).toBeNull();
+  });
+});
+
+describe("signed out (#67)", () => {
+  beforeEach(() => signInAs(null));
+
+  const guests = () => db.user.filter((u) => u.guestSince);
+
+  it("makes a Guest who owns the Player and is a Member of the Club, and the Invite is used", async () => {
+    const res = await open();
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, outcome: "guest" });
+    expect(guests()).toHaveLength(1);
+    const guest = guests()[0];
+    expect(guest).toMatchObject({ displayName: "Jo", guestSince: expect.any(Date), deviceSecretHash: expect.any(String) });
+    expect(guest.email).toMatch(/\.invalid$/);
+    expect(findPlayer("p-jo-shadow")).toMatchObject({ userId: guest.id, claimed: true });
+    expect(memberships("p-jo-shadow")).toHaveLength(1);
+    expect(invite()).toMatchObject({ claimedAt: expect.any(Date), claimedByUserId: guest.id });
+    expect(db.auditEvent).toEqual([
+      expect.objectContaining({ actionType: "claim_via_invite", entityId: "p-jo-shadow", metadata: expect.objectContaining({ claimedByUserId: guest.id, inviteTokenId: "inv-1" }) }),
+    ]);
+  });
+
+  it("gives the phone the Guest's secret, so it can sign in", async () => {
+    const res = await open();
+
+    const cookie = res.cookies.get("vector_guest");
+    expect(cookie?.value).toEqual(expect.any(String));
+    expect(cookie?.httpOnly).toBe(true);
+    expect(guests()[0].deviceSecretHash).not.toBe(cookie?.value); // only its hash is kept
+  });
+
+  it("still emails whoever made the Invite", async () => {
+    await open();
+
+    expect(sendInviteClaimedEmail).toHaveBeenCalledWith("u-kit@example.com", "Kit", "Jo");
+  });
+
+  it.each([
+    ["used", () => { invite().claimedAt = new Date(); }, 409, "This Invite has already been used. Ask the member who sent it for a new one."],
+    ["expired", () => { invite().expiresAt = new Date(Date.now() - 1000); }, 400, "This Invite has expired. Ask the member who sent it for a new one."],
+  ])("refuses an Invite that's %s, and makes nothing", async (_name, arrange, status, error) => {
+    arrange();
+
+    const res = await open();
+
+    expect(res.status).toBe(status);
+    expect(await res.json()).toEqual({ error });
+    expect(guests()).toHaveLength(0);
+    expect(res.cookies.get("vector_guest")).toBeUndefined();
+  });
+
+  it("refuses an unknown Invite, and makes nothing", async () => {
+    const res = await open("no-such-token");
+
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask the member who sent it for a new one." });
+    expect(guests()).toHaveLength(0);
+  });
+
+  it("claims the Player exactly once when the Invite is opened twice at the same moment", async () => {
+    const answers = await Promise.all([open(), open()]);
+
+    expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(guests()).toHaveLength(1);
+    expect(findPlayer("p-jo-shadow").userId).toBe(guests()[0].id);
+    expect(db.auditEvent).toHaveLength(1);
+  });
+
+  it("makes no second Guest on a phone whose Guest still works", async () => {
+    db.user.push({ ...user("u-guest", "Sam"), guestSince: new Date("2026-12-20"), deviceSecretHash: crypto.createHash("sha256").update("phone-secret").digest("hex") });
+
+    const res = await open(TOKEN, "vector_guest=phone-secret");
+
+    expect(res.status).toBe(409);
+    expect(guests()).toHaveLength(1);
     expect(invite().claimedAt).toBeNull();
   });
 });

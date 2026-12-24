@@ -7,11 +7,14 @@ import { environment } from "@/lib/environment";
 import { sendInviteEmail } from "@/lib/email";
 import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { canRecordForOthers } from "@/lib/services/scorekeepers";
 
 // ---------------------------------------------------------------------------
-// POST /api/invite
-// Authenticated — creates an invite token for a shadow player.
-// Returns { token, url }
+// POST /api/invite { playerId, email? }
+// Creates an Invite for an Unclaimed Player (#66), returning { token, url }.
+// Whoever makes it vouches for the person it's for, so they must know the
+// Player: they played a Match with them, recorded a Match they're in, or are
+// an Admin or Scorekeeper. A Guest never can. The email is optional.
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
@@ -45,52 +48,23 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verify the inviter has played with the shadow player
-    const inviterUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      include: { player: true },
-    });
+    const inviter = await prisma.user.findUnique({ where: { id: session.user.id } });
+    if (!inviter) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     // A Guest can't vouch for anyone (#60).
-    if (inviterUser && isGuest(inviterUser)) {
+    if (isGuest(inviter)) {
       return NextResponse.json(
         { error: "A Guest can't send Invites until they add an email." },
         { status: 403 },
       );
     }
-    if (!inviterUser?.player) {
+    if (!(await knowsPlayer(inviter, playerId))) {
       return NextResponse.json(
-        { error: "You must have a player profile to send invites." },
+        { error: "You can send an Invite for someone you played with or recorded in a Match." },
         { status: 403 },
       );
     }
-
-    // Find shared matches between inviter's player and the shadow player
-    const sharedMatch = await prisma.matchParticipant.findFirst({
-      where: {
-        playerId: inviterUser.player.id,
-        match: {
-          voidedAt: null,
-          participants: { some: { playerId } },
-        },
-      },
-    });
-    if (!sharedMatch) {
-      return NextResponse.json(
-        { error: "You must have played with this player to invite them." },
-        { status: 403 },
-      );
-    }
-
-    // Count shared matches for email context
-    const matchCount = await prisma.matchParticipant.count({
-      where: {
-        playerId: inviterUser.player.id,
-        match: {
-          voidedAt: null,
-          participants: { some: { playerId } },
-        },
-      },
-    });
 
     // Generate token
     const rawToken = crypto.randomBytes(32).toString("hex");
@@ -125,9 +99,12 @@ export async function POST(req: NextRequest) {
     // Optionally send email
     if (email) {
       try {
+        const matchCount = await prisma.matchParticipant.count({
+          where: { playerId, match: { voidedAt: null } },
+        });
         await sendInviteEmail(
           email,
-          inviterUser.displayName,
+          inviter.displayName,
           targetPlayer.displayName,
           matchCount,
           `${baseUrl}${url}`,
@@ -143,4 +120,29 @@ export async function POST(req: NextRequest) {
     console.error("[POST /api/invite] Error:", error);
     return NextResponse.json({ error: "Failed to create invite" }, { status: 500 });
   }
+}
+
+/**
+ * Whether this Account can vouch for the Player: an Admin or Scorekeeper, or
+ * someone who recorded or played in a Match with them that isn't Void.
+ */
+async function knowsPlayer(
+  inviter: { id: string; role: string; scorekeeperSince: Date | null },
+  playerId: string,
+): Promise<boolean> {
+  if (canRecordForOthers(inviter.role, inviter)) return true;
+
+  const recorded = await prisma.match.findFirst({
+    where: { enteredByUserId: inviter.id, voidedAt: null, participants: { some: { playerId } } },
+    select: { id: true },
+  });
+  if (recorded) return true;
+
+  const own = await prisma.player.findFirst({ where: { userId: inviter.id, deletedAt: null }, select: { id: true } });
+  if (!own) return false;
+  const played = await prisma.matchParticipant.findFirst({
+    where: { playerId: own.id, match: { voidedAt: null, participants: { some: { playerId } } } },
+    select: { id: true },
+  });
+  return Boolean(played);
 }

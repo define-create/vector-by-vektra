@@ -11,7 +11,10 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import InviteClaimButton from "./InviteClaimButton";
 
 const push = jest.fn();
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const refresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
+const signIn = jest.fn();
+jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
 
 function answer(status: number, body: unknown) {
   global.fetch = jest.fn(() =>
@@ -19,7 +22,30 @@ function answer(status: number, body: unknown) {
   ) as jest.Mock;
 }
 
-beforeEach(() => push.mockReset());
+beforeEach(() => {
+  push.mockReset();
+  signIn.mockReset().mockResolvedValue({ ok: true, error: null });
+});
+
+it("signs a newcomer in as their new Guest, then goes Home (#67)", async () => {
+  answer(200, { ok: true, outcome: "guest" });
+  render(<InviteClaimButton token="tok" label="This is me →" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "This is me →" }));
+
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  expect(signIn).toHaveBeenCalledWith("guest", { redirect: false });
+});
+
+it("still goes Home if that sign-in fails, where the phone's Guest signs in again", async () => {
+  signIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
+  answer(200, { ok: true, outcome: "guest" });
+  render(<InviteClaimButton token="tok" label="This is me →" />);
+
+  fireEvent.click(screen.getByRole("button", { name: "This is me →" }));
+
+  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+});
 
 it("goes Home once an Account without a Player has claimed it, as before", async () => {
   answer(200, { ok: true, outcome: "claimed" });

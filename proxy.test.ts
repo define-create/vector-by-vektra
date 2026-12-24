@@ -34,8 +34,9 @@ describe("signed out", () => {
     "/s/abc",
     "/api/share/abc",
     "/api/og/matchup?p1=A",
-    "/invite/abc",
+    "/invite/abc", // an Invite, opened by a newcomer (#67)
     "/api/invite/abc",
+    "/api/invite/abc/claim",
     "/sign-in/link", // the emailed link (#55)
     "/sign-in/guest?next=%2Fstats", // a Guest signing back in (#60)
     "/join/abc", // a Club's join link (#59)
@@ -69,6 +70,20 @@ it("limits joining per IP, like the other account actions (#60)", async () => {
   jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
   const res = await proxy(new NextRequest("http://localhost/api/join", { method: "POST" }));
   expect(res.status).toBe(429);
+});
+
+it("limits opening an Invite per IP, since it can make a Guest (#67)", async () => {
+  jest.mocked(getToken).mockResolvedValue(null);
+  jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
+  const res = await proxy(new NextRequest("http://localhost/api/invite/abc/claim", { method: "POST" }));
+  expect(res.status).toBe(429);
+});
+
+it("doesn't count opening the Invite page itself", async () => {
+  jest.mocked(getToken).mockResolvedValue(null);
+  jest.mocked(authMutationLimiter.limit).mockClear();
+  await proxy(new NextRequest("http://localhost/invite/abc"));
+  expect(authMutationLimiter.limit).not.toHaveBeenCalled();
 });
 
 it.each(["/api/account/email/code", "/api/account/email"])(
