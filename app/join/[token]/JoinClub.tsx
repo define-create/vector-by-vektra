@@ -10,6 +10,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { MAX_NAME_LENGTH } from "@/lib/names";
+import type { NameMatches } from "@/lib/services/joining";
 
 interface Props {
   token: string;
@@ -20,7 +21,7 @@ interface Props {
 /** Who in the Club already has the typed name (#61). */
 interface NameMatch {
   name: string;
-  found: { account: boolean; unclaimed: boolean; guest: boolean };
+  found: NameMatches;
 }
 
 const primary =

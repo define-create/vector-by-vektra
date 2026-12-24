@@ -113,10 +113,10 @@ export async function decideMergeRequest(id: string, decision: MergeDecision, ad
   return decision === "approve" ? approve(request, adminUserId) : decline(request, adminUserId);
 }
 
-type Request = NonNullable<Awaited<ReturnType<typeof prisma.mergeRequest.findUnique>>>;
+type StoredRequest = NonNullable<Awaited<ReturnType<typeof prisma.mergeRequest.findUnique>>>;
 
-/** Closes the request, only if no one else has: of two decisions at once, one wins. */
-async function close(db: Pick<typeof prisma, "mergeRequest">, id: string, adminUserId: string, approved: boolean) {
+/** Records the decision, only if no one has yet: of two decisions at once, one wins. */
+async function claimDecision(db: Pick<typeof prisma, "mergeRequest">, id: string, adminUserId: string, approved: boolean) {
   const { count } = await db.mergeRequest.updateMany({
     where: { id, decidedAt: null },
     data: { decidedAt: new Date(), decidedByUserId: adminUserId, approved },
@@ -124,17 +124,26 @@ async function close(db: Pick<typeof prisma, "mergeRequest">, id: string, adminU
   return count === 1;
 }
 
-async function approve(request: Request, adminUserId: string): Promise<DecideResult> {
-  // Taken first, so a Decline at the same moment can't also go through. The
-  // Merge service runs its own transaction, so a refusal hands it back.
-  if (!(await close(prisma, request.id, adminUserId, true))) return ALREADY_DECIDED;
-
-  const merged = await mergePlayers(request.keepPlayerId, request.mergePlayerId);
-  if (!merged.ok) {
-    await prisma.mergeRequest.updateMany({
+async function approve(request: StoredRequest, adminUserId: string): Promise<DecideResult> {
+  // Claimed first, so a Decline at the same moment can't also go through. The
+  // Merge service runs its own transaction, so a refused or failed merge
+  // hands the request back, waiting, and changed nothing.
+  if (!(await claimDecision(prisma, request.id, adminUserId, true))) return ALREADY_DECIDED;
+  const handBack = () =>
+    prisma.mergeRequest.updateMany({
       where: { id: request.id, decidedByUserId: adminUserId },
       data: { decidedAt: null, decidedByUserId: null, approved: null },
     });
+
+  let merged: Awaited<ReturnType<typeof mergePlayers>>;
+  try {
+    merged = await mergePlayers(request.keepPlayerId, request.mergePlayerId);
+  } catch (err) {
+    await handBack();
+    throw err;
+  }
+  if (!merged.ok) {
+    await handBack();
     return { ok: false, reason: "merge_refused", message: merged.message };
   }
 
@@ -157,9 +166,9 @@ async function approve(request: Request, adminUserId: string): Promise<DecideRes
   return { ok: true, message: `Merged ${merged.mergedName} into ${keep?.displayName ?? "their Player"}.` };
 }
 
-async function decline(request: Request, adminUserId: string): Promise<DecideResult> {
+async function decline(request: StoredRequest, adminUserId: string): Promise<DecideResult> {
   return prisma.$transaction(async (tx): Promise<DecideResult> => {
-    if (!(await close(tx, request.id, adminUserId, false))) return ALREADY_DECIDED;
+    if (!(await claimDecision(tx, request.id, adminUserId, false))) return ALREADY_DECIDED;
     if (!request.inviteClaimed) return { ok: true, message: "Declined." };
 
     // Back to Unclaimed, if it's still the Player the Invite gave that Account.

@@ -258,6 +258,17 @@ describe("Approve", () => {
     expect(requests[0]).toMatchObject({ decidedAt: null, decidedByUserId: null, approved: null });
     expect(writeAuditEvent).not.toHaveBeenCalled();
   });
+  it("leaves the request waiting when the merge fails part-way, so it can be tried again", async () => {
+    tx.matchParticipant.findFirst.mockRejectedValue(new Error("connection lost"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const res = await decide("req-1", { decision: "approve" });
+
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe("The request wasn't decided. Please try again.");
+    expect(requests[0]).toMatchObject({ decidedAt: null, decidedByUserId: null, approved: null });
+    expect(writeAuditEvent).not.toHaveBeenCalled();
+  });
 });
 
 describe("Decline", () => {

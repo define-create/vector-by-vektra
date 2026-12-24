@@ -10,26 +10,26 @@ import type { MergeRequestToReview, MergeSide } from "@/lib/services/merge-reque
 
 /** As it arrives: the dates are text. */
 type Side = Omit<MergeSide, "matches"> & { matches: (Omit<MergeSide["matches"][number], "date"> & { date: string })[] };
-export type MergeRequest = Omit<MergeRequestToReview, "createdAt" | "keep" | "merge"> & {
+export type MergeRequestRow = Omit<MergeRequestToReview, "createdAt" | "keep" | "merge"> & {
   createdAt: string;
   keep: Side;
   merge: Side;
 };
 
 export default function AdminMergeRequestsPage() {
-  const [requests, setRequests] = useState<MergeRequest[] | null>(null);
+  const [requests, setRequests] = useState<MergeRequestRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/merge-requests");
-      const data = (await res.json()) as { requests?: MergeRequest[] };
+      const data = (await res.json()) as { requests?: MergeRequestRow[] };
       if (!res.ok || !data.requests) throw new Error();
       setRequests(data.requests);
       setError(null);
     } catch {
-      setError("The merge requests didn’t load. Reload the page to try again.");
+      setError("The merge review requests didn’t load. Reload the page to try again.");
     }
   }, []);
 
@@ -40,7 +40,7 @@ export default function AdminMergeRequestsPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold text-zinc-50">Merge requests</h1>
+        <h1 className="text-2xl font-bold text-zinc-50">Merge review requests</h1>
         <p className="mt-1 text-sm text-zinc-400">
           Merges that need a second look. Approve merges the second Player into the first; Decline leaves the Account
           with its own Player.
@@ -58,13 +58,13 @@ export default function AdminMergeRequestsPage() {
         </p>
       )}
 
-      <ul aria-label="Merge requests" className="flex flex-col gap-3">
+      <ul aria-label="Merge review requests" className="flex flex-col gap-3">
         {requests === null && !error && (
           <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>
         )}
         {requests?.length === 0 && (
           <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
-            No merge requests waiting.
+            No merge review requests waiting.
           </li>
         )}
         {requests?.map((r) => (
@@ -87,7 +87,7 @@ const quietButton =
 const mainButton =
   "rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition-colors hover:bg-white disabled:opacity-40";
 
-function RequestRow({ request, onDecided }: { request: MergeRequest; onDecided: (message: string) => void }) {
+function RequestRow({ request, onDecided }: { request: MergeRequestRow; onDecided: (message: string) => void }) {
   const { keep, merge } = request;
   const [now] = useState(() => new Date());
   const [asking, setAsking] = useState<"approve" | "decline" | null>(null);

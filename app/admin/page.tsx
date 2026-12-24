@@ -18,7 +18,7 @@ const LINKS = [
   },
   {
     href: "/admin/merge-requests",
-    title: "Merge requests",
+    title: "Merge review requests",
     description: "Approve or decline merges that need a second look.",
   },
   {

@@ -29,7 +29,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const { id } = await params;
-  const result = await decideMergeRequest(id, decision, session.user.id);
+  let result: Awaited<ReturnType<typeof decideMergeRequest>>;
+  try {
+    result = await decideMergeRequest(id, decision, session.user.id);
+  } catch (err) {
+    console.error("[POST /api/admin/merge-requests/[id]] Error:", err);
+    return NextResponse.json({ error: "The request wasn't decided. Please try again." }, { status: 500 });
+  }
   if (!result.ok) {
     const status = { not_found: 404, already_decided: 409, merge_refused: 409 }[result.reason];
     return NextResponse.json({ error: result.message }, { status });

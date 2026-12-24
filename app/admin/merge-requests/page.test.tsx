@@ -1,14 +1,14 @@
 /**
- * Admin Merge requests page (#64): each waiting request shows both Players
+ * Admin Merge review requests page (#64): each waiting request shows both Players
  * and their Matches, with Approve and Decline. Every name is made up.
  * @jest-environment jsdom
  */
 
 import "@testing-library/jest-dom";
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import AdminMergeRequestsPage, { type MergeRequest } from "./page";
+import AdminMergeRequestsPage, { type MergeRequestRow } from "./page";
 
-const request = (over: Partial<MergeRequest> = {}): MergeRequest => ({
+const request = (over: Partial<MergeRequestRow> = {}): MergeRequestRow => ({
   id: "req-1",
   reason: "The Guest claimed a Player with an Invite, and the Account already has a Player with history.",
   createdAt: "2026-12-20T15:00:00.000Z",
@@ -36,7 +36,7 @@ const request = (over: Partial<MergeRequest> = {}): MergeRequest => ({
   ...over,
 });
 
-let list: MergeRequest[];
+let list: MergeRequestRow[];
 let replies: { status: number; body: object }[];
 let sent: { url: string; body: object }[];
 
@@ -82,7 +82,7 @@ it("lists each waiting request with its reason, both Players, their Accounts and
 it("says when nothing is waiting", async () => {
   list = [];
   render(<AdminMergeRequestsPage />);
-  expect(await screen.findByText("No merge requests waiting.")).toBeInTheDocument();
+  expect(await screen.findByText("No merge review requests waiting.")).toBeInTheDocument();
 });
 
 it("asks before Approve, then merges and takes the request off the list", async () => {
@@ -98,7 +98,7 @@ it("asks before Approve, then merges and takes the request off the list", async 
 
   expect(await screen.findByRole("status")).toHaveTextContent("Merged Sam R into Sam Rivera.");
   expect(sent).toEqual([{ url: "/api/admin/merge-requests/req-1", body: { decision: "approve" } }]);
-  expect(await screen.findByText("No merge requests waiting.")).toBeInTheDocument();
+  expect(await screen.findByText("No merge review requests waiting.")).toBeInTheDocument();
 });
 
 it("asks before Decline, saying the Invite-claimed Player goes back to Unclaimed", async () => {
