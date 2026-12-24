@@ -15,4 +15,4 @@ Most people who play never made an Account. They had to give an email, verify it
   - a Guest can record at most 3 Matches per Club Day in each Club;
   - joining a Club needs that Club's link or QR code.
 - A Claim still needs an Invite or an Admin, so typing a name never hands over a Player's history.
-- A Guest can add an email that already has an Account. Once the code proves it's theirs, the Guest's work moves into that Account. When that would join two real histories, or two Players in the same Match, an Admin decides instead.
+- A Guest can add an email that already has an Account. Once the code proves it's theirs, the Guest's work moves into that Account. When the Guest's Player came from an Invite and the Account's Player has Matches of its own, or the two Players were in the same Match, an Admin decides instead. Otherwise the two Players are merged, and the Account's email is told.
