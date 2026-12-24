@@ -14,6 +14,10 @@ _Avoid_: group, league, facility, default club
 A calendar day in the **Club**'s own time zone, from midnight to midnight.
 _Avoid_: today (unqualified), UTC day
 
+**Club merge**:
+One **Club** absorbed into another, which keeps its name and link and gains the absorbed **Club**'s **Matches**, **Members**, roles and **Events**. Not a **Merge**, which combines two **Players**.
+_Avoid_: combining Clubs, merge (for Clubs)
+
 ### People
 
 **Player**:
