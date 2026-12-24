@@ -398,3 +398,58 @@ export async function sendSignInCodeEmail(email: string, code: string, token: st
     `,
   });
 }
+
+/** The code a Guest types to add this email to their Account (#63). No link: it's typed where it was asked for. */
+export async function sendAddEmailCodeEmail(email: string, code: string): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    console.log(`[email] Add-email code for ${email}: ${code}`);
+    return;
+  }
+
+  await send({
+    from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+    to: email,
+    subject: `${code} is your Vector code`,
+    html: `
+      <p>Your code to add this email to Vector:</p>
+      <p style="font-size:28px;font-weight:600;letter-spacing:6px;">${code}</p>
+      <p>Type it into the window where you asked for it. It works once, for 15 minutes.</p>
+      <p>If you didn't ask for it, you can ignore this email.</p>
+    `,
+  });
+}
+
+/** Where "Not you? Tell us." replies go. */
+const TEAM_EMAIL = "vectorbyvektra@gmail.com";
+
+/**
+ * After a phone's Matches are merged into an Account (#65): the Account's
+ * email is told, in case someone else got into that inbox.
+ */
+export async function sendMergeNoticeEmail(params: { email: string; keptName: string; mergedName: string }): Promise<void> {
+  const keptName = escapeHtml(params.keptName);
+  const mergedName = escapeHtml(params.mergedName);
+
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    console.log(`[email] Merge notice for ${params.email}: ${params.mergedName} merged into ${params.keptName}.`);
+    return;
+  }
+
+  await send({
+    from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+    to: params.email,
+    replyTo: TEAM_EMAIL,
+    subject: "Matches from another phone were added to your Vector Account",
+    html: `
+      <p>Someone added this email on a phone that was using Vector as a Guest, with the code we sent here.</p>
+      <p>The Matches recorded there as ${mergedName} are now part of ${keptName}'s history.</p>
+      <p><strong>Not you? Tell us</strong> by replying to this email, and we'll put things right.</p>
+    `,
+  });
+}

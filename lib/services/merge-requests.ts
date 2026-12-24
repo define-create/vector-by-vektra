@@ -97,6 +97,35 @@ export async function listWaitingMergeRequests(): Promise<MergeRequestToReview[]
   }));
 }
 
+/** Why a merge waits for an Admin, in the app's words: never a name. */
+export const REVIEW_REASONS = {
+  guestSharedMatch:
+    "A Guest added this Account's email, and the Guest's Player played in the same Match as the Account's Player.",
+  guestInviteClaimed:
+    "A Guest who claimed a Player with an Invite added the email of an Account whose Player already has Matches.",
+  inviteSharedMatch: "This Account opened an Invite for a Player who played in the same Match as its own Player.",
+} as const;
+
+/**
+ * Asks an Admin to decide a merge (#65, #68). One request waits per pair of
+ * Players: asking again while one waits adds nothing.
+ */
+export async function requestMergeReview(request: {
+  keepUserId: string;
+  keepPlayerId: string;
+  mergeUserId: string | null;
+  mergePlayerId: string;
+  inviteClaimed: boolean;
+  reason: string;
+}): Promise<void> {
+  const waiting = await prisma.mergeRequest.findFirst({
+    where: { keepPlayerId: request.keepPlayerId, mergePlayerId: request.mergePlayerId, decidedAt: null },
+    select: { id: true },
+  });
+  if (waiting) return;
+  await prisma.mergeRequest.create({ data: { clubId: FOUNDERS_CLUB_ID, ...request } });
+}
+
 export type MergeDecision = "approve" | "decline";
 
 export type DecideResult =

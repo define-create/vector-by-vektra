@@ -50,6 +50,7 @@ import TypeView, { type Reading } from "@/components/enter/match/TypeView";
 import ReviewView, { type SavedBatch } from "@/components/enter/match/ReviewView";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
+import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import {
   CameraIcon,
   CheckIcon,
@@ -103,6 +104,9 @@ export default function EnterPage() {
   const { data: session, status: sessionStatus } = useSession();
   const sessionName = session?.user?.name?.trim() || undefined;
   const myName = sessionName ?? "Me";
+  /** A Guest is offered to add an email: after a Match, and at the Guest limit (#63). */
+  const isGuest = session?.user?.guest === true;
+  const [addingEmail, setAddingEmail] = useState(false);
 
   // Choices kept on the device, read once mounted (storage isn't there on the server).
   const [prefsLoaded, setPrefsLoaded] = useState(false);
@@ -133,6 +137,8 @@ export default function EnterPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** The Guest limit refused the Match (#62). */
+  const [limitHit, setLimitHit] = useState(false);
   const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
 
@@ -349,6 +355,7 @@ export default function EnterPage() {
       }
       if (!res.ok) {
         setSubmitError(data.message ?? data.error ?? "Something went wrong");
+        setLimitHit(data.error === "guest_limit");
         return;
       }
 
@@ -442,6 +449,14 @@ export default function EnterPage() {
           </p>
         </div>
         <div className="flex-1" />
+        {isGuest && (
+          <div className="grid gap-1 rounded-xl border-2 border-(--em-line) px-3.5 py-3 text-[15px]">
+            <p>Add your email to keep your Account if you lose your phone.</p>
+            <button type="button" className={`${textLink} justify-self-start py-1`} onClick={() => setAddingEmail(true)}>
+              Add your email
+            </button>
+          </div>
+        )}
         <button type="button" className={primaryButton} onClick={saved.typed ? recordMore : recordAnother}>
           {saved.typed ? "Record more" : "Record another"}
         </button>
@@ -567,6 +582,7 @@ export default function EnterPage() {
           onEvent={() => setSheet("event")}
           onLeave={() => setView("type")}
           onSaved={(batch) => showSaved({ ...batch, typed: true })}
+          onAddEmail={isGuest ? () => setAddingEmail(true) : undefined}
         />
       ) : (
         <div className="flex flex-1 flex-col gap-3 overflow-y-auto px-3.5 pt-2 pb-3 leading-tight">{body}</div>
@@ -598,9 +614,16 @@ export default function EnterPage() {
               </div>
             </div>
           ) : submitError ? (
-            <p role="alert" className="rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold">
-              {submitError}
-            </p>
+            <>
+              <p role="alert" className="rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold">
+                {submitError}
+              </p>
+              {limitHit && isGuest && (
+                <button type="button" className={ghostButton} onClick={() => setAddingEmail(true)}>
+                  Add your email
+                </button>
+              )}
+            </>
           ) : null}
           {tie || duplicate || submitting || event === undefined ? (
             <button type="button" className={offButton} disabled>
@@ -642,6 +665,16 @@ export default function EnterPage() {
           isTaken={isTaken}
           onPick={pick}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {addingEmail && (
+        <AddEmailSheet
+          onClose={() => setAddingEmail(false)}
+          onAdded={() => {
+            // No longer a Guest, so the limit no longer applies.
+            if (limitHit) setSubmitError(null);
+            setLimitHit(false);
+          }}
         />
       )}
     </div>

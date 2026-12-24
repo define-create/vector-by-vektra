@@ -27,6 +27,8 @@ const AUTH_MUTATION_PATHS = new Set([
   "/api/auth/resend-verification",
   "/api/auth/email-code",
   "/api/join", // makes a Guest, so limited like making an Account (#60)
+  "/api/account/email/code", // a Guest adding an email: sends a code (#63)
+  "/api/account/email", // and checks it
 ]);
 
 function isPublic(pathname: string): boolean {
@@ -53,7 +55,7 @@ export async function proxy(req: NextRequest) {
 
   // --- Rate limiting ---
 
-  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join
+  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join, adding an email
   if (AUTH_MUTATION_PATHS.has(pathname)) {
     try {
       const { success, reset } = await authMutationLimiter.limit(ip);

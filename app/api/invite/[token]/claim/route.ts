@@ -6,10 +6,15 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { sendInviteClaimedEmail } from "@/lib/email";
+import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
+import { mergePlayers } from "@/lib/services/merge-players";
 
 // ---------------------------------------------------------------------------
 // POST /api/invite/[token]/claim
-// Authenticated — claims the shadow player via invite token.
+// Opening an Invite while signed in. An Account without a Player claims the
+// Invite's Player. An Account with a Player gets the Invite's Player merged
+// into it through the Merge service, or a merge review request when the two
+// played in the same Match (#68). Nobody claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
 export async function POST(
@@ -20,98 +25,137 @@ export async function POST(
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const userId = session.user.id;
 
   const { token } = await params;
   const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
 
+  const invite = await prisma.inviteToken.findUnique({
+    where: { tokenHash },
+    include: { player: true, invitedBy: true },
+  });
+  if (!invite) {
+    return NextResponse.json({ error: "Invalid invite link." }, { status: 404 });
+  }
+  if (invite.claimedAt) {
+    return NextResponse.json({ error: "This invite has already been used." }, { status: 409 });
+  }
+  if (invite.expiresAt < new Date()) {
+    return NextResponse.json({ error: "This invite link has expired." }, { status: 400 });
+  }
+  if (invite.invitedByUserId === userId) {
+    return NextResponse.json(
+      { error: "You made this Invite, so you can't claim with it. Send it to the person it's for." },
+      { status: 403 },
+    );
+  }
+
+  const invited = invite.player;
+  if (invited.userId !== null || invited.claimed || invited.deletedAt) {
+    return NextResponse.json({ error: "This profile has already been claimed." }, { status: 409 });
+  }
+
+  // The Invite is used first, and only once: of two opened at the same moment,
+  // only one goes on. Anything refused after this hands it back.
+  const used = await prisma.inviteToken.updateMany({
+    where: { id: invite.id, claimedAt: null },
+    data: { claimedAt: new Date(), claimedByUserId: userId },
+  });
+  if (used.count === 0) {
+    return NextResponse.json({ error: "This invite has already been used." }, { status: 409 });
+  }
+  const handBack = () =>
+    prisma.inviteToken.updateMany({
+      where: { id: invite.id, claimedByUserId: userId },
+      data: { claimedAt: null, claimedByUserId: null },
+    });
+
   try {
-    const invite = await prisma.inviteToken.findUnique({
-      where: { tokenHash },
-      include: {
-        player: true,
-        invitedBy: true,
-      },
-    });
-
-    if (!invite) {
-      return NextResponse.json({ error: "Invalid invite link." }, { status: 404 });
+    const own = await prisma.player.findFirst({ where: { userId, deletedAt: null } });
+    const answer = own ? await mergeInto(own, invited.id, invite.id, userId) : await claim(invited.id, invite.id, userId);
+    if (!answer.ok) {
+      await handBack();
+      return NextResponse.json({ error: answer.error }, { status: 409 });
     }
 
-    // Validate token
-    if (invite.claimedAt) {
-      return NextResponse.json({ error: "This invite has already been used." }, { status: 409 });
-    }
-    if (invite.expiresAt < new Date()) {
-      return NextResponse.json({ error: "This invite link has expired." }, { status: 400 });
-    }
-
-    // Validate shadow player is still unclaimed
-    const shadowPlayer = invite.player;
-    if (shadowPlayer.userId !== null || shadowPlayer.claimed) {
-      return NextResponse.json(
-        { error: "This profile has already been claimed." },
-        { status: 409 },
+    if (answer.outcome !== "review") {
+      sendInviteClaimedEmail(invite.invitedBy.email, invite.invitedBy.displayName, invited.displayName).catch((err) =>
+        console.error("[claim invite] Failed to send claimed email:", err),
       );
     }
+    revalidateTag("command", "default");
+    revalidateTag("command-data", "default");
+    const { ok, outcome, message } = answer;
+    return NextResponse.json(message ? { ok, outcome, message } : { ok, outcome });
+  } catch (error) {
+    console.error("[POST /api/invite/[token]/claim] Error:", error);
+    await handBack().catch(() => {});
+    return NextResponse.json({ error: "Failed to claim profile" }, { status: 500 });
+  }
+}
 
-    // Check current user doesn't already have a player
-    const currentUser = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      include: { player: true },
-    });
-    if (!currentUser) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
-    if (currentUser.player && !currentUser.player.deletedAt) {
-      return NextResponse.json(
-        { error: "You already have a profile linked to your account." },
-        { status: 409 },
-      );
-    }
+type Answer =
+  | { ok: true; outcome: "claimed" | "merged" | "review"; message?: string }
+  | { ok: false; error: string };
 
-    // Claim the shadow player
-    await prisma.player.update({
-      where: { id: shadowPlayer.id },
-      data: {
-        userId: session.user.id,
-        claimed: true,
-        claimedAt: new Date(),
-        trustTier: "verified_email",
-      },
-    });
+/** An Account without a Player: the Invite's Player becomes its Player. */
+async function claim(playerId: string, inviteId: string, userId: string): Promise<Answer> {
+  const { count } = await prisma.player.updateMany({
+    where: { id: playerId, userId: null, deletedAt: null },
+    data: { userId, claimed: true, claimedAt: new Date(), trustTier: "verified_email" },
+  });
+  if (count === 0) return { ok: false, error: "This profile has already been claimed." };
 
-    // Mark the invite token as claimed
-    await prisma.inviteToken.update({
-      where: { id: invite.id },
-      data: {
-        claimedAt: new Date(),
-        claimedByUserId: session.user.id,
-      },
-    });
+  await writeAuditEvent(
+    {
+      entityType: "Player",
+      entityId: playerId,
+      actionType: "claim_via_invite",
+      metadata: { claimedByUserId: userId, inviteTokenId: inviteId },
+    },
+    prisma,
+  );
+  return { ok: true, outcome: "claimed" };
+}
 
-    // Write audit event
+/**
+ * An Account with a Player (#68): the Invite's Player is merged into it, so
+ * a history that exists twice ends up in one place. Two Players in the same
+ * Match can't be one, so an Admin decides those.
+ */
+async function mergeInto(
+  own: { id: string },
+  invitedId: string,
+  inviteId: string,
+  userId: string,
+): Promise<Answer> {
+  const merged = await mergePlayers(own.id, invitedId);
+  if (merged.ok) {
     await writeAuditEvent(
       {
         entityType: "Player",
-        entityId: shadowPlayer.id,
-        actionType: "claim_via_invite",
-        adminUserId: undefined,
-        metadata: { claimedByUserId: session.user.id, inviteTokenId: invite.id },
+        entityId: own.id,
+        actionType: "merge_player",
+        metadata: { keepId: own.id, mergeId: invitedId, mergeDisplayName: merged.mergedName, inviteTokenId: inviteId },
       },
       prisma,
     );
-
-    // Notify inviter (fire-and-forget)
-    sendInviteClaimedEmail(
-      invite.invitedBy.email,
-      invite.invitedBy.displayName,
-      shadowPlayer.displayName,
-    ).catch((err) => console.error("[claim invite] Failed to send claimed email:", err));
-
-    revalidateTag("command", "default");
-    return NextResponse.json({ ok: true });
-  } catch (error) {
-    console.error("[POST /api/invite/[token]/claim] Error:", error);
-    return NextResponse.json({ error: "Failed to claim profile" }, { status: 500 });
+    return { ok: true, outcome: "merged", message: `${merged.mergedName}'s Matches are now part of your history.` };
   }
+  if (merged.reason !== "shared_match") return { ok: false, error: merged.message };
+
+  const invited = await prisma.player.findUnique({ where: { id: invitedId }, select: { displayName: true } });
+  await requestMergeReview({
+    keepUserId: userId,
+    keepPlayerId: own.id,
+    mergeUserId: null,
+    mergePlayerId: invitedId,
+    inviteClaimed: false,
+    reason: REVIEW_REASONS.inviteSharedMatch,
+  });
+  return {
+    ok: true,
+    outcome: "review",
+    message: `You and ${invited?.displayName ?? "that Player"} played in the same Match, so an Admin will check before anything is merged.`,
+  };
 }

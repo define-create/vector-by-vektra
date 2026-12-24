@@ -71,6 +71,16 @@ it("limits joining per IP, like the other account actions (#60)", async () => {
   expect(res.status).toBe(429);
 });
 
+it.each(["/api/account/email/code", "/api/account/email"])(
+  "limits a Guest adding an email per IP, like asking for a sign-in code (#63): %s",
+  async (path) => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "u-guest", id: "u-guest", role: "user", guest: true });
+    jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
+    const res = await proxy(new NextRequest(`http://localhost${path}`, { method: "POST" }));
+    expect(res.status).toBe(429);
+  },
+);
+
 describe("an Account made by its first code sign-in (#56)", () => {
   beforeEach(() =>
     jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user", askForName: true }),

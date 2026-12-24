@@ -76,6 +76,7 @@ export default function ReviewView({
   onEvent,
   onLeave,
   onSaved,
+  onAddEmail,
 }: {
   reading: Reading;
   text: string;
@@ -86,6 +87,8 @@ export default function ReviewView({
   onEvent: () => void;
   onLeave: () => void;
   onSaved: (saved: SavedBatch) => void;
+  /** For a Guest: adding an email lifts the Guest limit (#63). */
+  onAddEmail?: () => void;
 }) {
   const [review, setReview] = useState(() => startReview(reading.matches, reading.recorder, event));
   const [showText, setShowText] = useState(false);
@@ -94,6 +97,8 @@ export default function ReviewView({
   const [leaving, setLeaving] = useState<{ carryOn: (() => void) | null } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The Guest limit refused the round (#62). */
+  const [limitHit, setLimitHit] = useState(false);
 
   if (review.event !== event) setReview((r) => setEvent(r, event));
   useDuplicateCheck(review, (found) => setReview((r) => noteEarlier(r, found)));
@@ -138,6 +143,7 @@ export default function ReviewView({
         goTo(firstProblemCard(next));
       } else {
         setError(data.message ?? data.error ?? "Something went wrong");
+        setLimitHit(data.error === "guest_limit");
       }
     } catch {
       setError("Network error — please try again");
@@ -247,6 +253,11 @@ export default function ReviewView({
           <p role="alert" className={errorBox}>
             {error}
           </p>
+        )}
+        {error && limitHit && onAddEmail && (
+          <button type="button" className={ghostButton} onClick={onAddEmail}>
+            Add your email
+          </button>
         )}
         {submitting || state.kind === "none" || (state.kind === "ready" && event === undefined) ? (
           <button type="button" className={offButton} disabled>

@@ -224,20 +224,58 @@ export default async function InvitePage(
 
   const winPct = player.winPct != null ? Math.round(player.winPct * 100) : null;
 
-  // ── Authenticated: already has a player ──────────────────────────────────
-  if (currentUserId && currentUserPlayer) {
+  // ── Signed in as whoever made the Invite: it's for someone else ─────────
+  if (currentUserId && currentUserId === invite.invitedByUserId) {
     return (
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
         <NavBar />
         <div className="w-full max-w-xl px-4 py-8 flex flex-col gap-4">
           <div className="rounded-xl border border-zinc-800 bg-[#111113] px-4 py-4 text-sm text-zinc-400 leading-relaxed">
-            You already have a profile (<span className="text-zinc-200 font-medium">{currentUserPlayer.displayName}</span>).
-            If you think this invite is for you, contact your group admin.
+            You made this Invite. Send it to <span className="text-zinc-200 font-medium">{player.displayName}</span> so
+            they can claim their history.
           </div>
           <PlayerProofCard
             player={{ ...player, matchCount, winPct }}
             last7Results={last7Results}
           />
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  // ── Authenticated: already has a player → merge this one into it (#68) ─
+  if (currentUserId && currentUserPlayer) {
+    return (
+      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
+        <NavBar />
+        <div className="w-full max-w-xl px-4 py-6 flex flex-col gap-4">
+          <HeroBlock
+            inviterName={inviterName}
+            inviterMatchCount={inviterMatchCount}
+            playerName={player.displayName}
+            matchCount={matchCount}
+          />
+          <div className="flex flex-col gap-3 pb-2">
+            <p className="font-mono text-xs text-zinc-400 text-center">
+              Is <span className="text-zinc-200">{player.displayName}</span> also you? Their Matches join{" "}
+              <span className="text-zinc-200">{currentUserPlayer.displayName}</span>&apos;s.
+            </p>
+            <InviteClaimButton token={token} label={`Add ${player.displayName}'s Matches to your history →`} />
+            <Link
+              href="/command"
+              className="text-center font-mono text-xs text-zinc-500 hover:text-zinc-400"
+            >
+              Not me — dismiss
+            </Link>
+          </div>
+          <PlayerProofCard
+            player={{ ...player, matchCount, winPct }}
+            last7Results={last7Results}
+          />
+          {recentMatches.length > 0 && (
+            <MatchesSection matches={recentMatches} />
+          )}
         </div>
         <Footer />
       </div>
@@ -260,7 +298,7 @@ export default async function InvitePage(
             <p className="font-mono text-xs text-zinc-400 text-center">
               Is <span className="text-zinc-200">{player.displayName}</span>&apos;s profile yours?
             </p>
-            <InviteClaimButton token={token} playerName={player.displayName} />
+            <InviteClaimButton token={token} label={`Claim ${player.displayName}'s profile →`} />
             <Link
               href="/command"
               className="text-center font-mono text-xs text-zinc-500 hover:text-zinc-400"

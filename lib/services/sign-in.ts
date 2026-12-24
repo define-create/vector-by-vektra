@@ -207,6 +207,15 @@ export async function checkEmailCode(rawEmail: string, code: string): Promise<Si
   return accountForProvenEmail(email);
 }
 
+/**
+ * Uses up a code sent to add this email to a Guest (#63). It only proves the
+ * email: the add-email service decides what happens next. A code sent to sign
+ * in can't be used here, nor this one to sign in.
+ */
+export async function proveEmailToAdd(rawEmail: string, code: string): Promise<boolean> {
+  return consumeCode(normaliseEmail(rawEmail), "add_email", code.trim());
+}
+
 /** Signs in by the link in the email (#55), as the code would. */
 export async function checkEmailLink(token: string): Promise<SignedIn | null> {
   const email = await consumeToken(token.trim(), "sign_in");

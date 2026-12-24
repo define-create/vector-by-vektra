@@ -17,8 +17,12 @@ import EnterPage from "./page";
 // Mocks
 // ---------------------------------------------------------------------------
 
+/** Whether Sam is a Guest (#60), and signing the phone in to an Account (#63). */
+let mockGuest = false;
+const mockSignIn = jest.fn();
 jest.mock("next-auth/react", () => ({
-  useSession: () => ({ data: { user: { name: "Sam", role: "user" } }, status: "authenticated" }),
+  useSession: () => ({ data: { user: { name: "Sam", role: "user", guest: mockGuest } }, status: "authenticated" }),
+  signIn: (...args: unknown[]) => mockSignIn(...args),
 }));
 
 const players = (...names: string[]) =>
@@ -93,6 +97,8 @@ const EVENTS = [anEvent("Sat Social"), anEvent("Tuesday Ladder"), anEvent("Sprin
 let matchesReply: () => Promise<Response>;
 /** What the reading of a typed round answers (app/api/matches/read/route.test.ts). */
 let readReply: () => Promise<Response>;
+/** Adding an email to a Guest (app/api/account/email/route.test.ts). */
+let addEmailReply: (body: { email: string; code: string }) => Promise<Response>;
 /** The duplicate check of the review's cards (app/api/matches/check/route.test.ts). */
 let checkReply: (body: { event: string | null; matches: object[] }) => Promise<Response>;
 
@@ -102,6 +108,10 @@ function reply(status: number, body: unknown) {
 
 beforeEach(() => {
   window.localStorage.clear();
+  mockGuest = false;
+  mockSignIn.mockReset().mockResolvedValue({ ok: true, error: null });
+  addEmailReply = () =>
+    reply(200, { outcome: "added", message: "Your email is added. Sign in with it on any phone or computer.", signInToken: "tok-1" });
   recentReply = {
     players: players("Jordan", "Riley", "Casey", "Morgan"),
     canRecordForOthers: false,
@@ -138,6 +148,8 @@ beforeEach(() => {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
       return reply(200, { players: CLUB.filter((p) => p.displayName.toLowerCase().includes(q)) });
     }
+    if (url === "/api/account/email/code") return reply(200, { message: "Check your email." });
+    if (url === "/api/account/email") return addEmailReply(JSON.parse(init!.body as string));
     if (url === "/api/matches/read") return readReply();
     if (url === "/api/matches/check") return checkReply(JSON.parse(init!.body as string));
     if (url.startsWith("/api/matches")) return matchesReply();
@@ -433,6 +445,18 @@ describe("saving", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  });
+
+  it("offers a Guest at the limit to add their email (#63)", async () => {
+    mockGuest = true;
+    matchesReply = () => reply(403, { error: "guest_limit", message: "A Guest can record 3 Matches a day." });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+
+    await screen.findByRole("alert");
+    await tap("Add your email");
+    expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
   });
 
   it("names who recorded a probable duplicate, and 'Save anyway' sends it marked Keep", async () => {
@@ -1290,6 +1314,18 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     await screen.findByRole("heading", { name: /^Check / });
   }
 
+  it("offers a Guest at the limit to add their email when a typed round is refused (#63)", async () => {
+    mockGuest = true;
+    matchesReply = () => reply(403, { error: "guest_limit", message: "You can record 1 more Match today as a Guest, and this is 2." });
+    await reviewing([MINE, OTHERS]);
+    await tap("Submit 2 Matches");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("You can record 1 more Match today as a Guest");
+    await tap("Add your email");
+    expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Check 2 Matches" })).toBeInTheDocument();
+  });
+
   it("goes from a typed round to a submitted batch, and 'Record more' starts the next one", async () => {
     await reviewing([MINE, OTHERS]);
     expect(readsSent()).toEqual([{ text: TEXT, event: autoEvent() }]);
@@ -1604,5 +1640,86 @@ describe("Type: a whole round, reviewed and submitted together", () => {
       await tap("‹ Back");
       expect(textbox()).toBeInTheDocument();
     });
+  });
+});
+
+describe("adding an email to a Guest (#63)", () => {
+  beforeEach(() => {
+    mockGuest = true;
+  });
+
+  /** From an open sheet: the email, the code, and the answer. */
+  async function addEmailInSheet(code = "123456") {
+    const sheet = screen.getByRole("dialog", { name: "Add your email" });
+    fireEvent.change(within(sheet).getByRole("textbox", { name: "Email" }), { target: { value: "sam@example.com" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Email me a code" }));
+    const first = await within(sheet).findByRole("textbox", { name: "Digit 1" });
+    fireEvent.change(first, { target: { value: code } });
+  }
+
+  it("gently offers it once a Guest's Match is saved", async () => {
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(screen.getByText("Add your email to keep your Account if you lose your phone.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add your email" })).toBeInTheDocument();
+  });
+
+  it("doesn't offer it to an Account that has an email", async () => {
+    mockGuest = false;
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
+  });
+
+  it("checks the code, signs the phone in to the Account, and leaves the screen as it was", async () => {
+    matchesReply = () => reply(403, { error: "guest_limit", message: "A Guest can record 3 Matches a day." });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+    await screen.findByRole("alert");
+    await tap("Add your email");
+
+    await addEmailInSheet();
+
+    const sheet = screen.getByRole("dialog", { name: "Add your email" });
+    expect(await within(sheet).findByText("Your email is added. Sign in with it on any phone or computer.")).toBeInTheDocument();
+    const sent = (global.fetch as jest.Mock).mock.calls.filter(([url]) => url.startsWith("/api/account/email"));
+    expect(sent.map(([url, init]) => [url, JSON.parse(init.body)])).toEqual([
+      ["/api/account/email/code", { email: "sam@example.com" }],
+      ["/api/account/email", { email: "sam@example.com", code: "123456" }],
+    ]);
+    expect(mockSignIn).toHaveBeenCalledWith("email-link", { token: "tok-1", redirect: false });
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "Done" }));
+    expect(screen.queryByRole("dialog", { name: "Add your email" })).not.toBeInTheDocument();
+    // The Match is still there, and the limit's message has gone: submitting sends the same Match.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
+    await tap("Submit Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    const [first, again] = sentBatches();
+    expect(again).toEqual(first);
+  });
+
+  it("says when the code didn't work, and lets them try again", async () => {
+    addEmailReply = () => reply(400, { error: "That code didn't work. Check it, or send a new one." });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    await tap("Add your email");
+
+    await addEmailInSheet("000000");
+
+    const sheet = screen.getByRole("dialog", { name: "Add your email" });
+    expect(await within(sheet).findByText("That code didn't work. Check it, or send a new one.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("textbox", { name: "Digit 1" })).toHaveValue("");
+    expect(mockSignIn).not.toHaveBeenCalled();
   });
 });

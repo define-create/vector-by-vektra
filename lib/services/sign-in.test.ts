@@ -72,7 +72,7 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, issueEmailCode } from "./sign-in";
+import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, issueEmailCode, proveEmailToAdd } from "./sign-in";
 import crypto from "crypto";
 
 const NOW = new Date("2026-12-23T18:00:00Z");
@@ -224,6 +224,37 @@ describe("an emailed code", () => {
     addUser("riley@example.com");
     const { code } = await issueEmailCode("riley@example.com", "add_email");
     expect(await checkEmailCode("riley@example.com", code)).toBeNull();
+  });
+});
+
+describe("a code to add an email to a Guest (#63)", () => {
+  it("proves the email, once, without signing anyone in", async () => {
+    const { code } = await issueEmailCode("Riley@Example.com", "add_email");
+
+    expect(await proveEmailToAdd(" riley@example.COM", code)).toBe(true);
+    expect(await proveEmailToAdd("riley@example.com", code)).toBe(false);
+  });
+
+  it("can't be a code sent to sign in", async () => {
+    addUser("riley@example.com");
+    const { code } = await issueEmailCode("riley@example.com", "sign_in");
+
+    expect(await proveEmailToAdd("riley@example.com", code)).toBe(false);
+  });
+
+  it("refuses a wrong code, and one for another email", async () => {
+    const { code } = await issueEmailCode("riley@example.com", "add_email");
+    const wrong = code === "000000" ? "111111" : "000000";
+
+    expect(await proveEmailToAdd("riley@example.com", wrong)).toBe(false);
+    expect(await proveEmailToAdd("casey@example.com", code)).toBe(false);
+  });
+
+  it("stops working after 15 minutes", async () => {
+    const { code } = await issueEmailCode("riley@example.com", "add_email");
+
+    jest.setSystemTime(new Date(NOW.getTime() + 15 * 60_000 + 1));
+    expect(await proveEmailToAdd("riley@example.com", code)).toBe(false);
   });
 });
 

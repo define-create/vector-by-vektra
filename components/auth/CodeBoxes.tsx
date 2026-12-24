@@ -14,11 +14,15 @@ interface Props {
   onChange: (digits: string[]) => void;
   onComplete: (code: string) => void;
   disabled?: boolean;
+  /** Each box's look, where the page has its own palette (Enter Match's). */
+  boxClassName?: string;
 }
+
+const BOX = "w-12 h-14 bg-zinc-900 border border-zinc-800 rounded-lg text-center text-2xl font-semibold outline-none focus:border-zinc-600 disabled:opacity-50";
 
 export const emptyCode = (): string[] => Array(LENGTH).fill("");
 
-export default function CodeBoxes({ digits, onChange, onComplete, disabled }: Props) {
+export default function CodeBoxes({ digits, onChange, onComplete, disabled, boxClassName = BOX }: Props) {
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
 
   /** Puts these digits in from box `from` onwards, and finishes when all six are in. */
@@ -70,7 +74,7 @@ export default function CodeBoxes({ digits, onChange, onComplete, disabled }: Pr
           onKeyDown={(e) => {
             if (e.key === "Backspace" && !digits[i] && i > 0) inputs.current[i - 1]?.focus();
           }}
-          className="w-12 h-14 bg-zinc-900 border border-zinc-800 rounded-lg text-center text-2xl font-semibold outline-none focus:border-zinc-600 disabled:opacity-50"
+          className={boxClassName}
         />
       ))}
     </div>
