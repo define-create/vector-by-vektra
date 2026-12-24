@@ -22,6 +22,8 @@ interface StatsTabViewProps {
   initialOpp2: SlotPlayer | null;
   initialTab?: "stats" | "matchup";
   isAdmin: boolean;
+  /** Whether this Account can send Invites: a Guest can't (#66). */
+  canInvite: boolean;
   eventTags: string[];
   /** A new Player's labelled example numbers for Match Stats (#72). */
   preview?: TrajectoryData;
@@ -35,6 +37,7 @@ export default function StatsTabView({
   initialOpp2,
   initialTab = "stats",
   isAdmin,
+  canInvite,
   eventTags,
   preview,
 }: StatsTabViewProps) {
@@ -97,6 +100,7 @@ export default function StatsTabView({
               initialOpp1={initialOpp1}
               initialOpp2={initialOpp2}
               isAdmin={isAdmin}
+              canInvite={canInvite}
             />
           ) : (
             <div className="flex flex-col p-5">

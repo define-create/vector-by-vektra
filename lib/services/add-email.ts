@@ -133,6 +133,16 @@ const MEANWHILE = "Meanwhile you're signed in to your Account.";
 
 /** Moves the Guest's Player to the Account, as the cases at the top say. */
 async function moveGuestWork(guestId: string, account: AccountRow): Promise<AddEmailResult> {
+  // Whoever made an Invite could open it signed out, as a Guest, then add
+  // their own email: nobody would have vouched for that Claim (#66, #67).
+  const selfMade = await prisma.inviteToken.findFirst({
+    where: { claimedByUserId: guestId, invitedByUserId: account.id, claimedAt: { not: null } },
+    select: { id: true },
+  });
+  if (selfMade) {
+    return { ok: false, message: "Your Account made the Invite this Player came from, so it can't join your Account. Ask an Admin." };
+  }
+
   const [guestPlayer, accountPlayer, recorded] = await Promise.all([
     prisma.player.findFirst({ where: { userId: guestId, deletedAt: null } }),
     prisma.player.findFirst({ where: { userId: account.id, deletedAt: null } }),

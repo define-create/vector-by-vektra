@@ -231,7 +231,7 @@ export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; 
 export async function sendInviteEmail(
   recipientEmail: string,
   inviterName: string,
-  shadowPlayerName: string,
+  playerName: string,
   matchCount: number,
   inviteUrl: string,
 ): Promise<void> {
@@ -250,7 +250,7 @@ export async function sendInviteEmail(
     subject: `${inviterName} invites you to join Vector and see your pickleball stats`,
     html: `
       <p>${escapeHtml(inviterName)} sent you an Invite to your pickleball history on Vector.</p>
-      <p>${escapeHtml(shadowPlayerName)} has ${matchCount} Match${matchCount === 1 ? "" : "es"} recorded, with a Rating and win history.</p>
+      <p>${escapeHtml(playerName)} has ${matchCount} Match${matchCount === 1 ? "" : "es"} recorded, with a Rating and win history.</p>
       <p><a href="${inviteUrl}">See your history →</a></p>
       <p style="font-size:12px;color:#71717a;">This Invite was sent by ${escapeHtml(inviterName)} through Vector. The link expires in 30 days.</p>
     `,

@@ -118,15 +118,22 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
 }
 
 /** The Invite a newcomer opened (#67), and its Unclaimed Player. */
-export interface OpenedInvite {
+export interface InviteForNewcomer {
   id: string;
   player: { id: string; displayName: string };
 }
 
-export type InviteGuest = { ok: true; secret: string; guestId: string } | { ok: false; error: string };
+/** Why a newcomer got nothing: the Invite was used, or its Player claimed, a moment ago. */
+export type InviteRefusal = "used" | "claimed";
 
-/** Thrown inside the transaction to undo it, with what to tell the newcomer. */
-class Refused extends Error {}
+export type InviteGuest = { ok: true; secret: string; guestId: string } | { ok: false; refusal: InviteRefusal };
+
+/** Thrown inside the transaction to undo it. */
+class Refusal extends Error {
+  constructor(readonly refusal: InviteRefusal) {
+    super(refusal);
+  }
+}
 
 /**
  * A newcomer opened an Invite (#67): makes a Guest that has already claimed
@@ -135,7 +142,7 @@ class Refused extends Error {}
  * opened at the same moment only one goes on. Returns the device secret, as
  * createGuest does.
  */
-export async function createGuestForInvite(invite: OpenedInvite, clubId: string, now: Date): Promise<InviteGuest> {
+export async function createGuestForInvite(invite: InviteForNewcomer, clubId: string, now: Date): Promise<InviteGuest> {
   const { secret, hash } = newDeviceSecret();
   const { player } = invite;
 
@@ -143,14 +150,14 @@ export async function createGuestForInvite(invite: OpenedInvite, clubId: string,
     try {
       const guestId = await prisma.$transaction(async (tx) => {
         const used = await tx.inviteToken.updateMany({ where: { id: invite.id, claimedAt: null }, data: { claimedAt: now } });
-        if (used.count === 0) throw new Refused(INVITE_USED);
+        if (used.count === 0) throw new Refusal("used");
 
         const guest = await tx.user.create({ data: await guestAccount(player.displayName, hash, now), select: { id: true } });
         const claimed = await tx.player.updateMany({
           where: { id: player.id, userId: null, deletedAt: null },
           data: { userId: guest.id, claimed: true, claimedAt: now, trustTier: "unverified" },
         });
-        if (claimed.count === 0) throw new Refused("This Player has already been claimed.");
+        if (claimed.count === 0) throw new Refusal("claimed");
 
         await tx.inviteToken.update({ where: { id: invite.id }, data: { claimedByUserId: guest.id } });
         await makeMember(tx, clubId, player.id);
@@ -167,15 +174,12 @@ export async function createGuestForInvite(invite: OpenedInvite, clubId: string,
       });
       return { ok: true, secret, guestId };
     } catch (err) {
-      if (err instanceof Refused) return { ok: false, error: err.message };
+      if (err instanceof Refusal) return { ok: false, refusal: err.refusal };
       // Someone took the same handle a moment ago: try the next one.
       if (!isUniqueClash(err) || attempt >= 2) throw err;
     }
   }
 }
-
-/** Shown when an Invite was used already. */
-export const INVITE_USED = "This Invite has already been used. Ask the member who sent it for a new one.";
 
 /** A new Guest Account's own fields (ADR 0003): a name, and no email or password. */
 async function guestAccount(name: string, deviceSecretHash: string, now: Date) {

@@ -228,8 +228,8 @@ describe("signed out (#67)", () => {
   });
 
   it.each([
-    ["used", () => { invite().claimedAt = new Date(); }, 409, "This Invite has already been used. Ask the member who sent it for a new one."],
-    ["expired", () => { invite().expiresAt = new Date(Date.now() - 1000); }, 400, "This Invite has expired. Ask the member who sent it for a new one."],
+    ["used", () => { invite().claimedAt = new Date(); }, 409, "This Invite has already been used. Ask Kit for a new one."],
+    ["expired", () => { invite().expiresAt = new Date(Date.now() - 1000); }, 400, "This Invite has expired. Ask Kit for a new one."],
   ])("refuses an Invite that's %s, and makes nothing", async (_name, arrange, status, error) => {
     arrange();
 
@@ -245,7 +245,7 @@ describe("signed out (#67)", () => {
     const res = await open("no-such-token");
 
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask the member who sent it for a new one." });
+    expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask whoever sent it for a new one." });
     expect(guests()).toHaveLength(0);
   });
 

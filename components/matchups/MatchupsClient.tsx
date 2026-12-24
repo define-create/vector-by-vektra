@@ -54,6 +54,8 @@ interface MatchupsClientProps {
   initialOpp1: SlotPlayer | null;
   initialOpp2: SlotPlayer | null;
   isAdmin: boolean;
+  /** Whether this Account can send Invites: a Guest can't (#60, #66). */
+  canInvite: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -90,6 +92,7 @@ export default function MatchupsClient({
   initialOpp1,
   initialOpp2,
   isAdmin,
+  canInvite,
 }: MatchupsClientProps) {
   const [adminMode, setAdminMode] = useState(false);
   const [player1, setPlayer1] = useState<SlotPlayer | null>(null);
@@ -279,7 +282,7 @@ export default function MatchupsClient({
             const unclaimed = candidates.filter(
               (p): p is SlotPlayer => p !== null && p.claimed === false,
             );
-            if (unclaimed.length === 0) return null;
+            if (!canInvite || unclaimed.length === 0) return null;
             return (
               <div className="rounded-xl border border-zinc-800 p-4 flex flex-col gap-4">
                 <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">

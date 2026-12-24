@@ -85,7 +85,7 @@ it("still offers to send the Invite by email", async () => {
   await screen.findByRole("img", { name: /QR code/ });
 
   fireEvent.change(screen.getByPlaceholderText("their@email.com"), { target: { value: "jo@example.com" } });
-  fireEvent.click(screen.getByRole("button", { name: "Send invite email →" }));
+  fireEvent.click(screen.getByRole("button", { name: "Email the Invite →" }));
 
   expect(await screen.findByText("Invite sent!")).toBeInTheDocument();
   expect(fetchMock).toHaveBeenLastCalledWith("/api/invite", expect.objectContaining({
@@ -104,4 +104,19 @@ it("says why when the Invite can't be made, and shows no code", async () => {
   expect(await screen.findByText("You can send an Invite for someone you played with or recorded in a Match.")).toBeInTheDocument();
   expect(screen.queryByRole("img", { name: /QR code/ })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Copy link" })).not.toBeInTheDocument();
+});
+
+it("makes one Invite even when tapped again while it's being made", async () => {
+  let finish: (value: unknown) => void = () => {};
+  fetchMock.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  render(<InviteButton playerId="p-jo" playerName="Jo Lane" playerFirstName="Jo" />);
+  const trigger = screen.getByRole("button", { name: "✦ Invite Jo" });
+
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", { name: "Close" }));
+  fireEvent.click(trigger);
+  finish(created());
+
+  expect(await screen.findByRole("img", { name: /QR code/ })).toBeInTheDocument();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
 });

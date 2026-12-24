@@ -6,6 +6,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { GUEST_COOKIE } from "@/lib/guests";
+import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
 import InviteClaimButton from "./InviteClaimButton";
 
 // ---------------------------------------------------------------------------
@@ -70,12 +71,12 @@ export default async function InvitePage(
     },
   });
 
-  if (!invite) return <Refused message="This Invite link doesn't work. Ask the member who sent it for a new one." />;
+  if (!invite) return <UnusableInvite message={INVITE_REFUSALS.unknown} />;
 
   const now = new Date();
   let status: InviteData["status"];
   // A Player claimed some other way, or merged away, has no use for an older Invite.
-  if (invite.claimedAt || invite.player.userId !== null || invite.player.deletedAt) {
+  if (invite.claimedAt || isTaken(invite.player)) {
     status = "claimed";
   } else if (invite.expiresAt < now) {
     status = "expired";
@@ -107,10 +108,10 @@ export default async function InvitePage(
   // ── Terminal states ──────────────────────────────────────────────────────
 
   if (status === "claimed") {
-    return <Refused message={`This Invite has already been used. Ask ${inviterName} for a new one.`} />;
+    return <UnusableInvite message={INVITE_REFUSALS.used(inviterName)} />;
   }
   if (status === "expired") {
-    return <Refused message={`This Invite has expired. Ask ${inviterName} for a new one.`} />;
+    return <UnusableInvite message={INVITE_REFUSALS.expired(inviterName)} />;
   }
 
   // A Guest whose session ended signs back in first, so opening the Invite
@@ -355,7 +356,7 @@ export default async function InvitePage(
 // ---------------------------------------------------------------------------
 
 /** An Invite that can't be used: unknown, used or expired. */
-function Refused({ message }: { message: string }) {
+function UnusableInvite({ message }: { message: string }) {
   return (
     <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
       <NavBar />

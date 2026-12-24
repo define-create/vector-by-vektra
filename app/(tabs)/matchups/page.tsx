@@ -63,6 +63,7 @@ export default async function MatchupsPage({
       initialOpp1={toSlot(p3Id)}
       initialOpp2={toSlot(p4Id)}
       isAdmin={isAdmin}
+      canInvite={session.user.guest !== true}
     />
   );
 }

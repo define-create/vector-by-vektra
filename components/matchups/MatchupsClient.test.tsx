@@ -36,8 +36,8 @@ beforeEach(() => {
   ) as never;
 });
 
-const show = (chosen: string[] = [], isAdmin = false) => {
-  const [partner = null, opp1 = null, opp2 = null] = chosen.map(slot);
+const show = (chosen: string[] = [], isAdmin = false, canInvite = true, unclaimed: string[] = []) => {
+  const [partner = null, opp1 = null, opp2 = null] = chosen.map((n) => ({ ...slot(n), claimed: !unclaimed.includes(n) }));
   return render(
     <MatchupsClient
       myPlayerId="me"
@@ -46,6 +46,7 @@ const show = (chosen: string[] = [], isAdmin = false) => {
       initialOpp1={opp1}
       initialOpp2={opp2}
       isAdmin={isAdmin}
+      canInvite={canInvite}
     />,
   );
 };
@@ -124,4 +125,21 @@ it("doesn't stay on Computing when the Players are cleared before the answer", a
   await asked["me avery blake casey"]!.ok(0.6);
   expect(computing()).not.toBeInTheDocument();
   expect(screen.queryByText("projection 0.6")).not.toBeInTheDocument();
+});
+
+describe("Players not on Vector yet (#66)", () => {
+  it("offers an Invite for each", async () => {
+    show(["Avery", "Blake", "Casey"], false, true, ["Blake"]);
+    await asked["me avery blake casey"]!.ok(0.5);
+
+    expect(screen.getByRole("button", { name: "✦ Invite Blake" })).toBeInTheDocument();
+  });
+
+  it("offers none to a Guest, who can't send Invites", async () => {
+    show(["Avery", "Blake", "Casey"], false, false, ["Blake"]);
+    await asked["me avery blake casey"]!.ok(0.5);
+
+    expect(screen.queryByRole("button", { name: /Invite/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Not on Vector yet")).not.toBeInTheDocument();
+  });
 });

@@ -45,7 +45,7 @@ function anInvite(extra: Record<string, unknown> = {}) {
     invitedByUserId: "u-kit",
     expiresAt: new Date(Date.now() + 86_400_000),
     claimedAt: null,
-    player: { id: "p-jo", displayName: "Jo Lane", rating: 1000, winPct: 0.5, userId: null, claimed: false },
+    player: { id: "p-jo", displayName: "Jo Lane", rating: 1000, winPct: 0.5, userId: null, claimed: false, deletedAt: null },
     invitedBy: { id: "u-kit", displayName: "Kit Marsh" },
     ...extra,
   };
@@ -88,7 +88,7 @@ describe("an Invite that can't be used", () => {
 
     await open();
 
-    expect(screen.getByText("This Invite link doesn't work. Ask the member who sent it for a new one.")).toBeInTheDocument();
+    expect(screen.getByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

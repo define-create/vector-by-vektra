@@ -330,3 +330,37 @@ describe("an email whose Account has a Player", () => {
     });
   });
 });
+
+describe("a Player that came from an Invite the Account made itself (#66, #67)", () => {
+  // Whoever made an Invite signed out, opened it as a Guest, and now adds
+  // their own email: the Player must not reach their Account that way.
+  const SELF_MADE = "Your Account made the Invite this Player came from, so it can't join your Account. Ask an Admin.";
+
+  beforeEach(() => {
+    db.inviteToken.push({ id: "inv-1", playerId: "p-guest", invitedByUserId: "u-riley", claimedByUserId: GUEST_ID, claimedAt: new Date("2026-12-21") });
+    match("m1", "u-kit", "p-guest", "p-kit");
+  });
+
+  it("is refused when the Account has no Player, and the Guest is handed back unchanged", async () => {
+    db.user.push(user("u-riley", { email: "riley@example.com" }));
+
+    const res = await addWithCode("riley@example.com");
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: SELF_MADE });
+    expect(findPlayer("p-guest").userId).toBe(GUEST_ID);
+    expect(findUser(GUEST_ID)).toMatchObject({ retiredAt: null, guestSince: expect.any(Date) });
+    expect(db.match[0].enteredByUserId).toBe("u-kit");
+  });
+
+  it("is refused when the Account's Player has no Matches, and nothing is merged", async () => {
+    db.user.push(user("u-riley", { email: "riley@example.com" }));
+    db.player.push(player("p-riley", "u-riley", "Riley Lane"));
+
+    const res = await addWithCode("riley@example.com");
+
+    expect(res.status).toBe(409);
+    expect(findPlayer("p-guest")).toMatchObject({ userId: GUEST_ID, deletedAt: null });
+    expect(findUser(GUEST_ID).retiredAt).toBeNull();
+  });
+});

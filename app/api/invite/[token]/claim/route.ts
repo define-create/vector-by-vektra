@@ -8,7 +8,8 @@ import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { sendInviteClaimedEmail } from "@/lib/email";
-import { INVITE_USED, createGuestForInvite, makeMember } from "@/lib/services/joining";
+import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
+import { createGuestForInvite, makeMember } from "@/lib/services/joining";
 import { checkGuestSecret } from "@/lib/services/sign-in";
 import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
 import { mergePlayers } from "@/lib/services/merge-players";
@@ -29,8 +30,6 @@ import { mergePlayers } from "@/lib/services/merge-players";
 // mode, that's the Founders Club. Nobody claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
-const ASK_FOR_A_NEW_ONE = "Ask the member who sent it for a new one.";
-
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ token: string }> },
@@ -43,13 +42,17 @@ export async function POST(
     include: { player: true, invitedBy: true },
   });
   if (!invite) {
-    return NextResponse.json({ error: `This Invite link doesn't work. ${ASK_FOR_A_NEW_ONE}` }, { status: 404 });
+    return NextResponse.json({ error: INVITE_REFUSALS.unknown }, { status: 404 });
   }
+  const inviterName = invite.invitedBy.displayName;
   if (invite.claimedAt) {
-    return NextResponse.json({ error: INVITE_USED }, { status: 409 });
+    return NextResponse.json({ error: INVITE_REFUSALS.used(inviterName) }, { status: 409 });
   }
   if (invite.expiresAt < new Date()) {
-    return NextResponse.json({ error: `This Invite has expired. ${ASK_FOR_A_NEW_ONE}` }, { status: 400 });
+    return NextResponse.json({ error: INVITE_REFUSALS.expired(inviterName) }, { status: 400 });
+  }
+  if (isTaken(invite.player)) {
+    return NextResponse.json({ error: INVITE_REFUSALS.claimed }, { status: 409 });
   }
 
   const session = await getServerSession(authOptions);
@@ -64,9 +67,6 @@ export async function POST(
   }
 
   const invited = invite.player;
-  if (invited.userId !== null || invited.claimed || invited.deletedAt) {
-    return NextResponse.json({ error: "This Player has already been claimed." }, { status: 409 });
-  }
 
   // The Invite is used first, and only once: of two opened at the same moment,
   // only one goes on. Anything refused after this hands it back.
@@ -75,7 +75,7 @@ export async function POST(
     data: { claimedAt: new Date(), claimedByUserId: userId },
   });
   if (used.count === 0) {
-    return NextResponse.json({ error: INVITE_USED }, { status: 409 });
+    return NextResponse.json({ error: INVITE_REFUSALS.used(inviterName) }, { status: 409 });
   }
   const handBack = () =>
     prisma.inviteToken.updateMany({
@@ -95,7 +95,6 @@ export async function POST(
       // Nothing was claimed: if an Admin declines, the Invite still works.
       await handBack();
     } else {
-      await makeMember(prisma, FOUNDERS_CLUB_ID, own?.id ?? invited.id);
       tellInviter(invite, invited.displayName);
     }
     revalidateTag("command", "default");
@@ -109,14 +108,15 @@ export async function POST(
   }
 }
 
-type OpenedInvite = {
+/** The Invite with its Player and whoever made it, as the route reads it. */
+type InviteWithPeople = {
   id: string;
   player: { id: string; displayName: string; userId: string | null; claimed: boolean; deletedAt: Date | null };
   invitedBy: { email: string; displayName: string };
 };
 
 /** Whoever made the Invite hears that it was used, as before. */
-function tellInviter(invite: OpenedInvite, playerName: string) {
+function tellInviter(invite: InviteWithPeople, playerName: string) {
   sendInviteClaimedEmail(invite.invitedBy.email, invite.invitedBy.displayName, playerName).catch((err) =>
     console.error("[claim invite] Failed to send claimed email:", err),
   );
@@ -126,7 +126,7 @@ function tellInviter(invite: OpenedInvite, playerName: string) {
  * Nobody signed in (#67): a Guest is made that owns the Invite's Player, and
  * the phone gets the Guest's secret.
  */
-async function openAsNewcomer(req: NextRequest, invite: OpenedInvite): Promise<NextResponse> {
+async function openAsNewcomer(req: NextRequest, invite: InviteWithPeople): Promise<NextResponse> {
   // This phone's Guest still works: it signs back in, not a second Guest (#60).
   const deviceSecret = req.cookies.get(GUEST_COOKIE)?.value;
   if (deviceSecret && (await checkGuestSecret(deviceSecret))) {
@@ -134,13 +134,12 @@ async function openAsNewcomer(req: NextRequest, invite: OpenedInvite): Promise<N
   }
 
   const { player } = invite;
-  if (player.userId !== null || player.claimed || player.deletedAt) {
-    return NextResponse.json({ error: "This Player has already been claimed." }, { status: 409 });
-  }
-
   try {
     const made = await createGuestForInvite(invite, FOUNDERS_CLUB_ID, new Date());
-    if (!made.ok) return NextResponse.json({ error: made.error }, { status: 409 });
+    if (!made.ok) {
+      const error = made.refusal === "used" ? INVITE_REFUSALS.used(invite.invitedBy.displayName) : INVITE_REFUSALS.claimed;
+      return NextResponse.json({ error }, { status: 409 });
+    }
 
     tellInviter(invite, player.displayName);
     revalidateTag("command", "default");
@@ -160,21 +159,27 @@ type Answer =
 
 /** An Account without a Player: the Invite's Player becomes its Player. */
 async function claim(playerId: string, inviteId: string, userId: string): Promise<Answer> {
-  const { count } = await prisma.player.updateMany({
-    where: { id: playerId, userId: null, deletedAt: null },
-    data: { userId, claimed: true, claimedAt: new Date(), trustTier: "verified_email" },
-  });
-  if (count === 0) return { ok: false, error: "This Player has already been claimed." };
+  // The Claim and the Player's membership in the Invite's Club (#66) happen together or not at all.
+  const claimed = await prisma.$transaction(async (tx) => {
+    const { count } = await tx.player.updateMany({
+      where: { id: playerId, userId: null, deletedAt: null },
+      data: { userId, claimed: true, claimedAt: new Date(), trustTier: "verified_email" },
+    });
+    if (count === 0) return false;
 
-  await writeAuditEvent(
-    {
-      entityType: "Player",
-      entityId: playerId,
-      actionType: "claim_via_invite",
-      metadata: { claimedByUserId: userId, inviteTokenId: inviteId },
-    },
-    prisma,
-  );
+    await makeMember(tx, FOUNDERS_CLUB_ID, playerId);
+    await writeAuditEvent(
+      {
+        entityType: "Player",
+        entityId: playerId,
+        actionType: "claim_via_invite",
+        metadata: { claimedByUserId: userId, inviteTokenId: inviteId },
+      },
+      tx,
+    );
+    return true;
+  });
+  if (!claimed) return { ok: false, error: INVITE_REFUSALS.claimed };
   return { ok: true, outcome: "claimed" };
 }
 
@@ -191,6 +196,11 @@ async function mergeInto(
 ): Promise<Answer> {
   const merged = await mergePlayers(own.id, invitedId);
   if (merged.ok) {
+    // The merge carries the Invite's Player's memberships over. The merge is
+    // done either way, so a failure here is only logged, never handed back.
+    await makeMember(prisma, FOUNDERS_CLUB_ID, own.id).catch((err) =>
+      console.error("[claim invite] Failed to make the Player a Member:", err),
+    );
     await writeAuditEvent(
       {
         entityType: "Player",

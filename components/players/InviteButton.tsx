@@ -5,7 +5,7 @@
 // over at the court. Share (where the phone offers it) and Copy link send it
 // by text; email stays optional. Reopening shows the same Invite.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 
 // ---------------------------------------------------------------------------
@@ -18,7 +18,7 @@ interface Props {
   playerFirstName: string;
 }
 
-const FAILED = "Something went wrong. Please try again.";
+const SOMETHING_WENT_WRONG = "Something went wrong. Please try again.";
 
 /** Makes an Invite, emailed too when there's an address; its full link, or why not. */
 async function createInvite(playerId: string, email?: string): Promise<{ link: string } | { error: string }> {
@@ -29,7 +29,7 @@ async function createInvite(playerId: string, email?: string): Promise<{ link: s
       body: JSON.stringify(email ? { playerId, email } : { playerId }),
     });
     const data = (await res.json().catch(() => ({}))) as { token?: string; error?: string };
-    if (!res.ok || !data.token) return { error: data.error ?? FAILED };
+    if (!res.ok || !data.token) return { error: data.error ?? SOMETHING_WENT_WRONG };
     return { link: `${window.location.origin}/invite/${data.token}` };
   } catch {
     return { error: "Network error. Please try again." };
@@ -50,6 +50,8 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
+  // One Invite per sheet: a second tap while it's being made doesn't make another.
+  const creating = useRef(false);
 
   useEffect(() => {
     if (!link) return;
@@ -64,13 +66,15 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
 
   async function openSheet() {
     setSheetOpen(true);
-    if (link) return;
+    if (link || creating.current) return;
+    creating.current = true;
     setLoading(true);
     setError(null);
-    const made = await createInvite(playerId);
-    if ("link" in made) setLink(made.link);
-    else setError(made.error);
+    const result = await createInvite(playerId);
+    if ("link" in result) setLink(result.link);
+    else setError(result.error);
     setLoading(false);
+    creating.current = false;
   }
 
   function closeSheet() {
@@ -105,9 +109,9 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
     if (!email.trim()) return;
     setEmailSending(true);
     setError(null);
-    const made = await createInvite(playerId, email.trim());
-    if ("link" in made) setEmailSent(true);
-    else setError(made.error);
+    const result = await createInvite(playerId, email.trim());
+    if ("link" in result) setEmailSent(true);
+    else setError(result.error);
     setEmailSending(false);
   }
 
@@ -205,7 +209,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
                         disabled={emailSending || !email.trim()}
                         className="w-full bg-[#18181b] border border-zinc-800 rounded-xl py-3 text-sm font-semibold text-zinc-400 disabled:opacity-50"
                       >
-                        {emailSending ? "Sending…" : "Send invite email →"}
+                        {emailSending ? "Sending…" : "Email the Invite →"}
                       </button>
                     </>
                   )}
