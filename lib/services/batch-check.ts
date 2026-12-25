@@ -67,6 +67,8 @@ export async function readBatchRequest(req: NextRequest) {
     club,
     trusted: await mayRecordForOthers(prisma, userId, club.id),
     batch: parsed.batch,
+    /** The phone's time zone, for a Club its first Match starts (#83). */
+    deviceTimeZone: (raw as { timeZone?: unknown }).timeZone,
   };
 }
 

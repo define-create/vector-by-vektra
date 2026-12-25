@@ -142,7 +142,7 @@ beforeEach(() => {
 
   Object.assign(prisma, {
     // An Account off the Vector Team, with the Founders Club open.
-    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) },
+    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null, player: { deletedAt: null, clubMemberships: [{ clubId: "founders-club" }] }, clubRoles: [] })) },
     $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn({ ...tx, mergeRequest: prisma.mergeRequest, auditEvent: {} })),
     player: {
       findUnique: jest.fn(async ({ where }) => players[where.id] ?? null),

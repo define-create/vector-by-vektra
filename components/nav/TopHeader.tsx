@@ -38,6 +38,7 @@ export default function TopHeader({
           clubName={clubName}
           clubs={clubs}
           openClubId={openClubId}
+          starterName={session?.user?.name?.trim() || undefined}
           // The Admin link follows the Club just opened (#78).
           onSwitched={() => update?.({ clubSwitched: true })}
         />

@@ -37,7 +37,12 @@ beforeEach(() => {
   vectorTeamSince = null;
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "admin-h" } } as never);
   Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-h", role: "admin", clubId: HARBOUR }]) });
-  jest.mocked(prisma.user.findUnique).mockImplementation((async () => ({ openClubId: HARBOUR, vectorTeamSince })) as never);
+  // The Account has Harbour open, and is in the Clubs where it holds a role.
+  jest.mocked(prisma.user.findUnique).mockImplementation((async () => ({
+    openClubId: HARBOUR,
+    vectorTeamSince,
+    clubRoles: await prisma.clubRole.findMany({ where: { userId: "admin-h" } }),
+  })) as never);
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.clubMember.findMany).mockResolvedValue([]);
   jest.mocked(prisma.player.findMany).mockResolvedValue([]);

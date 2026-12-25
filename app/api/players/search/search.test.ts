@@ -40,7 +40,7 @@ const MEMBERS = { deletedAt: null, clubMemberships: { some: { clubId: "founders-
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-1" } } as never);
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({ player: { id: "me" } } as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ player: { id: "me" }, clubRoles: [{ clubId: "founders-club" }] } as never);
   jest.mocked(prisma.matchParticipant.findMany).mockImplementation((async ({ where }: { where: { playerId: unknown } }) =>
     // First my Matches, then which of the results played in them
     where.playerId === "me" ? [{ matchId: "m1" }, { matchId: "m2" }] : [{ playerId: "p2" }]) as never);
@@ -91,7 +91,7 @@ it("looks only at Players nobody has claimed when asked", async () => {
 });
 
 it("marks nobody for an Account with no Player", async () => {
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({ player: null } as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ player: null, clubRoles: [{ clubId: "founders-club" }] } as never);
   jest.mocked(prisma.player.findMany).mockResolvedValue([row("p2", "Cassidy")] as never);
   expect((await (await search("q=cas")).json()).players[0].playedWithMe).toBe(false);
 });

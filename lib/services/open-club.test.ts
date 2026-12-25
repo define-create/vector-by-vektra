@@ -4,7 +4,7 @@
  */
 
 import { fakePrisma } from "@/lib/testing/fake-prisma";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { FOUNDERS_CLUB_ID, NO_CLUB } from "@/lib/clubs";
 import { actsAsAdminOf, clubsOf, openClub, openClubOf } from "./open-club";
 
 const fake = fakePrisma();
@@ -64,6 +64,12 @@ describe("the open Club", () => {
       name: "Founders Club",
       timeZone: "America/New_York",
     });
+  });
+
+  it("is no Club for an Account in none, never the Founders Club (#83)", async () => {
+    fake.db.user.push({ id: "u-new", openClubId: null, vectorTeamSince: null });
+    expect(await openClubOf(db as never, "u-new")).toEqual({ id: NO_CLUB, name: "", timeZone: "America/New_York" });
+    expect(await clubsOf(db as never, "u-new")).toEqual([]);
   });
 
   it("is the Club chosen, with its own time zone", async () => {

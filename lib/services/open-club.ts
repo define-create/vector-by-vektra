@@ -2,10 +2,11 @@
 // screens show. It's remembered on the Account; none means the Founders Club.
 // An Account can open the Clubs its Player is a Member of and those where it
 // holds a role. The Vector Team can open every Club and acts as an Admin in
-// whichever is open.
+// whichever is open. An Account in no Club has none open (NO_CLUB) until its
+// first Match starts one (#83): it never sees the Founders Club.
 
 import type { PrismaClient } from "@/app/generated/prisma/client";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { FOUNDERS_CLUB_ID, NO_CLUB } from "@/lib/clubs";
 import { canRecordForOthers } from "@/lib/services/club-roles";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
 
@@ -26,18 +27,25 @@ export function isVectorTeam(user: { vectorTeamSince?: Date | null } | null | un
   return user?.vectorTeamSince != null;
 }
 
-/** The ids of the Clubs the Account is in: as a Member who hasn't left, or holding a role. */
-async function memberClubIds(db: Db, userId: string): Promise<string[]> {
-  const player = await db.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } });
-  const [memberships, roles] = await Promise.all([
-    player ? db.clubMember.findMany({ where: { playerId: player.id, leftAt: null }, select: { clubId: true } }) : [],
-    db.clubRole.findMany({ where: { userId }, select: { clubId: true } }),
-  ]);
-  return [...new Set([...memberships, ...roles].map((r) => r.clubId))];
+/** The Account, with the Clubs it's in, in one read. */
+async function accountOf(db: Db, userId: string) {
+  return db.user.findUnique({
+    where: { id: userId },
+    select: {
+      openClubId: true,
+      vectorTeamSince: true,
+      player: { select: { deletedAt: true, clubMemberships: { where: { leftAt: null }, select: { clubId: true } } } },
+      clubRoles: { select: { clubId: true } },
+    },
+  });
 }
 
-async function accountOf(db: Db, userId: string) {
-  return db.user.findUnique({ where: { id: userId }, select: { openClubId: true, vectorTeamSince: true } });
+type Account = Awaited<ReturnType<typeof accountOf>>;
+
+/** The ids of the Clubs the Account is in: as a Member who hasn't left, or holding a role. */
+function memberClubIds(account: Account): string[] {
+  const player = account?.player && !account.player.deletedAt ? account.player : null;
+  return [...new Set([...(player?.clubMemberships ?? []), ...(account?.clubRoles ?? [])].map((r) => r.clubId))];
 }
 
 /** The Clubs in the switcher, oldest first: every Club for the Vector Team. */
@@ -46,7 +54,7 @@ export async function clubsOf(db: Db, userId: string): Promise<ClubChoice[]> {
   const clubs = isVectorTeam(account)
     ? await db.club.findMany({ select: { id: true, name: true, createdAt: true } })
     : await db.club.findMany({
-        where: { id: { in: await memberClubIds(db, userId) } },
+        where: { id: { in: memberClubIds(account) } },
         select: { id: true, name: true, createdAt: true },
       });
   return clubs
@@ -55,32 +63,36 @@ export async function clubsOf(db: Db, userId: string): Promise<ClubChoice[]> {
 }
 
 /** Whether the Account may open the Club. */
-async function mayOpen(db: Db, userId: string, account: Awaited<ReturnType<typeof accountOf>>, clubId: string) {
-  return isVectorTeam(account) || (await memberClubIds(db, userId)).includes(clubId);
+function mayOpen(account: Account, clubId: string) {
+  return isVectorTeam(account) || memberClubIds(account).includes(clubId);
 }
 
-/** The id of the Account's open Club: the one it chose while it's still in it, else one of its Clubs. */
+/**
+ * The id of the Account's open Club: the one it chose while it's still in
+ * it, else the Founders Club if it's in that, else another of its Clubs. An
+ * Account in no Club gets NO_CLUB (#83). The Vector Team gets what it chose.
+ */
 export async function openClubIdOf(db: Db, userId: string): Promise<string> {
   const account = await accountOf(db, userId);
-  const chosen = account?.openClubId;
-  if (!chosen || chosen === FOUNDERS_CLUB_ID) return FOUNDERS_CLUB_ID;
+  const chosen = account?.openClubId ?? FOUNDERS_CLUB_ID;
   if (isVectorTeam(account)) return chosen;
-  const ids = await memberClubIds(db, userId);
+  const ids = memberClubIds(account);
   if (ids.includes(chosen)) return chosen;
-  return ids.length === 0 || ids.includes(FOUNDERS_CLUB_ID) ? FOUNDERS_CLUB_ID : ids[0]!;
+  if (ids.includes(FOUNDERS_CLUB_ID)) return FOUNDERS_CLUB_ID;
+  return ids[0] ?? NO_CLUB;
 }
 
-/** The Account's open Club, with its name and time zone. */
+/** The Account's open Club, with its name and time zone; no name for NO_CLUB. */
 export async function openClubOf(db: Db, userId: string): Promise<OpenClub> {
   const id = await openClubIdOf(db, userId);
-  const club = await db.club.findUnique({ where: { id }, select: { name: true, timeZone: true } });
+  const club = id === NO_CLUB ? null : await db.club.findUnique({ where: { id }, select: { name: true, timeZone: true } });
   return { id, name: club?.name ?? "", timeZone: club?.timeZone ?? CLUB_TIME_ZONE };
 }
 
 /** Opens a Club for the Account, if it may open it. */
 export async function openClub(db: Db, userId: string, clubId: string): Promise<"opened" | "not_yours"> {
   const account = await accountOf(db, userId);
-  if (!(await mayOpen(db, userId, account, clubId))) return "not_yours";
+  if (!mayOpen(account, clubId)) return "not_yours";
   await db.user.update({ where: { id: userId }, data: { openClubId: clubId } });
   return "opened";
 }

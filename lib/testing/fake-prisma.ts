@@ -82,6 +82,33 @@ export function fakePrisma() {
     return out;
   }
 
+  /**
+   * The relations a `select` can follow back to rows that point at this one:
+   * an Account's Player and roles, and a Player's memberships, which the open
+   * Club reads (#83). Other selected fields come back with the whole row.
+   */
+  const BACK_RELATIONS: Record<string, { table: Table; field: string; one?: boolean }> = {
+    "user.player": { table: "player", field: "userId", one: true },
+    "user.clubRoles": { table: "clubRole", field: "userId" },
+    "player.clubMemberships": { table: "clubMember", field: "playerId" },
+  };
+
+  /** A row with the back-relations a `select` asks for. */
+  function withSelect(name: Table, row: Row | null, select?: Record<string, unknown>): Row | null {
+    if (!row || !select) return row;
+    const out: Row = { ...row };
+    for (const [key, spec] of Object.entries(select)) {
+      const back = BACK_RELATIONS[`${name}.${key}`];
+      if (!back) continue;
+      const nested = (typeof spec === "object" ? spec : {}) as { where?: Record<string, unknown>; select?: Record<string, unknown> };
+      const found = db[back.table]
+        .filter((r) => r[back.field] === row.id && fits(r, nested.where))
+        .map((r) => withSelect(back.table, r, nested.select));
+      out[key] = back.one ? (found[0] ?? null) : found;
+    }
+    return out;
+  }
+
   function apply(row: Row, data: Record<string, unknown>) {
     for (const [k, v] of Object.entries(data)) {
       row[k] = v && typeof v === "object" && "increment" in v ? (row[k] as number) + (v as { increment: number }).increment : v;
@@ -94,13 +121,14 @@ export function fakePrisma() {
       name === "user" && typeof data.email === "string" && rows().some((u) => u.email === data.email && !except.includes(u));
     const clash = () => Object.assign(new Error("Unique constraint failed on email"), { code: "P2002" });
     return {
-      findUnique: jest.fn(async ({ where, include }) => withIncludes(rows().find((r) => fits(r, where)), include)),
-      findFirst: jest.fn(async ({ where, orderBy, include } = {}) => {
+      findUnique: jest.fn(async ({ where, include, select }) =>
+        withSelect(name, withIncludes(rows().find((r) => fits(r, where)), include), select)),
+      findFirst: jest.fn(async ({ where, orderBy, include, select } = {}) => {
         const found = rows().filter((r) => fits(r, where));
-        return withIncludes(orderBy?.createdAt === "desc" ? found[found.length - 1] : found[0], include);
+        return withSelect(name, withIncludes(orderBy?.createdAt === "desc" ? found[found.length - 1] : found[0], include), select);
       }),
-      findMany: jest.fn(async ({ where, include } = {}) =>
-        rows().filter((r) => fits(r, where)).map((r) => withIncludes(r, include)),
+      findMany: jest.fn(async ({ where, include, select } = {}) =>
+        rows().filter((r) => fits(r, where)).map((r) => withSelect(name, withIncludes(r, include), select)),
       ),
       count: jest.fn(async ({ where } = {}) => rows().filter((r) => fits(r, where)).length),
       // One field in `by`, counted with `_count: { id: true }`: all the app uses.

@@ -35,7 +35,7 @@ jest.mock("@/lib/services/audit", () => ({
 import { getServerSession } from "next-auth";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withClubMembers } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withClubMembers, withOpenClubRead } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
 beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]), player: withClubMembers(prisma.player) }));
@@ -45,6 +45,8 @@ const mockGetServerSession = getServerSession as jest.Mock;
 const mockPlayerFindUnique = prisma.player.findUnique as jest.Mock;
 const mockPlayerUpdate = prisma.player.update as jest.Mock;
 const mockUserFindUnique = prisma.user.findUnique as jest.Mock;
+// The Admin's open Club is read apart from the Accounts each test looks up (#83).
+beforeEach(() => Object.assign(prisma.user, { findUnique: withOpenClubRead(mockUserFindUnique) }));
 const mockWriteAuditEvent = writeAuditEvent as jest.Mock;
 
 function makeRequest(body: unknown) {

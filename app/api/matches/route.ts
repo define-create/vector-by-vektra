@@ -22,6 +22,8 @@ import { overLimit } from "@/lib/services/limit-reply";
 import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 import { adminEmails } from "@/lib/services/club-roles";
+import { NO_CLUB, clubNameFor } from "@/lib/clubs";
+import { clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches — records a batch of Matches (spec #15, "Recording a batch")
@@ -49,8 +51,21 @@ export async function POST(req: NextRequest) {
   try {
     const request = await readBatchRequest(req);
     if (request.refusal) return request.refusal;
-    const { userId, account, club, trusted, batch } = request;
+    const { userId, account, batch } = request;
     const { matches } = batch;
+
+    // An Account in no Club starts one with its first Match (#83, ADR 0005):
+    // named for the Recorder, in the phone's time zone, with them as its Admin,
+    // so they may record a Match they didn't play in. It's created in the
+    // transaction below, so a save that fails creates no Club.
+    const startsClub = request.club.id === NO_CLUB;
+    if (startsClub && (await clubsLeftToStart(prisma, account)) < 1) {
+      return NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
+    }
+    const club = startsClub
+      ? { id: NO_CLUB, name: clubNameFor(account.displayName), timeZone: clubTimeZone(request.deviceTimeZone) }
+      : request.club;
+    const trusted = request.trusted || startsClub;
 
     // A Guest records at most 3 Matches per Club Day in each Club (#62). A
     // group that would go over is refused whole, before the hourly limit
@@ -88,8 +103,6 @@ export async function POST(req: NextRequest) {
     // the Player has an id. It uses the open Club's day.
     const fingerprintFor = (i: number, team1: [string, string], team2: [string, string]) =>
       matches[i].keep ? null : computeMatchFingerprint(team1, team2, matchDates[i], games[i], club.timeZone);
-    // A new Player is created as a Member of the open Club.
-    const joinOpenClub = { clubMemberships: { create: { clubId: club.id } } };
     const knownFingerprints = teamKeys.map((t, i) =>
       [...t.team1, ...t.team2].every(isExistingPlayer) ? fingerprintFor(i, t.team1, t.team2) : null,
     );
@@ -100,9 +113,14 @@ export async function POST(req: NextRequest) {
     let created: { id: string; matchDate: Date; createdAt: Date }[];
     /** The Unclaimed Players this batch created, for the Saved screen's Invites (#69). */
     const newPlayers: NewPlayer[] = [];
+    /** The Club these Matches are in: the open one, or the one they start. */
+    let clubId = club.id;
     try {
       created = await prisma.$transaction(
         async (tx) => {
+          if (startsClub) clubId = (await startClub(tx, account, club)).id;
+          // A new Player is created as a Member of the Club.
+          const joinOpenClub = { clubMemberships: { create: { clubId } } };
           const newIds = new Map<string, string>();
           if (teamKeys.some((t) => [...t.team1, ...t.team2].includes("me"))) {
             const mine = await tx.player.create({
@@ -127,17 +145,17 @@ export async function POST(req: NextRequest) {
           }
           const idOf = (key: string) => newIds.get(key) ?? key;
 
-          // Everyone else in the Matches who isn't a Member of the open Club becomes one.
+          // Everyone else in the Matches who isn't a Member of the Club becomes one.
           const existing = [...new Set(teamKeys.flatMap((t) => [...t.team1, ...t.team2]).filter(isExistingPlayer))];
           if (existing.length > 0) {
             await tx.clubMember.createMany({
-              data: existing.map((playerId) => ({ clubId: club.id, playerId })),
+              data: existing.map((playerId) => ({ clubId, playerId })),
               skipDuplicates: true,
             });
           }
 
           // The Event is created when a Match first uses it.
-          if (tag) tag = await ensureEvent(tx, tag, userId, club.id);
+          if (tag) tag = await ensureEvent(tx, tag, userId, clubId);
 
           const saved = [];
           for (const [i, keys] of teamKeys.entries()) {
@@ -147,7 +165,7 @@ export async function POST(req: NextRequest) {
               data: {
                 enteredByUserId: userId,
                 matchDate: matchDates[i],
-                clubId: club.id,
+                clubId,
                 tag,
                 dataSource: "manual",
                 fingerprint: knownFingerprints[i] ?? fingerprintFor(i, team1, team2),
@@ -168,7 +186,7 @@ export async function POST(req: NextRequest) {
           }
           if (tag) {
             const played = teamKeys.flatMap((t) => [...t.team1, ...t.team2].map(idOf));
-            await addToRoster(tx, tag, played, userId, "recorded", club.id);
+            await addToRoster(tx, tag, played, userId, "recorded", clubId);
           }
           return saved;
         },
@@ -201,7 +219,7 @@ export async function POST(req: NextRequest) {
     // The high-volume flag, per Match, for everyone but Admins and
     //    Scorekeepers.
     // -------------------------------------------------------------------------
-    if (!trusted) await flagHighVolume(userId, club.id, created);
+    if (!trusted) await flagHighVolume(userId, clubId, created);
 
     // -------------------------------------------------------------------------
     // Refresh cached screens now and once Ratings are recalculated, which
@@ -235,7 +253,9 @@ export async function POST(req: NextRequest) {
       {
         ok: true,
         event: tag,
-        eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt, club) : null,
+        eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt, { id: clubId, timeZone: club.timeZone }) : null,
+        // The Club this first Match started, for the Saved screen (#83).
+        clubStarted: startsClub ? { id: clubId, name: club.name } : null,
         // Whoever recorded the Match may give its new Players their Invites,
         // except a Guest, who can't create Invites.
         newPlayers: isGuest(account) ? [] : newPlayers,

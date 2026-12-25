@@ -76,11 +76,12 @@ export async function findNameMatches(name: string, clubId: string): Promise<Nam
 
 /**
  * Makes a Guest (#60, ADR 0003): an Account with only a name, its Player and
- * its membership in this Club, all at once, with the Club open (#78). Returns the device secret, which
- * the caller puts in the device's cookie and never anywhere else; only its
- * hash is stored.
+ * its membership in this Club, all at once, with the Club open (#78). With no
+ * Club (#83), someone who found Vector on their own: their first Match starts
+ * their Club. Returns the device secret, which the caller puts in the
+ * device's cookie and never anywhere else; only its hash is stored.
  */
-export async function createGuest(name: string, clubId: string, now: Date): Promise<{ secret: string }> {
+export async function createGuest(name: string, clubId: string | null, now: Date): Promise<{ secret: string }> {
   const { secret, hash } = newDeviceSecret();
 
   for (let attempt = 0; ; attempt++) {
@@ -94,7 +95,7 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
               claimed: true,
               claimedAt: now,
               trustTier: "unverified",
-              clubMemberships: { create: { clubId } },
+              ...(clubId ? { clubMemberships: { create: { clubId } } } : {}),
             },
           },
         },
@@ -106,7 +107,7 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
           entityType: "Player",
           entityId: guest.player!.id,
           actionType: "claim_profile",
-          metadata: { createdByUserId: guest.id, type: "guest_joined", clubId },
+          metadata: { createdByUserId: guest.id, type: clubId ? "guest_joined" : "guest_started", clubId },
           clubId,
         },
         prisma,
@@ -185,7 +186,7 @@ export async function createGuestForInvite(invite: InviteForNewcomer, clubId: st
 }
 
 /** A new Guest Account's own fields (ADR 0003): a name, and no email or password. */
-async function guestAccount(name: string, deviceSecretHash: string, now: Date, clubId: string) {
+async function guestAccount(name: string, deviceSecretHash: string, now: Date, clubId: string | null) {
   return {
     openClubId: clubId,
     email: guestPlaceholderEmail(),

@@ -128,6 +128,10 @@ model User {
   // show. Null means the Founders Club. Joining a Club by its link opens it.
   openClubId String?
 
+  // How many Clubs this Account may start (#83). Null means the usual limit:
+  // 1 for a Guest, 3 with an email. The Vector Team raises it in the dashboard.
+  clubLimit Int?
+
   // Guests (#60, ADR 0003): an Account with no email, kept on the device it
   // was made on. Its email is a reserved, undeliverable placeholder, and the
   // device holds a secret that signs it back in; only the secret's hash is

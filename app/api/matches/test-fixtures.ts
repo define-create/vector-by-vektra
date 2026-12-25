@@ -10,7 +10,15 @@ import { fakeEvents } from "@/lib/services/fake-events";
 export const ME_USER = "user-me";
 export const OTHER_USER = "user-other";
 
-export const ME = { id: "p1", displayName: "Avery", userId: ME_USER, claimed: true, deletedAt: null };
+// A Member of the Founders Club, which the open Club reads (#83).
+export const ME = {
+  id: "p1",
+  displayName: "Avery",
+  userId: ME_USER,
+  claimed: true,
+  deletedAt: null,
+  clubMemberships: [{ clubId: "founders-club" }],
+};
 export const PARTNER = { id: "p2", displayName: "Blake", userId: null, claimed: false, deletedAt: null };
 export const OPP1 = { id: "p3", displayName: "Casey", userId: "user-3", claimed: true, deletedAt: null };
 export const OPP2 = { id: "p4", displayName: "Drew", userId: null, claimed: false, deletedAt: null };
@@ -110,9 +118,19 @@ export function fakeTx(events = fakeEvents()) {
       })),
     },
     matchParticipant: { createMany: jest.fn() },
-    clubMember: { createMany: jest.fn() },
+    clubMember: { createMany: jest.fn(), create: jest.fn() },
     game: { createMany: jest.fn() },
     rosterEntry: { createMany: jest.fn() },
+    // A first Match starts a Club (#83).
+    club: {
+      create: jest.fn(async ({ data }: { data: { name: string; timeZone: string } }) => ({
+        id: "club-new",
+        name: data.name,
+        timeZone: data.timeZone,
+      })),
+    },
+    clubRole: { create: jest.fn() },
+    user: { update: jest.fn() },
   };
   return tx;
 }

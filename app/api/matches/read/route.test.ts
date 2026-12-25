@@ -66,6 +66,7 @@ beforeEach(() => {
   jest.mocked(prisma.user.findUnique).mockReset().mockResolvedValue({
     displayName: "Alex Account",
     player: { id: "id-Alex", displayName: "Alex", deletedAt: null },
+    clubRoles: [{ clubId: "founders-club" }],
   } as never);
   jest.mocked(prisma.rosterEntry.findMany).mockReset().mockImplementation((async () => roster.map(entry)) as never);
   jest.mocked(prisma.match.findMany).mockReset().mockImplementation((async () => [played(...recent)]) as never);
@@ -106,7 +107,7 @@ it("reads every line into a draft Match, with “me” as the Recorder", async (
 
 it("says whether the Account may record for others: an Admin or Scorekeeper of the Club", async () => {
   roles.push({ userId: "user-me", role: "scorekeeper" });
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({ displayName: "Alex", player: null } as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ displayName: "Alex", player: null, clubRoles: [{ clubId: "founders-club" }] } as never);
   expect((await read()).recorder).toEqual({ playerId: null, name: "Alex", canRecordForOthers: true });
 });
 

@@ -5,7 +5,7 @@
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
-jest.mock("@/lib/db", () => ({ prisma: { match: { findMany: jest.fn() }, user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) } } }));
+jest.mock("@/lib/db", () => ({ prisma: { match: { findMany: jest.fn() }, user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null, player: { deletedAt: null, clubMemberships: [{ clubId: "founders-club" }] }, clubRoles: [] })) } } }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";

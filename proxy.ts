@@ -20,7 +20,7 @@ const PUBLIC_PATHS = [
   "/join", // a Club's join link (#59)
   "/api/join",
   "/demo", // the public demo, invented data only (#74)
-  "/api/waitlist", // "Start your club, coming soon" (#76)
+  "/api/start", // "Start tracking your games" (#83)
 ];
 
 const AUTH_MUTATION_PATHS = new Set([
@@ -31,7 +31,7 @@ const AUTH_MUTATION_PATHS = new Set([
   "/api/join", // makes a Guest, so limited like making an Account (#60)
   "/api/account/email/code", // a Guest adding an email: sends a code (#63)
   "/api/account/email", // and checks it
-  "/api/waitlist", // keeps an email, so limited the same way (#76)
+  "/api/start", // makes a Guest, like joining (#83)
 ]);
 
 /** Opening an Invite can make a Guest (#67), so it's limited the same way. */
@@ -65,7 +65,7 @@ export async function proxy(req: NextRequest) {
 
   // --- Rate limiting ---
 
-  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join, adding an email, opening an Invite, the waitlist
+  // Auth mutations: forgot-password, reset-password, resend-verification, email-code, join, starting, adding an email, opening an Invite
   if (isAuthMutation(pathname)) {
     try {
       const { success, reset } = await authMutationLimiter.limit(ip);

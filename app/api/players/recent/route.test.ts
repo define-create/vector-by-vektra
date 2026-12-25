@@ -33,6 +33,8 @@ async function recentFor(role: "user" | "admin", account: { scorekeeper?: boolea
   });
   jest.mocked(prisma.user.findUnique).mockResolvedValue({
     player: account.player === false ? null : { id: "p-Sam", deletedAt: null },
+    // In the Founders Club, which is open (#83).
+    clubRoles: [{ clubId: "founders-club" }],
   } as never);
   const body = await (await GET()).json();
   const names = (list?: { displayName: string }[]) => list?.map((p) => p.displayName);

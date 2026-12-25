@@ -83,7 +83,7 @@ beforeEach(() => {
         !m.voidedAt,
     );
   Object.assign(prisma, {
-    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) },
+    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null, player: { deletedAt: null, clubMemberships: [{ clubId: "founders-club" }] }, clubRoles: [] })) },
     club: { findUnique: jest.fn(async () => ({ name: "Founders Club", timeZone: "America/New_York" })) },
     event: events.table,
     match: {

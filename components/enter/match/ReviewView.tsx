@@ -33,12 +33,21 @@ import {
   takenIn,
 } from "@/lib/enter/review";
 import { problemText, type BatchProblem, type NewPlayer } from "@/lib/services/match-batch";
+import { deviceTimeZone } from "@/lib/time/club-day";
 
 export interface SavedBatch {
   line: string;
   event: string | null;
   matchesToday: number | null;
   newPlayers: NewPlayer[];
+  /** The Club this first Match started (#83), or null. */
+  clubStarted: StartedClub | null;
+}
+
+/** A Club started by recording a first Match (#83). */
+export interface StartedClub {
+  id: string;
+  name: string;
 }
 
 interface SaveReply {
@@ -47,6 +56,7 @@ interface SaveReply {
   event?: string | null;
   eventMatchesToday?: number | null;
   newPlayers?: NewPlayer[];
+  clubStarted?: StartedClub | null;
   duplicates?: { index: number; sameAsIndex?: number; existing?: EarlierMatchSummary }[];
   problems?: BatchProblem[];
   /** With "not_your_match": the Matches this Account may not record. */
@@ -127,7 +137,11 @@ export default function ReviewView({
       const res = await fetch("/api/matches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event, matches: live.map((c) => toBatchMatch(asDraft(c), isKept(review, c))) }),
+        body: JSON.stringify({
+          event,
+          timeZone: deviceTimeZone(),
+          matches: live.map((c) => toBatchMatch(asDraft(c), isKept(review, c))),
+        }),
       });
       const data = (await res.json()) as SaveReply;
       if (res.ok) {
@@ -136,6 +150,7 @@ export default function ReviewView({
           event: data.event === undefined ? event : data.event,
           matchesToday: data.eventMatchesToday ?? null,
           newPlayers: data.newPlayers ?? [],
+          clubStarted: data.clubStarted ?? null,
         });
         return;
       }

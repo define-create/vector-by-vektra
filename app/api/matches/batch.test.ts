@@ -34,7 +34,7 @@ jest.mock("@/lib/db", () => ({
     player: { findMany: jest.fn(), findFirst: jest.fn() },
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     event: { findUnique: jest.fn().mockResolvedValue(null) },
-    club: { findUnique: jest.fn() },
+    club: { findUnique: jest.fn(), count: jest.fn() },
     clubMember: { findMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -78,6 +78,9 @@ let roles: HeldRole[];
 let openClubId: string | null;
 /** The Clubs the Recorder's Player is a Member of. */
 let memberOf: string[];
+/** The Recorder's own Club limit, set by the Vector Team (#83); null for the usual one. */
+let clubLimit: number | null;
+const withClubLimit = (n: number | null) => void (clubLimit = n);
 
 function signIn(
   role: "user" | "admin",
@@ -93,9 +96,14 @@ function signIn(
   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: { openClubId?: true } }) =>
     args.include
-      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince, guestSince }
+      ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince, guestSince, clubLimit }
       : args.select?.openClubId
-        ? { openClubId, vectorTeamSince: null }
+        ? {
+            openClubId,
+            vectorTeamSince: null,
+            player: { deletedAt: null, clubMemberships: memberOf.map((clubId) => ({ clubId })) },
+            clubRoles: await prisma.clubRole.findMany({ where: { userId: ME_USER } }),
+          }
         : { handle: "avery", displayName: "Avery" }) as never);
 }
 
@@ -106,6 +114,7 @@ beforeEach(() => {
   at("2026-03-31T16:00:00.000Z");
   openClubId = null;
   memberOf = ["founders-club"];
+  clubLimit = null;
   signIn("user");
   sameName = [];
   // Players asked for by id, or the open Club's Unclaimed Players with a typed name.
@@ -129,6 +138,7 @@ beforeEach(() => {
       ? { name: "Harbour Lane", timeZone: "Asia/Tokyo" }
       : { name: "Founders Club", timeZone: "America/New_York" }) as never);
   jest.mocked(prisma.match.count).mockResolvedValue(0);
+  jest.mocked(prisma.club.count).mockResolvedValue(0); // Clubs the Recorder started (#83)
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
 });
@@ -800,9 +810,10 @@ describe("the open Club (#78)", () => {
     expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("club-harbour");
   });
 
-  it("saves into the Founders Club when no Club was chosen", async () => {
+  it("saves into the Founders Club when no Club was chosen, and starts no Club", async () => {
     await post({ matches: [myMatch()] });
     expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("founders-club");
+    expect(tx.club.create).not.toHaveBeenCalled();
   });
 
   it("saves into the Founders Club when the open Club is one the Recorder has left", async () => {
@@ -856,5 +867,93 @@ describe("the open Club (#78)", () => {
         createdAt: { gte: new Date("2026-03-31T15:00:00.000Z") },
       },
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Starting a Club with the first Match (#83, ADR 0005)
+// ---------------------------------------------------------------------------
+
+describe("the first Match of an Account in no Club", () => {
+  /** Avery with Jo against Kit and Lee: everyone new, as on a first Match. */
+  const FIRST = myMatch({
+    team1: [{ me: true }, { name: "Jo", confirmed: true }],
+    team2: [
+      { name: "Kit", confirmed: true },
+      { name: "Lee", confirmed: true },
+    ],
+  });
+  const GUEST_SINCE = new Date("2026-03-30T12:00:00.000Z");
+
+  beforeEach(() => {
+    memberOf = [];
+  });
+
+  it("starts the Club in the same transaction: named for the Recorder, in the phone's time zone, with them as Admin", async () => {
+    const res = await post({ matches: [FIRST], timeZone: "Europe/London" });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).clubStarted).toEqual({ id: "club-new", name: "Avery's games" });
+    expect(tx.club.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { name: "Avery's games", timeZone: "Europe/London", createdByUserId: ME_USER } }),
+    );
+    expect(tx.clubRole.create).toHaveBeenCalledWith({ data: { clubId: "club-new", userId: ME_USER, role: "admin" } });
+    expect(tx.user.update).toHaveBeenCalledWith({ where: { id: ME_USER }, data: { openClubId: "club-new" } });
+    expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("club-new");
+  });
+
+  it("makes everyone in the Match a Member of it", async () => {
+    await post({ matches: [FIRST] });
+
+    expect(tx.clubMember.createMany.mock.calls[0][0].data).toEqual([{ clubId: "club-new", playerId: ME.id }]);
+    for (const [{ data }] of tx.player.create.mock.calls) {
+      expect(data.clubMemberships).toEqual({ create: { clubId: "club-new" } });
+    }
+    expect(tx.player.create).toHaveBeenCalledTimes(3);
+  });
+
+  it("does the same for a Guest, and for an Account whose first Player it makes", async () => {
+    signIn("user", ME, null, GUEST_SINCE);
+    expect((await post({ matches: [FIRST] })).status).toBe(201);
+    expect(tx.club.create).toHaveBeenCalledTimes(1);
+
+    signIn("user", null);
+    expect((await post({ matches: [FIRST] })).status).toBe(201);
+    const mine = tx.player.create.mock.calls.find(([{ data }]) => data.userId === ME_USER)![0].data;
+    expect(mine.clubMemberships).toEqual({ create: { clubId: "club-new" } });
+  });
+
+  it("uses New York's time zone when the phone sends none it knows", async () => {
+    await post({ matches: [FIRST], timeZone: "Mars/Olympus" });
+    expect(tx.club.create.mock.calls[0][0].data.timeZone).toBe("America/New_York");
+  });
+
+  it("starts no Club when the Match is refused", async () => {
+    const res = await post({ matches: [{ ...FIRST, score: { team1: 9, team2: 9 } }] });
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect(tx.club.create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a Guest who started 1", GUEST_SINCE, null, 1],
+    ["an Account with an email that started 3", null, null, 3],
+    ["an Account whose own limit is 4 and started 4", null, 4, 4],
+  ])("refuses %s, saving nothing", async (_who, guestSince, clubLimit, started) => {
+    signIn("user", ME, null, guestSince);
+    withClubLimit(clubLimit);
+    jest.mocked(prisma.club.count).mockResolvedValue(started);
+
+    const res = await post({ matches: [FIRST] });
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("club_limit");
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("lets the Vector Team raise an Account's limit", async () => {
+    withClubLimit(5);
+    jest.mocked(prisma.club.count).mockResolvedValue(3);
+    expect((await post({ matches: [FIRST] })).status).toBe(201);
+    expect(prisma.club.count).toHaveBeenCalledWith({ where: { createdByUserId: ME_USER } });
   });
 });

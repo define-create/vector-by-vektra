@@ -133,6 +133,7 @@ beforeEach(() => {
     .mockResolvedValue({
       emailVerifiedAt: day(1),
       displayName: "Riley R",
+      clubRoles: [{ clubId: "founders-club" }],
     } as never);
   jest
     .mocked(prisma.matchParticipant.findMany)
@@ -210,8 +211,10 @@ it("shows Home in the open Club: its Matches, Ratings over time and Members' sta
     displayName: "Riley R",
     openClubId: "club-harbour",
     vectorTeamSince: null,
+    // A Member of both Clubs.
+    player: { deletedAt: null, clubMemberships: [{ clubId: "founders-club" }, { clubId: "club-harbour" }] },
+    clubRoles: [],
   } as never);
-  jest.mocked(prisma.clubMember.findMany).mockResolvedValue([{ clubId: "founders-club" }, { clubId: "club-harbour" }] as never);
 
   await getCommandData("user-3");
 

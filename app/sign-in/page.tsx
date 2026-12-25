@@ -5,7 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
-import WaitlistForm from "@/components/auth/WaitlistForm";
+import StartTracking from "@/components/auth/StartTracking";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 
 function SignInForm() {
@@ -198,7 +198,7 @@ function SignInForm() {
           </p>
         )}
 
-        <WaitlistForm />
+        <StartTracking />
       </div>
     </div>
   );

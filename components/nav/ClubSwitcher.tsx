@@ -3,34 +3,75 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClubChoice } from "@/lib/services/open-club";
+import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
+import { clubNameFor } from "@/lib/clubs";
+import { deviceTimeZone } from "@/lib/time/club-day";
 
 /**
- * The open Club's name at the top of the screen (#78). When the Account is in
- * more than one Club it opens a list of them; choosing one opens that Club.
- * Someone in only one Club sees just its name.
+ * The open Club's name at the top of the screen (#78). It opens a list of the
+ * Account's Clubs; choosing one opens that Club. At its foot, "Start another
+ * Club" (#83) asks for one thing, the name. An Account in no Club sees no
+ * list: its first Match starts its Club.
  */
 export function ClubSwitcher({
   clubName,
   clubs,
   openClubId,
+  starterName,
   onSwitched,
 }: {
   clubName: string | null;
   clubs: ClubChoice[];
   openClubId: string | null;
-  /** Called once the Club is open, before the screen refreshes. */
+  /** The Account's name, for naming another Club ("Sam's games 2"). */
+  starterName?: string;
+  /** Called once a Club is open, before the screen refreshes. */
   onSwitched?: () => Promise<unknown> | void;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
+  /** The new Club's name while starting one; null otherwise. */
+  const [newName, setNewName] = useState<string | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
 
-  if (clubs.length < 2) {
+  if (clubs.length === 0) {
     return <span className="text-sm font-medium text-zinc-400">{clubName ?? ""}</span>;
   }
 
-  async function choose(clubId: string) {
+  function close() {
     setOpen(false);
+    setNewName(null);
+    setStartError(null);
+  }
+
+  async function start(e: React.FormEvent) {
+    e.preventDefault();
+    setStartError(null);
+    setSwitching(true);
+    try {
+      const res = await fetch("/api/clubs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName, timeZone: deviceTimeZone() }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+      if (!res.ok) {
+        setStartError(data.message ?? data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      close();
+      await onSwitched?.();
+      router.refresh();
+    } catch {
+      setStartError("Something went wrong. Please try again.");
+    } finally {
+      setSwitching(false);
+    }
+  }
+
+  async function choose(clubId: string) {
+    close();
     if (clubId === openClubId) return;
     setSwitching(true);
     try {
@@ -52,7 +93,7 @@ export function ClubSwitcher({
     <div className="relative">
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => (open ? close() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={switching}
@@ -63,7 +104,43 @@ export function ClubSwitcher({
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} aria-hidden="true" />
+          <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
+          {newName !== null ? (
+            <form
+              onSubmit={start}
+              className="absolute left-1/2 z-50 mt-2 w-64 -translate-x-1/2 space-y-2 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-lg"
+            >
+              <label htmlFor="new-club-name" className="block text-sm text-zinc-400">
+                Club name
+              </label>
+              <input
+                id="new-club-name"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                required
+                maxLength={MAX_CLUB_NAME_LENGTH}
+                autoFocus
+                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base outline-none focus:border-zinc-600"
+              />
+              {startError && <p className="text-sm text-red-400">{startError}</p>}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={close}
+                  className="flex-1 rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={switching}
+                  className="flex-1 rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900 disabled:opacity-50"
+                >
+                  Start
+                </button>
+              </div>
+            </form>
+          ) : (
           <div
             role="menu"
             aria-label="Your Clubs"
@@ -83,7 +160,17 @@ export function ClubSwitcher({
                 {c.name}
               </button>
             ))}
+            <div className="my-1 border-t border-zinc-800" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setNewName(starterName ? clubNameFor(starterName, clubs.length + 1) : "")}
+              className="block w-full px-4 py-2.5 text-left text-sm text-zinc-300 hover:bg-zinc-800"
+            >
+              Start another Club
+            </button>
           </div>
+          )}
         </>
       )}
     </div>

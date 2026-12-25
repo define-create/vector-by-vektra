@@ -79,9 +79,12 @@ describe("who may manage roles", () => {
     ]);
   });
 
-  it("refuses an Admin of another Club", async () => {
+  it("refuses an Admin of another Club, with the Founders Club open", async () => {
     account("u-reese", "Reese");
     role("u-reese", "admin", OTHER_CLUB);
+    // A Member of the Founders Club too, so that's the Club open.
+    fake.db.player.push({ id: "p-reese", userId: "u-reese", deletedAt: null });
+    fake.db.clubMember.push({ id: "cm-reese", clubId: FOUNDERS, playerId: "p-reese", leftAt: null });
     signIn("u-reese");
 
     expect((await get()).status).toBe(403);

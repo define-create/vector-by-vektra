@@ -8,6 +8,7 @@ import { getClubHome } from "@/lib/services/club-home";
 import { prisma } from "@/lib/db";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { openClubIdOf } from "@/lib/services/open-club";
+import { NO_CLUB } from "@/lib/clubs";
 import { buildDemoCommandData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { ClubSnapshot } from "@/components/command/ClubSnapshot";
@@ -101,6 +102,8 @@ export default async function CommandPage({
 /** The open Club, real, on a new Player's Home (#71, #79). */
 async function NewPlayerClub({ userId }: { userId: string }) {
   const clubId = await openClubIdOf(prisma, userId);
+  // No Club yet: the first Match starts it (#83).
+  if (clubId === NO_CLUB) return null;
   const [clubName, home] = await Promise.all([
     databaseSourceFor(clubId).clubName(clubId),
     getClubHome(clubId),

@@ -6,6 +6,7 @@ import { nameKey, normaliseName } from "@/lib/name-key";
 import { ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { findOrCreateShadowPlayer, WhichPlayer } from "@/lib/services/players";
 import { openClubIdOf } from "@/lib/services/open-club";
+import { NO_CLUB, NO_CLUB_YET } from "@/lib/clubs";
 import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster";
 
 // ---------------------------------------------------------------------------
@@ -69,6 +70,7 @@ export async function POST(req: NextRequest) {
 
   // A new name is looked up, or made, among the open Club's Players (#80).
   const clubId = await openClubIdOf(prisma, userId);
+  if (clubId === NO_CLUB) return refuse(409, NO_CLUB_YET);
   try {
     const event = await prisma.$transaction(async (tx) => {
       const name = await ensureEvent(tx, typedEvent, userId, clubId);

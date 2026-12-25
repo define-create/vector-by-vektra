@@ -13,6 +13,9 @@ import { autoEventName } from "@/lib/auto-event-name";
 import { clubDayKey } from "@/lib/time/club-day";
 import EnterPage from "./page";
 
+const mockRefresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn(), refresh: mockRefresh }) }));
+
 jest.mock("qrcode", () => ({
   __esModule: true,
   default: { toString: jest.fn(async (url: string) => `<svg data-url="${url}"></svg>`) },
@@ -407,6 +410,8 @@ describe("saving", () => {
     expect(sentBatches()).toEqual([
       {
         event: autoEvent(),
+        // The phone's time zone, for a Club this Match starts (#83).
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         matches: [
           {
             team1: [{ me: true }, { playerId: "id-Jordan" }],
@@ -544,6 +549,50 @@ describe("saving", () => {
     await tap("Save anyway");
     await waitFor(() => expect(sentBatches()).toHaveLength(2));
     expect(sentBatches()[1].matches[0].keep).toBe(true);
+  });
+});
+
+describe("the first Match of an Account in no Club (#83)", () => {
+  const LINE = "Does someone in your group already use Vector? Ask them for their link.";
+  beforeEach(() => {
+    mockRefresh.mockReset();
+    defaultReply = () => reply(200, { event: autoEvent(), firstMatch: true });
+    matchesReply = () =>
+      reply(201, { ok: true, eventMatchesToday: 1, matches: [{ id: "m1" }], clubStarted: { id: "club-new", name: "Sam's games" } });
+  });
+
+  it("is titled 'Record your first Match', with one line under the main button", async () => {
+    render(<EnterPage />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Record your first Match" })).toBeInTheDocument();
+    expect(screen.getByText(LINE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ask/ })).not.toBeInTheDocument();
+
+    await recordMatch();
+    const submit = screen.getByRole("button", { name: "Submit Match" });
+    expect(submit.compareDocumentPosition(screen.getByText(LINE)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the Club it started on Saved, with its link to share, and refreshes the header", async () => {
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+
+    expect(await screen.findByText("You started Sam's games.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Share its link" })).toHaveAttribute("href", "/admin/join-link");
+    expect(mockRefresh).toHaveBeenCalled();
+
+    defaultReply = () => reply(200, { event: autoEvent() });
+    await tap("Record another");
+    expect(screen.queryByRole("heading", { name: "Record your first Match" })).not.toBeInTheDocument();
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+  });
+
+  it("isn't shown to a Member of a Club", async () => {
+    defaultReply = () => reply(200, { event: autoEvent() });
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    expect(screen.queryByRole("heading", { name: "Record your first Match" })).not.toBeInTheDocument();
+    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
   });
 });
 
@@ -1405,6 +1454,8 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(sentBatches()).toEqual([
       {
         event: autoEvent(),
+        // The phone's time zone, for a Club this Match starts (#83).
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         matches: [
           {
             team1: [{ me: true }, { playerId: "id-Jordan" }],

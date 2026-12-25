@@ -209,6 +209,14 @@ it("copies another Event's Roster, as added by hand and without deleted Players"
   expect(entries.filter((e) => e.eventId === "sat")).toHaveLength(3);
 });
 
+it("asks an Account in no Club to record its first Match before changing a Roster (#83)", async () => {
+  Object.assign(prisma, { user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) } });
+  const res = await add({ event: "Winter Cup", playerIds: ["p-casey"] });
+  expect(res.status).toBe(409);
+  expect((await res.json()).error).toBe("Record your first Match to start your Club.");
+  expect(events.rows).toHaveLength(2);
+});
+
 describe("another Club's Event (#81)", () => {
   beforeEach(() => {
     events.rows.push({ id: "cup", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-3", clubId: "club-harbour" });

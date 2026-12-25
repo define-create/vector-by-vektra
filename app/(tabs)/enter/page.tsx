@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import {
   blankDraft,
@@ -42,14 +43,14 @@ import {
 } from "@/lib/enter/device-prefs";
 import { autoEventName } from "@/lib/auto-event-name";
 import type { RosterPlayer } from "@/lib/services/roster";
-import { clubDayKey } from "@/lib/time/club-day";
+import { clubDayKey, deviceTimeZone } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import ScorePad from "@/components/enter/match/ScorePad";
 import FinishedMatch from "@/components/enter/match/FinishedMatch";
 import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
 import EventSheet from "@/components/enter/match/EventSheet";
 import TypeView, { type Reading } from "@/components/enter/match/TypeView";
-import ReviewView, { type SavedBatch } from "@/components/enter/match/ReviewView";
+import ReviewView, { type SavedBatch, type StartedClub } from "@/components/enter/match/ReviewView";
 import type { NewPlayer } from "@/lib/services/match-batch";
 import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
@@ -105,6 +106,7 @@ interface Saved extends SavedBatch {
 }
 
 export default function EnterPage() {
+  const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const sessionName = session?.user?.name?.trim() || undefined;
   const myName = sessionName ?? "Me";
@@ -123,6 +125,8 @@ export default function EnterPage() {
 
   /** The server's Event for a Club Day with none chosen yet: undefined until it answers. */
   const [defaultEvent, setDefaultEvent] = useState<string | null | undefined>(undefined);
+  /** In no Club yet: this Match starts the Recorder's Club (#83). */
+  const [firstMatch, setFirstMatch] = useState(false);
   /** The open Club's time zone, for the automatic Event's name; New York until the server says (#81). */
   const [clubTimeZone, setClubTimeZone] = useState<string | undefined>(undefined);
   /** Recent Players, and whether this Account may record for Others; null until loaded. */
@@ -199,7 +203,8 @@ export default function EnterPage() {
   const fetchDefaultEvent = useCallback(() => {
     fetch("/api/events/default")
       .then((r) => r.json())
-      .then((data: { event?: string | null; timeZone?: string }) => {
+      .then((data: { event?: string | null; timeZone?: string; firstMatch?: boolean }) => {
+        setFirstMatch(data.firstMatch === true);
         if (!data.event) throw new Error("no default Event");
         if (data.timeZone) setClubTimeZone(data.timeZone);
         setDefaultEvent(data.event);
@@ -347,7 +352,7 @@ export default function EnterPage() {
       const res = await fetch("/api/matches", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event, matches: [toBatchMatch(draft, keep)] }),
+        body: JSON.stringify({ event, timeZone: deviceTimeZone(), matches: [toBatchMatch(draft, keep)] }),
       });
       const data = (await res.json()) as {
         error?: string;
@@ -356,6 +361,7 @@ export default function EnterPage() {
         event?: string | null;
         eventMatchesToday?: number | null;
         newPlayers?: NewPlayer[];
+        clubStarted?: StartedClub | null;
       };
 
       const existing = data.duplicates?.[0]?.existing;
@@ -377,6 +383,7 @@ export default function EnterPage() {
         event: savedEvent,
         matchesToday,
         newPlayers: data.newPlayers ?? [],
+        clubStarted: data.clubStarted ?? null,
         typed: false,
       });
     } catch {
@@ -391,6 +398,11 @@ export default function EnterPage() {
     if (isGuest && !wasAddEmailOffered()) {
       noteAddEmailOffered();
       setOfferEmail(true);
+    }
+    if (next.clubStarted) {
+      // The Club is open now: the header shows it, and this was the first Match.
+      setFirstMatch(false);
+      router.refresh();
     }
     keepEvent(next.event);
     setSaved(next);
@@ -469,6 +481,14 @@ export default function EnterPage() {
             {saved.event ?? "No Event"}
             {saved.event && saved.matchesToday !== null && ` · ${saved.matchesToday} today`}
           </p>
+          {saved.clubStarted && (
+            <>
+              <p className="mt-3 text-lg font-semibold">You started {saved.clubStarted.name}.</p>
+              <Link href="/admin/join-link" className={textLink}>
+                Share its link
+              </Link>
+            </>
+          )}
         </div>
         <div className="flex-1" />
         {/* Handed over at the court, so the newcomer claims their Player before they leave (#69). */}
@@ -516,6 +536,7 @@ export default function EnterPage() {
   } else {
     body = (
       <>
+        {firstMatch && <h1 className="text-2xl font-semibold">Record your first Match</h1>}
         <TopLine
           event={event}
           scheme={scheme}
@@ -603,7 +624,7 @@ export default function EnterPage() {
     );
   }
 
-  const showFooter = prefsLoaded && view === "entry" && finished;
+  const showFooter = prefsLoaded && view === "entry" && (finished || firstMatch);
 
   return (
     <div className="enter-screen flex h-full flex-col bg-(--em-bg) text-(--em-ink)" data-scheme={scheme}>
@@ -659,7 +680,7 @@ export default function EnterPage() {
               )}
             </>
           ) : null}
-          {tie || duplicate || submitting || event === undefined ? (
+          {!finished ? null : tie || duplicate || submitting || event === undefined ? (
             <button type="button" className={offButton} disabled>
               {submitting ? "Saving…" : "Submit Match"}
             </button>
@@ -667,6 +688,11 @@ export default function EnterPage() {
             <button type="button" className={primaryButton} onClick={() => submit()}>
               Submit Match
             </button>
+          )}
+          {firstMatch && (
+            <p className="text-center text-base text-(--em-sub)">
+              Does someone in your group already use Vector? Ask them for their link.
+            </p>
           )}
         </div>
       )}

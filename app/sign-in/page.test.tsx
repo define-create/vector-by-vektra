@@ -1,7 +1,8 @@
 /**
  * Signing in with an emailed code (#54): the email step, six code boxes that
  * the phone can fill, pasting, a wrong code, and "Use a password instead".
- * Also the hint for newcomers (#59) and what happens to a Guest (#60).
+ * Also the hint for newcomers (#59), what happens to a Guest (#60), and
+ * starting with only a name (#83).
  * Every email is made up.
  * @jest-environment jsdom
  */
@@ -129,28 +130,35 @@ it("offers visitors without a link a look around the demo (#74)", () => {
   expect(screen.getByRole("link", { name: "Look around the demo" })).toHaveAttribute("href", "/demo");
 });
 
-describe("Start your club, coming soon (#76)", () => {
-  it("keeps an organizer's email and thanks them", async () => {
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ message: "Thanks. We'll email you when you can start your club." }) });
+describe("Start tracking your games (#83)", () => {
+  it("takes a name, signs in as the new Guest, and opens the first Match", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "guest" }) });
     render(<SignInPage />);
-    expect(screen.getByText("Start your club, coming soon")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Email for the waitlist"), { target: { value: "organiser@example.com" } });
-    fireEvent.click(screen.getByRole("button", { name: "Tell me" }));
+    expect(screen.getByRole("heading", { name: "Start tracking your games" })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Rivera" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
 
-    expect(await screen.findByText("Thanks. We'll email you when you can start your club.")).toBeInTheDocument();
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/enter"));
     expect(fetchMock).toHaveBeenCalledWith(
-      "/api/waitlist",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "organiser@example.com" }) }),
+      "/api/start",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Sam Rivera" }) }),
     );
-    expect(screen.queryByLabelText("Email for the waitlist")).not.toBeInTheDocument();
+    expect(signIn).toHaveBeenCalledWith("guest", { redirect: false });
   });
 
-  it("says what's wrong with an email it can't keep", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter a valid email." }) });
+  it("says what went wrong, and stays", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter your name, up to 50 characters." }) });
     render(<SignInPage />);
-    fireEvent.change(screen.getByLabelText("Email for the waitlist"), { target: { value: "organiser@example" } });
-    fireEvent.click(screen.getByRole("button", { name: "Tell me" }));
-    expect(await screen.findByText("Enter a valid email.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect(await screen.findByText("Enter your name, up to 50 characters.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("no longer offers the waitlist", () => {
+    render(<SignInPage />);
+    expect(screen.queryByText("Start your club, coming soon")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email for the waitlist")).not.toBeInTheDocument();
   });
 });
 

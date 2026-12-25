@@ -36,7 +36,11 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     user: {
       findFirst: jest.fn(async ({ where }) => db.users.find((u) => matches(u, where)) ?? null),
-      findUnique: jest.fn(async ({ where }) => db.users.find((u) => matches(u, where)) ?? null),
+      // With the Account's roles, which the open Club reads (#83).
+      findUnique: jest.fn(async ({ where }) => {
+        const u = db.users.find((x) => matches(x, where));
+        return u ? { ...u, clubRoles: db.clubRoles.filter((r) => r.userId === u.id) } : null;
+      }),
       update: jest.fn(async ({ where, data }) => {
         const u = db.users.find((x) => x.id === where.id)!;
         Object.assign(u, data);
@@ -407,9 +411,11 @@ describe("the Admin hint in the session (#77)", () => {
     expect((await checkPassword("alex@example.com", "correct horse"))?.role).toBe("admin");
   });
 
-  it("ignores the account-wide column, and roles in other Clubs", async () => {
+  it("ignores the account-wide column, and roles in other Clubs than the open one", async () => {
     const user = addUser("reese@example.com", { role: "admin" });
     db.clubRoles.push({ id: "r1", clubId: "club-riverside", userId: user.id, role: "admin" });
+    // A Scorekeeper in the Founders Club, which is the Club open.
+    db.clubRoles.push({ id: "r2", clubId: "founders-club", userId: user.id, role: "scorekeeper" });
 
     expect((await checkPassword("reese@example.com", "correct horse"))?.role).toBe("user");
   });

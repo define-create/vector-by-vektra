@@ -44,7 +44,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.useFakeTimers({ now: NOW });
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME, role: "user" } } as never);
-  db.user.findUnique.mockResolvedValue({ displayName: "Sam" });
+  db.user.findUnique.mockResolvedValue({ displayName: "Sam", clubRoles: [{ clubId: "founders-club" }] });
   db.club.findUnique.mockResolvedValue({ name: "Founders Club", timeZone: "America/New_York" });
   db.event.findMany.mockResolvedValue([]);
   db.match.findMany.mockResolvedValue([]);
@@ -79,8 +79,13 @@ describe("the default Event", () => {
   it("follows the open Club's time zone, and says which it is (#81)", async () => {
     // 9 pm in New York is already 2 am the next day in London.
     db.club.findUnique.mockResolvedValue({ name: "Harbour", timeZone: "Europe/London" });
-    expect(await (await getDefault()).json()).toEqual({ event: "12/19 · Sam", timeZone: "Europe/London" });
+    expect(await (await getDefault()).json()).toEqual({ event: "12/19 · Sam", timeZone: "Europe/London", firstMatch: false });
     expect(db.event.findMany.mock.calls[0][0].where.OR[0].createdAt).toEqual({ gte: new Date("2026-12-19T00:00:00.000Z") });
+  });
+
+  it("says an Account in no Club is recording its first Match, which starts its Club (#83)", async () => {
+    db.user.findUnique.mockResolvedValue({ displayName: "Sam", clubRoles: [], player: { deletedAt: null, clubMemberships: [] } });
+    expect(await (await getDefault()).json()).toMatchObject({ event: "12/18 · Sam", firstMatch: true });
   });
 
   it("is the Event this Account set up most recently this Club Day with no Match", async () => {
@@ -259,6 +264,14 @@ describe("creating an Event", () => {
 
   it("answers with the existing Event when the name is taken, ignoring case and spaces", async () => {
     expect(await (await create({ name: "sat  SOCIAL" })).json()).toEqual({ event: "Sat Social" });
+    expect(events.rows).toHaveLength(1);
+  });
+
+  it("asks an Account in no Club to record its first Match first, and creates nothing (#83)", async () => {
+    db.user.findUnique.mockResolvedValue({ displayName: "Sam" });
+    const res = await create({ name: "Winter Cup" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "no_club", message: "Record your first Match to start your Club." });
     expect(events.rows).toHaveLength(1);
   });
 
