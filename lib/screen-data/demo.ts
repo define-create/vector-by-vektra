@@ -118,14 +118,19 @@ export function createDemoSource(data: DemoData = demoData(), now: Date = new Da
           .filter((p) => p.displayName.toLowerCase().includes(query.toLowerCase()))
           .sort((a, b) => a.displayName.localeCompare(b.displayName))
           .slice(0, 10);
-  const searchRow = (p: DemoPlayer) => ({
-    id: p.id,
-    displayName: p.displayName,
-    rating: p.rating,
-    claimed: true,
-    optOutPredictions: false,
-    _count: { matchParticipants: matchCount.get(p.id) ?? 0 },
-  });
+  const searchRow = (p: DemoPlayer) => {
+    const last = newestFirst.find((m) => playsIn(m, p.id));
+    return {
+      id: p.id,
+      displayName: p.displayName,
+      rating: p.rating,
+      claimed: true,
+      optOutPredictions: false,
+      _count: { matchParticipants: matchCount.get(p.id) ?? 0 },
+      lastPlayed: last ? { at: at(last.matchDate), event: last.tag } : null,
+      waitingMerge: false,
+    };
+  };
 
   const tagged = (playerId?: string) =>
     newestFirst
@@ -141,11 +146,11 @@ export function createDemoSource(data: DemoData = demoData(), now: Date = new Da
     searchPlayers: async (s) => search(s).map(searchRow),
     searchPlayersWithStats: async (s) =>
       search(s).map((p) => {
-        const last = newestFirst.find((m) => playsIn(m, p.id));
+        const row = searchRow(p);
         return {
-          ...searchRow(p),
+          ...row,
           winPct: p.winPct,
-          matchParticipants: last ? [{ match: { matchDate: at(last.matchDate) } }] : [],
+          matchParticipants: row.lastPlayed ? [{ match: { matchDate: row.lastPlayed.at } }] : [],
         };
       }),
     playedWithAccount: async (userId, playerIds) => {

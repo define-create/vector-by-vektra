@@ -1,27 +1,12 @@
 /**
- * Unit tests for findOrCreateShadowPlayer.
+ * Unit tests for findOrCreateShadowPlayer: a typed name becomes the Club's
+ * Unclaimed Player of that name, or a new Member of the Club (#80).
  *
- * The function accepts a PrismaClient as a parameter, so we can pass a mock
- * object directly — no jest.mock() or module patching required.
+ * The function accepts a Prisma client as a parameter, so a mock object is
+ * passed directly. Every name is made up.
  */
 
-import { findOrCreateShadowPlayer } from "./players";
-
-// ---------------------------------------------------------------------------
-// Minimal mock Prisma shape
-// ---------------------------------------------------------------------------
-
-function makePrisma(overrides: {
-  findFirst?: jest.Mock;
-  create?: jest.Mock;
-}) {
-  return {
-    player: {
-      findFirst: overrides.findFirst ?? jest.fn(),
-      create: overrides.create ?? jest.fn(),
-    },
-  };
-}
+import { findOrCreateShadowPlayer, WhichPlayer } from "./players";
 
 const SHADOW = {
   id: "player-1",
@@ -30,111 +15,55 @@ const SHADOW = {
   claimed: false,
   trustTier: "unverified" as const,
   rating: 1000,
-  ratingConfidence: 0,
-  ratingVolatility: 0,
   createdAt: new Date("2025-01-01"),
   deletedAt: null,
-  claimedAt: null,
 };
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
+function makePrisma(found: object[]) {
+  const findMany = jest.fn().mockResolvedValue(found);
+  const create = jest.fn(async ({ data }) => ({ ...SHADOW, id: "player-new", ...data }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { prisma: { player: { findMany, create } } as any, findMany, create };
+}
 
-describe("findOrCreateShadowPlayer", () => {
-  beforeEach(() => jest.clearAllMocks());
+it("uses the Club's Unclaimed Player of that name", async () => {
+  const { prisma, create } = makePrisma([SHADOW]);
+  expect(await findOrCreateShadowPlayer("Almir", prisma, "club-harbour")).toBe(SHADOW);
+  expect(create).not.toHaveBeenCalled();
+});
 
-  it("returns existing shadow when one is found by displayName", async () => {
-    const findFirst = jest.fn().mockResolvedValue(SHADOW);
-    const create = jest.fn();
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await findOrCreateShadowPlayer("Almir", prisma as any);
-
-    expect(result).toBe(SHADOW);
-    expect(create).not.toHaveBeenCalled();
+it("looks only among the Club's current Members, ignoring case and extra spaces", async () => {
+  const { prisma, findMany } = makePrisma([SHADOW]);
+  await findOrCreateShadowPlayer("  almir  ", prisma, "club-harbour");
+  expect(findMany.mock.calls[0][0].where).toEqual({
+    displayName: { equals: "almir", mode: "insensitive" },
+    userId: null,
+    claimed: false,
+    deletedAt: null,
+    clubMemberships: { some: { clubId: "club-harbour", leftAt: null } },
   });
+});
 
-  it("creates a new shadow when none exists", async () => {
-    const newPlayer = { ...SHADOW, id: "player-new" };
-    const findFirst = jest.fn().mockResolvedValue(null);
-    const create = jest.fn().mockResolvedValue(newPlayer);
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await findOrCreateShadowPlayer("Almir", prisma as any);
-
-    expect(result).toBe(newPlayer);
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        displayName: "Almir",
-        userId: null,
-        claimed: false,
-        trustTier: "unverified",
-        rating: 1000,
-        clubMemberships: { create: { clubId: "founders-club" } }, // a Member of the Founders Club (#58)
-      }),
-    });
+it("makes a new Unclaimed Player, a Member of the Club, when the Club has none", async () => {
+  const { prisma, create } = makePrisma([]);
+  const result = await findOrCreateShadowPlayer("Almir", prisma, "club-harbour");
+  expect(result.id).toBe("player-new");
+  expect(create).toHaveBeenCalledWith({
+    data: {
+      displayName: "Almir",
+      userId: null,
+      claimed: false,
+      trustTier: "unverified",
+      rating: 1000,
+      clubMemberships: { create: { clubId: "club-harbour" } },
+    },
   });
+});
 
-  it("trims whitespace from displayName before lookup and create", async () => {
-    const findFirst = jest.fn().mockResolvedValue(null);
-    const create = jest.fn().mockResolvedValue(SHADOW);
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await findOrCreateShadowPlayer("  Almir  ", prisma as any);
-
-    expect(findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          displayName: expect.objectContaining({ equals: "Almir" }),
-        }),
-      }),
-    );
-    expect(create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ displayName: "Almir" }),
-    });
-  });
-
-  it("on P2002 conflict, re-fetches and returns the existing shadow", async () => {
-    const p2002 = Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
-    const winner = { ...SHADOW, id: "player-winner" };
-
-    // First findFirst returns null (no shadow yet), create throws P2002,
-    // second findFirst (in catch) returns the winner created by the other request.
-    const findFirst = jest.fn()
-      .mockResolvedValueOnce(null)    // initial lookup → not found
-      .mockResolvedValueOnce(winner); // re-fetch after conflict → found
-    const create = jest.fn().mockRejectedValue(p2002);
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = await findOrCreateShadowPlayer("Almir", prisma as any);
-
-    expect(result).toBe(winner);
-    expect(findFirst).toHaveBeenCalledTimes(2);
-  });
-
-  it("re-throws non-P2002 errors without retrying", async () => {
-    const dbError = Object.assign(new Error("Connection lost"), { code: "P1001" });
-    const findFirst = jest.fn().mockResolvedValue(null);
-    const create = jest.fn().mockRejectedValue(dbError);
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await expect(findOrCreateShadowPlayer("Almir", prisma as any)).rejects.toThrow("Connection lost");
-    expect(findFirst).toHaveBeenCalledTimes(1); // no retry
-  });
-
-  it("re-throws P2002 if the re-fetch also finds nothing (unexpected state)", async () => {
-    const p2002 = Object.assign(new Error("Unique constraint failed"), { code: "P2002" });
-    const findFirst = jest.fn().mockResolvedValue(null); // both calls return null
-    const create = jest.fn().mockRejectedValue(p2002);
-    const prisma = makePrisma({ findFirst, create });
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    await expect(findOrCreateShadowPlayer("Almir", prisma as any)).rejects.toThrow("Unique constraint failed");
-  });
+it("asks which one when the Club has two, and makes nobody", async () => {
+  const { prisma, create } = makePrisma([SHADOW, { ...SHADOW, id: "player-2", displayName: "almir" }]);
+  const asked = findOrCreateShadowPlayer("ALMIR", prisma, "club-harbour");
+  await expect(asked).rejects.toBeInstanceOf(WhichPlayer);
+  await expect(asked).rejects.toThrow("Which Almir? More than one Player in this Club has that name: choose one");
+  expect(create).not.toHaveBeenCalled();
 });

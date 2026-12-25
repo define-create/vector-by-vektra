@@ -9,7 +9,7 @@ import { openClubIdOf } from "@/lib/services/open-club";
 import { disputedMatchIds } from "@/lib/services/disputes";
 import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
 import type { CommandFilter } from "@/lib/services/command";
-import type { PlayerSearch, ScreenSource } from "./source";
+import type { PlayerSearch, PlayerSearchRow, ScreenSource } from "./source";
 
 // Home's filter: a date range on the Match, and an Event.
 const dateRange = (filter?: CommandFilter) =>
@@ -29,14 +29,56 @@ const NAMED_MATCH_INCLUDE = {
 } as const;
 
 // The Player picker: names containing the query, ignoring case.
-const searchWhere = ({ query, unclaimedOnly }: PlayerSearch) => ({
+/** The Club's current Members who haven't been removed: its stats and its search. */
+const membersOf = (clubId: string) => ({ deletedAt: null, clubMemberships: { some: { clubId, leftAt: null } } });
+
+const searchWhere = (clubId: string, { query, unclaimedOnly }: PlayerSearch) => ({
   displayName: { contains: query, mode: "insensitive" as const },
-  deletedAt: null,
+  ...membersOf(clubId),
   ...(unclaimedOnly ? { userId: null } : {}),
 });
 
-/** The Club's current Members who haven't been removed, for its stats. */
-const membersOf = (clubId: string) => ({ deletedAt: null, clubMemberships: { some: { clubId, leftAt: null } } });
+const WAITING = { where: { decidedAt: null }, select: { id: true }, take: 1 } as const;
+
+/** Up to 10 of the Club's Members whose name contains the query. */
+const findMembers = (clubId: string, search: PlayerSearch) =>
+  prisma.player.findMany({
+    where: searchWhere(clubId, search),
+    select: {
+      id: true,
+      displayName: true,
+      rating: true,
+      claimed: true,
+      optOutPredictions: true,
+      winPct: true,
+      _count: { select: { matchParticipants: true } },
+      matchParticipants: {
+        where: { match: { clubId, voidedAt: null } },
+        select: { match: { select: { matchDate: true, tag: true } } },
+        orderBy: { match: { matchDate: "desc" } },
+        take: 1,
+      },
+      mergeRequestsKeeping: WAITING,
+      mergeRequestsMerging: WAITING,
+    },
+    orderBy: { displayName: "asc" },
+    take: 10,
+  });
+
+const searchRow = (p: Awaited<ReturnType<typeof findMembers>>[number]): PlayerSearchRow => {
+  const last = p.matchParticipants[0]?.match;
+  return {
+    id: p.id,
+    displayName: p.displayName,
+    rating: p.rating,
+    claimed: p.claimed,
+    optOutPredictions: p.optOutPredictions,
+    _count: p._count,
+    lastPlayed: last ? { at: last.matchDate, event: last.tag } : null,
+    waitingMerge: p.mergeRequestsKeeping.length + p.mergeRequestsMerging.length > 0,
+  };
+};
+
 
 /** The screens' reads in the Account's open Club (#79). */
 export async function openClubSource(userId: string): Promise<ScreenSource> {
@@ -98,41 +140,15 @@ export function databaseSourceFor(clubId: string): ScreenSource {
         orderBy: { matchDate: "desc" },
       }),
 
-    searchPlayers: (search) =>
-      prisma.player.findMany({
-        where: searchWhere(search),
-        select: {
-          id: true,
-          displayName: true,
-          rating: true,
-          claimed: true,
-          optOutPredictions: true,
-          _count: { select: { matchParticipants: true } },
-        },
-        orderBy: { displayName: "asc" },
-        take: 10,
-      }),
+    // Only the Club's Members (#80), with what tells same-name Players apart.
+    searchPlayers: async (search) => (await findMembers(clubId, search)).map(searchRow),
 
-    searchPlayersWithStats: (search) =>
-      prisma.player.findMany({
-        where: searchWhere(search),
-        select: {
-          id: true,
-          displayName: true,
-          rating: true,
-          claimed: true,
-          optOutPredictions: true,
-          winPct: true,
-          _count: { select: { matchParticipants: true } },
-          matchParticipants: {
-            select: { match: { select: { matchDate: true } } },
-            orderBy: { match: { matchDate: "desc" } },
-            take: 1,
-          },
-        },
-        orderBy: { displayName: "asc" },
-        take: 10,
-      }),
+    searchPlayersWithStats: async (search) =>
+      (await findMembers(clubId, search)).map((p) => ({
+        ...searchRow(p),
+        winPct: p.winPct,
+        matchParticipants: p.matchParticipants.map(({ match }) => ({ match: { matchDate: match.matchDate } })),
+      })),
 
     playedWithAccount: async (userId, playerIds) => {
       const account = await prisma.user.findUnique({

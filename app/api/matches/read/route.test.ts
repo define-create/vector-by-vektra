@@ -116,6 +116,7 @@ describe("the Players a first name can mean", () => {
     expect(prisma.match.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
+          clubId: "founders-club",
           voidedAt: null,
           matchDate: { gte: new Date("2026-03-02T16:00:00.000Z") },
           OR: [{ participants: { some: { playerId: "id-Alex" } } }, { enteredByUserId: "user-me" }],
@@ -151,8 +152,12 @@ it("offers anyone in the Club with the exact name and their latest Match, choosi
     outside: { "id-Quinn": { at: QUINN_PLAYED.toISOString(), event: "Tuesday Ladder" } },
   });
   const search = jest.mocked(prisma.player.findMany).mock.lastCall![0] as never as { where: unknown; select: { matchParticipants: unknown } };
-  expect(search.where).toEqual({ deletedAt: null, OR: [{ displayName: { equals: "quinn", mode: "insensitive" } }] });
-  expect(search.select.matchParticipants).toMatchObject({ where: { match: { voidedAt: null } }, take: 1 });
+  expect(search.where).toEqual({
+    deletedAt: null,
+    clubMemberships: { some: { clubId: "founders-club", leftAt: null } },
+    OR: [{ displayName: { equals: "quinn", mode: "insensitive" } }],
+  });
+  expect(search.select.matchParticipants).toMatchObject({ where: { match: { clubId: "founders-club", voidedAt: null } }, take: 1 });
 
   club = ["Quinn", "QUINN"];
   expect(await nameRead("quinn")).toMatchObject({
@@ -161,6 +166,21 @@ it("offers anyone in the Club with the exact name and their latest Match, choosi
     guesses: [person("Quinn"), person("QUINN")],
     outside: { "id-QUINN": null },
   });
+});
+
+it("knows the Players of the open Club's Matches, and looks for exact names among its Members only (#80)", async () => {
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({
+    displayName: "Alex",
+    player: { id: "id-Alex", displayName: "Alex", deletedAt: null },
+    openClubId: "club-harbour",
+    vectorTeamSince: new Date("2026-01-01"),
+  } as never);
+  club = ["Quinn"];
+  await nameRead("quinn");
+  const recent = jest.mocked(prisma.match.findMany).mock.calls[0]![0] as never as { where: { clubId: string } };
+  expect(recent.where.clubId).toBe("club-harbour");
+  const search = jest.mocked(prisma.player.findMany).mock.lastCall![0] as never as { where: { clubMemberships: unknown } };
+  expect(search.where.clubMemberships).toEqual({ some: { clubId: "club-harbour", leftAt: null } });
 });
 
 it("doesn't search the Club when everyone is listed", async () => {

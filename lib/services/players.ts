@@ -3,7 +3,6 @@
  */
 
 import { type PrismaClient } from "@/app/generated/prisma/client";
-import { joinFoundersClub } from "@/lib/clubs";
 
 /**
  * Compute win percentage for a player across all non-voided matches.
@@ -40,57 +39,48 @@ export async function computeWinPct(
   return wins / participations.length;
 }
 
+/** A typed name fits more than one of the Club's Unclaimed Players: the Recorder chooses (#80). */
+export class WhichPlayer extends Error {
+  constructor(readonly name: string) {
+    super(`Which ${name}? More than one Player in this Club has that name: choose one`);
+  }
+}
+
 /**
- * Find an existing unclaimed shadow player by displayName (case-insensitive),
- * or create a new one if none exists.
+ * The Club's Unclaimed Player with this name, ignoring case, or a new one who
+ * is a Member of the Club (#80). Throws WhichPlayer when the Club has several.
  *
  * "Shadow player" = Player with userId = null and claimed = false.
- * If multiple unclaimed matches exist the first one (by createdAt) is returned.
  */
 export async function findOrCreateShadowPlayer(
   displayName: string,
   prisma: Pick<PrismaClient, "player">,
+  clubId: string,
 ) {
   const normalised = displayName.trim().replace(/\s+/g, " ");
 
-  const existing = await prisma.player.findFirst({
+  const existing = await prisma.player.findMany({
     where: {
       displayName: { equals: normalised, mode: "insensitive" },
       userId: null,
       claimed: false,
       deletedAt: null,
+      clubMemberships: { some: { clubId, leftAt: null } },
     },
     orderBy: { createdAt: "asc" },
+    take: 2,
   });
+  if (existing.length > 1) throw new WhichPlayer(existing[0]!.displayName);
+  if (existing.length === 1) return existing[0]!;
 
-  if (existing) return existing;
-
-  try {
-    return await prisma.player.create({
-      data: {
-        displayName: normalised,
-        userId: null,
-        claimed: false,
-        trustTier: "unverified",
-        rating: 1000,
-        ...joinFoundersClub,
-      },
-    });
-  } catch (err: unknown) {
-    // Handle race condition: another request created the same shadow between our
-    // findFirst and create. Re-fetch and return the winner.
-    if (typeof err === "object" && err !== null && (err as { code?: string }).code === "P2002") {
-      const winner = await prisma.player.findFirst({
-        where: {
-          displayName: { equals: normalised, mode: "insensitive" },
-          userId: null,
-          claimed: false,
-          deletedAt: null,
-        },
-        orderBy: { createdAt: "asc" },
-      });
-      if (winner) return winner;
-    }
-    throw err;
-  }
+  return prisma.player.create({
+    data: {
+      displayName: normalised,
+      userId: null,
+      claimed: false,
+      trustTier: "unverified",
+      rating: 1000,
+      clubMemberships: { create: { clubId } },
+    },
+  });
 }

@@ -93,6 +93,9 @@ export const errorBox = "rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text
 
 export const warnBox = "rounded-xl bg-(--em-warn) px-3 py-2.5 text-[15px] font-semibold text-(--em-warn-ink)";
 
+/** A short amber label inside a row, e.g. "Possible duplicate, waiting for an Admin". */
+export const warnTag = "rounded-full bg-(--em-warn) px-2 py-0.5 text-xs font-bold text-(--em-warn-ink)";
+
 const svg = { "aria-hidden": true, focusable: false } as const;
 
 export const PinIcon = () => (

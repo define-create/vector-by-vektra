@@ -4,7 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { ensureEvent } from "@/lib/services/event-record";
-import { findOrCreateShadowPlayer } from "@/lib/services/players";
+import { findOrCreateShadowPlayer, WhichPlayer } from "@/lib/services/players";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster";
 
 // ---------------------------------------------------------------------------
@@ -65,16 +66,23 @@ export async function POST(req: NextRequest) {
     if (known !== playerIds.length) return refuse(422, "One of these Players doesn't exist any more");
   }
 
-  const event = await prisma.$transaction(async (tx) => {
-    const name = await ensureEvent(tx, typedEvent, userId);
-    const ids = [...playerIds];
-    // One at a time: the same new name twice is one Player.
-    for (const newName of names) ids.push((await findOrCreateShadowPlayer(newName, tx)).id);
-    if (copyFrom) ids.push(...(await rosterPlayerIds(tx, copyFrom)));
-    await addToRoster(tx, name, ids, userId, "added");
-    return name;
-  });
-  return rosterReply(event, userId);
+  // A new name is looked up, or made, among the open Club's Players (#80).
+  const clubId = await openClubIdOf(prisma, userId);
+  try {
+    const event = await prisma.$transaction(async (tx) => {
+      const name = await ensureEvent(tx, typedEvent, userId);
+      const ids = [...playerIds];
+      // One at a time: the same new name twice is one Player.
+      for (const newName of names) ids.push((await findOrCreateShadowPlayer(newName, tx, clubId)).id);
+      if (copyFrom) ids.push(...(await rosterPlayerIds(tx, copyFrom)));
+      await addToRoster(tx, name, ids, userId, "added");
+      return name;
+    });
+    return rosterReply(event, userId);
+  } catch (err) {
+    if (err instanceof WhichPlayer) return refuse(409, err.message);
+    throw err;
+  }
 }
 
 export async function DELETE(req: NextRequest) {

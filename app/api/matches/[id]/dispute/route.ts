@@ -67,6 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       where: { id },
       select: {
         enteredByUserId: true,
+        clubId: true,
         voidedAt: true,
         matchDate: true,
         tag: true,
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // The same checks as recording it. `trusted`: the right result may be that
     // the Player didn't play. `keep`: it's expected to look like the Match.
     const proposed = { ...parsed.batch.matches[0]!, keep: true };
-    const checked = await checkBatch(prisma, [proposed], null, { userId, playerId, trusted: true }, receivedAt);
+    const checked = await checkBatch(prisma, [proposed], null, { userId, playerId, trusted: true }, receivedAt, { id: match.clubId });
     if (checked.refusal) return checked.refusal;
     const [teams] = checked.teamKeys;
     const [games] = checked.games;

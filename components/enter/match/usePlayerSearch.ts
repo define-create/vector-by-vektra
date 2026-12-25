@@ -6,6 +6,10 @@ export interface FoundPlayer {
   displayName: string;
   matchCount: number;
   optOutPredictions?: boolean;
+  /** Their latest Match in the open Club (#80). */
+  lastPlayed?: { at: string; event: string | null } | null;
+  /** In a merge review no Admin has decided yet (#80). */
+  waitingMerge?: boolean;
 }
 
 /** Searches the Club as `q` is typed, leaving out anyone `isTaken`. */

@@ -125,6 +125,7 @@ export async function acceptDispute(
       players: { select: { team: true, playerId: true, newName: true } },
       match: {
         select: {
+          clubId: true,
           voidedAt: true,
           matchDate: true,
           tag: true,
@@ -157,7 +158,7 @@ export async function acceptDispute(
 
   // The same checks as recording a Match, on the day it was played.
   const recorder = { userId: settledBy, playerId: null, trusted: true };
-  const checked = await checkBatch(prisma, [result], match.tag, recorder, match.matchDate);
+  const checked = await checkBatch(prisma, [result], match.tag, recorder, match.matchDate, { id: match.clubId });
   if (checked.refusal) return adjusted ? checked.refusal : refuse("needs_adjusting");
   const teams = checked.teamKeys[0]!;
   const games = checked.games[0]!;
@@ -189,7 +190,7 @@ export async function acceptDispute(
 
         const newIds = new Map<string, string>();
         for (const [key, name] of checked.newNames) {
-          newIds.set(`new:${key}`, (await findOrCreateShadowPlayer(name, tx)).id);
+          newIds.set(`new:${key}`, (await findOrCreateShadowPlayer(name, tx, match.clubId)).id);
         }
         const idsOf = (keys: [string, string]) => keys.map((k) => newIds.get(k) ?? k) as [string, string];
         const team1 = idsOf(teams.team1);

@@ -2,7 +2,7 @@
 // and the Player picker before a Projection, and the Events on Stats and in
 // Home's filter. All read through a ScreenSource, so the demo can show them.
 
-import type { ScreenSource } from "@/lib/screen-data/source";
+import type { PlayerSearchRow, ScreenSource } from "@/lib/screen-data/source";
 
 export interface RecentPlayer {
   id: string;
@@ -89,16 +89,32 @@ export interface FoundPlayer {
   claimed: boolean;
   optOutPredictions: boolean;
   matchCount: number;
+  /** Their latest Match in the Club, to tell same-name Players apart (#80). */
+  lastPlayed: { at: string; event: string | null } | null;
+  /** In a merge review no Admin has decided yet: "Possible duplicate" (#80). */
+  waitingMerge: boolean;
   lastMatchDate?: string | null;
   winPct?: number | null;
   playedWithMe: boolean;
 }
 
 /**
- * The Player picker: up to 10 Players whose name contains the query, marked
- * when they've played with the viewer. With stats, also their win rate and
- * last Match's date.
+ * The Player picker: up to 10 of the open Club's Members whose name contains
+ * the query (#80), marked when they've played with the viewer, with when they
+ * last played and whether they're in a waiting merge review. With stats, also
+ * their win rate and last Match's date.
  */
+const found = (p: PlayerSearchRow) => ({
+  id: p.id,
+  displayName: p.displayName,
+  rating: p.rating,
+  claimed: p.claimed,
+  optOutPredictions: p.optOutPredictions,
+  matchCount: p._count.matchParticipants,
+  lastPlayed: p.lastPlayed ? { at: p.lastPlayed.at.toISOString(), event: p.lastPlayed.event } : null,
+  waitingMerge: p.waitingMerge,
+});
+
 export async function searchPlayers(
   source: ScreenSource,
   viewerUserId: string,
@@ -109,26 +125,13 @@ export async function searchPlayers(
   if (!includeStats) {
     const players = await source.searchPlayers({ query, unclaimedOnly });
     const playedWith = await source.playedWithAccount(viewerUserId, players.map((p) => p.id));
-    return players.map((p) => ({
-      id: p.id,
-      displayName: p.displayName,
-      rating: p.rating,
-      claimed: p.claimed,
-      optOutPredictions: p.optOutPredictions,
-      matchCount: p._count.matchParticipants,
-      playedWithMe: playedWith.has(p.id),
-    }));
+    return players.map((p) => ({ ...found(p), playedWithMe: playedWith.has(p.id) }));
   }
 
   const players = await source.searchPlayersWithStats({ query, unclaimedOnly });
   const playedWith = await source.playedWithAccount(viewerUserId, players.map((p) => p.id));
   return players.map((p) => ({
-    id: p.id,
-    displayName: p.displayName,
-    rating: p.rating,
-    claimed: p.claimed,
-    optOutPredictions: p.optOutPredictions,
-    matchCount: p._count.matchParticipants,
+    ...found(p),
     lastMatchDate: p.matchParticipants[0]?.match.matchDate.toISOString() ?? null,
     winPct: p.winPct ?? null,
     playedWithMe: playedWith.has(p.id),

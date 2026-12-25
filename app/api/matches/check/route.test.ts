@@ -24,6 +24,8 @@ import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 
 // The Recorder holds no Club role (#77) unless a test gives one.
 const roles: HeldRole[] = [];
+
+let sameName: object[] = [];
 beforeEach(() => {
   roles.splice(0, roles.length);
   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
@@ -36,8 +38,10 @@ beforeEach(() => {
   at("2026-03-31T12:00:00.000Z"); // 8 am Mar 31 in New York
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role: "user" } } as never);
   jest.mocked(prisma.user.findUnique).mockResolvedValue({ id: ME_USER, displayName: "Avery", player: ME } as never);
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
-    KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
+  sameName = [];
+  // Players asked for by id, or the Club's Unclaimed Players with a typed name (#80).
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
+    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   jest.mocked(prisma.event.findUnique).mockResolvedValue(null);
@@ -86,7 +90,7 @@ it("looks up the Event under its own spelling", async () => {
 });
 
 it("finds a duplicate for a confirmed name that is already an Unclaimed Player", async () => {
-  jest.mocked(prisma.player.findFirst).mockResolvedValue(OPP2 as never);
+  sameName = [OPP2];
   jest.mocked(prisma.match.findMany).mockResolvedValue([earlierMatch()] as never);
   const res = await check({ matches: [myMatch({ team2: [id(OPP1.id), { name: "drew", confirmed: true }] })] });
   expect((await res.json()).duplicates).toHaveLength(1);

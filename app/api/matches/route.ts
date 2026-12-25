@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
     let tag = batch.event ? await findEventName(prisma, batch.event) : null;
 
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
-    const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club.timeZone);
+    const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club);
     if (checked.refusal) return checked.refusal;
     const { knownPlayers, newNames, teamKeys, games, matchDates, duplicates } = checked;
     if (duplicates.length > 0) return duplicateResponse(duplicates);

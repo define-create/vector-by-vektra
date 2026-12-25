@@ -29,8 +29,13 @@ const row = (id: string, displayName: string, more: object = {}) => ({
   claimed: false,
   optOutPredictions: false,
   _count: { matchParticipants: 4 },
+  winPct: null,
+  matchParticipants: [],
+  mergeRequestsKeeping: [],
+  mergeRequestsMerging: [],
   ...more,
 });
+const MEMBERS = { deletedAt: null, clubMemberships: { some: { clubId: "founders-club", leftAt: null } } };
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -48,12 +53,12 @@ it("finds Players by name and marks those who played with me", async () => {
 
   expect(await res.json()).toEqual({
     players: [
-      { id: "p1", displayName: "Casey", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, playedWithMe: false },
-      { id: "p2", displayName: "Cassidy", rating: 1000, claimed: true, optOutPredictions: false, matchCount: 4, playedWithMe: true },
+      { id: "p1", displayName: "Casey", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, lastPlayed: null, waitingMerge: false, playedWithMe: false },
+      { id: "p2", displayName: "Cassidy", rating: 1000, claimed: true, optOutPredictions: false, matchCount: 4, lastPlayed: null, waitingMerge: false, playedWithMe: true },
     ],
   });
   expect(jest.mocked(prisma.player.findMany).mock.calls[0]![0]).toMatchObject({
-    where: { displayName: { contains: "cas", mode: "insensitive" }, deletedAt: null },
+    where: { displayName: { contains: "cas", mode: "insensitive" }, ...MEMBERS },
     orderBy: { displayName: "asc" },
     take: 10,
   });
@@ -65,15 +70,15 @@ it("finds Players by name and marks those who played with me", async () => {
 
 it("adds the last Match date and win rate when asked", async () => {
   jest.mocked(prisma.player.findMany).mockResolvedValue([
-    row("p1", "Casey", { winPct: 0.5, matchParticipants: [{ match: { matchDate: new Date("2026-12-20T23:00:00Z") } }] }),
+    row("p1", "Casey", { winPct: 0.5, matchParticipants: [{ match: { matchDate: new Date("2026-12-20T23:00:00Z"), tag: null } }] }),
     row("p3", "Cass", { winPct: null, matchParticipants: [] }),
   ] as never);
 
   const res = await search("q=cas&includeStats=true");
 
   expect((await res.json()).players).toEqual([
-    { id: "p1", displayName: "Casey", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, lastMatchDate: "2026-12-20T23:00:00.000Z", winPct: 0.5, playedWithMe: false },
-    { id: "p3", displayName: "Cass", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, lastMatchDate: null, winPct: null, playedWithMe: false },
+    { id: "p1", displayName: "Casey", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, lastPlayed: { at: "2026-12-20T23:00:00.000Z", event: null }, waitingMerge: false, lastMatchDate: "2026-12-20T23:00:00.000Z", winPct: 0.5, playedWithMe: false },
+    { id: "p3", displayName: "Cass", rating: 1000, claimed: false, optOutPredictions: false, matchCount: 4, lastPlayed: null, waitingMerge: false, lastMatchDate: null, winPct: null, playedWithMe: false },
   ]);
 });
 
@@ -81,7 +86,7 @@ it("looks only at Players nobody has claimed when asked", async () => {
   jest.mocked(prisma.player.findMany).mockResolvedValue([] as never);
   await search("q=cas&unclaimed=true");
   expect(jest.mocked(prisma.player.findMany).mock.calls[0]![0]).toMatchObject({
-    where: { displayName: { contains: "cas", mode: "insensitive" }, deletedAt: null, userId: null },
+    where: { displayName: { contains: "cas", mode: "insensitive" }, ...MEMBERS, userId: null },
   });
 });
 
@@ -99,4 +104,39 @@ it("answers an empty search with no Players, without reading anything", async ()
 it("is for signed-in Accounts only", async () => {
   jest.mocked(getServerSession).mockResolvedValue(null);
   expect((await search("q=cas")).status).toBe(401);
+});
+
+it("finds only the open Club's Members (#80)", async () => {
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({
+    player: { id: "me" },
+    openClubId: "club-harbour",
+    vectorTeamSince: new Date("2026-01-01"),
+  } as never);
+  jest.mocked(prisma.player.findMany).mockResolvedValue([] as never);
+  await search("q=cas");
+  expect(jest.mocked(prisma.player.findMany).mock.calls[0]![0]).toMatchObject({
+    where: { clubMemberships: { some: { clubId: "club-harbour", leftAt: null } } },
+  });
+});
+
+it("says when each Player last played in the Club, and marks one in a waiting merge review (#80)", async () => {
+  jest.mocked(prisma.player.findMany).mockResolvedValue([
+    row("p1", "Casey", {
+      matchParticipants: [{ match: { matchDate: new Date("2026-12-20T23:00:00Z"), tag: "Tuesday Ladder" } }],
+    }),
+    row("p4", "Casey", { mergeRequestsMerging: [{ id: "mr1" }] }),
+  ] as never);
+
+  const players = (await (await search("q=casey")).json()).players;
+
+  expect(players.map(({ id, lastPlayed, waitingMerge }: Record<string, unknown>) => ({ id, lastPlayed, waitingMerge }))).toEqual([
+    { id: "p1", lastPlayed: { at: "2026-12-20T23:00:00.000Z", event: "Tuesday Ladder" }, waitingMerge: false },
+    { id: "p4", lastPlayed: null, waitingMerge: true },
+  ]);
+  expect(jest.mocked(prisma.player.findMany).mock.calls[0]![0]).toMatchObject({
+    select: {
+      matchParticipants: { where: { match: { clubId: "founders-club", voidedAt: null } }, take: 1 },
+      mergeRequestsMerging: { where: { decidedAt: null } },
+    },
+  });
 });

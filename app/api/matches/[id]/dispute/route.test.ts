@@ -97,6 +97,8 @@ async function expectRefused(res: Response, status: number, error: string) {
 
 let roles: HeldRole[];
 
+
+let sameName: object[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
   at(NOW);
@@ -112,8 +114,10 @@ beforeEach(() => {
   ];
   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
-    KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
+  sameName = [];
+  // Players asked for by id, or the Club's Unclaimed Players with a typed name (#80).
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
+    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
   jest.mocked(prisma.dispute.create).mockImplementation((async ({ data }: { data: ReturnType<typeof created> }) => {
     const rows = (data.players!.createMany!.data as { team: number; playerId?: string; newName?: string }[]);
@@ -244,7 +248,7 @@ describe("the proposed result", () => {
   });
 
   it("uses the Unclaimed Player who already has a confirmed name", async () => {
-    jest.mocked(prisma.player.findFirst).mockResolvedValue(OTHER2 as never);
+    sameName = [OTHER2];
     await dispute({ team2: [id(OPP1.id), { name: "finn", confirmed: true }] });
     expect(created().players!.createMany!.data).toContainEqual({ team: 2, playerId: OTHER2.id });
   });

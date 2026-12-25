@@ -99,14 +99,18 @@ function signIn(
         : { handle: "avery", displayName: "Avery" }) as never);
 }
 
+let sameName: object[] = [];
+
 beforeEach(() => {
   jest.clearAllMocks();
   at("2026-03-31T16:00:00.000Z");
   openClubId = null;
   memberOf = ["founders-club"];
   signIn("user");
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
-    KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
+  sameName = [];
+  // Players asked for by id, or the open Club's Unclaimed Players with a typed name.
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
+    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
   // The Recorder's own Player, for the open Club's lookup; no other Player has a typed name.
   jest.mocked(prisma.player.findFirst).mockImplementation((async (args: { where: { userId?: string } }) =>
     args.where.userId === ME_USER ? { id: ME.id } : null) as never);
@@ -495,19 +499,42 @@ describe("new names", () => {
     }
   });
 
-  it("reuses an Unclaimed Player with the same name, ignoring case", async () => {
-    jest.mocked(prisma.player.findFirst).mockResolvedValue({ ...OTHER1, displayName: "Emery" } as never);
+  it("reuses the open Club's one Unclaimed Player with the same name, ignoring case (#80)", async () => {
+    sameName = [{ ...OTHER1, displayName: "Emery" }];
 
     const res = await post({ matches: [myMatch({ team2: [id(OPP1.id), { name: "emery", confirmed: true }] })] });
 
     expect(res.status).toBe(201);
     expect(tx.player.create).not.toHaveBeenCalled();
-    expect(prisma.player.findFirst).toHaveBeenCalledWith(
+    expect(prisma.player.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({ displayName: { equals: "emery", mode: "insensitive" }, userId: null, claimed: false }),
+        where: {
+          displayName: { equals: "emery", mode: "insensitive" },
+          userId: null,
+          claimed: false,
+          deletedAt: null,
+          clubMemberships: { some: { clubId: "founders-club", leftAt: null } },
+        },
       }),
     );
     expect(tx.matchParticipant.createMany.mock.calls[0][0].data[3].playerId).toBe(OTHER1.id);
+  });
+
+  it("asks which one when two of the open Club's Unclaimed Players have the name, and saves nothing (#80)", async () => {
+    sameName = [
+      { ...OTHER1, displayName: "Emery" },
+      { ...OTHER2, displayName: "emery" },
+    ];
+
+    const res = await post({ matches: [myMatch({ team2: [id(OPP1.id), { name: "emery", confirmed: true }] })] });
+
+    expect(res.status).toBe(422);
+    expect(await res.json()).toMatchObject({
+      error: "invalid_matches",
+      message: "Which Emery? More than one Player in this Club has that name: choose one",
+      problems: [{ index: 0, problem: "which_player", name: "Emery" }],
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
   it("creates nothing when the batch is refused", async () => {

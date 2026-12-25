@@ -1,6 +1,6 @@
 "use client";
 
-import { matchesText } from "./ConfirmNewPlayer";
+import { PlayerHint } from "./ConfirmNewPlayer";
 import { addRow, sheetRow } from "./ui";
 import type { FoundPlayer } from "./usePlayerSearch";
 
@@ -28,7 +28,7 @@ export default function SearchResults({
         ) : (
           <button key={p.id} type="button" className={sheetRow} onClick={() => onPick(p)}>
             <span className="truncate">{p.displayName}</span>
-            <small className="text-sm font-medium text-(--em-sub)">{matchesText(p.matchCount)}</small>
+            <PlayerHint player={p} among={shown} />
           </button>
         ),
       )}

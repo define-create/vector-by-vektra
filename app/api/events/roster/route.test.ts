@@ -12,6 +12,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { fakeEvents } from "@/lib/services/fake-events";
+import { withAccountReads } from "@/lib/testing/club-role-table";
 import { DELETE, GET, POST } from "./route";
 
 const ME = "user-me";
@@ -21,6 +22,8 @@ interface Player {
   displayName: string;
   userId: string | null;
   deletedAt: Date | null;
+  /** The Club they're a Member of. */
+  club: string;
 }
 interface Entry {
   eventId: string;
@@ -38,6 +41,7 @@ const player = (id: string, displayName: string, more: Partial<Player> = {}): Pl
   displayName,
   userId: null,
   deletedAt: null,
+  club: "founders-club",
   ...more,
 });
 
@@ -65,14 +69,20 @@ beforeEach(() => {
     event: events.table,
     player: {
       count: jest.fn(async ({ where }) => players.filter((p) => where.id.in.includes(p.id) && !p.deletedAt).length),
-      findFirst: jest.fn(
-        async ({ where }) =>
-          players.find(
-            (p) => p.displayName.toLowerCase() === where.displayName.equals.toLowerCase() && !p.userId && !p.deletedAt,
-          ) ?? null,
+      // The open Club's Unclaimed Players with a name.
+      findMany: jest.fn(async ({ where, take }) =>
+        players
+          .filter(
+            (p) =>
+              p.displayName.toLowerCase() === where.displayName.equals.toLowerCase() &&
+              !p.userId &&
+              !p.deletedAt &&
+              p.club === where.clubMemberships.some.clubId,
+          )
+          .slice(0, take),
       ),
       create: jest.fn(async ({ data }) => {
-        const created = player(`new-${players.length}`, data.displayName);
+        const created = player(`new-${players.length}`, data.displayName, { club: data.clubMemberships.create.clubId });
         players.push(created);
         return created;
       }),
@@ -94,6 +104,7 @@ beforeEach(() => {
         );
       }),
     },
+    user: withAccountReads(),
     $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   });
 });
@@ -158,6 +169,21 @@ describe("adding", () => {
     const newNames = ["Zed", "zed", "casey"].map((name) => ({ name, confirmed: true }));
     expect(await namesIn(await add({ event: "Tuesday Ladder", newNames }))).toEqual(["Casey", "Zed"]);
     expect(players).toHaveLength(5);
+  });
+
+  it("looks for a new name only among the open Club's Players, and makes a new one a Member there (#80)", async () => {
+    players.push(player("p-quinn-h", "Quinn", { club: "club-harbour" }));
+    const newNames = [{ name: "quinn", confirmed: true }];
+    expect(await namesIn(await add({ event: "Tuesday Ladder", newNames }))).toEqual(["quinn"]);
+    expect(players.at(-1)).toMatchObject({ displayName: "quinn", club: "founders-club" });
+  });
+
+  it("asks which one when two of the open Club's Unclaimed Players have the name, and adds nothing (#80)", async () => {
+    players.push(player("p-casey-2", "casey"));
+    const res = await add({ event: "Tuesday Ladder", newNames: [{ name: "Casey", confirmed: true }] });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("Which Casey? More than one Player in this Club has that name: choose one");
+    expect(entries).toHaveLength(3);
   });
 
   it.each([

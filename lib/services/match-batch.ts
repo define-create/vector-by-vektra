@@ -43,7 +43,8 @@ export type MatchProblem =
   | "player_not_found"
   | "players_not_distinct"
   | "invalid_score"
-  | "tied_score";
+  | "tied_score"
+  | "which_player";
 
 const PROBLEM_TEXT: Record<MatchProblem, string> = {
   unconfirmed_new_name: "Confirm each new player's name",
@@ -51,11 +52,20 @@ const PROBLEM_TEXT: Record<MatchProblem, string> = {
   players_not_distinct: "All four players in a match must be distinct",
   invalid_score: "Scores must be whole numbers of 0 or more",
   tied_score: "A Match can't end in a tie",
+  which_player: "More than one Player in this Club has that name: choose one",
 };
 
+/** One Match's problem; "which_player" names the name that fits several Players (#80). */
+export interface BatchProblem {
+  index: number;
+  problem: MatchProblem;
+  name?: string;
+}
+
 /** A sentence for the Recorder, naming the Match when the batch has more than one. */
-export function problemText(problem: MatchProblem, index: number, batchSize: number): string {
-  return batchSize > 1 ? `Match ${index + 1}: ${PROBLEM_TEXT[problem]}` : PROBLEM_TEXT[problem];
+export function problemText(problem: MatchProblem, index: number, batchSize: number, name?: string): string {
+  const text = problem === "which_player" && name ? `Which ${name}? ${PROBLEM_TEXT[problem]}` : PROBLEM_TEXT[problem];
+  return batchSize > 1 ? `Match ${index + 1}: ${text}` : text;
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {

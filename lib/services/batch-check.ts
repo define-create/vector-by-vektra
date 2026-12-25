@@ -19,6 +19,7 @@ import {
   scoreProblem,
   type Batch,
   type BatchMatch,
+  type BatchProblem,
   type MatchProblem,
   type Slot,
 } from "@/lib/services/match-batch";
@@ -93,8 +94,10 @@ export async function checkBatch(
   event: string | null,
   recorder: { userId: string; playerId: string | null; trusted: boolean },
   receivedAt: Date,
-  timeZone?: string,
+  /** The Club it's recorded in: typed names are looked up among its Members, and its day is used. */
+  club: { id: string; timeZone?: string },
 ): Promise<Refused | CheckedBatch> {
+  const timeZone = club.timeZone;
   // ---------------------------------------------------------------------------
   // 1. Permission: anyone but an Admin or a Scorekeeper must play in every
   //    Match they record.
@@ -108,8 +111,9 @@ export async function checkBatch(
   }
 
   // ---------------------------------------------------------------------------
-  // Resolve every slot to a key. A confirmed name reuses an Unclaimed Player of
-  // that name, ignoring case, as recording always has.
+  // Resolve every slot to a key. A confirmed name reuses the Club's Unclaimed
+  // Player of that name, ignoring case, as recording always has. When the Club
+  // has several, the Recorder is asked which one (#80).
   // ---------------------------------------------------------------------------
   const allSlots = matches.flatMap(slotsOf);
   const requestedIds = [...new Set(allSlots.flatMap((s) => (s.kind === "player" ? [s.playerId] : [])))];
@@ -120,18 +124,24 @@ export async function checkBatch(
 
   const newNames = new Map<string, string>();
   const existingByName = new Map<string, string>(); // name key → reused Player id
+  const ambiguous = new Map<string, string>(); // name key → the name, as the Club's Players spell it
   for (const s of allSlots) {
-    if (s.kind !== "name" || !s.confirmed || newNames.has(s.key) || existingByName.has(s.key)) continue;
-    const existing = await db.player.findFirst({
+    if (s.kind !== "name" || !s.confirmed || newNames.has(s.key) || existingByName.has(s.key) || ambiguous.has(s.key)) {
+      continue;
+    }
+    const existing = await db.player.findMany({
       where: {
         displayName: { equals: s.name, mode: "insensitive" },
         userId: null,
         claimed: false,
         deletedAt: null,
+        clubMemberships: { some: { clubId: club.id, leftAt: null } },
       },
       orderBy: { createdAt: "asc" },
+      take: 2,
     });
-    if (existing) existingByName.set(s.key, existing.id);
+    if (existing.length > 1) ambiguous.set(s.key, existing[0]!.displayName);
+    else if (existing.length === 1) existingByName.set(s.key, existing[0]!.id);
     else newNames.set(s.key, s.name);
   }
 
@@ -144,9 +154,14 @@ export async function checkBatch(
   // ---------------------------------------------------------------------------
   // 2. Validate each Match.
   // ---------------------------------------------------------------------------
-  const problems: { index: number; problem: MatchProblem }[] = [];
+  const problems: BatchProblem[] = [];
   matches.forEach((m, index) => {
     const slots = slotsOf(m);
+    const several = slots.find((s) => s.kind === "name" && ambiguous.has(s.key));
+    if (several?.kind === "name") {
+      problems.push({ index, problem: "which_player", name: ambiguous.get(several.key)! });
+      return;
+    }
     let problem: MatchProblem | null = null;
     if (slots.some((s) => s.kind === "name" && !s.confirmed)) problem = "unconfirmed_new_name";
     else if (slots.some((s) => s.kind === "player" && !knownIds.has(s.playerId))) problem = "player_not_found";
@@ -155,7 +170,7 @@ export async function checkBatch(
     if (problem) problems.push({ index, problem });
   });
   if (problems.length > 0) {
-    const message = problemText(problems[0].problem, problems[0].index, matches.length);
+    const message = problemText(problems[0].problem, problems[0].index, matches.length, problems[0].name);
     return refused(422, { error: "invalid_matches", message, problems });
   }
 

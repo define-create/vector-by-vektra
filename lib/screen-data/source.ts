@@ -128,21 +128,18 @@ export type PlayerSearchRow = Prisma.PlayerGetPayload<{
     optOutPredictions: true;
     _count: { select: { matchParticipants: true } };
   };
-}>;
+}> & {
+  /** Their latest Match in the Club, to tell same-name Players apart (#80). */
+  lastPlayed: { at: Date; event: string | null } | null;
+  /** In a merge review no Admin has decided yet (#80). */
+  waitingMerge: boolean;
+};
 
 /** The same, with their win rate and their last Match's date. */
-export type PlayerSearchStatsRow = Prisma.PlayerGetPayload<{
-  select: {
-    id: true;
-    displayName: true;
-    rating: true;
-    claimed: true;
-    optOutPredictions: true;
-    winPct: true;
-    _count: { select: { matchParticipants: true } };
-    matchParticipants: { select: { match: { select: { matchDate: true } } } };
-  };
-}>;
+export type PlayerSearchStatsRow = PlayerSearchRow & {
+  winPct: number | null;
+  matchParticipants: { match: { matchDate: Date } }[];
+};
 
 export interface PlayerSearch {
   query: string;

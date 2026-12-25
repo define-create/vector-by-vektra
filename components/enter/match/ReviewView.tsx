@@ -32,7 +32,7 @@ import {
   submitState,
   takenIn,
 } from "@/lib/enter/review";
-import { problemText, type MatchProblem, type NewPlayer } from "@/lib/services/match-batch";
+import { problemText, type BatchProblem, type NewPlayer } from "@/lib/services/match-batch";
 
 export interface SavedBatch {
   line: string;
@@ -48,7 +48,7 @@ interface SaveReply {
   eventMatchesToday?: number | null;
   newPlayers?: NewPlayer[];
   duplicates?: { index: number; sameAsIndex?: number; existing?: EarlierMatchSummary }[];
-  problems?: { index: number; problem: MatchProblem }[];
+  problems?: BatchProblem[];
   /** With "not_your_match": the Matches this Account may not record. */
   matches?: unknown[];
 }
@@ -57,7 +57,7 @@ interface SaveReply {
 function refusalsIn(data: SaveReply) {
   if (data.duplicates?.length) return data.duplicates;
   if (data.problems?.length) {
-    return data.problems.map(({ index, problem }) => ({ index, text: problemText(problem, 0, 1) }));
+    return data.problems.map(({ index, problem, name }) => ({ index, text: problemText(problem, 0, 1, name) }));
   }
   if (data.error === "not_your_match" && data.matches?.length) {
     return (data.matches as number[]).map((index) => ({ index, text: "You didn’t play in this Match" }));

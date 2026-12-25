@@ -50,14 +50,16 @@ export async function POST(req: NextRequest) {
     });
     if (!account) return NextResponse.json({ error: "User not found" }, { status: 404 });
     const mine = account.player && !account.player.deletedAt ? account.player : null;
+    const clubId = await openClubIdOf(prisma, userId);
     const recorder: Recorder = {
       playerId: mine?.id ?? null,
       name: mine?.displayName ?? account.displayName,
-      canRecordForOthers: await mayRecordForOthers(prisma, userId, await openClubIdOf(prisma, userId)),
+      canRecordForOthers: await mayRecordForOthers(prisma, userId, clubId),
     };
 
-    const people = await peopleToRead(prisma, { userId, ...recorder }, event, new Date());
-    return NextResponse.json({ matches: await withPlayers(round.matches, people, recorder.playerId), recorder });
+    // Names are read within the open Club (#80).
+    const people = await peopleToRead(prisma, { userId, ...recorder }, event, new Date(), clubId);
+    return NextResponse.json({ matches: await withPlayers(round.matches, people, recorder.playerId, clubId), recorder });
   } catch (err) {
     console.error(`${LOG} Error:`, err);
     return refuse(500, "failed", "Something went wrong. Please try again.");
@@ -65,10 +67,16 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * Puts the Players to the names. Someone else with exactly that name is
- * offered with their latest Match, but not chosen: they may be someone else.
+ * Puts the Players to the names. Someone else in the Club with exactly that
+ * name is offered with their latest Match, but not chosen: they may be
+ * someone else.
  */
-async function withPlayers(matches: TypedMatch[], people: DraftPlayer[], myId: string | null): Promise<ReadMatch[]> {
+async function withPlayers(
+  matches: TypedMatch[],
+  people: DraftPlayer[],
+  myId: string | null,
+  clubId: string,
+): Promise<ReadMatch[]> {
   const listed = new Set(people.map((p) => nameKey(p.name)));
   const others = [...new Set(matches.flatMap((m) => m.names))].filter(
     (name) => !isMe(name) && !listed.has(nameKey(name)),
@@ -79,13 +87,14 @@ async function withPlayers(matches: TypedMatch[], people: DraftPlayer[], myId: s
       : await prisma.player.findMany({
           where: {
             deletedAt: null,
+            clubMemberships: { some: { clubId, leftAt: null } },
             OR: others.map((name) => ({ displayName: { equals: name, mode: "insensitive" as const } })),
           },
           select: {
             id: true,
             displayName: true,
             matchParticipants: {
-              where: { match: { voidedAt: null } },
+              where: { match: { clubId, voidedAt: null } },
               orderBy: { match: { matchDate: "desc" } },
               take: 1,
               select: { match: { select: { matchDate: true, tag: true } } },

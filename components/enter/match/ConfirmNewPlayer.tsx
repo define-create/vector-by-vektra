@@ -1,9 +1,30 @@
 "use client";
 
-import { ghostButton, primaryButton, sheetRow, warnBox } from "./ui";
+import { ghostButton, primaryButton, sheetRow, warnBox, warnTag } from "./ui";
 import type { FoundPlayer } from "./usePlayerSearch";
+import { lastPlayedText } from "@/lib/enter/review";
+import { nameKey } from "@/lib/name-key";
 
 export const matchesText = (n: number) => (n > 0 ? `${n} matches` : "No matches yet");
+
+/**
+ * What tells a Player apart (#80): their Matches; when another Player shown
+ * has the same name, when they last played; and a merge review waiting for an
+ * Admin.
+ */
+export function PlayerHint({ player, among }: { player: FoundPlayer; among: FoundPlayer[] }) {
+  const shared = among.some((o) => o.id !== player.id && nameKey(o.displayName) === nameKey(player.displayName));
+  const text =
+    shared && player.matchCount > 0 && player.lastPlayed
+      ? `${matchesText(player.matchCount)} · ${lastPlayedText(player.lastPlayed)}`
+      : matchesText(player.matchCount);
+  return (
+    <small className="flex flex-col items-end gap-1 text-right text-sm font-medium text-(--em-sub)">
+      <span>{text}</span>
+      {player.waitingMerge && <span className={warnTag}>Possible duplicate, waiting for an Admin</span>}
+    </small>
+  );
+}
 
 /** The explicit step before a new name becomes a Player: Players with a similar name are offered first. */
 export default function ConfirmNewPlayer({
@@ -27,7 +48,7 @@ export default function ConfirmNewPlayer({
         {lookAlikes.map((p) => (
           <button key={p.id} type="button" className={sheetRow} onClick={() => onPick(p)}>
             <span className="truncate">{p.displayName}</span>
-            <small className="text-sm font-medium text-(--em-sub)">{matchesText(p.matchCount)}</small>
+            <PlayerHint player={p} among={lookAlikes} />
           </button>
         ))}
         <button type="button" className={ghostButton} onClick={onAdd}>

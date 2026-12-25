@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     const event = batch.event ? await findEventName(prisma, batch.event) : null;
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
     // Duplicates by the open Club's day (#78).
-    const checked = await checkBatch(prisma, batch.matches, event, recorder, receivedAt, club.timeZone);
+    const checked = await checkBatch(prisma, batch.matches, event, recorder, receivedAt, club);
     return checked.refusal ?? NextResponse.json({ duplicates: checked.duplicates });
   } catch (error) {
     console.error("[POST /api/matches/check] Error:", error);

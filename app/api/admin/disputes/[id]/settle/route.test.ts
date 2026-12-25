@@ -60,6 +60,7 @@ function openDispute(over: object = {}, match: object = {}) {
     team2Score: 11,
     players: FOUR,
     match: {
+      clubId: "founders-club",
       voidedAt: null,
       matchDate: PLAYED,
       tag: "Tuesday Ladder",
@@ -108,6 +109,8 @@ async function expectRefused(res: Response, status: number, error: string) {
   expect(after).not.toHaveBeenCalled();
 }
 
+
+let sameName: object[] = [];
 beforeEach(() => {
   jest.resetAllMocks();
   at(NOW);
@@ -119,8 +122,10 @@ beforeEach(() => {
   jest.mocked(runRecompute).mockResolvedValue({ ratingsDeferred: false } as never);
   disputed();
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
-    KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
+  sameName = [];
+  // Players asked for by id, or the Match's Club's Unclaimed Players with a name (#80).
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
+    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
   jest.mocked(prisma.player.create).mockResolvedValue({ id: "new-0" } as never);
   jest.mocked(prisma.match.findMany).mockResolvedValue([]);
   jest.mocked(prisma.match.updateMany).mockResolvedValue({ count: 1 });
@@ -229,7 +234,7 @@ describe("accepting", () => {
 
   it("uses a Player who got the proposed new name in the meantime", async () => {
     disputed({ players: [...FOUR.slice(0, 3), seat(2, null, "finn")] });
-    jest.mocked(prisma.player.findFirst).mockResolvedValue(OTHER2 as never);
+    sameName = [OTHER2];
     await settle({ action: "accept" });
     expect(prisma.player.create).not.toHaveBeenCalled();
     expect(correction().participants.create).toContainEqual({ playerId: OTHER2.id, team: 2 });
