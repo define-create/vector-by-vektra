@@ -1,8 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import InviteButton from "@/components/players/InviteButton";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
 
 interface Player {
@@ -11,8 +10,6 @@ interface Player {
   rating: number;
   matchCount?: number;
   lastMatchDate?: string | null;
-  winPct?: number | null;
-  playedWithMe?: boolean;
 }
 
 interface Props {
@@ -68,29 +65,18 @@ function UnverifiedState({ userEmail }: { userEmail?: string }) {
   );
 }
 
-function formatLastPlayed(dateStr: string | null | undefined): string | null {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  return `Last played ${d.toLocaleDateString("en-US", { month: "short", year: "numeric" })}`;
-}
-
 // ---------------------------------------------------------------------------
-// State B — email verified
+// State B — email verified. Someone who has played here gets their history
+// with an Invite: a Claim needs an Invite or an Admin (#70). Anyone else makes
+// a new Player.
 // ---------------------------------------------------------------------------
 
-export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }: Props) {
+const ASK_FOR_INVITE = "Ask someone you played with, or an Admin, for your Invite.";
+
+export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props) {
   const router = useRouter();
 
-  // Card 2 — search / claim
-  const [query, setQuery] = useState("");
-  const [results, setResults] = useState<Player[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [claimError, setClaimError] = useState<string | null>(null);
-  const [claimingId, setClaimingId] = useState<string | null>(null);
-  const searchGenRef = useRef(0);
-  const debouncedQuery = useDebounce(query, 250);
-
-  // Card 3 — start fresh
+  // Card 2 — start fresh
   const [displayName, setDisplayName] = useState(userDisplayName);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -98,31 +84,7 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
   const [warningDismissed, setWarningDismissed] = useState(false);
   const debouncedDisplayName = useDebounce(displayName, 400);
 
-  useEffect(() => {
-    if (!debouncedQuery.trim()) {
-      setResults([]);
-      return;
-    }
-    searchGenRef.current += 1;
-    const myGen = searchGenRef.current;
-    setSearching(true);
-    fetch(`/api/players/search?q=${encodeURIComponent(debouncedQuery)}&unclaimed=true&includeStats=true`)
-      .then((r) => r.json())
-      .then((data: { players: Player[] }) => {
-        if (myGen !== searchGenRef.current) return;
-        setResults(data.players ?? []);
-      })
-      .catch(() => {
-        if (myGen !== searchGenRef.current) return;
-        setResults([]);
-      })
-      .finally(() => {
-        if (myGen !== searchGenRef.current) return;
-        setSearching(false);
-      });
-  }, [debouncedQuery]);
-
-  // Warning: watch Card 3 display name for similar unclaimed profiles
+  // Warning: watch Card 2 display name for similar unclaimed profiles
   useEffect(() => {
     if (!debouncedDisplayName.trim()) {
       setWarningProfiles([]);
@@ -135,21 +97,6 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
       .then((data: { players: Player[] }) => setWarningProfiles(data.players ?? []))
       .catch(() => setWarningProfiles([]));
   }, [debouncedDisplayName]);
-
-  async function handleClaim(playerId: string) {
-    setClaimingId(playerId);
-    setClaimError(null);
-    try {
-      const res = await fetch(`/api/players/${playerId}/claim`, { method: "POST" });
-      if (res.ok) { router.push("/command"); return; }
-      const body = await res.json().catch(() => ({})) as { error?: string };
-      setClaimError(body.error ?? "Unable to claim — please try again.");
-    } catch {
-      setClaimError("Network error. Please try again.");
-    } finally {
-      setClaimingId(null);
-    }
-  }
 
   async function handleCreate() {
     const name = displayName.trim();
@@ -192,68 +139,14 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
           </div>
           <div>
             <h3 className="text-sm font-semibold text-zinc-100 leading-snug">Already played here</h3>
-            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Find your stats from past matches</p>
+            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Get your stats from past matches</p>
           </div>
         </div>
 
         <div className="border-t border-zinc-700/50 pt-3 flex flex-col gap-3">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => { setQuery(e.target.value); setClaimError(null); }}
-            placeholder="Type your (nick) name…"
-            className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
-          />
-          {searching && <p className="text-sm text-zinc-500">Searching…</p>}
-          {!searching && debouncedQuery.trim() && results.length === 0 && (
-            <p className="text-sm text-zinc-500">No unclaimed players found.</p>
-          )}
-          {!searching && results.length > 0 && (
-            <ul className="flex flex-col gap-2">
-              {results.map((p) => (
-                <li key={p.id} className="rounded-xl border border-zinc-700 bg-[#18181b] overflow-hidden">
-                  <div className="px-4 py-3 flex items-start justify-between">
-                    <div>
-                      <p className="text-sm font-semibold text-zinc-100">{p.displayName}</p>
-                      <p className="font-mono text-[11px] text-zinc-400 mt-0.5">
-                        {p.matchCount != null
-                          ? p.matchCount === 0
-                            ? "No matches yet"
-                            : `${p.matchCount} match${p.matchCount === 1 ? "" : "es"}`
-                          : `${Math.round(p.rating)} rating`}
-                        {p.lastMatchDate ? ` · ${formatLastPlayed(p.lastMatchDate)}` : ""}
-                        {p.winPct != null ? ` · ${Math.round(p.winPct * 100)}% wins` : ""}
-                      </p>
-                    </div>
-                    {p.playedWithMe && (
-                      <div className="flex items-center gap-1 bg-emerald-400/5 border border-emerald-400/15 rounded px-2 py-1 mt-0.5 flex-shrink-0 ml-2">
-                        <div className="w-1 h-1 rounded-full bg-emerald-400" />
-                        <span className="font-mono text-[9px] text-emerald-400">Played together</span>
-                      </div>
-                    )}
-                  </div>
-                  <div className="px-4 py-2.5 border-t border-zinc-800 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleClaim(p.id)}
-                      disabled={claimingId === p.id}
-                      className="flex-1 rounded-lg bg-zinc-100 text-zinc-900 py-2.5 text-xs font-semibold disabled:opacity-50 transition-colors hover:bg-white"
-                    >
-                      {claimingId === p.id ? "Claiming…" : "This is me"}
-                    </button>
-                    {p.playedWithMe && (
-                      <InviteButton
-                        playerId={p.id}
-                        playerName={p.displayName}
-                        playerFirstName={p.displayName.split(" ")[0] ?? p.displayName}
-                      />
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-          {claimError && <p className="text-sm text-amber-400">{claimError}</p>}
+          <p className={body}>
+            {ASK_FOR_INVITE} Open it on this phone and your Matches join your Account.
+          </p>
         </div>
       </div>
 
@@ -296,11 +189,11 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
           {warningProfiles.length > 0 && !warningDismissed && (
             <div className="rounded-xl border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
               <p className="text-sm text-amber-300">
-                We found profiles with similar names. Are you sure none of these are you?
+                We found profiles with similar names. If one of these is you, ask for your Invite instead.
               </p>
               <ul className="flex flex-col gap-2">
                 {warningProfiles.map((p) => (
-                  <li key={p.id} className="flex items-center justify-between">
+                  <li key={p.id}>
                     <div>
                       <p className="text-sm text-zinc-200">{p.displayName}</p>
                       <p className="text-xs text-zinc-500">
@@ -311,22 +204,9 @@ export function ClaimProfilePrompt({ emailVerified, userDisplayName, userEmail }
                           : ""}
                       </p>
                     </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleClaim(p.id)}
-                        disabled={claimingId === p.id}
-                        className="rounded-lg bg-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-100 hover:bg-zinc-600 disabled:opacity-50"
-                      >
-                        {claimingId === p.id ? "Claiming…" : "This is me"}
-                      </button>
-                    </div>
                   </li>
                 ))}
               </ul>
-              {claimError && (
-                <p className="text-sm text-amber-400">{claimError}</p>
-              )}
               <button
                 type="button"
                 onClick={() => setWarningDismissed(true)}

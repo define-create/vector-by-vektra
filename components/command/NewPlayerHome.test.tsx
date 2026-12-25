@@ -70,10 +70,10 @@ describe("the next step", () => {
     expect(screen.getByRole("link", { name: "Record a Match" })).toHaveAttribute("href", "/enter");
   });
 
-  it("lets an Account with no Player find their name", () => {
+  it("shows an Account with no Player how to get their history, which needs an Invite (#70)", () => {
     render(<FirstMatchPrompt matchCount={0} hasPlayer={false} />);
     expect(screen.getByRole("link", { name: "Record your first Match" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /find your name/i })).toHaveAttribute("href", "/setup");
+    expect(screen.getByRole("link", { name: "Already played here? Get your history" })).toHaveAttribute("href", "/setup");
   });
 });
 

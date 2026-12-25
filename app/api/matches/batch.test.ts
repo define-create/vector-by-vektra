@@ -480,6 +480,37 @@ describe("new names", () => {
   });
 });
 
+describe("new Unclaimed Players in the reply, for their Invites (#69)", () => {
+  it("names each one the batch created, once, without the Recorder's own first Player", async () => {
+    signIn("user", null);
+    const res = await post({
+      matches: [
+        myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] }),
+        myMatch({ team2: [{ name: "harper", confirmed: true }, { name: "Indigo", confirmed: true }] }),
+      ],
+    });
+
+    const body = await res.json();
+    expect(body.newPlayers).toEqual([
+      { id: "new-1", displayName: "Harper" },
+      { id: "new-2", displayName: "Indigo" },
+    ]);
+  });
+
+  it("is empty when everyone was already a Player", async () => {
+    const body = await (await post({ matches: [myMatch()] })).json();
+    expect(body.newPlayers).toEqual([]);
+  });
+
+  it("is empty for a Guest, who can't create Invites", async () => {
+    signIn("user", ME, null, new Date("2026-03-30T12:00:00.000Z"));
+    const res = await post({ matches: [myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] })] });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).newPlayers).toEqual([]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // High-volume flag
 // ---------------------------------------------------------------------------

@@ -3,7 +3,8 @@
 // The Invite sheet (#66): it makes the Invite as it opens and shows its QR
 // code, drawn here in the browser as for the join link, so it can be handed
 // over at the court. Share (where the phone offers it) and Copy link send it
-// by text; email stays optional. Reopening shows the same Invite.
+// by text; email stays optional. Reopening shows the same Invite. The Saved
+// screen opens it with its own button (#69).
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
@@ -16,7 +17,13 @@ interface Props {
   playerId: string;
   playerName: string;
   playerFirstName: string;
+  /** The button that opens the sheet, when it isn't "✦ Invite <first name>". */
+  label?: string;
+  triggerClassName?: string;
 }
+
+const TRIGGER_CLASS =
+  "flex-1 py-2.5 rounded-lg text-xs font-medium text-center text-emerald-400 border border-emerald-400/22 transition-colors";
 
 const SOMETHING_WENT_WRONG = "Something went wrong. Please try again.";
 
@@ -40,7 +47,7 @@ async function createInvite(playerId: string, email?: string): Promise<{ link: s
 // InviteButton
 // ---------------------------------------------------------------------------
 
-export default function InviteButton({ playerId, playerName, playerFirstName }: Props) {
+export default function InviteButton({ playerId, playerName, playerFirstName, label, triggerClassName }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,10 +130,10 @@ export default function InviteButton({ playerId, playerName, playerFirstName }: 
       <button
         type="button"
         onClick={openSheet}
-        className="flex-1 py-2.5 rounded-lg text-xs font-medium text-center text-emerald-400 border border-emerald-400/22 transition-colors"
-        style={{ background: "rgba(52,211,153,0.10)" }}
+        className={triggerClassName ?? TRIGGER_CLASS}
+        style={triggerClassName ? undefined : { background: "rgba(52,211,153,0.10)" }}
       >
-        ✦ Invite {playerFirstName}
+        {label ?? `✦ Invite ${playerFirstName}`}
       </button>
 
       {/* Bottom sheet */}

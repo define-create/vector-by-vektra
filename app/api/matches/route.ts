@@ -95,6 +95,8 @@ export async function POST(req: NextRequest) {
     // Save everything in one transaction.
     // -------------------------------------------------------------------------
     let created: { id: string; matchDate: Date; createdAt: Date }[];
+    /** The Unclaimed Players this batch created, for the Saved screen's Invites (#69). */
+    const newPlayers: { id: string; displayName: string }[] = [];
     try {
       created = await prisma.$transaction(
         async (tx) => {
@@ -118,6 +120,7 @@ export async function POST(req: NextRequest) {
               data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000, ...joinFoundersClub },
             });
             newIds.set(`new:${key}`, player.id);
+            newPlayers.push({ id: player.id, displayName: player.displayName });
           }
           const idOf = (key: string) => newIds.get(key) ?? key;
 
@@ -220,6 +223,9 @@ export async function POST(req: NextRequest) {
         ok: true,
         event: tag,
         eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt) : null,
+        // Whoever recorded the Match may give its new Players their Invites,
+        // except a Guest, who can't create Invites.
+        newPlayers: isGuest(account) ? [] : newPlayers,
         matches: created.map((m) => ({
           id: m.id,
           matchDate: m.matchDate,

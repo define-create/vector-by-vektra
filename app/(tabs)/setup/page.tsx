@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getCommandData } from "@/lib/services/command";
-import { ClaimProfilePrompt } from "@/components/command/ClaimProfilePrompt";
+import { PlayerSetup } from "@/components/command/PlayerSetup";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +22,7 @@ export default async function SetupPage() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto p-5">
-      <ClaimProfilePrompt
+      <PlayerSetup
         emailVerified={data.emailVerified}
         userDisplayName={data.userDisplayName}
         userEmail={session.user.email ?? undefined}

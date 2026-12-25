@@ -34,10 +34,17 @@ import {
 } from "@/lib/enter/review";
 import { problemText, type MatchProblem } from "@/lib/services/match-batch";
 
+/** A new Unclaimed Player the save created, whose Invite the Saved screen offers (#69). */
+export interface NewPlayer {
+  id: string;
+  displayName: string;
+}
+
 export interface SavedBatch {
   line: string;
   event: string | null;
   matchesToday: number | null;
+  newPlayers: NewPlayer[];
 }
 
 interface SaveReply {
@@ -45,6 +52,7 @@ interface SaveReply {
   message?: string;
   event?: string | null;
   eventMatchesToday?: number | null;
+  newPlayers?: NewPlayer[];
   duplicates?: { index: number; sameAsIndex?: number; existing?: EarlierMatchSummary }[];
   problems?: { index: number; problem: MatchProblem }[];
   /** With "not_your_match": the Matches this Account may not record. */
@@ -133,6 +141,7 @@ export default function ReviewView({
           line: drafts.length === 1 ? resultLine(drafts[0]!)! : `${matchesText(drafts.length)} saved`,
           event: data.event === undefined ? event : data.event,
           matchesToday: data.eventMatchesToday ?? null,
+          newPlayers: data.newPlayers ?? [],
         });
         return;
       }

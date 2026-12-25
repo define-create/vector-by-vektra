@@ -49,7 +49,8 @@ import FinishedMatch from "@/components/enter/match/FinishedMatch";
 import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
 import EventSheet from "@/components/enter/match/EventSheet";
 import TypeView, { type Reading } from "@/components/enter/match/TypeView";
-import ReviewView, { type SavedBatch } from "@/components/enter/match/ReviewView";
+import ReviewView, { type NewPlayer, type SavedBatch } from "@/components/enter/match/ReviewView";
+import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
@@ -350,6 +351,7 @@ export default function EnterPage() {
         duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
         event?: string | null;
         eventMatchesToday?: number | null;
+        newPlayers?: NewPlayer[];
       };
 
       const existing = data.duplicates?.[0]?.existing;
@@ -366,7 +368,13 @@ export default function EnterPage() {
       // The server answers with an existing Event's own spelling.
       const savedEvent = data.event === undefined ? event : data.event;
       const matchesToday = data.eventMatchesToday ?? null;
-      showSaved({ line: resultLine(draft) ?? "", event: savedEvent, matchesToday, typed: false });
+      showSaved({
+        line: resultLine(draft) ?? "",
+        event: savedEvent,
+        matchesToday,
+        newPlayers: data.newPlayers ?? [],
+        typed: false,
+      });
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -459,6 +467,18 @@ export default function EnterPage() {
           </p>
         </div>
         <div className="flex-1" />
+        {/* Handed over at the court, so the newcomer claims their Player before they leave (#69). */}
+        {!isGuest &&
+          saved.newPlayers.map((p) => (
+            <InviteButton
+              key={p.id}
+              playerId={p.id}
+              playerName={p.displayName}
+              playerFirstName={p.displayName.split(" ")[0]!}
+              label={`Give ${p.displayName} their Invite`}
+              triggerClassName={ghostButton}
+            />
+          ))}
         {offerEmail && isGuest && (
           <div className="grid gap-1 rounded-xl border-2 border-(--em-line) px-3.5 py-3 text-[15px]">
             <p>Add your email to keep your Account if you lose your phone.</p>

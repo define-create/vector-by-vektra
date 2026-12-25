@@ -41,7 +41,7 @@ A **Player** with no **Account**, created when someone records a **Match** that 
 _Avoid_: shadow profile, ghost profile, unclaimed profile
 
 **Claim**:
-To attach an **Account** to an **Unclaimed Player**, taking over its name and **Match** history. Done by the person themselves or by an **Admin** on their behalf.
+To attach an **Account** to an **Unclaimed Player**, taking over its name and **Match** history. Done with an **Invite**, or by an **Admin** on their behalf; an email alone is never enough.
 _Avoid_: link
 
 **Invite**:

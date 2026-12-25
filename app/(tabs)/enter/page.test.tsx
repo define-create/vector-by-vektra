@@ -13,6 +13,11 @@ import { autoEventName } from "@/lib/auto-event-name";
 import { clubDayKey } from "@/lib/time/club-day";
 import EnterPage from "./page";
 
+jest.mock("qrcode", () => ({
+  __esModule: true,
+  default: { toString: jest.fn(async (url: string) => `<svg data-url="${url}"></svg>`) },
+}));
+
 // ---------------------------------------------------------------------------
 // Mocks
 // ---------------------------------------------------------------------------
@@ -101,6 +106,8 @@ let readReply: () => Promise<Response>;
 let addEmailReply: (body: { email: string; code: string }) => Promise<Response>;
 /** The duplicate check of the review's cards (app/api/matches/check/route.test.ts). */
 let checkReply: (body: { event: string | null; matches: object[] }) => Promise<Response>;
+/** Creating an Invite (app/api/invite/route.test.ts). */
+let inviteReply: (body: { playerId: string }) => Promise<Response>;
 
 function reply(status: number, body: unknown) {
   return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as unknown as Response);
@@ -128,6 +135,7 @@ beforeEach(() => {
   yourMatches = {};
   moveReply = ({ to }) => reply(200, { event: to, moved: 2 });
   checkReply = () => reply(200, { duplicates: [] });
+  inviteReply = ({ playerId }) => reply(200, { token: `tok-${playerId}` });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
@@ -152,6 +160,7 @@ beforeEach(() => {
     if (url === "/api/account/email") return addEmailReply(JSON.parse(init!.body as string));
     if (url === "/api/matches/read") return readReply();
     if (url === "/api/matches/check") return checkReply(JSON.parse(init!.body as string));
+    if (url === "/api/invite") return inviteReply(JSON.parse(init!.body as string));
     if (url.startsWith("/api/matches")) return matchesReply();
     throw new Error(`unexpected fetch ${url}`);
   }) as jest.Mock;
@@ -457,6 +466,63 @@ describe("saving", () => {
     await screen.findByRole("alert");
     await tap("Add your email");
     expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
+  });
+
+  describe("giving a new Player their Invite (#69)", () => {
+    const savedWith = (newPlayers: { id: string; displayName: string }[]) => {
+      matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }], newPlayers });
+    };
+
+    it("offers each new Unclaimed Player's Invite once, and shows its QR code at once", async () => {
+      savedWith([
+        { id: "new-1", displayName: "Harper" },
+        { id: "new-2", displayName: "Indigo" },
+      ]);
+      render(<EnterPage />);
+      await recordMatch();
+      await tap("Submit Match");
+      await screen.findByRole("heading", { name: "Saved" });
+
+      expect(screen.getAllByRole("button", { name: /their Invite$/ }).map((b) => b.textContent)).toEqual([
+        "Give Harper their Invite",
+        "Give Indigo their Invite",
+      ]);
+
+      await tap("Give Harper their Invite");
+      const qr = await screen.findByRole("img", { name: "QR code for Harper's Invite" });
+      expect(qr.getAttribute("src")).toContain(encodeURIComponent(`${window.location.origin}/invite/tok-new-1`));
+    });
+
+    it("isn't offered when the Match created no new Player", async () => {
+      savedWith([]);
+      render(<EnterPage />);
+      await recordMatch();
+      await tap("Submit Match");
+      await screen.findByRole("heading", { name: "Saved" });
+
+      expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
+    });
+
+    it("isn't offered to a Guest", async () => {
+      mockGuest = true;
+      savedWith([{ id: "new-1", displayName: "Harper" }]);
+      render(<EnterPage />);
+      await recordMatch();
+      await tap("Submit Match");
+      await screen.findByRole("heading", { name: "Saved" });
+
+      expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
+    });
+
+    it("is gone after 'Record another'", async () => {
+      savedWith([{ id: "new-1", displayName: "Harper" }]);
+      render(<EnterPage />);
+      await recordMatch();
+      await tap("Submit Match");
+      await tap("Record another");
+
+      expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
+    });
   });
 
   it("names who recorded a probable duplicate, and 'Save anyway' sends it marked Keep", async () => {
@@ -1367,6 +1433,16 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(screen.getByRole("heading", { name: "Check your Match" })).toBeInTheDocument();
     await tap("Submit 1 Match");
     expect(await screen.findByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
+  });
+
+  it("offers a new Player's Invite after a typed round too (#69)", async () => {
+    matchesReply = () =>
+      reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }], newPlayers: [{ id: "new-1", displayName: "Harper" }] });
+    await reviewing([MINE], false);
+    await tap("Submit 1 Match");
+    await tap("Give Harper their Invite");
+
+    expect(await screen.findByRole("img", { name: "QR code for Harper's Invite" })).toBeInTheDocument();
   });
 
   it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {

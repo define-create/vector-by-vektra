@@ -12,7 +12,7 @@ export type MemberJoin = "joined" | "already_member" | "no_player";
 /**
  * Makes the Account's Player a Member of the Club, once. Someone who left
  * comes back. An Account with no Player yet has nothing to make a Member:
- * it finds its name from Home first.
+ * it gets one first, with an Invite or by recording a Match.
  */
 export async function joinAsMember(userId: string, clubId: string): Promise<MemberJoin> {
   const player = await prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } });
