@@ -3,8 +3,8 @@
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
  * - light or dark, and the Steps or Tray layout, until changed;
- * - whether this phone's Guest was offered to add an email (#63), and asked
- *   again on Home as a Club's Admin (#84).
+ * - whether this phone's Guest was offered to add an email (#63), and, as a
+ *   Club's Admin, asked on sharing its link and on Home (#84).
  *
  * Storage can be missing or full (private browsing): reads fall back to the
  * default and writes are dropped.
@@ -21,7 +21,7 @@ const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
 const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
-const ADMIN_EMAIL_ASKED_KEY = "vector.home.adminEmailAsked."; // + the Club's id
+const ADMIN_EMAIL_ASKED_KEY = { home: "vector.home.adminEmailAsked.", share: "vector.joinLink.adminEmailAsked." };
 
 function read(key: string): string | null {
   try {
@@ -113,11 +113,14 @@ export function noteAddEmailOffered() {
   write(ADD_EMAIL_OFFERED_KEY, "1");
 }
 
-/** Whether Home already asked this phone's Guest, as the Club's Admin, to add an email (#84). */
-export function wasAdminEmailAsked(clubId: string): boolean {
-  return read(ADMIN_EMAIL_ASKED_KEY + clubId) === "1";
+/** Where a Guest Admin is asked to add an email (#84): each asks once per Club on a phone. */
+export type AdminEmailAskPlace = keyof typeof ADMIN_EMAIL_ASKED_KEY;
+
+/** Whether this phone's Guest, as the Club's Admin, was already asked there to add an email. */
+export function wasAdminEmailAsked(place: AdminEmailAskPlace, clubId: string): boolean {
+  return read(ADMIN_EMAIL_ASKED_KEY[place] + clubId) === "1";
 }
 
-export function noteAdminEmailAsked(clubId: string) {
-  write(ADMIN_EMAIL_ASKED_KEY + clubId, "1");
+export function noteAdminEmailAsked(place: AdminEmailAskPlace, clubId: string) {
+  write(ADMIN_EMAIL_ASKED_KEY[place] + clubId, "1");
 }

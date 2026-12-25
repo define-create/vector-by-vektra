@@ -5,8 +5,8 @@ import { noteJoinLinkShared } from "@/lib/services/join-link";
 
 // ---------------------------------------------------------------------------
 // POST: the open Club's join link was copied or shared (#84). Its Admins only.
-// Answers { first }: whether this was the first time, when a Guest Admin is
-// asked to add their email.
+// Answers { first }: whether this was the first time. From then on the share
+// screen no longer offers to rename the Club.
 // ---------------------------------------------------------------------------
 
 export async function POST() {

@@ -6,8 +6,9 @@
 //
 // Until the link is first copied or shared, the Club's name can be edited
 // here, so a Club named after its creator is fixed before anyone sees it.
-// A Guest Admin who shares it first is asked to add their email, so the Club
-// doesn't depend on one phone (#84). Neither stops the sharing.
+// The first time a Guest Admin shares it from their phone, they're asked to
+// add their email, so the Club doesn't depend on one phone (#84). Neither
+// stops the sharing.
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -15,8 +16,10 @@ import { useSession } from "next-auth/react";
 import QRCode from "qrcode";
 import { AdminEmailAsk } from "@/components/auth/AdminEmailAsk";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
+import { noteAdminEmailAsked, wasAdminEmailAsked } from "@/lib/enter/device-prefs";
 
 interface JoinLink {
+  clubId: string;
   clubName: string;
   url: string;
   /** Copied or shared before (#84). */
@@ -29,8 +32,8 @@ const API = "/api/admin/club/join-link";
 async function load(init?: RequestInit): Promise<JoinLink> {
   const res = await fetch(API, init);
   const data = (await res.json().catch(() => ({}))) as Partial<JoinLink> & { error?: string };
-  if (!res.ok || !data.url || !data.clubName) throw new Error(data.error ?? FAILED);
-  return { clubName: data.clubName, url: data.url, shared: data.shared === true };
+  if (!res.ok || !data.url || !data.clubName || !data.clubId) throw new Error(data.error ?? FAILED);
+  return { clubId: data.clubId, clubName: data.clubName, url: data.url, shared: data.shared === true };
 }
 
 const button =
@@ -49,11 +52,11 @@ export default function AdminJoinLinkPage() {
   const { data: session } = useSession();
   const isGuest = session?.user?.guest === true;
 
-  /** Offered for this visit when the link had never been shared. */
+  /** Offered until the link is first shared. */
   const [canRename, setCanRename] = useState(false);
   const [newName, setNewName] = useState<string | null>(null);
   const [nameError, setNameError] = useState<string | null>(null);
-  /** The first share is noted once per visit. */
+  /** The Club's first share is noted once. */
   const shareNoted = useRef(false);
   const [askEmail, setAskEmail] = useState(false);
 
@@ -68,17 +71,23 @@ export default function AdminJoinLinkPage() {
     );
   }, []);
 
-  /** Notes the first share; on it, a Guest is asked to add their email. Never in the way of sharing. */
-  async function noteShared() {
+  /**
+   * After a copy or share: the rename offer ends, the Club's first share is
+   * noted, and a Guest sharing from this phone for the first time is asked to
+   * add their email. Never in the way of sharing.
+   */
+  function noteShared(clubId: string) {
+    setCanRename(false);
+    setNewName(null);
+    if (isGuest && !wasAdminEmailAsked("share", clubId)) {
+      noteAdminEmailAsked("share", clubId);
+      setAskEmail(true);
+    }
     if (shareNoted.current) return;
     shareNoted.current = true;
-    try {
-      const res = await fetch(`${API}/shared`, { method: "POST" });
-      const data = (await res.json().catch(() => ({}))) as { first?: boolean };
-      if (res.ok && data.first && isGuest) setAskEmail(true);
-    } catch {
+    fetch(`${API}/shared`, { method: "POST" }).catch(() => {
       /* not noted: sharing still worked */
-    }
+    });
   }
 
   async function saveName(e: React.FormEvent) {
@@ -123,7 +132,7 @@ export default function AdminJoinLinkPage() {
     await navigator.clipboard.writeText(link.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
-    void noteShared();
+    noteShared(link.clubId);
   }
 
   async function share() {
@@ -133,7 +142,7 @@ export default function AdminJoinLinkPage() {
     } catch {
       return; // closed without sharing
     }
-    void noteShared();
+    noteShared(link.clubId);
   }
 
   async function replace() {

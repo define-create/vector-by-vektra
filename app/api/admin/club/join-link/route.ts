@@ -5,7 +5,7 @@ import { currentJoinLink, replaceJoinLink } from "@/lib/services/join-link";
 
 // ---------------------------------------------------------------------------
 // The open Club's join link (#59, #78). Its Admins only. Both answer
-// { clubName, url }.
+// { clubId, clubName, url, shared }.
 //
 //   GET    the current link
 //   POST   replaces it: the old link stops working at once

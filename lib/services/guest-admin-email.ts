@@ -2,7 +2,7 @@
  * When Home asks a Guest Admin to add their email (#84): a Club whose only
  * Admin is a Guest depends on one phone. Home asks from the first Club Day
  * after the one the Club was made on; the phone keeps whether it was asked,
- * so it's asked once. It never blocks anything.
+ * so it's asked once per Club. It never blocks anything.
  */
 
 import type { PrismaClient } from "@/app/generated/prisma/client";

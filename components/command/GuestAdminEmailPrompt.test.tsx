@@ -34,11 +34,12 @@ it("keeps the code flow open when Home is drawn again, and doesn't ask again aft
   expect(screen.queryByText(ASK)).not.toBeInTheDocument();
 });
 
-it("asks again on the next visit when it wasn't answered", () => {
+it("asks only the first time, even when it wasn't answered", () => {
   const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.getByText(ASK)).toBeInTheDocument();
   unmount();
   render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
-  expect(screen.getByText(ASK)).toBeInTheDocument();
+  expect(screen.queryByText(ASK)).not.toBeInTheDocument();
 });
 
 it("isn't asked again on this phone once put away", () => {

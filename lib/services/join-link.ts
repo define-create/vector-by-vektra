@@ -35,6 +35,7 @@ export function joinUrl(token: string): string {
 }
 
 export interface JoinLink {
+  clubId: string;
   clubName: string;
   url: string;
   /** Whether it was ever copied or shared (#84): until then, the share screen offers to rename the Club. */
@@ -65,7 +66,11 @@ export async function currentJoinLink(db: Db, clubId: string, now: Date): Promis
   if (club.joinTokenHash !== hashOf(token)) {
     await db.club.update({ where: { id: club.id }, data: { joinTokenHash: hashOf(token) } });
   }
-  return { clubName: club.name, url: joinUrl(token), shared: club.joinLinkSharedAt !== null };
+  return toJoinLink(club, token);
+}
+
+function toJoinLink(club: { id: string; name: string; joinLinkSharedAt: Date | null }, token: string): JoinLink {
+  return { clubId: club.id, clubName: club.name, url: joinUrl(token), shared: club.joinLinkSharedAt !== null };
 }
 
 /**
@@ -87,7 +92,7 @@ export async function replaceJoinLink(db: Db, clubId: string, now: Date): Promis
     where: { id: club.id },
     data: { joinTokenHash: hashOf(token), joinTokenReplacedAt: now },
   });
-  return { clubName: club.name, url: joinUrl(token), shared: club.joinLinkSharedAt !== null };
+  return toJoinLink(club, token);
 }
 
 /** The open Club this token joins, or null for a replaced or unknown one. */

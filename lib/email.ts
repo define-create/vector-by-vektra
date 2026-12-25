@@ -491,7 +491,7 @@ export async function sendWaitlistOpenEmail(email: string): Promise<boolean> {
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not configured.");
     }
-    console.log(`[email] Waitlist email for ${email}: ${startUrl}`);
+    console.log(`[email] Waitlist email not sent: RESEND_API_KEY isn't set.`);
     return false;
   }
 

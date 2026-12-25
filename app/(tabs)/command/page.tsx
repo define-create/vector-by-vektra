@@ -61,7 +61,7 @@ export default async function CommandPage({
     <div className="flex flex-col">
       {session.user.guest === true && (
         <Suspense fallback={null}>
-          <GuestAdminAsk userId={userId} />
+          <GuestAdminEmailPromptLoader userId={userId} />
         </Suspense>
       )}
       {showPreview && (
@@ -119,7 +119,7 @@ async function NewPlayerClub({ userId }: { userId: string }) {
 }
 
 /** A Guest Admin is asked to add their email on a later Club Day than their Club's first (#84). */
-async function GuestAdminAsk({ userId }: { userId: string }) {
+async function GuestAdminEmailPromptLoader({ userId }: { userId: string }) {
   const clubId = await openClubIdOf(prisma, userId);
   if (clubId === NO_CLUB) return null;
   const ask = await guestAdminEmailAsk(prisma, userId, clubId, new Date());

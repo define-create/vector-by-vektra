@@ -36,6 +36,7 @@ const reply = (status: number, body: unknown) => ({ ok: status < 400, status, js
 
 beforeEach(() => {
   jest.clearAllMocks();
+  window.localStorage.clear();
   current = FIRST;
   clubName = "Founders Club";
   sharedAt = "2026-12-01";
@@ -56,7 +57,7 @@ beforeEach(() => {
       return reply(200, { clubName });
     }
     if (init?.method === "POST") current = SECOND;
-    return reply(200, { clubName, url: current, shared: sharedAt !== null });
+    return reply(200, { clubId: "club-alex", clubName, url: current, shared: sharedAt !== null });
   }) as unknown as typeof fetch;
 });
 
@@ -140,6 +141,13 @@ describe("the first share (#84)", () => {
     expect(screen.getByText("Alex Rivera's games")).toBeInTheDocument();
   });
 
+  it("ends the offer once the link is copied", async () => {
+    render(<AdminJoinLinkPage />);
+    expect(await screen.findByRole("button", { name: "Edit name" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Edit name" })).not.toBeInTheDocument());
+  });
+
   it("notes the first copy, once", async () => {
     render(<AdminJoinLinkPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
@@ -177,6 +185,13 @@ describe("a Guest Admin's email prompt (#84)", () => {
 
     expect(await screen.findByText(/doesn't depend on this phone/i)).toBeInTheDocument();
     expect(share).toHaveBeenCalled(); // sharing went ahead
+
+    // It's never in the way: sharing and copying still work while it's up.
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(FIRST));
+    expect(share).toHaveBeenCalledTimes(2);
+
     fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
     expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
   });
@@ -189,8 +204,19 @@ describe("a Guest Admin's email prompt (#84)", () => {
     expect(writeText).toHaveBeenCalledWith(FIRST);
   });
 
-  it("isn't shown when the link was shared before", async () => {
+  it("asks on this phone's first share, even when someone else shared the link before", async () => {
     sharedAt = "2026-12-01";
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    expect(await screen.findByText(/doesn't depend on this phone/i)).toBeInTheDocument();
+  });
+
+  it("isn't asked again on this phone", async () => {
+    const { unmount } = render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    unmount();
+
     render(<AdminJoinLinkPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
