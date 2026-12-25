@@ -14,11 +14,21 @@ import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 
 type Db = Pick<Prisma.TransactionClient, "club" | "match" | "matchParticipant" | "game" | "player" | "user" | "recordedTwice">;
 
+/** The Players and Games of these Matches, read together. */
+function playersAndGames(db: Db, matchIds: string[]) {
+  return Promise.all([
+    db.matchParticipant.findMany({ where: { matchId: { in: matchIds } }, select: { matchId: true, playerId: true, team: true } }),
+    db.game.findMany({
+      where: { matchId: { in: matchIds } },
+      select: { matchId: true, gameOrder: true, team1Score: true, team2Score: true },
+    }),
+  ]);
+}
+
 /** What two records of one Match share: their Teams, Club Day and score, as a fingerprint worked out now. */
 async function sameMatchKeys(db: Db, matchIds: string[], timeZone: string) {
-  const [participants, games, matches] = await Promise.all([
-    db.matchParticipant.findMany({ where: { matchId: { in: matchIds } }, select: { matchId: true, playerId: true, team: true } }),
-    db.game.findMany({ where: { matchId: { in: matchIds } }, select: { matchId: true, team1Score: true, team2Score: true } }),
+  const [[participants, games], matches] = await Promise.all([
+    playersAndGames(db, matchIds),
     db.match.findMany({ where: { id: { in: matchIds } }, select: { id: true, matchDate: true } }),
   ]);
   const keys = new Map<string, string>();
@@ -58,10 +68,10 @@ export async function findRecordedTwice(db: Db, clubId: string, only?: { playerI
     for (let i = 0; i < sorted.length; i++) {
       for (let j = i + 1; j < sorted.length; j++) {
         const pair = { firstMatchId: sorted[i], secondMatchId: sorted[j] };
-        // Noted once: a pair that was kept stays kept.
+        // Noted once: a pair that was kept stays kept. An upsert, so two checks at once can't clash.
         const known = await db.recordedTwice.findUnique({ where: { firstMatchId_secondMatchId: pair } });
         if (known) continue;
-        await db.recordedTwice.create({ data: { clubId, ...pair } });
+        await db.recordedTwice.upsert({ where: { firstMatchId_secondMatchId: pair }, create: { clubId, ...pair }, update: {} });
         noted++;
       }
     }
@@ -90,13 +100,12 @@ export async function listRecordedTwice(db: Db, clubId: string): Promise<Recorde
   const pairs = await db.recordedTwice.findMany({ where: { clubId, keptAt: null } });
   if (pairs.length === 0) return [];
   const ids = [...new Set(pairs.flatMap((p) => [p.firstMatchId, p.secondMatchId]))];
-  const [matches, participants, games] = await Promise.all([
+  const [matches, [participants, games]] = await Promise.all([
     db.match.findMany({
       where: { id: { in: ids }, voidedAt: null, clubId },
       select: { id: true, matchDate: true, createdAt: true, enteredByUserId: true },
     }),
-    db.matchParticipant.findMany({ where: { matchId: { in: ids } }, select: { matchId: true, playerId: true, team: true } }),
-    db.game.findMany({ where: { matchId: { in: ids } }, select: { matchId: true, gameOrder: true, team1Score: true, team2Score: true } }),
+    playersAndGames(db, ids),
   ]);
   const [players, recorders] = await Promise.all([
     db.player.findMany({ where: { id: { in: [...new Set(participants.map((p) => p.playerId))] } }, select: { id: true, displayName: true } }),

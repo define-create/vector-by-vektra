@@ -273,7 +273,6 @@ async function moveEvents(tx: Tx, from: ClubRow, into: ClubRow, movedMatchIds: s
 
 /** Moves B's current Members and roles to A, one of each where someone is in both. */
 async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
-  const alreadyInA = await tx.clubMember.findMany({ where: { clubId: into.id, leftAt: null }, select: { playerId: true } });
   const members = await tx.clubMember.findMany({ where: { clubId: from.id, leftAt: null }, select: { playerId: true } });
   for (const { playerId } of members) await makeMember(tx, into.id, playerId);
   // B's memberships end at the Club merge: they're the record of who was in B.
@@ -301,8 +300,7 @@ async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
     members: members.length,
     roles: roles.length,
     userIds: [...userIds],
-    fromB: members.map((m) => m.playerId),
-    fromA: alreadyInA.map((m) => m.playerId),
+    playerIds: members.map((m) => m.playerId),
   };
 }
 
@@ -314,10 +312,9 @@ async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
  * same Match are two people, and a pair already waiting isn't asked twice.
  */
 async function reviewSameNames(tx: Tx, intoClubId: string, fromB: string[], fromA: string[]) {
-  const ids = [...new Set([...fromB, ...fromA])];
   if (fromB.length === 0 || fromA.length === 0) return 0;
   const players = await tx.player.findMany({
-    where: { id: { in: ids }, deletedAt: null },
+    where: { id: { in: [...new Set([...fromB, ...fromA])] }, deletedAt: null },
     select: { id: true, displayName: true, userId: true, createdAt: true },
   });
   const byId = new Map(players.map((p) => [p.id, p]));
@@ -378,11 +375,18 @@ export async function mergeClubs(
   if (!into.joinTokenReplacedAt) await tx.club.update({ where: { id: into.id }, data: { joinTokenReplacedAt: now } });
 
   const reviews = await tx.mergeRequest.count({ where: { clubId: from.id, decidedAt: null } });
+  // A's Members before the Club merge, for the same-name review afterwards.
+  const alreadyInA = await tx.clubMember.findMany({ where: { clubId: into.id, leftAt: null }, select: { playerId: true } });
   const matchIds = await moveMatches(tx, from, into);
   const events = await moveEvents(tx, from, into, matchIds);
   const people = await movePeople(tx, from, into, now);
   await tx.mergeRequest.updateMany({ where: { clubId: from.id, decidedAt: null }, data: { clubId: into.id } });
-  const sameNames = await reviewSameNames(tx, into.id, people.fromB, people.fromA);
+  const sameNames = await reviewSameNames(
+    tx,
+    into.id,
+    people.playerIds,
+    alreadyInA.map((m) => m.playerId),
+  );
   const recordedTwice = await findRecordedTwice(tx, into.id);
 
   if (requestId) {

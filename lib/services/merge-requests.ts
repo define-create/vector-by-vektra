@@ -141,7 +141,7 @@ async function sharedClubOf(keepPlayerId: string, mergePlayerId: string): Promis
  * Players: asking again while one waits adds nothing.
  */
 export async function requestMergeReview(request: {
-  keepUserId: string | null;
+  keepUserId: string;
   keepPlayerId: string;
   mergeUserId: string | null;
   mergePlayerId: string;
