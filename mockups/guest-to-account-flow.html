@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest to Account paths</title>
+<meta name="claude:search" content="A flow chart of every path from a Guest (an account with only a name) to a registered account with an email, for testing a sign-up flow. It shows the two ways in, the checks along the way, the five outcomes of adding an email, refusals and the steps an Admin takes. Below it, a table lists each path to test with its set-up and the exact message to expect.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1433;--panel:#141f4a;--line:#2a3870;--ink:#f3f5ff;--mute:#aab3d9;--start:#3b4fd8;--guest:#4fc1c6;--admin:#f7e463;--no:#e8452c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:32px 16px 64px}
+h1{font:800 clamp(32px,5vw,50px)/1.05 "Red Hat Display",sans-serif;margin:0 0 12px}
+h2{font:800 28px/1.1 "Red Hat Display",sans-serif;margin:48px 0 8px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{color:var(--mute);font-size:17px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin:20px 0 24px}
+.figs div{font:500 15px/1.3 "Red Hat Text",sans-serif;color:var(--mute)}
+.figs b{display:block;font:800 34px/1 "Red Hat Display",sans-serif;color:var(--ink)}
+.key{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 12px;font-size:14px;color:var(--mute)}
+.key span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px;background:var(--c)}
+.scroll{overflow-x:auto}
+figure{margin:0;background:var(--panel);border-radius:16px;padding:16px}
+figure svg{display:block;width:100%;min-width:880px;height:auto}
+figcaption{color:var(--mute);font-size:14px;margin-top:10px;max-width:none}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:700;color:var(--mute);padding:8px 10px;border-bottom:2px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font:800 18px/1.2 "Red Hat Display",sans-serif;color:var(--guest);white-space:nowrap}
+q{color:#fff;quotes:"\201C" "\201D"}
+.note{background:var(--panel);border-radius:12px;padding:14px 16px;margin-top:20px}
+.note p:last-child{margin:0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mute);font:500 13px/1.5 "Red Hat Text",sans-serif;white-space:normal}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main>
+<h1>Five ways a Guest becomes a registered Account</h1>
+<p class="lead">A newcomer becomes a Guest through a Club's link or an Invite. Adding an email turns the Guest into an Account. What happens next depends on whether that email already has an Account, and what that Account and the Guest have played. This is how the code on <code>feature/dev</code> works as of 25 Dec 2026.</p>
+
+<div class="figs">
+  <div><b>2</b>ways to become a Guest</div>
+  <div><b>5</b>outcomes of adding an email</div>
+  <div><b>4</b>places a step is refused</div>
+  <div><b>2</b>places an Admin steps in</div>
+</div>
+
+<div class="key">
+  <span style="--c:var(--start)">Where a path starts</span>
+  <span style="--c:var(--guest)">Guest, or a registered Account at the end</span>
+  <span style="--c:var(--admin)">An Admin acts</span>
+  <span style="--c:var(--no)">Refused</span>
+  <span style="--c:#2a3870">A question the app answers</span>
+</div>
+
+<div class="scroll">
+<figure>
+  <svg id="chart" viewBox="0 0 1240 1660" role="img" aria-label="Flow chart: a newcomer becomes a Guest through a Club link or an Invite, then adding an email leads to one of five outcomes, some needing an Admin."></svg>
+  <figcaption>Numbers ① to ⑤ are the five outcomes of adding an email, in the order the app checks them. Every Club link and Invite path makes the Guest a Member of the Club; until the open Club exists, Invites join the Founders Club.</figcaption>
+</figure>
+</div>
+
+<h2>Paths to test</h2>
+<p>Use made-up names on dev. A Guest made from a Club link has a Player with no Matches. A Guest made from an Invite owns the Invite's Player and all its Matches.</p>
+<table class="stack">
+  <thead><tr><th>Path</th><th>Set-up</th><th>Do</th><th>Expect</th></tr></thead>
+  <tbody id="tests"></tbody>
+</table>
+
+<div class="note">
+  <p><b>Messages use the real wording.</b> Text in angle brackets, such as &lt;name&gt;, is filled in with the Players' names.</p>
+  <p>In every outcome except ①, the Guest is retired: the Matches it recorded move to the Account, and the phone signs in to the Account. When a Player with Matches joins the Account, the Account's email gets a "Not you? Tell us" notice.</p>
+</div>
+</main>
+
+<script>
+{
+const nodes = {
+  A1:{x:170,y:50,w:250,h:56,k:"start",t:["Opens a Club's join link","or QR code, signed out"]},
+  B1:{x:780,y:50,w:250,h:56,k:"start",t:["Opens an Invite link,","signed out"]},
+  A2:{x:170,y:160,w:250,h:50,k:"step",t:["Types their name"]},
+  B2:{x:780,y:160,w:250,h:64,k:"ask",t:["Is the Invite still good?"]},
+  Rinv:{x:1075,y:160,w:250,h:76,k:"no",t:["Refused: used, expired,","already claimed, or","the link doesn't work"]},
+  A3:{x:170,y:275,w:250,h:64,k:"ask",t:["Does this phone already","have a working Guest?"]},
+  B3:{x:780,y:275,w:250,h:64,k:"ask",t:["Does this phone already","have a working Guest?"]},
+  Rph:{x:470,y:275,w:210,h:76,k:"no",t:["Refused: “You're already","in as a Guest on this","phone. Reload…”"]},
+  A4:{x:170,y:395,w:250,h:64,k:"ask",t:["Is someone in the Club","already called that?"]},
+  A5:{x:470,y:420,w:230,h:110,k:"step",t:["“Is this you?”","Account: sign in with email","Unclaimed: ask for Invite","Guest elsewhere: ask an","Admin to reconnect"]},
+  AG:{x:170,y:540,w:250,h:64,k:"guest",t:["Guest made: a new Player","with that name"]},
+  BG:{x:780,y:540,w:250,h:64,k:"guest",t:["Guest made: owns the Invite's","Player and its Matches"]},
+  G:{x:620,y:670,w:440,h:70,k:"guest",t:["Guest: a name, no email, this phone only.","Records up to 3 Matches per Club Day per Club"]},
+  LOOP:{x:1075,y:670,w:250,h:90,k:"step",t:["Opens another Invite:","its Player merges into the","Guest's (an Admin decides","if they shared a Match)"]},
+  LOST:{x:170,y:795,w:250,h:90,k:"admin",t:["Phone lost first: the Guest","is gone, its Player stays.","An Admin unclaims it and","links it to an Account"]},
+  E1:{x:620,y:795,w:380,h:64,k:"step",t:["Adds an email (offered after the first Match,","at the Guest limit, on Saved), then the code"]},
+  D1:{x:620,y:915,w:330,h:64,k:"ask",t:["Does that email already","have an Account?"]},
+  O1:{x:170,y:915,w:250,h:76,k:"done",t:["① The Guest becomes an","ordinary Account and","keeps its Player"]},
+  D2:{x:620,y:1035,w:330,h:76,k:"ask",t:["Is that Account a Guest or","retired, or did it make this","Guest's Invite?"]},
+  REM:{x:1075,y:1035,w:250,h:76,k:"no",t:["Refused: the email can't be","added, or “Ask an Admin”.","The Guest stays as it was"]},
+  D3:{x:620,y:1155,w:330,h:64,k:"ask",t:["Does the Account","have a Player?"]},
+  O2:{x:170,y:1155,w:250,h:76,k:"done",t:["② The Guest's Player","becomes the Account's","Player"]},
+  D4:{x:620,y:1275,w:330,h:76,k:"ask",t:["Does the Guest's Player have","Matches, or did the Guest","record any?"]},
+  O3:{x:170,y:1275,w:250,h:76,k:"done",t:["③ The empty Player folds","into the Account's; the","phone signs in to it"]},
+  D5:{x:620,y:1400,w:330,h:76,k:"ask",t:["Did the Guest's Player come","from an Invite, and does the","Account's Player have Matches?"]},
+  REV:{x:1075,y:1400,w:250,h:100,k:"admin",t:["④ An Admin decides","(a merge request).","Meanwhile the phone","signs in to the Account"]},
+  D6:{x:620,y:1525,w:330,h:64,k:"ask",t:["Did the two Players play","in the same Match?"]},
+  O5:{x:170,y:1525,w:250,h:76,k:"done",t:["⑤ Merged into the Account's","Player; its email is told;","the phone signs in"]},
+  DEC:{x:1075,y:1590,w:250,h:90,k:"admin",t:["Approve: merged.","Decline: the Guest's Player","goes back to Unclaimed;","the Account keeps its own"]}
+};
+const L=n=>[nodes[n].x-nodes[n].w/2,nodes[n].y], R=n=>[nodes[n].x+nodes[n].w/2,nodes[n].y],
+      T=n=>[nodes[n].x,nodes[n].y-nodes[n].h/2], B=n=>[nodes[n].x,nodes[n].y+nodes[n].h/2];
+const v=(a,b)=>[B(a),T(b)];
+const edges = [
+  [v("A1","A2")],[v("A2","A3")],[v("A3","A4"),"No"],[[R("A3"),L("Rph")],"Yes"],
+  [v("B1","B2")],[[R("B2"),L("Rinv")],"No"],[v("B2","B3"),"Yes"],[[L("B3"),R("Rph")],"Yes"],[v("B3","BG"),"No"],
+  [[R("A4"),[355,395]],"Yes"],[v("A4","AG"),"No"],
+  [[B("A5"),[470,540],R("AG")],"I'm a different <name>",[382,530,"middle"]],
+  [[B("AG"),[170,670],L("G")]],[v("BG","G")],
+  [[[840,658],[950,658]],"Optional"],[[[950,684],[840,684]]],
+  [v("G","E1")],[[[410,705],[410,795],R("LOST")],"Lost phone",[352,786,"middle"]],
+  [v("E1","D1")],[[L("D1"),R("O1")],"No"],[v("D1","D2"),"Yes"],
+  [[R("D2"),L("REM")],"Yes"],[v("D2","D3"),"No"],
+  [[L("D3"),R("O2")],"No"],[v("D3","D4"),"Yes"],
+  [[L("D4"),R("O3")],"No"],[v("D4","D5"),"Yes"],
+  [[R("D5"),L("REV")],"Yes"],[v("D5","D6"),"No"],
+  [[L("D6"),R("O5")],"No"],[[R("D6"),[870,1525],[870,1432],[950,1432]],"Yes",[828,1517,"middle"]],
+  [v("REV","DEC")]
+];
+const fill={start:"#3b4fd8",guest:"#123c52",done:"#4fc1c6",admin:"#3a3410",no:"#3d1420",step:"#1b2858",ask:"#1b2858"};
+const stroke={start:"#3b4fd8",guest:"#4fc1c6",done:"#4fc1c6",admin:"#f7e463",no:"#e8452c",step:"#2a3870",ask:"#5a6ab0"};
+const ink={done:"#06202a",start:"#ffffff"};
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+let out=`<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#aab3d9"/></marker></defs>`;
+for(const [pts,label,at] of edges){
+  out+=`<polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="#aab3d9" stroke-width="1.6" marker-end="url(#arr)"/>`;
+  if(!label) continue;
+  const [a,b]=pts; let x,y,anchor;
+  if(at)[x,y,anchor]=at;
+  else if(a[1]===b[1]){x=(a[0]+b[0])/2;y=a[1]-8;anchor="middle"}
+  else{x=a[0]+8;y=a[1]+20;anchor="start"}
+  out+=`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="12.5" font-weight="700" fill="#f7e463">${esc(label)}</text>`;
+}
+for(const n of Object.values(nodes)){
+  const x0=n.x-n.w/2,y0=n.y-n.h/2;
+  if(n.k==="ask"){
+    const d=16;
+    out+=`<polygon points="${x0},${n.y} ${x0+d},${y0} ${x0+n.w-d},${y0} ${x0+n.w},${n.y} ${x0+n.w-d},${y0+n.h} ${x0+d},${y0+n.h}" fill="${fill.ask}" stroke="${stroke.ask}" stroke-width="1.5"/>`;
+  }else{
+    out+=`<rect x="${x0}" y="${y0}" width="${n.w}" height="${n.h}" rx="${n.k==="start"?n.h/2:10}" fill="${fill[n.k]}" stroke="${stroke[n.k]}" stroke-width="${n.k==="step"?1.2:2}"/>`;
+  }
+  const lh=16, top=n.y-(n.t.length-1)*lh/2+4.5;
+  n.t.forEach((line,i)=>{
+    const bold=(n.k==="done"||n.k==="start"||(n.k==="step"&&n.t.length>4&&i===0));
+    out+=`<text x="${n.x}" y="${top+i*lh}" text-anchor="middle" font-size="13" font-weight="${bold?700:500}" fill="${ink[n.k]||"#f3f5ff"}">${esc(line)}</text>`;
+  });
+}
+const svg=document.getElementById("chart");
+svg.setAttribute("font-family","'Red Hat Text',system-ui,sans-serif");
+svg.innerHTML=out;
+
+const tests=[
+  ["Guest","Signed out, in a browser that has never had a Guest.","Open a Club's join link and type a name nobody in the Club has.","A Guest is made and the Command screen opens."],
+  ["Guest","A Member of the Club already has the name you'll type.","Open the Club's join link and type that name.","<q>Is this you?</q> with the right hint for that Member, then <q>I'm a different &lt;name&gt;</q> makes a Guest."],
+  ["Guest","An Unclaimed Player with history, and an Invite for it made by another Account.","Open the Invite signed out.","A Guest is made with the Invite's Player and its Matches. The Account that made the Invite gets an email."],
+  ["No","An Invite that's been used or has expired, or whose Player has been claimed.","Open it.","<q>This Invite has already been used. Ask &lt;name&gt; for a new one.</q>, <q>This Invite has expired…</q> or <q>This Player has already been claimed.</q>"],
+  ["No","A phone that has a Guest, signed out of it.","Open a Club link and type a name, or open an Invite.","<q>You're already in as a Guest on this phone. Reload to sign back in.</q>"],
+  ["①","Any Guest. An email that no Account has.","Add your email and type the code.","<q>Your email is added. Sign in with it on any phone or computer.</q>"],
+  ["②","An Account with an email but no Player (signed up, never played or claimed).","As a Guest, add that Account's email.","<q>This email already has an Account, so &lt;name&gt; is now its Player and you're signed in to it.</q>"],
+  ["③","An Account with a Player. A new Guest from a Club link that hasn't recorded anything.","As the Guest, add the Account's email.","<q>This email already has an Account, so you're now signed in to it.</q> The empty Player is gone."],
+  ["④","An Account whose Player has Matches. A Guest made from an Invite.","As the Guest, add the Account's email.","<q>…An Admin will check whether &lt;name&gt; is also you before anything is merged. Meanwhile you're signed in to your Account.</q> A merge request waits in Admin."],
+  ["⑤","An Account with a Player. A Club-link Guest that records a Match without that Player.","As the Guest, add the Account's email.","<q>This email already has an Account, so your Matches as &lt;name&gt; are now &lt;name&gt;'s, and you're signed in to it.</q> The Account's email gets a notice."],
+  ["⑤ → ④","As ⑤, but the Guest's Match includes the Account's Player.","As the Guest, add the Account's email.","<q>…played in the same Match, so an Admin will check before they're merged. Meanwhile you're signed in to your Account.</q>"],
+  ["No","An Account makes an Invite, signs out, and opens it on the same phone.","As the Guest that makes, add the Account's own email.","<q>Your Account made the Invite this Player came from, so it can't join your Account. Ask an Admin.</q>"],
+  ["Admin","A merge request from ④ or ⑤ → ④.","As an Admin, approve one and decline another.","Approve merges the two Players. Decline puts the Guest's Player back to Unclaimed, and the Account keeps its own."],
+  ["Loop","A Guest, and an Invite for another Unclaimed Player.","Open the Invite as the Guest.","The Invite's Player merges into the Guest's, or an Admin decides if the two played in the same Match."],
+  ["Admin","A Guest with no email.","Clear the browser's data, then as an Admin unclaim its Player and link it to an Account.","The Player and its Matches belong to that Account."]
+];
+document.getElementById("tests").innerHTML=tests.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("");
+}
+</script>
+</body>
+</html>
