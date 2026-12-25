@@ -66,8 +66,8 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
           return;
         }
       }
-      // An Account with no Player yet sees how to get one first; its Player then
-      // joins the Club (until Club mode, everyone is in the Founders Club).
+      // Only an Account with no Player and no name yet comes back without
+      // joining (#83): it sets up its Player first.
       router.push(data.status === "no_player" ? "/setup" : "/command");
       router.refresh();
     } catch {

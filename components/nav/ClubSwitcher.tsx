@@ -18,6 +18,7 @@ export function ClubSwitcher({
   clubs,
   openClubId,
   starterName,
+  canStart = true,
   onSwitched,
 }: {
   clubName: string | null;
@@ -25,6 +26,8 @@ export function ClubSwitcher({
   openClubId: string | null;
   /** The Account's name, for naming another Club ("Sam's games 2"). */
   starterName?: string;
+  /** Whether the Account may start another Club here: not a Guest (#83). */
+  canStart?: boolean;
   /** Called once a Club is open, before the screen refreshes. */
   onSwitched?: () => Promise<unknown> | void;
 }) {
@@ -35,7 +38,7 @@ export function ClubSwitcher({
   const [newName, setNewName] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
 
-  if (clubs.length === 0) {
+  if (clubs.length === 0 || (clubs.length === 1 && !canStart)) {
     return <span className="text-sm font-medium text-zinc-400">{clubName ?? ""}</span>;
   }
 
@@ -160,6 +163,8 @@ export function ClubSwitcher({
                 {c.name}
               </button>
             ))}
+            {canStart && (
+              <>
             <div className="my-1 border-t border-zinc-800" />
             <button
               type="button"
@@ -169,6 +174,8 @@ export function ClubSwitcher({
             >
               Start another Club
             </button>
+              </>
+            )}
           </div>
           )}
         </>

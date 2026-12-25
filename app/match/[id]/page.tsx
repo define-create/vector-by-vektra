@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { actsAsAdminOf } from "@/lib/services/open-club";
+import { actsAsAdminOf, seesClub } from "@/lib/services/open-club";
 import OpenDisputeCard from "@/components/command/OpenDisputeCard";
 import { getOpenDispute } from "@/lib/services/disputes";
 
@@ -44,6 +44,18 @@ export default async function MatchPage({
     );
   }
 
+  // Each Club sees only its own Matches (#53): its Players and Recorder still see it.
+  const inMatch =
+    match.enteredByUserId === session.user.id || match.participants.some((p) => p.player.userId === session.user.id);
+  if (!inMatch && !(await seesClub(prisma, session.user.id, match.clubId))) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center p-6">
+        <p className="text-zinc-400">Match not found.</p>
+        <Link href="/" className="mt-4 text-sm text-zinc-500 underline">← Back</Link>
+      </div>
+    );
+  }
+
   if (match.voidedAt) {
     return (
       <div className="flex h-full flex-col items-center justify-center p-6">
@@ -54,10 +66,7 @@ export default async function MatchPage({
   }
 
   // Its Players, its Recorder and Admins see an open Dispute and its proposal.
-  const seesDispute =
-    match.enteredByUserId === session.user.id ||
-    match.participants.some((p) => p.player.userId === session.user.id) ||
-    (await actsAsAdminOf(prisma, session.user.id, match.clubId));
+  const seesDispute = inMatch || (await actsAsAdminOf(prisma, session.user.id, match.clubId));
   const dispute = seesDispute ? await getOpenDispute(match.id) : null;
 
   // ---------------------------------------------------------------------------

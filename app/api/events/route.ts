@@ -4,7 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
 import { openClubIdOf } from "@/lib/services/open-club";
-import { NO_CLUB, NO_CLUB_YET } from "@/lib/clubs";
+import { noClubReply } from "@/lib/services/no-club-reply";
+import { NO_CLUB } from "@/lib/clubs";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { deleteUnusedEvent, ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
   // In the open Club; a name another Club uses is refused (#81). An Account
   // in no Club starts one with its first Match first (#83).
   const clubId = await openClubIdOf(prisma, session.user.id);
-  if (clubId === NO_CLUB) return NextResponse.json({ error: "no_club", message: NO_CLUB_YET }, { status: 409 });
+  if (clubId === NO_CLUB) return noClubReply();
   try {
     return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id, clubId) });
   } catch (err) {

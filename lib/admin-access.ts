@@ -30,11 +30,6 @@ export async function signedInAdmin(): Promise<SignedInAdmin | null> {
 /** Players who are, or were, Members of the Club. */
 export const playersOfClub = (clubId: string) => ({ clubMemberships: { some: { clubId } } });
 
-/** Whether the Match is in the Club. Admin actions answer "not found" for one that isn't (#79). */
-export async function matchInClub(matchId: string, clubId: string): Promise<boolean> {
-  return (await prisma.match.count({ where: { id: matchId, clubId } })) > 0;
-}
-
 /** Whether every one of the Players is, or was, a Member of the Club (#79). */
 export async function playersInClub(playerIds: string[], clubId: string): Promise<boolean> {
   const ids = [...new Set(playerIds)];

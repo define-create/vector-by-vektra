@@ -89,6 +89,11 @@ export async function openClubOf(db: Db, userId: string): Promise<OpenClub> {
   return { id, name: club?.name ?? "", timeZone: club?.timeZone ?? CLUB_TIME_ZONE };
 }
 
+/** Whether the Account may see the Club's Matches: it's in the Club, or on the Vector Team. */
+export async function seesClub(db: Db, userId: string, clubId: string): Promise<boolean> {
+  return mayOpen(await accountOf(db, userId), clubId);
+}
+
 /** Opens a Club for the Account, if it may open it. */
 export async function openClub(db: Db, userId: string, clubId: string): Promise<"opened" | "not_yours"> {
   const account = await accountOf(db, userId);

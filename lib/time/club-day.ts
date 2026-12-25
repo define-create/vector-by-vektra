@@ -55,15 +55,6 @@ function clubOffsetMs(instant: Date, timeZone = CLUB_TIME_ZONE): number {
  * The UTC instant of the most recent midnight in the club's time zone: the
  * Founders Club's unless another Club's `timeZone` (IANA) is given.
  */
-/** This phone's time zone, sent with a Match that may start a Club (#83). Runs in the browser. */
-export function deviceTimeZone(): string | undefined {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
-  } catch {
-    return undefined;
-  }
-}
-
 export function startOfClubDay(now: Date, timeZone = CLUB_TIME_ZONE): Date {
   const { year, month, day } = wallClock(now, timeZone);
   const midnightAsUtc = Date.UTC(year, month - 1, day);
@@ -148,4 +139,13 @@ export function clubTimeLabel(instant: Date): string {
 export function clubMomentLabel(instant: Date, now: Date): string {
   const day = clubDayLabel(instant, now);
   return `${day === "today" || day === "yesterday" ? "" : "on "}${day} at ${clubTimeLabel(instant)}`;
+}
+
+/** This phone's time zone, sent with a Match that may start a Club (#83). Runs in the browser. */
+export function deviceTimeZone(): string | undefined {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
 }

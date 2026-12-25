@@ -4,7 +4,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { openClubOf } from "@/lib/services/open-club";
-import { NO_CLUB, NO_CLUB_YET } from "@/lib/clubs";
+import { noClubReply } from "@/lib/services/no-club-reply";
+import { NO_CLUB } from "@/lib/clubs";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { countMatchesToday } from "@/lib/services/event-choice";
 import { findEventName, moveTodaysMatches, TagTaken, tagTakenReply } from "@/lib/services/event-record";
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
   }
 
   const club = await openClubOf(prisma, userId);
-  if (club.id === NO_CLUB) return NextResponse.json({ error: "no_club", message: NO_CLUB_YET }, { status: 409 });
+  if (club.id === NO_CLUB) return noClubReply();
   let result: Awaited<ReturnType<typeof moveTodaysMatches>>;
   try {
     result = await prisma.$transaction((tx) => moveTodaysMatches(tx, from, to, userId, new Date(), club));

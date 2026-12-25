@@ -11,7 +11,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 
 const refresh = jest.fn();
 const mockUpdate = jest.fn();
-let mockSession: { user: { name: string; role: string } } | null = null;
+let mockSession: { user: { name: string; role: string; guest?: boolean } } | null = null;
 jest.mock("next-auth/react", () => ({ useSession: () => ({ data: mockSession, update: mockUpdate }) }));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: jest.fn() }) }));
 
@@ -66,6 +66,13 @@ describe("starting another Club (#83)", () => {
     startAnother();
     expect(screen.getByLabelText("Club name")).toHaveValue("Sam Rivera's games 2");
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
+  });
+
+  it("isn't offered to a Guest, who starts a Club only by recording a first Match", () => {
+    mockSession = { user: { name: "Sam Rivera", role: "user", guest: true } };
+    render(<TopHeader clubName="Founders Club" clubs={[FOUNDERS, RIVERSIDE]} openClubId={FOUNDERS.id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Founders Club/ }));
+    expect(screen.queryByRole("menuitem", { name: "Start another Club" })).not.toBeInTheDocument();
   });
 
   it("counts the Clubs already there", () => {

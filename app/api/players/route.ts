@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { openClubIdOf } from "@/lib/services/open-club";
+import { NO_CLUB } from "@/lib/clubs";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
@@ -56,8 +57,8 @@ export async function POST(req: NextRequest) {
         claimedAt: new Date(),
         trustTier: "verified_email",
         rating: 1000,
-        // A Member of the open Club (#78).
-        clubMemberships: { create: { clubId } },
+        // A Member of the open Club (#78); in no Club yet, its first Match starts one (#83).
+        ...(clubId === NO_CLUB ? {} : { clubMemberships: { create: { clubId } } }),
       },
     });
 
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest) {
         entityId: player.id,
         actionType: "claim_profile",
         metadata: { createdByUserId: session.user.id, type: "fresh_profile" },
-        clubId,
+        clubId: clubId === NO_CLUB ? null : clubId,
       },
       prisma,
     );

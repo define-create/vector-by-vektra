@@ -11,19 +11,56 @@ export type MemberJoin = "joined" | "already_member" | "no_player";
 
 /**
  * Makes the Account's Player a Member of the Club, once. Someone who left
- * comes back. An Account with no Player yet has nothing to make a Member:
- * it gets one first, with an Invite or by recording a Match. A Member opens
- * the Club (#78), as they asked to go there, even if they already were one.
+ * comes back. An Account with no Player yet gets one under its name, a
+ * Member of this Club (#83), so it joins the group rather than starting its
+ * own Club with its first Match; its history can still come with an Invite.
+ * Only an Account with no name yet has nothing to make a Member. A Member
+ * opens the Club (#78), as they asked to go there, even if they already were one.
  */
 export async function joinAsMember(userId: string, clubId: string): Promise<MemberJoin> {
   const player = await prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } });
-  if (!player) return "no_player";
+  if (!player) return joinWithNewPlayer(userId, clubId);
 
   const existing = await prisma.clubMember.findUnique({ where: { clubId_playerId: { clubId, playerId: player.id } } });
   const already = existing !== null && !existing.leftAt;
   if (!already) await makeMember(prisma, clubId, player.id);
   await prisma.user.update({ where: { id: userId }, data: { openClubId: clubId } });
   return already ? "already_member" : "joined";
+}
+
+/** An Account with no Player joins (#83): a Player under its name, a Member of the Club, which opens. */
+async function joinWithNewPlayer(userId: string, clubId: string): Promise<MemberJoin> {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { displayName: true, emailVerifiedAt: true, guestSince: true },
+  });
+  const name = account?.displayName.trim();
+  if (!account || !name) return "no_player";
+
+  const now = new Date();
+  const player = await prisma.player.create({
+    data: {
+      userId,
+      displayName: name,
+      claimed: true,
+      claimedAt: now,
+      trustTier: account.emailVerifiedAt && !account.guestSince ? "verified_email" : "unverified",
+      clubMemberships: { create: { clubId } },
+    },
+    select: { id: true },
+  });
+  await prisma.user.update({ where: { id: userId }, data: { openClubId: clubId } });
+  await writeAuditEvent(
+    {
+      entityType: "Player",
+      entityId: player.id,
+      actionType: "claim_profile",
+      metadata: { createdByUserId: userId, type: "joined_with_new_player", clubId },
+      clubId,
+    },
+    prisma,
+  );
+  return "joined";
 }
 
 /**

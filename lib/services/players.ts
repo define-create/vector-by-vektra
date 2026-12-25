@@ -50,7 +50,7 @@ export class WhichPlayer extends Error {
  * The Club's Unclaimed Player with this name, ignoring case, or a new one who
  * is a Member of the Club (#80). Throws WhichPlayer when the Club has several.
  *
- * "Shadow player" = Player with userId = null and claimed = false.
+ * An Unclaimed Player has userId = null and claimed = false.
  */
 export async function findOrCreateShadowPlayer(
   displayName: string,

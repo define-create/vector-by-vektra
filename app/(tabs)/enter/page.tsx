@@ -107,7 +107,7 @@ interface Saved extends SavedBatch {
 
 export default function EnterPage() {
   const router = useRouter();
-  const { data: session, status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus, update: updateSession } = useSession();
   const sessionName = session?.user?.name?.trim() || undefined;
   const myName = sessionName ?? "Me";
   /** A Guest is offered to add an email: after its first Match, and at the Guest limit (#63). */
@@ -400,9 +400,10 @@ export default function EnterPage() {
       setOfferEmail(true);
     }
     if (next.clubStarted) {
-      // The Club is open now: the header shows it, and this was the first Match.
+      // The Club is open now: the header shows it, the Admin link and the join
+      // link work straight away, and this was the first Match.
       setFirstMatch(false);
-      router.refresh();
+      void Promise.resolve(updateSession?.({ clubSwitched: true })).finally(() => router.refresh());
     }
     keepEvent(next.event);
     setSaved(next);

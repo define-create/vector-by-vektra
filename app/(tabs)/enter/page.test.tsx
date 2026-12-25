@@ -28,8 +28,13 @@ jest.mock("qrcode", () => ({
 /** Whether Sam is a Guest (#60), and signing the phone in to an Account (#63). */
 let mockGuest = false;
 const mockSignIn = jest.fn();
+const mockUpdate = jest.fn();
 jest.mock("next-auth/react", () => ({
-  useSession: () => ({ data: { user: { name: "Sam", role: "user", guest: mockGuest } }, status: "authenticated" }),
+  useSession: () => ({
+    data: { user: { name: "Sam", role: "user", guest: mockGuest } },
+    status: "authenticated",
+    update: mockUpdate,
+  }),
   signIn: (...args: unknown[]) => mockSignIn(...args),
 }));
 
@@ -580,6 +585,8 @@ describe("the first Match of an Account in no Club (#83)", () => {
     expect(await screen.findByText("You started Sam's games.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Share its link" })).toHaveAttribute("href", "/admin/join-link");
     expect(mockRefresh).toHaveBeenCalled();
+    // The new Admin can open the join link straight away.
+    expect(mockUpdate).toHaveBeenCalledWith({ clubSwitched: true });
 
     defaultReply = () => reply(200, { event: autoEvent() });
     await tap("Record another");

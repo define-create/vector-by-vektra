@@ -67,8 +67,15 @@ it("uses New York's time zone when the phone's isn't a real one", async () => {
   expect(tx.club.create.mock.calls[0][0].data.timeZone).toBe("America/New_York");
 });
 
+it("isn't for a Guest: a Guest starts a Club only by recording a first Match", async () => {
+  account.guestSince = new Date("2026-12-01");
+  started = 0;
+  const res = await startClub({ name: "Sam's games 2" });
+  expect(res.status).toBe(403);
+  expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
 it.each([
-  ["a Guest who started 1", { guestSince: new Date("2026-12-01") }, 1],
   ["an Account with an email that started 3", {}, 3],
   ["an Account whose own limit of 4 is used", { clubLimit: 4 }, 4],
 ])("refuses %s, and starts nothing", async (_who, more, count) => {

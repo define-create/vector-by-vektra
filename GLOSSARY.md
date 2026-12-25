@@ -10,6 +10,10 @@ Vector tracks doubles pickleball results within each club and turns them into ra
 A group of **Players**, of any size, who play together, from four friends to a whole facility. Every **Match** belongs to one **Club**. A **Club** is free; a paid plan for **Clubs** adds organizer tools.
 _Avoid_: group, league, facility, default club
 
+**Open Club**:
+The **Club** an **Account** is looking at and recording in, shown at the top of every screen and switched there. An **Account** in no **Club** has none open until its first **Match** starts its **Club**.
+_Avoid_: current club, active club, selected club
+
 **Club Day**:
 A calendar day in the **Club**'s own time zone, from midnight to midnight.
 _Avoid_: today (unqualified), UTC day

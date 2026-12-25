@@ -64,6 +64,7 @@ beforeEach(() => {
     },
     player: {
       findFirst: jest.fn(async ({ where }) => (where.userId === "u-riley" ? { id: "p-riley" } : null)),
+      create: jest.fn(async ({ data }) => ({ id: `p-new-${data.userId}` })),
     },
     clubMember: {
       findUnique: jest.fn(async ({ where }) => {
@@ -83,7 +84,12 @@ beforeEach(() => {
       }),
     },
     user: {
-      findUnique: jest.fn(async ({ where }) => users.find((u) => u.handle === where.handle) ?? null),
+      findUnique: jest.fn(async ({ where }) => {
+        // Signed-in Accounts with no Player yet: one named, one not (#83).
+        if (where.id === "u-no-player") return { displayName: "Alex Moreno", emailVerifiedAt: new Date(), guestSince: null };
+        if (where.id === "u-nameless") return { displayName: "", emailVerifiedAt: new Date(), guestSince: null };
+        return users.find((u) => u.handle === where.handle) ?? null;
+      }),
       findFirst: jest.fn(async ({ where }) =>
         where.deviceSecretHash === sha256("live-guest-secret") ? { id: "u-old-guest", guestSince: new Date() } : null,
       ),
@@ -123,9 +129,26 @@ describe("a signed-in visitor", () => {
     expect(members[0].leftAt).toBeNull();
   });
 
-  it("is sent Home to find their name when the Account has no Player yet", async () => {
+  it("gets a Player under the Account's name, a Member of the Club, when it has none yet (#83)", async () => {
     signIn("u-no-player");
+    expect(await (await join({ token: LIVE_TOKEN })).json()).toMatchObject({ status: "joined" });
+    expect(prisma.player.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "u-no-player",
+          displayName: "Alex Moreno",
+          claimed: true,
+          clubMemberships: { create: { clubId: "founders-club" } },
+        }),
+      }),
+    );
+    expect(openClubs).toEqual({ "u-no-player": "founders-club" });
+  });
+
+  it("is sent to give its name first when the Account has neither a Player nor a name", async () => {
+    signIn("u-nameless");
     expect(await (await join({ token: LIVE_TOKEN })).json()).toMatchObject({ status: "no_player" });
+    expect(prisma.player.create).not.toHaveBeenCalled();
     expect(members).toEqual([]);
   });
 
