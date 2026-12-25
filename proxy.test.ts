@@ -43,6 +43,7 @@ describe("signed out", () => {
     "/api/join",
     "/demo", // the public demo (#74)
     "/demo/leaderboards?event=Doubles%20Cup",
+    "/api/waitlist", // "Start your club, coming soon" (#76)
   ])("opens %s", async (path) => {
     expect(await sentTo(path)).toBeNull();
   });
@@ -84,6 +85,13 @@ it("limits asking for sign-in codes per IP, like the other account actions (#54)
   jest.mocked(getToken).mockResolvedValue(null);
   jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
   const res = await proxy(new NextRequest("http://localhost/api/auth/email-code", { method: "POST" }));
+  expect(res.status).toBe(429);
+});
+
+it("limits leaving an email for the waitlist per IP (#76)", async () => {
+  jest.mocked(getToken).mockResolvedValue(null);
+  jest.mocked(authMutationLimiter.limit).mockResolvedValueOnce({ success: false, reset: Date.now() + 60_000 } as never);
+  const res = await proxy(new NextRequest("http://localhost/api/waitlist", { method: "POST" }));
   expect(res.status).toBe(429);
 });
 

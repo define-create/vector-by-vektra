@@ -591,3 +591,12 @@ model MergeRequest {
 
   @@index([clubId, decidedAt])
 }
+
+// "Start your club, coming soon" (#76): someone who asked to hear when
+// starting a Club is ready. Not an Account. The Vector Team counts them in
+// the database dashboard.
+model WaitlistEntry {
+  id        String   @id @default(cuid())
+  email     String   @unique // lower-cased
+  createdAt DateTime @default(now())
+}

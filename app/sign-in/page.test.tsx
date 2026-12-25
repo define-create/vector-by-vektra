@@ -129,6 +129,31 @@ it("offers visitors without a link a look around the demo (#74)", () => {
   expect(screen.getByRole("link", { name: "Look around the demo" })).toHaveAttribute("href", "/demo");
 });
 
+describe("Start your club, coming soon (#76)", () => {
+  it("keeps an organizer's email and thanks them", async () => {
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ message: "Thanks. We'll email you when you can start your club." }) });
+    render(<SignInPage />);
+    expect(screen.getByText("Start your club, coming soon")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Email for the waitlist"), { target: { value: "organiser@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tell me" }));
+
+    expect(await screen.findByText("Thanks. We'll email you when you can start your club.")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/waitlist",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "organiser@example.com" }) }),
+    );
+    expect(screen.queryByLabelText("Email for the waitlist")).not.toBeInTheDocument();
+  });
+
+  it("says what's wrong with an email it can't keep", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter a valid email." }) });
+    render(<SignInPage />);
+    fireEvent.change(screen.getByLabelText("Email for the waitlist"), { target: { value: "organiser@example" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tell me" }));
+    expect(await screen.findByText("Enter a valid email.")).toBeInTheDocument();
+  });
+});
+
 it("offers no verification email to resend (#56)", () => {
   params = new URLSearchParams("registered=true&email=riley%40example.com");
   render(<SignInPage />);

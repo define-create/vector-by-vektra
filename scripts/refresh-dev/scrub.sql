@@ -188,6 +188,7 @@ update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
 delete from "InviteToken";
 delete from "EmailCode";
+delete from "WaitlistEntry"; -- emails left under "Start your club" (#76)
 update "Club" set "joinTokenHash" = null where "joinTokenHash" is not null;
 update "User" set "deviceSecretHash" = null where "deviceSecretHash" is not null;
 

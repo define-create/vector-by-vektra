@@ -133,6 +133,9 @@ insert into refresh_coverage values
   ('MergeRequest', 'reason', 'safe'),          -- set by the app, never a name
   ('MergeRequest', 'decidedByUserId', 'safe'),
 
+  ('WaitlistEntry', 'id', 'deleted'),
+  ('WaitlistEntry', 'email', 'deleted'),
+
   ('_prisma_migrations', 'id', 'safe'),
   ('_prisma_migrations', 'checksum', 'safe'),
   ('_prisma_migrations', 'migration_name', 'safe'),
