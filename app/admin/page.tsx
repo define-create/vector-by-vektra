@@ -37,6 +37,11 @@ const LINKS = [
     description: "Show the Club's join link and QR code to bring newcomers in.",
   },
   {
+    href: "/admin/club",
+    title: "Members and the Club",
+    description: "Remove a Member, or close or delete the Club.",
+  },
+  {
     href: "/admin/roles",
     title: "Admins and Scorekeepers",
     description: "Choose who runs the Club, and who can record Matches they didn't play in.",

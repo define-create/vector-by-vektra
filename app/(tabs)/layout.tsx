@@ -16,14 +16,14 @@ export default async function TabsLayout({
   // The open Club, and the Clubs to switch between (#78).
   const session = await getServerSession(authOptions);
   const userId = session?.user?.id;
-  let open: { id: string; name: string } | null = null;
+  let open: { id: string; name: string; closed: boolean } | null = null;
   let clubs: ClubChoice[] = [];
   if (userId) [open, clubs] = await Promise.all([openClubOf(prisma, userId), clubsOf(prisma, userId)]);
 
   return (
     // One screen tall, less the test-site strip when there is one (0 in production).
     <div className="flex h-[calc(100dvh_-_var(--test-strip-height,0px))] flex-col overflow-hidden">
-      <TopHeader clubName={open?.name ?? null} clubs={clubs} openClubId={open?.id ?? null} />
+      <TopHeader clubName={open?.name ?? null} clubs={clubs} openClubId={open?.id ?? null} closed={open?.closed} />
       {/* Main content scrolls within this container — header and footer are part of flex flow */}
       <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto mx-auto w-full max-w-xl">{children}</main>
       <BottomNav />

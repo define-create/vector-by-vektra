@@ -15,6 +15,8 @@ jest.mock("@/lib/db", () => ({
   prisma: {
     match: { findUnique: jest.fn(), findFirst: jest.fn() },
     matchParticipant: { findMany: jest.fn() },
+    // The Match's Club, open, not closed (#85).
+    club: { findUnique: jest.fn(async () => ({ closedAt: null })) },
     $transaction: jest.fn(),
   },
 }));

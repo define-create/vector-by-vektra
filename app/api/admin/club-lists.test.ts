@@ -19,7 +19,7 @@ jest.mock("@/lib/db", () => ({
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable } from "@/lib/testing/club-role-table";
+import { clubRoleTable, openClubTable } from "@/lib/testing/club-role-table";
 import { GET as listMatches } from "./matches/route";
 import { GET as listPlayers } from "./players/route";
 import { GET as listDuplicates } from "./players/duplicates/route";
@@ -36,7 +36,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   vectorTeamSince = null;
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "admin-h" } } as never);
-  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-h", role: "admin", clubId: HARBOUR }]) });
+  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-h", role: "admin", clubId: HARBOUR }]), club: openClubTable() });
   // The Account has Harbour open, and is in the Clubs where it holds a role.
   jest.mocked(prisma.user.findUnique).mockImplementation((async () => ({
     openClubId: HARBOUR,
@@ -98,7 +98,7 @@ it("shows the open Club's audit log; the Vector Team also sees entries about no 
 });
 
 it("shows an Admin who chose a Club they're no longer in their own Club instead", async () => {
-  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-h", role: "admin" }]) });
+  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-h", role: "admin" }]), club: openClubTable() });
   expect((await listMatches(at("/api/admin/matches"))).status).toBe(200);
   expect(whereOf(prisma.match.findMany)).toMatchObject({ clubId: "founders-club" });
 });

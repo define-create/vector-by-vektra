@@ -47,6 +47,18 @@ it("offers someone in only one Club nothing to switch to, only to start another 
   expect(within(list).getByRole("menuitem", { name: "Start another Club" })).toBeInTheDocument();
 });
 
+it("says when the open Club is closed (#85)", () => {
+  render(<TopHeader clubName="Harbour Lane" clubs={[HARBOUR]} openClubId={HARBOUR.id} closed />);
+  expect(screen.getByRole("status")).toHaveTextContent(
+    "Harbour Lane is closed. Its history stays, but nothing new can be recorded.",
+  );
+});
+
+it("says nothing about closing while the Club is open", () => {
+  render(<TopHeader clubName="Harbour Lane" clubs={[HARBOUR]} openClubId={HARBOUR.id} />);
+  expect(screen.queryByText(/is closed/)).not.toBeInTheDocument();
+});
+
 it("offers nothing to an Account in no Club: its first Match starts one (#83)", () => {
   render(<TopHeader clubName="" clubs={[]} openClubId="no-club" />);
   expect(screen.queryByRole("button", { name: /Club/ })).not.toBeInTheDocument();

@@ -11,7 +11,7 @@ export type Row = Record<string, unknown> & { id: string };
 
 const TABLES = [
   "user", "player", "match", "matchParticipant", "inviteToken", "mergeRequest", "auditEvent",
-  "emailCode", "club", "clubMember", "clubRole", "rosterEntry", "ratingSnapshot", "disputePlayer",
+  "emailCode", "club", "clubMember", "clubRole", "rosterEntry", "ratingSnapshot", "disputePlayer", "dispute",
 ] as const;
 export type Table = (typeof TABLES)[number];
 

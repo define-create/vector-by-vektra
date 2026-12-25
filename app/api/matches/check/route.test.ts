@@ -15,6 +15,8 @@ jest.mock("@/lib/db", () => ({
     event: { findUnique: jest.fn() },
     // The open Club (#78): none chosen, so the Founders Club, in its own time zone.
     club: { findUnique: jest.fn() },
+    // Nobody in the Matches has left the open Club (#85).
+    clubMember: { findFirst: jest.fn(async () => null) },
   },
 }));
 

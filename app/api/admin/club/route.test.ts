@@ -24,7 +24,7 @@ const rename = (body: unknown) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(signedInAdmin).mockResolvedValue({ userId: "u-alex", clubId: "club-alex", vectorTeam: false });
+  jest.mocked(signedInAdmin).mockResolvedValue({ userId: "u-alex", clubId: "club-alex", vectorTeam: false, closed: false });
   jest.mocked(prisma.club.updateMany).mockResolvedValue({ count: 1 } as never);
 });
 

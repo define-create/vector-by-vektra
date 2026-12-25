@@ -14,6 +14,8 @@ export interface SignedInAdmin {
   /** The open Club: the Admin screens show and change only what's in it (#79). */
   clubId: string;
   vectorTeam: boolean;
+  /** The open Club is closed: Admin routes that change it refuse (#85). */
+  closed: boolean;
 }
 
 /** The signed-in Account and its open Club, when it acts as an Admin there; otherwise null. */
@@ -23,8 +25,11 @@ export async function signedInAdmin(): Promise<SignedInAdmin | null> {
   if (!userId) return null;
   const clubId = await openClubIdOf(prisma, userId);
   if (!(await actsAsAdminOf(prisma, userId, clubId))) return null;
-  const account = await prisma.user.findUnique({ where: { id: userId }, select: { vectorTeamSince: true } });
-  return { userId, clubId, vectorTeam: isVectorTeam(account) };
+  const [account, club] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { vectorTeamSince: true } }),
+    prisma.club.findUnique({ where: { id: clubId }, select: { closedAt: true } }),
+  ]);
+  return { userId, clubId, vectorTeam: isVectorTeam(account), closed: club?.closedAt != null };
 }
 
 /** Players who are, or were, Members of the Club. */

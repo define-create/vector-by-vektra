@@ -9,16 +9,18 @@ import type { ClubChoice } from "@/lib/services/open-club";
 
 /**
  * clubName: the open Club, shown in the middle (#58). With more than one Club
- * in `clubs`, it's a switcher (#78).
+ * in `clubs`, it's a switcher (#78). A closed Club says so under the header (#85).
  */
 export default function TopHeader({
   clubName,
   clubs = [],
   openClubId = null,
+  closed = false,
 }: {
   clubName: string | null;
   clubs?: ClubChoice[];
   openClubId?: string | null;
+  closed?: boolean;
 }) {
   const { data: session, update } = useSession();
   const isAdmin = session?.user?.role === "admin";
@@ -72,6 +74,11 @@ export default function TopHeader({
           </Link>
         </div>
       </div>
+      {closed && (
+        <p role="status" className="border-t border-zinc-800 bg-zinc-900 px-5 py-2 text-center text-sm text-zinc-400">
+          {clubName ? `${clubName} is closed.` : "This Club is closed."} Its history stays, but nothing new can be recorded.
+        </p>
+      )}
       {session?.user?.email && (
         <FeedbackSheet
           open={feedbackOpen}

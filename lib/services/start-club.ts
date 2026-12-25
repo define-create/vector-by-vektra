@@ -34,7 +34,8 @@ export function clubTimeZone(value: unknown): string {
 /** How many more Clubs the Account may start. Every Club it started counts, closed ones too. */
 export async function clubsLeftToStart(db: Pick<PrismaClient, "club">, account: Starter): Promise<number> {
   const limit = account.clubLimit ?? (isGuest(account) ? GUEST_CLUB_LIMIT : CLUB_LIMIT);
-  const started = await db.club.count({ where: { createdByUserId: account.id } });
+  // Closed Clubs count; deleted ones don't (#85).
+  const started = await db.club.count({ where: { createdByUserId: account.id, deletedAt: null } });
   return Math.max(0, limit - started);
 }
 

@@ -55,6 +55,16 @@ export function withAccountReads<T extends object>(user?: T): T & { findUnique: 
 }
 
 /**
+ * The Club table as an Admin's open Club reads it (#85): every Club is open,
+ * in New York, and none is closed. Pass `closedAt` to close them all.
+ *
+ *   Object.assign(prisma, { club: openClubTable(), user: withAccountReads(prisma.user) });
+ */
+export function openClubTable(closedAt: Date | null = null) {
+  return { findUnique: jest.fn(async () => ({ name: "Founders Club", timeZone: "America/New_York", closedAt })) };
+}
+
+/**
  * A user.findUnique that answers the open Club's Account read (the one that
  * selects clubRoles) with `account`, a Founders Member unless given, and
  * passes every other read to `rest`, the test's own mock (#83).

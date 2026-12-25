@@ -20,7 +20,12 @@ export interface ClubChoice {
 export interface OpenClub extends ClubChoice {
   /** IANA, e.g. America/New_York: where the Club's days start. */
   timeZone: string;
+  /** A closed Club is read-only: nothing new is recorded or changed in it (#85). */
+  closed: boolean;
 }
+
+/** A deleted Club is gone from every screen, for the Vector Team too (#85). */
+const NOT_DELETED = { deletedAt: null };
 
 /** Whether the Account is on the Vector Team, set only in the database dashboard. */
 export function isVectorTeam(user: { vectorTeamSince?: Date | null } | null | undefined): boolean {
@@ -52,9 +57,9 @@ function memberClubIds(account: Account): string[] {
 export async function clubsOf(db: Db, userId: string): Promise<ClubChoice[]> {
   const account = await accountOf(db, userId);
   const clubs = isVectorTeam(account)
-    ? await db.club.findMany({ select: { id: true, name: true, createdAt: true } })
+    ? await db.club.findMany({ where: NOT_DELETED, select: { id: true, name: true, createdAt: true } })
     : await db.club.findMany({
-        where: { id: { in: memberClubIds(account) } },
+        where: { id: { in: memberClubIds(account) }, ...NOT_DELETED },
         select: { id: true, name: true, createdAt: true },
       });
   return clubs
@@ -62,7 +67,7 @@ export async function clubsOf(db: Db, userId: string): Promise<ClubChoice[]> {
     .map(({ id, name }) => ({ id, name }));
 }
 
-/** Whether the Account may open the Club. */
+/** Whether the Account may open the Club. A deleted Club's memberships and roles have ended (#85). */
 function mayOpen(account: Account, clubId: string) {
   return isVectorTeam(account) || memberClubIds(account).includes(clubId);
 }
@@ -85,8 +90,9 @@ export async function openClubIdOf(db: Db, userId: string): Promise<string> {
 /** The Account's open Club, with its name and time zone; no name for NO_CLUB. */
 export async function openClubOf(db: Db, userId: string): Promise<OpenClub> {
   const id = await openClubIdOf(db, userId);
-  const club = id === NO_CLUB ? null : await db.club.findUnique({ where: { id }, select: { name: true, timeZone: true } });
-  return { id, name: club?.name ?? "", timeZone: club?.timeZone ?? CLUB_TIME_ZONE };
+  const club =
+    id === NO_CLUB ? null : await db.club.findUnique({ where: { id }, select: { name: true, timeZone: true, closedAt: true } });
+  return { id, name: club?.name ?? "", timeZone: club?.timeZone ?? CLUB_TIME_ZONE, closed: club?.closedAt != null };
 }
 
 /** Whether the Account may see the Club's Matches: it's in the Club, or on the Vector Team. */
@@ -98,6 +104,11 @@ export async function seesClub(db: Db, userId: string, clubId: string): Promise<
 export async function openClub(db: Db, userId: string, clubId: string): Promise<"opened" | "not_yours"> {
   const account = await accountOf(db, userId);
   if (!mayOpen(account, clubId)) return "not_yours";
+  // The Vector Team may open any Club, but not a deleted one (#85).
+  if (isVectorTeam(account)) {
+    const club = await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true } });
+    if (!club || club.deletedAt) return "not_yours";
+  }
   await db.user.update({ where: { id: userId }, data: { openClubId: clubId } });
   return "opened";
 }

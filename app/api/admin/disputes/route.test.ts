@@ -10,10 +10,10 @@ jest.mock("@/lib/db", () => ({ prisma: { dispute: { findMany: jest.fn() } } }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, openClubTable, withAccountReads } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
-beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin", role: "admin" }]), user: withAccountReads(prisma.user) }));
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin", role: "admin" }]), club: openClubTable(), user: withAccountReads(prisma.user) }));
 import { GET } from "./route";
 
 const person = (id: string, displayName: string, deletedAt: Date | null = null) => ({ id, displayName, deletedAt });

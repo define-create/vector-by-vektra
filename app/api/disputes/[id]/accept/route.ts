@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { prisma } from "@/lib/db";
 import { acceptDispute } from "@/lib/services/settle-dispute";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // POST /api/disputes/[id]/accept — the Recorder of a disputed Match accepts the
@@ -33,9 +34,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   try {
     const dispute = await prisma.dispute.findUnique({
       where: { id },
-      select: { match: { select: { enteredByUserId: true, createdAt: true } } },
+      select: { match: { select: { enteredByUserId: true, createdAt: true, club: { select: { closedAt: true } } } } },
     });
     if (!dispute) return refuse(404, "not_found", "Dispute not found.");
+    if (dispute.match.club?.closedAt) return closedClubReply();
     if (dispute.match.enteredByUserId !== userId) {
       return refuse(403, "not_recorder", "Only the Match’s Recorder or an Admin can accept this.");
     }

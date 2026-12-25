@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { giveRole, listRoles, removeRole, type ClubRoleKind } from "@/lib/services/club-roles";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // Club roles (#77): an Admin of the open Club (#78), or the Vector Team, gives
@@ -28,6 +29,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) return forbidden();
+  if (admin.closed) return closedClubReply();
   const { userId: byUserId, clubId } = admin;
 
   const body = (await req.json().catch(() => null)) as { userId?: unknown; role?: unknown } | null;
@@ -46,6 +48,7 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) return forbidden();
+  if (admin.closed) return closedClubReply();
   const { userId: byUserId, clubId } = admin;
 
   const userId = req.nextUrl.searchParams.get("userId");

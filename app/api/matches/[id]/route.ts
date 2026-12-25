@@ -7,6 +7,7 @@ import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
+import { closedClubReply, isClubClosed } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/matches/[id]
@@ -74,6 +75,7 @@ export async function PATCH(
     if (!match) {
       return NextResponse.json({ error: "Match not found" }, { status: 404 });
     }
+    if (await isClubClosed(prisma, match.clubId)) return closedClubReply();
 
     // Verify the match belongs to the session user
     if (match.enteredByUserId !== session.user.id) {

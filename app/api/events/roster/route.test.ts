@@ -12,7 +12,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { fakeEvents } from "@/lib/services/fake-events";
-import { withAccountReads } from "@/lib/testing/club-role-table";
+import { openClubTable, withAccountReads } from "@/lib/testing/club-role-table";
 import { DELETE, GET, POST } from "./route";
 
 const ME = "user-me";
@@ -106,6 +106,7 @@ beforeEach(() => {
         );
       }),
     },
+    club: openClubTable(),
     user: withAccountReads(),
     $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
   });

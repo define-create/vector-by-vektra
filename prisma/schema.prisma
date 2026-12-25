@@ -71,6 +71,10 @@ enum AuditActionType {
   remove_admin
   raise_dispute
   settle_dispute
+  leave_club // a Member leaving, or an Admin who isn't one stepping away (#85)
+  remove_member
+  close_club
+  delete_club
 }
 
 enum DisputeStatus {
@@ -86,6 +90,7 @@ enum AuditEntityType {
   Player
   RatingRun
   Account
+  Club
 }
 
 // ---------------------------------------------------------------------------
@@ -530,7 +535,10 @@ model Club {
   joinTokenHash       String?   @unique // the join link's token, hashed
   joinTokenReplacedAt DateTime?
   joinLinkSharedAt    DateTime? // when its join link was first copied or shared (#84)
-  closedAt            DateTime?
+  closedAt            DateTime? // read-only from then on (#85)
+  // Deleted (#85): gone from every screen, and its Matches are Void. Kept, not
+  // erased, so the audit log still makes sense and a mistake can be undone.
+  deletedAt           DateTime?
   createdByUserId     String?
   createdAt           DateTime  @default(now())
 

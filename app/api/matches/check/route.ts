@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { checkBatch, readBatchRequest } from "@/lib/services/batch-check";
+import { checkBatch, readBatchRequest, refuseLeftPlayers } from "@/lib/services/batch-check";
 import { findEventName } from "@/lib/services/event-record";
 
 // ---------------------------------------------------------------------------
@@ -23,7 +23,9 @@ export async function POST(req: NextRequest) {
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
     // Duplicates by the open Club's day (#78).
     const checked = await checkBatch(prisma, batch.matches, event, recorder, receivedAt, club);
-    return checked.refusal ?? NextResponse.json({ duplicates: checked.duplicates });
+    if (checked.refusal) return checked.refusal;
+    const left = await refuseLeftPlayers(prisma, club.id, checked.knownPlayers);
+    return left?.refusal ?? NextResponse.json({ duplicates: checked.duplicates });
   } catch (error) {
     console.error("[POST /api/matches/check] Error:", error);
     return NextResponse.json({ error: "Failed to check the Matches" }, { status: 500 });

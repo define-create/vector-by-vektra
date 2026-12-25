@@ -14,10 +14,10 @@ jest.mock("@/lib/db", () => ({ prisma: { $transaction: jest.fn() } }));
 import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, openClubTable, withAccountReads } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
-beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin", role: "admin" }]), user: withAccountReads(prisma.user) }));
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin", role: "admin" }]), club: openClubTable(), user: withAccountReads(prisma.user) }));
 import { writeAuditEvent } from "@/lib/services/audit";
 import { fakeEvents, type FakeEvent } from "@/lib/services/fake-events";
 import { POST } from "./route";

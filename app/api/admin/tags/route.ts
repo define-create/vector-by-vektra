@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { renameEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { normaliseName } from "@/lib/name-key";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/tags
@@ -43,6 +44,7 @@ export async function POST(req: NextRequest) {
   if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (admin.closed) return closedClubReply();
   const adminId = admin.userId;
 
   const body = await req.json().catch(() => ({})) as { from?: unknown; to?: unknown };

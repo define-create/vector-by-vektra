@@ -35,7 +35,7 @@ jest.mock("@/lib/db", () => ({
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     event: { findUnique: jest.fn().mockResolvedValue(null) },
     club: { findUnique: jest.fn(), count: jest.fn() },
-    clubMember: { findMany: jest.fn() },
+    clubMember: { findMany: jest.fn(), findFirst: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -124,6 +124,8 @@ beforeEach(() => {
   jest.mocked(prisma.player.findFirst).mockImplementation((async (args: { where: { userId?: string } }) =>
     args.where.userId === ME_USER ? { id: ME.id } : null) as never);
   jest.mocked(prisma.clubMember.findMany).mockImplementation((async () => memberOf.map((clubId) => ({ clubId }))) as never);
+  // Nobody in the Matches has left the open Club (#85).
+  jest.mocked(prisma.clubMember.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   events = fakeEvents();
   jest.mocked(prisma.event.findUnique).mockImplementation(events.table.findUnique as never);
@@ -832,6 +834,21 @@ describe("the open Club (#78)", () => {
     );
   });
 
+  it("refuses a Player who left the open Club or was removed, and saves nothing (#85)", async () => {
+    openHarbour();
+    jest.mocked(prisma.clubMember.findFirst).mockResolvedValue({ playerId: OPP1.id } as never);
+
+    const res = await post({ matches: [myMatch()] });
+
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "left_club", message: `${OPP1.displayName} isn't in this Club any more.` });
+    expect(prisma.clubMember.findFirst).toHaveBeenCalledWith({
+      where: { clubId: "club-harbour", playerId: { in: expect.arrayContaining([OPP1.id, OPP2.id]) }, leftAt: { not: null } },
+      select: { playerId: true },
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("creates a new name as an Unclaimed Member of the open Club, and the Recorder's first Player too", async () => {
     // A Scorekeeper there who doesn't play anywhere yet.
     openClubId = "club-harbour";
@@ -954,6 +971,6 @@ describe("the first Match of an Account in no Club", () => {
     withClubLimit(5);
     jest.mocked(prisma.club.count).mockResolvedValue(3);
     expect((await post({ matches: [FIRST] })).status).toBe(201);
-    expect(prisma.club.count).toHaveBeenCalledWith({ where: { createdByUserId: ME_USER } });
+    expect(prisma.club.count).toHaveBeenCalledWith({ where: { createdByUserId: ME_USER, deletedAt: null } });
   });
 });

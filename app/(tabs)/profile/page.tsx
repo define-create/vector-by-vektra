@@ -7,6 +7,9 @@ import { DisplayNameEdit } from "@/components/command/DisplayNameEdit";
 import { OptOutPredictionsToggle } from "./OptOutPredictionsToggle";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { SignOutButton } from "./SignOutButton";
+import { LeaveClubButton } from "./LeaveClubButton";
+import { NO_CLUB } from "@/lib/clubs";
+import { openClubOf } from "@/lib/services/open-club";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -23,6 +26,16 @@ export default async function ProfilePage() {
   });
 
   const displayName = myPlayer?.displayName ?? user?.displayName ?? "";
+
+  // The open Club, to leave (#85): only one the Account is in, as a Member or
+  // with a role, not one the Vector Team has open without being in it.
+  const club = await openClubOf(prisma, session.user.id);
+  const inClub =
+    club.id !== NO_CLUB &&
+    ((await prisma.clubMember.count({
+      where: { clubId: club.id, leftAt: null, player: { userId: session.user.id, deletedAt: null } },
+    })) > 0 ||
+      (await prisma.clubRole.count({ where: { clubId: club.id, userId: session.user.id } })) > 0);
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
@@ -57,7 +70,11 @@ export default async function ProfilePage() {
           <ChangePasswordForm />
         </div>
       )}
-
+      {inClub && (
+        <div className="mx-5 mb-3">
+          <LeaveClubButton clubId={club.id} clubName={club.name} />
+        </div>
+      )}
 
       {/* Sign Out + Close */}
       <div className="mx-5 mb-5 mt-auto pt-4 flex gap-3">

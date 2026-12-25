@@ -9,6 +9,7 @@ import { NO_CLUB } from "@/lib/clubs";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { countMatchesToday } from "@/lib/services/event-choice";
 import { findEventName, moveTodaysMatches, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // Moving the Matches this Account recorded this Club Day to another Event (#39).
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest) {
 
   const club = await openClubOf(prisma, userId);
   if (club.id === NO_CLUB) return noClubReply();
+  if (club.closed) return closedClubReply();
   let result: Awaited<ReturnType<typeof moveTodaysMatches>>;
   try {
     result = await prisma.$transaction((tx) => moveTodaysMatches(tx, from, to, userId, new Date(), club));

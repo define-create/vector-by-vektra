@@ -9,6 +9,7 @@ import {
   checkBatch,
   isExistingPlayer,
   readBatchRequest,
+  refuseLeftPlayers,
   slotsOf,
   type DuplicateEntry,
 } from "@/lib/services/batch-check";
@@ -96,6 +97,8 @@ export async function POST(req: NextRequest) {
     const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club);
     if (checked.refusal) return checked.refusal;
     const { knownPlayers, newNames, teamKeys, games, matchDates, duplicates } = checked;
+    const left = await refuseLeftPlayers(prisma, club.id, knownPlayers);
+    if (left) return left.refusal;
     if (duplicates.length > 0) return duplicateResponse(duplicates);
 
     // The stored fingerprint guards against two simultaneous saves of one Match.

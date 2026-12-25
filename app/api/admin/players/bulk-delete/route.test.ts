@@ -21,10 +21,10 @@ jest.mock("@/lib/services/audit", () => ({ writeAuditEvent: jest.fn() }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, openClubTable, withAccountReads } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
-beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]), user: withAccountReads(prisma.user) }));
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]), club: openClubTable(), user: withAccountReads(prisma.user) }));
 import { writeAuditEvent } from "@/lib/services/audit";
 
 const mockSession = getServerSession as jest.Mock;

@@ -9,6 +9,7 @@ import { NO_CLUB } from "@/lib/clubs";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { deleteUnusedEvent, ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
+import { closedClubReply, isClubClosed } from "@/lib/services/closed-club-reply";
 
 // Public (auth-required) event data endpoint — no admin role check.
 
@@ -53,6 +54,7 @@ export async function POST(req: NextRequest) {
   // in no Club starts one with its first Match first (#83).
   const clubId = await openClubIdOf(prisma, session.user.id);
   if (clubId === NO_CLUB) return noClubReply();
+  if (await isClubClosed(prisma, clubId)) return closedClubReply();
   try {
     return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id, clubId) });
   } catch (err) {
@@ -78,6 +80,7 @@ export async function DELETE(req: NextRequest) {
 
   const name = req.nextUrl.searchParams.get("name") ?? "";
   const clubId = await openClubIdOf(prisma, userId);
+  if (await isClubClosed(prisma, clubId)) return closedClubReply();
   const result = await prisma.$transaction((tx) => deleteUnusedEvent(tx, name, userId, clubId));
   if (result !== "deleted") {
     const { status, error } = REFUSED[result];

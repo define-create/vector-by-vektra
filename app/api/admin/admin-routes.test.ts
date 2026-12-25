@@ -15,7 +15,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, openClubTable, withAccountReads } from "@/lib/testing/club-role-table";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
 
@@ -42,7 +42,7 @@ beforeEach(() => {
     clubRole: clubRoleTable([
       { userId: "u-alex", role: "admin" },
       { userId: "u-reese", role: "admin", clubId: "club-riverside" },
-    ]), user: withAccountReads(prisma.user),
+    ]), club: openClubTable(), user: withAccountReads(prisma.user),
   });
 });
 

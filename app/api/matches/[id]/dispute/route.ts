@@ -9,6 +9,7 @@ import { BARRING_DISPUTES, raiseDispute, type OpenDispute, type ProposedPlayer }
 import { parseBatch } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { adminEmails } from "@/lib/services/club-roles";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/[id]/dispute — a Player proposes the right result (#47).
@@ -67,7 +68,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       select: {
         enteredByUserId: true,
         clubId: true,
-        club: { select: { name: true } },
+        club: { select: { name: true, closedAt: true } },
         voidedAt: true,
         matchDate: true,
         tag: true,
@@ -78,6 +79,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       },
     });
     if (!match) return NextResponse.json({ error: "not_found", message: "Match not found." }, { status: 404 });
+    if (match.club.closedAt) return closedClubReply();
     const bar = disputeBar(match, { userId, playerId }, receivedAt);
     if (bar) return barred(bar);
 

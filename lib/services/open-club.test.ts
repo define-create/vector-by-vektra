@@ -63,12 +63,13 @@ describe("the open Club", () => {
       id: FOUNDERS_CLUB_ID,
       name: "Founders Club",
       timeZone: "America/New_York",
+      closed: false,
     });
   });
 
   it("is no Club for an Account in none, never the Founders Club (#83)", async () => {
     fake.db.user.push({ id: "u-new", openClubId: null, vectorTeamSince: null });
-    expect(await openClubOf(db as never, "u-new")).toEqual({ id: NO_CLUB, name: "", timeZone: "America/New_York" });
+    expect(await openClubOf(db as never, "u-new")).toEqual({ id: NO_CLUB, name: "", timeZone: "America/New_York", closed: false });
     expect(await clubsOf(db as never, "u-new")).toEqual([]);
   });
 
@@ -78,6 +79,7 @@ describe("the open Club", () => {
       id: "club-riverside",
       name: "Riverside",
       timeZone: "America/Chicago",
+      closed: false,
     });
   });
 
@@ -96,6 +98,19 @@ describe("the open Club", () => {
   it("can be any Club for the Vector Team", async () => {
     expect(await openClub(db as never, "u-team", "club-harbour")).toBe("opened");
     expect((await openClubOf(db as never, "u-team")).id).toBe("club-harbour");
+  });
+
+  it("says when it's closed (#85)", async () => {
+    fake.db.club.find((c) => c.id === FOUNDERS_CLUB_ID)!.closedAt = new Date("2026-12-01");
+    expect((await openClubOf(db as never, "u-blake")).closed).toBe(true);
+  });
+
+  it("is never a deleted Club, for the Vector Team either (#85)", async () => {
+    fake.db.club.find((c) => c.id === "club-riverside")!.deletedAt = new Date("2026-12-01");
+    expect(ids(await clubsOf(db as never, "u-blake"))).toEqual([FOUNDERS_CLUB_ID]);
+    expect(ids(await clubsOf(db as never, "u-team"))).toEqual([FOUNDERS_CLUB_ID, "club-harbour"]);
+    expect(await openClub(db as never, "u-team", "club-riverside")).toBe("not_yours");
+    expect(await openClub(db as never, "u-team", "club-nowhere")).toBe("not_yours");
   });
 });
 

@@ -99,7 +99,7 @@ export async function replaceJoinLink(db: Db, clubId: string, now: Date): Promis
 export async function clubForJoinToken(db: Db, token: string): Promise<{ id: string; name: string } | null> {
   if (!token) return null;
   const club = await db.club.findUnique({ where: { joinTokenHash: hashOf(token) } });
-  return club && !club.closedAt ? { id: club.id, name: club.name } : null;
+  return club && !club.closedAt && !club.deletedAt ? { id: club.id, name: club.name } : null;
 }
 
 /** What someone sees when a join link doesn't work. */

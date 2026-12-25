@@ -25,6 +25,7 @@ import {
 } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { mayRecordForOthers, openClubOf } from "@/lib/services/open-club";
+import { closedClubReply } from "@/lib/services/closed-club-reply";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
 export interface DuplicateEntry {
@@ -60,6 +61,8 @@ export async function readBatchRequest(req: NextRequest) {
   if (!account) return refused(404, { error: "User not found" });
   const userId = session.user.id;
   const club = await openClubOf(prisma, userId);
+  // A closed Club is read-only (#85).
+  if (club.closed) return { refusal: closedClubReply() } satisfies Refused;
   return {
     refusal: null,
     userId,
@@ -70,6 +73,26 @@ export async function readBatchRequest(req: NextRequest) {
     /** The phone's time zone, for a Club its first Match starts (#83). */
     deviceTimeZone: (raw as { timeZone?: unknown }).timeZone,
   };
+}
+
+/**
+ * A Player who left the Club, or was removed, isn't recorded in it again
+ * (#85): they come back only with the join link. Players from elsewhere, who
+ * were never Members, join it as they're recorded.
+ */
+export async function refuseLeftPlayers(
+  db: Pick<PrismaClient, "clubMember">,
+  clubId: string,
+  players: Pick<Player, "id" | "displayName">[],
+): Promise<Refused | null> {
+  if (players.length === 0) return null;
+  const left = await db.clubMember.findFirst({
+    where: { clubId, playerId: { in: players.map((p) => p.id) }, leftAt: { not: null } },
+    select: { playerId: true },
+  });
+  if (!left) return null;
+  const name = players.find((p) => p.id === left.playerId)?.displayName ?? "A Player";
+  return refused(403, { error: "left_club", message: `${name} isn't in this Club any more.` });
 }
 
 export interface CheckedBatch {
