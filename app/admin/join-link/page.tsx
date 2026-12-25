@@ -3,13 +3,24 @@
 // The Club's join link (#59), for bringing newcomers in at the court: copy
 // or share it, or show its QR code, drawn here in the browser. Replace link
 // stops the old link and QR code working at once.
+//
+// Until the link is first copied or shared, the Club's name can be edited
+// here, so a Club named after its creator is fixed before anyone sees it.
+// A Guest Admin who shares it first is asked to add their email, so the Club
+// doesn't depend on one phone (#84). Neither stops the sharing.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useSession } from "next-auth/react";
 import QRCode from "qrcode";
+import { AdminEmailAsk } from "@/components/auth/AdminEmailAsk";
+import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
 
 interface JoinLink {
   clubName: string;
   url: string;
+  /** Copied or shared before (#84). */
+  shared: boolean;
 }
 
 const FAILED = "Something went wrong. Please try again.";
@@ -19,11 +30,13 @@ async function load(init?: RequestInit): Promise<JoinLink> {
   const res = await fetch(API, init);
   const data = (await res.json().catch(() => ({}))) as Partial<JoinLink> & { error?: string };
   if (!res.ok || !data.url || !data.clubName) throw new Error(data.error ?? FAILED);
-  return { clubName: data.clubName, url: data.url };
+  return { clubName: data.clubName, url: data.url, shared: data.shared === true };
 }
 
 const button =
   "rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50";
+const input =
+  "min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none";
 
 export default function AdminJoinLinkPage() {
   const [link, setLink] = useState<JoinLink | null>(null);
@@ -32,10 +45,67 @@ export default function AdminJoinLinkPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const { data: session } = useSession();
+  const isGuest = session?.user?.guest === true;
+
+  /** Offered for this visit when the link had never been shared. */
+  const [canRename, setCanRename] = useState(false);
+  const [newName, setNewName] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  /** The first share is noted once per visit. */
+  const shareNoted = useRef(false);
+  const [askEmail, setAskEmail] = useState(false);
 
   useEffect(() => {
-    load().then(setLink, (e: Error) => setError(e.message));
+    load().then(
+      (l) => {
+        setLink(l);
+        setCanRename(!l.shared);
+        shareNoted.current = l.shared;
+      },
+      (e: Error) => setError(e.message),
+    );
   }, []);
+
+  /** Notes the first share; on it, a Guest is asked to add their email. Never in the way of sharing. */
+  async function noteShared() {
+    if (shareNoted.current) return;
+    shareNoted.current = true;
+    try {
+      const res = await fetch(`${API}/shared`, { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as { first?: boolean };
+      if (res.ok && data.first && isGuest) setAskEmail(true);
+    } catch {
+      /* not noted: sharing still worked */
+    }
+  }
+
+  async function saveName(e: React.FormEvent) {
+    e.preventDefault();
+    if (newName === null) return;
+    setBusy(true);
+    setNameError(null);
+    try {
+      const res = await fetch("/api/admin/club", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { clubName?: string; error?: string };
+      if (!res.ok || !data.clubName) {
+        setNameError(data.error ?? FAILED);
+        return;
+      }
+      setLink((l) => (l ? { ...l, clubName: data.clubName! } : l));
+      setNewName(null);
+      router.refresh(); // the header shows the new name
+    } catch {
+      setNameError(FAILED);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     if (!link) return;
@@ -53,6 +123,7 @@ export default function AdminJoinLinkPage() {
     await navigator.clipboard.writeText(link.url);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+    void noteShared();
   }
 
   async function share() {
@@ -60,8 +131,9 @@ export default function AdminJoinLinkPage() {
     try {
       await navigator.share({ title: `Join ${link.clubName} on Vector`, url: link.url });
     } catch {
-      /* closed without sharing */
+      return; // closed without sharing
     }
+    void noteShared();
   }
 
   async function replace() {
@@ -93,7 +165,47 @@ export default function AdminJoinLinkPage() {
 
       {link && (
         <div className="flex flex-col gap-4 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
-          <p className="font-semibold text-zinc-100">{link.clubName}</p>
+          {newName !== null ? (
+            <form onSubmit={saveName} className="flex flex-col gap-2">
+              <div className="flex gap-2">
+                <input
+                  aria-label="Club name"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  maxLength={MAX_CLUB_NAME_LENGTH}
+                  autoFocus
+                  className={input}
+                />
+                <button type="submit" disabled={busy} className={button}>
+                  Save
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setNewName(null);
+                    setNameError(null);
+                  }}
+                  className={button}
+                >
+                  Cancel
+                </button>
+              </div>
+              {nameError && <p className="text-sm text-red-400">{nameError}</p>}
+            </form>
+          ) : (
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-semibold text-zinc-100">{link.clubName}</p>
+              {canRename && (
+                <button type="button" onClick={() => setNewName(link.clubName)} className={button}>
+                  Edit name
+                </button>
+              )}
+            </div>
+          )}
+          {canRename && newName === null && (
+            <p className="-mt-2 text-sm text-zinc-400">Everyone who joins sees this name. Fix it before you share.</p>
+          )}
 
           <div className="self-center rounded-lg bg-white p-3">
             {qr ? (
@@ -105,6 +217,8 @@ export default function AdminJoinLinkPage() {
           </div>
 
           <p className="break-all text-sm text-zinc-300">{link.url}</p>
+
+          {askEmail && <AdminEmailAsk clubName={link.clubName} onDone={() => setAskEmail(false)} />}
 
           <div className="flex gap-2">
             <button type="button" onClick={copy} className={button}>

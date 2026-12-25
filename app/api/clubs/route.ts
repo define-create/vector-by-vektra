@@ -10,7 +10,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { NO_CLUB } from "@/lib/clubs";
 import { isGuest } from "@/lib/guests";
-import { MAX_CLUB_NAME_LENGTH, tidyName } from "@/lib/names";
+import { CLUB_NAME_RULE, MAX_CLUB_NAME_LENGTH, tidyName } from "@/lib/names";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { noClubReply } from "@/lib/services/no-club-reply";
 import { clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { name?: unknown; timeZone?: unknown } | null;
   const name = tidyName(body?.name, MAX_CLUB_NAME_LENGTH);
   if (!name) {
-    return NextResponse.json({ error: `Enter the Club's name, up to ${MAX_CLUB_NAME_LENGTH} characters.` }, { status: 400 });
+    return NextResponse.json({ error: CLUB_NAME_RULE }, { status: 400 });
   }
 
   if ((await openClubIdOf(prisma, userId)) === NO_CLUB) {

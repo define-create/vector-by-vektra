@@ -24,19 +24,26 @@ function escapeHtml(s: string): string {
  *
  * A Guest has no email (#60): its placeholder address is never sent to, and
  * never logged.
+ *
+ * Answers whether Resend took it. One it turned down is logged, without the
+ * address.
  */
-async function send(message: Message): Promise<void> {
+async function send(message: Message): Promise<boolean> {
   if (isUndeliverableEmail(message.to)) {
     console.warn(`[email] Not sent: "${message.subject}" was for a Guest, who has no email.`);
-    return;
+    return false;
   }
 
   const { Resend } = await import("resend");
   const resend = new Resend(process.env.RESEND_API_KEY);
+  const accepted = (result: { error?: { name?: string; message?: string } | null } | undefined) => {
+    if (!result?.error) return true;
+    console.error(`[email] Resend didn't send "${message.subject}": ${result.error.name ?? "error"}.`);
+    return false;
+  };
 
   if (environment.isProduction) {
-    await resend.emails.send(message);
-    return;
+    return accepted(await resend.emails.send(message));
   }
 
   const owner = process.env.TEST_EMAIL_TO?.trim();
@@ -45,11 +52,11 @@ async function send(message: Message): Promise<void> {
       `[email] Not sent: TEST_EMAIL_TO isn't set on this ${environment.name} site. ` +
         `"${message.subject}" was meant for ${message.to}.`,
     );
-    return;
+    return false;
   }
 
   // No reply-to: replying must not reach a real person either.
-  await resend.emails.send({
+  return resend.emails.send({
     from: message.from,
     to: owner,
     subject: `[Test] ${message.subject}`,
@@ -57,7 +64,7 @@ async function send(message: Message): Promise<void> {
       `<p style="padding:8px 12px;background:#fbbf24;color:#09090b;font-size:13px;">` +
       `Test email from the ${environment.name} site. It was meant for ${escapeHtml(message.to)}.</p>` +
       message.html,
-  });
+  }).then(accepted);
 }
 
 export async function sendFlagNotification(params: {
@@ -468,6 +475,36 @@ export async function sendMergeNoticeEmail(params: MergeNotice): Promise<void> {
       <p>Someone added this email on a phone that was using Vector as a Guest, with the code we sent here.</p>
       <p>The Matches recorded there as ${mergedName} are now part of ${keptName}'s history.</p>
       <p><strong>Not you? Tell us</strong> by replying to this email, and we'll put things right.</p>
+    `,
+  });
+}
+
+/**
+ * The waitlist's one email (#92): Vector is open, with one link, to the
+ * signed-out screen. Answers whether it was sent, so an entry is marked only
+ * once its email has gone.
+ */
+export async function sendWaitlistOpenEmail(email: string): Promise<boolean> {
+  const startUrl = `${environment.baseUrl}/sign-in`;
+
+  if (!process.env.RESEND_API_KEY) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("RESEND_API_KEY is not configured.");
+    }
+    console.log(`[email] Waitlist email for ${email}: ${startUrl}`);
+    return false;
+  }
+
+  return send({
+    from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
+    to: email,
+    replyTo: TEAM_EMAIL,
+    subject: "Vector is open: start tracking your games",
+    html: `
+      <p>You left your email for Vector, to hear when you could start your club.</p>
+      <p>It's open now. Record your first Match and Vector starts your Club, with a link to bring everyone in.</p>
+      <p><a href="${startUrl}">Start tracking your games →</a></p>
+      <p style="font-size:12px;color:#71717a;">This is the only email about the waitlist. We won't email you again unless you sign up.</p>
     `,
   });
 }

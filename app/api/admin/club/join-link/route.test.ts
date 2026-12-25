@@ -14,6 +14,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { clubRoleTable, withAccountReads, type HeldRole } from "@/lib/testing/club-role-table";
 import { GET, POST } from "./route";
+import { POST as SHARED } from "./shared/route";
 import { POST as JOIN } from "@/app/api/join/route";
 
 const NOW = new Date("2026-12-23T18:00:00Z");
@@ -23,6 +24,7 @@ interface ClubRow {
   name: string;
   joinTokenHash: string | null;
   joinTokenReplacedAt: Date | null;
+  joinLinkSharedAt: Date | null;
   closedAt: Date | null;
 }
 let club: ClubRow;
@@ -58,7 +60,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   process.env.NEXTAUTH_SECRET = "a-test-secret";
   signIn("admin");
-  club = { id: "founders-club", name: "Founders Club", joinTokenHash: null, joinTokenReplacedAt: null, closedAt: null };
+  club = { id: "founders-club", name: "Founders Club", joinTokenHash: null, joinTokenReplacedAt: null, joinLinkSharedAt: null, closedAt: null };
   Object.assign(prisma, {
     clubRole: clubRoleTable(roles),
     // Joining opens the Club joined (#78).
@@ -71,7 +73,11 @@ beforeEach(() => {
       }),
       update: jest.fn(async ({ data }) => Object.assign(club, data)),
       updateMany: jest.fn(async ({ where, data }) => {
-        if (where.id !== club.id || ("joinTokenReplacedAt" in where && where.joinTokenReplacedAt !== club.joinTokenReplacedAt)) {
+        if (
+          where.id !== club.id ||
+          ("joinTokenReplacedAt" in where && where.joinTokenReplacedAt !== club.joinTokenReplacedAt) ||
+          ("joinLinkSharedAt" in where && where.joinLinkSharedAt !== club.joinLinkSharedAt)
+        ) {
           return { count: 0 };
         }
         Object.assign(club, data);
@@ -154,4 +160,29 @@ it.each([["a Member", "user" as const], ["nobody", null]])("refuses %s who isn't
   expect((await GET()).status).toBe(403);
   expect((await POST()).status).toBe(403);
   expect(prisma.club.update).not.toHaveBeenCalled();
+});
+
+describe("the first share (#84)", () => {
+  it("says the link was never shared until it's copied or shared", async () => {
+    expect(await (await GET()).json()).toMatchObject({ clubName: "Founders Club", shared: false });
+
+    const first = await SHARED();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ first: true });
+    expect(club.joinLinkSharedAt).toEqual(NOW);
+    expect(await (await GET()).json()).toMatchObject({ shared: true });
+  });
+
+  it("keeps the first time: sharing again isn't the first", async () => {
+    await SHARED();
+    jest.setSystemTime(new Date("2026-12-24T18:00:00Z"));
+    expect(await (await SHARED()).json()).toEqual({ first: false });
+    expect(club.joinLinkSharedAt).toEqual(NOW);
+  });
+
+  it("is for Admins only", async () => {
+    signIn("user");
+    expect((await SHARED()).status).toBe(403);
+    expect(club.joinLinkSharedAt).toBeNull();
+  });
 });

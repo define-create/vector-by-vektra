@@ -298,3 +298,38 @@ describe("the sign-in email", () => {
     expect(html).toContain('href="https://vector.example.com/sign-in/link#tok-abc_123"');
   });
 });
+
+describe("the waitlist's one email (#92)", () => {
+  it("says Vector is open, links only to the signed-out screen, and says it's the only one", async () => {
+    const { sendWaitlistOpenEmail } = loadEmail(PROD);
+    expect(await sendWaitlistOpenEmail(PLAYER)).toBe(true);
+    const { to, subject, html } = sent();
+    expect(to).toBe(PLAYER);
+    expect(subject).toBe("Vector is open: start tracking your games");
+    expect(html.match(/href="/g)).toHaveLength(1);
+    expect(html).toContain('href="https://vector.example.com/sign-in"');
+    expect(html).toMatch(/only email/i);
+  });
+
+  it("goes to the owner on staging, marked as a test", async () => {
+    const { sendWaitlistOpenEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
+    expect(await sendWaitlistOpenEmail(PLAYER)).toBe(true);
+    expect(sent().to).toBe(OWNER);
+    expect(sent().html).toContain('href="https://vector-git-feature-dev.vercel.app/sign-in"');
+  });
+
+  it("says it wasn't sent when there's nowhere to send it", async () => {
+    const { sendWaitlistOpenEmail } = loadEmail(PREVIEW);
+    expect(await sendWaitlistOpenEmail(PLAYER)).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says it wasn't sent when Resend turns it down, without logging the address", async () => {
+    const error = jest.spyOn(console, "error").mockImplementation(() => {});
+    const { sendWaitlistOpenEmail } = loadEmail(PROD);
+    send.mockResolvedValueOnce({ data: null, error: { name: "validation_error", message: "Invalid `to` field" } });
+    expect(await sendWaitlistOpenEmail(PLAYER)).toBe(false);
+    expect(JSON.stringify(error.mock.calls)).not.toContain(PLAYER);
+    error.mockRestore();
+  });
+});

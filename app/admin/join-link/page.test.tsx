@@ -1,6 +1,7 @@
 /**
  * The Admin's join link screen (#59): the link with copy and share buttons,
- * its QR code, and Replace link.
+ * its QR code, and Replace link. Before its first share, the Club's name can
+ * be edited, and a Guest Admin is asked to add their email (#84).
  * @jest-environment jsdom
  */
 
@@ -11,6 +12,14 @@ jest.mock("qrcode", () => ({
   toString: jest.fn(async (text: string) => `<svg data-text="${text}"></svg>`),
 }));
 
+const refresh = jest.fn();
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
+let guest = false;
+jest.mock("next-auth/react", () => ({
+  useSession: () => ({ data: { user: { id: "u-alex", guest } }, status: "authenticated" }),
+  signIn: jest.fn(),
+}));
+
 import AdminJoinLinkPage from "./page";
 
 const FIRST = "https://vector.example/join/first-token";
@@ -19,18 +28,39 @@ const SECOND = "https://vector.example/join/second-token";
 const writeText = jest.fn();
 const share = jest.fn();
 let current: string;
+let clubName: string;
+/** When the link was first shared; null while it never was. */
+let sharedAt: string | null;
+
+const reply = (status: number, body: unknown) => ({ ok: status < 400, status, json: async () => body });
 
 beforeEach(() => {
   jest.clearAllMocks();
   current = FIRST;
+  clubName = "Founders Club";
+  sharedAt = "2026-12-01";
+  guest = false;
   Object.assign(navigator, { clipboard: { writeText }, share });
   writeText.mockResolvedValue(undefined);
   share.mockResolvedValue(undefined);
-  global.fetch = jest.fn(async (_url: string, init?: RequestInit) => {
+  global.fetch = jest.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/admin/club/join-link/shared") {
+      const first = sharedAt === null;
+      sharedAt ??= "now";
+      return reply(200, { first });
+    }
+    if (url === "/api/admin/club") {
+      const name = (JSON.parse(String(init?.body)) as { name: string }).name.trim();
+      if (!name) return reply(400, { error: "Enter the Club's name, up to 60 characters." });
+      clubName = name;
+      return reply(200, { clubName });
+    }
     if (init?.method === "POST") current = SECOND;
-    return { ok: true, status: 200, json: async () => ({ clubName: "Founders Club", url: current }) };
+    return reply(200, { clubName, url: current, shared: sharedAt !== null });
   }) as unknown as typeof fetch;
 });
+
+const sharedCalls = () => jest.mocked(global.fetch).mock.calls.filter(([url]) => url === "/api/admin/club/join-link/shared");
 
 it("shows the Club's join link and its QR code", async () => {
   render(<AdminJoinLinkPage />);
@@ -77,4 +107,101 @@ it("keeps the link when replacing is cancelled", async () => {
 
   expect(screen.getByText(FIRST)).toBeInTheDocument();
   expect(global.fetch).toHaveBeenCalledTimes(1);
+});
+
+describe("the first share (#84)", () => {
+  beforeEach(() => {
+    sharedAt = null;
+    clubName = "Alex Rivera's games";
+  });
+
+  it("offers to edit the Club's name until the link is first shared", async () => {
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit name" }));
+    const box = screen.getByRole("textbox", { name: "Club name" });
+    expect(box).toHaveValue("Alex Rivera's games");
+
+    fireEvent.change(box, { target: { value: "Harbour Paddlers" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Harbour Paddlers")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Club name" })).not.toBeInTheDocument();
+    expect(refresh).toHaveBeenCalled();
+  });
+
+  it("says why a name can't be used, and keeps the old one", async () => {
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Edit name" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Club name" }), { target: { value: "  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Enter the Club's name, up to 60 characters.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("Alex Rivera's games")).toBeInTheDocument();
+  });
+
+  it("notes the first copy, once", async () => {
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(sharedCalls()).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Copied" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(sharedCalls()).toHaveLength(1);
+  });
+
+  it("doesn't count a share sheet closed without sharing", async () => {
+    share.mockRejectedValue(new Error("AbortError"));
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    expect(sharedCalls()).toHaveLength(0);
+  });
+
+  it("no longer offers the edit once the link was shared", async () => {
+    sharedAt = "2026-12-01";
+    render(<AdminJoinLinkPage />);
+    expect(await screen.findByText(FIRST)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit name" })).not.toBeInTheDocument();
+  });
+});
+
+describe("a Guest Admin's email prompt (#84)", () => {
+  beforeEach(() => {
+    sharedAt = null;
+    guest = true;
+  });
+
+  it("asks a Guest to add their email on the first share, and opens the code flow", async () => {
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Share" }));
+
+    expect(await screen.findByText(/doesn't depend on this phone/i)).toBeInTheDocument();
+    expect(share).toHaveBeenCalled(); // sharing went ahead
+    fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
+    expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
+  });
+
+  it("can be dismissed", async () => {
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
+    expect(screen.queryByText(/doesn't depend on this phone/i)).not.toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(FIRST);
+  });
+
+  it("isn't shown when the link was shared before", async () => {
+    sharedAt = "2026-12-01";
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(screen.queryByText(/doesn't depend on this phone/i)).not.toBeInTheDocument();
+  });
+
+  it("isn't shown to an Admin with an email", async () => {
+    guest = false;
+    render(<AdminJoinLinkPage />);
+    fireEvent.click(await screen.findByRole("button", { name: "Copy" }));
+    await waitFor(() => expect(sharedCalls()).toHaveLength(1));
+    expect(screen.queryByText(/doesn't depend on this phone/i)).not.toBeInTheDocument();
+  });
 });

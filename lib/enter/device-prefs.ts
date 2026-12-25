@@ -3,7 +3,8 @@
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
  * - light or dark, and the Steps or Tray layout, until changed;
- * - whether this phone's Guest was offered to add an email (#63).
+ * - whether this phone's Guest was offered to add an email (#63), and asked
+ *   again on Home as a Club's Admin (#84).
  *
  * Storage can be missing or full (private browsing): reads fall back to the
  * default and writes are dropped.
@@ -20,6 +21,7 @@ const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
 const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
+const ADMIN_EMAIL_ASKED_KEY = "vector.home.adminEmailAsked."; // + the Club's id
 
 function read(key: string): string | null {
   try {
@@ -109,4 +111,13 @@ export function wasAddEmailOffered(): boolean {
 
 export function noteAddEmailOffered() {
   write(ADD_EMAIL_OFFERED_KEY, "1");
+}
+
+/** Whether Home already asked this phone's Guest, as the Club's Admin, to add an email (#84). */
+export function wasAdminEmailAsked(clubId: string): boolean {
+  return read(ADMIN_EMAIL_ASKED_KEY + clubId) === "1";
+}
+
+export function noteAdminEmailAsked(clubId: string) {
+  write(ADMIN_EMAIL_ASKED_KEY + clubId, "1");
 }

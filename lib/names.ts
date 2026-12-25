@@ -6,6 +6,9 @@ export const MAX_NAME_LENGTH = 50;
 /** A Club's name (#83): long enough for "<a full name>'s games 2". */
 export const MAX_CLUB_NAME_LENGTH = 60;
 
+/** What's said when a Club's name can't be used. */
+export const CLUB_NAME_RULE = `Enter the Club's name, up to ${MAX_CLUB_NAME_LENGTH} characters.`;
+
 /** A typed name with its spaces tidied, or null when it can't be used. */
 export function tidyName(raw: unknown, max = MAX_NAME_LENGTH): string | null {
   if (typeof raw !== "string") return null;

@@ -37,6 +37,8 @@ export function joinUrl(token: string): string {
 export interface JoinLink {
   clubName: string;
   url: string;
+  /** Whether it was ever copied or shared (#84): until then, the share screen offers to rename the Club. */
+  shared: boolean;
 }
 
 /**
@@ -63,7 +65,16 @@ export async function currentJoinLink(db: Db, clubId: string, now: Date): Promis
   if (club.joinTokenHash !== hashOf(token)) {
     await db.club.update({ where: { id: club.id }, data: { joinTokenHash: hashOf(token) } });
   }
-  return { clubName: club.name, url: joinUrl(token) };
+  return { clubName: club.name, url: joinUrl(token), shared: club.joinLinkSharedAt !== null };
+}
+
+/**
+ * Notes that the Club's join link was copied or shared (#84). Answers whether
+ * this was the first time: only the first time is kept.
+ */
+export async function noteJoinLinkShared(db: Db, clubId: string, now: Date): Promise<boolean> {
+  const { count } = await db.club.updateMany({ where: { id: clubId, joinLinkSharedAt: null }, data: { joinLinkSharedAt: now } });
+  return count === 1;
 }
 
 /** A new join link; the old one stops working at once. */
@@ -76,7 +87,7 @@ export async function replaceJoinLink(db: Db, clubId: string, now: Date): Promis
     where: { id: club.id },
     data: { joinTokenHash: hashOf(token), joinTokenReplacedAt: now },
   });
-  return { clubName: club.name, url: joinUrl(token) };
+  return { clubName: club.name, url: joinUrl(token), shared: club.joinLinkSharedAt !== null };
 }
 
 /** The open Club this token joins, or null for a replaced or unknown one. */

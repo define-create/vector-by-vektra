@@ -13,6 +13,8 @@ import { buildDemoCommandData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { ClubSnapshot } from "@/components/command/ClubSnapshot";
 import { FirstMatchPrompt } from "@/components/command/FirstMatchPrompt";
+import { GuestAdminEmailPrompt } from "@/components/command/GuestAdminEmailPrompt";
+import { guestAdminEmailAsk } from "@/lib/services/guest-admin-email";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
@@ -57,6 +59,11 @@ export default async function CommandPage({
 
   return (
     <div className="flex flex-col">
+      {session.user.guest === true && (
+        <Suspense fallback={null}>
+          <GuestAdminAsk userId={userId} />
+        </Suspense>
+      )}
       {showPreview && (
         <>
           <FirstMatchPrompt matchCount={newPlayer.matchCount} hasPlayer={newPlayer.hasPlayer} />
@@ -109,4 +116,12 @@ async function NewPlayerClub({ userId }: { userId: string }) {
     getClubHome(clubId),
   ]);
   return <ClubSnapshot clubName={clubName ?? "Your Club"} home={home} />;
+}
+
+/** A Guest Admin is asked to add their email on a later Club Day than their Club's first (#84). */
+async function GuestAdminAsk({ userId }: { userId: string }) {
+  const clubId = await openClubIdOf(prisma, userId);
+  if (clubId === NO_CLUB) return null;
+  const ask = await guestAdminEmailAsk(prisma, userId, clubId, new Date());
+  return ask ? <GuestAdminEmailPrompt clubId={ask.clubId} clubName={ask.clubName} /> : null;
 }

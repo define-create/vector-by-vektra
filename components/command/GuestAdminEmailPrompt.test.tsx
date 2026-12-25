@@ -1,0 +1,61 @@
+/**
+ * Home's ask to a Guest Admin on a later Club Day (#84): once per Club on
+ * this phone, dismissable, and it opens the "add an email" code flow.
+ * @jest-environment jsdom
+ */
+
+import "@testing-library/jest-dom";
+import { fireEvent, render, screen } from "@testing-library/react";
+
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
+jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+
+import { GuestAdminEmailPrompt } from "./GuestAdminEmailPrompt";
+
+const ASK = /doesn't depend on this phone/i;
+
+beforeEach(() => window.localStorage.clear());
+
+it("asks, and opens the code flow", () => {
+  render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.getByText(ASK)).toHaveTextContent("Harbour Paddlers");
+  fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
+  expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
+});
+
+it("keeps the code flow open when Home is drawn again, and doesn't ask again after", () => {
+  const { rerender, unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
+  rerender(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
+  unmount();
+
+  render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.queryByText(ASK)).not.toBeInTheDocument();
+});
+
+it("asks again on the next visit when it wasn't answered", () => {
+  const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  unmount();
+  render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.getByText(ASK)).toBeInTheDocument();
+});
+
+it("isn't asked again on this phone once put away", () => {
+  const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  expect(screen.queryByText(ASK)).not.toBeInTheDocument();
+  unmount();
+
+  render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.queryByText(ASK)).not.toBeInTheDocument();
+});
+
+it("asks again for another Club", () => {
+  const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  unmount();
+
+  render(<GuestAdminEmailPrompt clubId="club-blake" clubName="Dune Rally" />);
+  expect(screen.getByText(ASK)).toHaveTextContent("Dune Rally");
+});
