@@ -6,8 +6,9 @@
  * exists, callers ask about the Founders Club.
  *
  * An Admin of a Club gives and removes both roles in that Club only. An Admin
- * needn't be a Member (a facility manager who doesn't play), a Guest can hold
- * neither role, and the last Admin of a Club can't be removed or step down.
+ * needn't be a Member (someone who runs the venue and doesn't play), a Guest
+ * can hold neither role, and the last Admin of a Club can't be removed or step
+ * down. An Admin isn't also a Scorekeeper: they already record any Match.
  *
  * The account-wide columns (User.role, User.scorekeeperSince) stand for the
  * Founders Club. They're still written in step, so code from before this
@@ -32,6 +33,15 @@ export async function isAdminOf(db: Reader, userId: string, clubId: string): Pro
 /** Admins and Scorekeepers of the Club may record Matches they didn't play in. */
 export async function canRecordForOthers(db: Reader, userId: string, clubId: string): Promise<boolean> {
   return (await db.clubRole.count({ where: { clubId, userId, role: { in: ["admin", "scorekeeper"] } } })) > 0;
+}
+
+/** Which of these Accounts hold which roles in the Club. */
+export async function heldRoles(
+  db: Reader,
+  clubId: string,
+  userIds: string[],
+): Promise<{ userId: string; role: ClubRoleKind }[]> {
+  return db.clubRole.findMany({ where: { clubId, userId: { in: userIds } }, select: { userId: true, role: true } });
 }
 
 /** Where to email the Club's Admins. */
@@ -89,15 +99,26 @@ export async function listRoles(
     }))
     .sort((a, b) => a.holder.displayName.localeCompare(b.holder.displayName) || a.holder.id.localeCompare(b.holder.id));
 
-  const from = new Date(now.getTime() - COUNT_DAYS * 24 * 60 * 60 * 1000);
-  const scorekeepers: ScorekeeperHolder[] = [];
-  for (const { holder } of holders.filter((h) => h.role === "scorekeeper")) {
-    const recentMatches = await db.match.count({
-      where: { clubId, enteredByUserId: holder.id, voidedAt: null, matchDate: { gte: from } },
-    });
-    scorekeepers.push({ ...holder, recentMatches });
-  }
-  return { admins: holders.filter((h) => h.role === "admin").map((h) => h.holder), scorekeepers };
+  const scorekeepers = holders.filter((h) => h.role === "scorekeeper").map((h) => h.holder);
+  const counts = scorekeepers.length
+    ? await db.match.groupBy({
+        by: ["enteredByUserId"],
+        where: {
+          clubId,
+          enteredByUserId: { in: scorekeepers.map((s) => s.id) },
+          voidedAt: null,
+          matchDate: { gte: new Date(now.getTime() - COUNT_DAYS * 24 * 60 * 60 * 1000) },
+        },
+        _count: { id: true },
+      })
+    : [];
+  return {
+    admins: holders.filter((h) => h.role === "admin").map((h) => h.holder),
+    scorekeepers: scorekeepers.map((s) => ({
+      ...s,
+      recentMatches: counts.find((c) => c.enteredByUserId === s.id)?._count.id ?? 0,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +145,10 @@ async function lockClub(tx: Tx, clubId: string) {
 
 export type GiveResult = "given" | "already" | "not_found" | "is_guest" | "is_admin";
 
-/** Gives the role and audits it. Giving it twice keeps the first grant. */
+/**
+ * Gives the role and audits it. Giving it twice keeps the first grant. A
+ * Scorekeeper made Admin stops being a Scorekeeper.
+ */
 export async function giveRole(tx: Tx, change: Change, now: Date): Promise<GiveResult> {
   const { clubId, userId, role, byUserId } = change;
   await lockClub(tx, clubId);
@@ -136,6 +160,7 @@ export async function giveRole(tx: Tx, change: Change, now: Date): Promise<GiveR
 
   const held = await tx.clubRole.findUnique({ where: { clubId_userId_role: { clubId, userId, role } } });
   if (held) return "already";
+  if (role === "admin") await dropRole(tx, { ...change, role: "scorekeeper" }, account.handle);
   await tx.clubRole.create({ data: { clubId, userId, role, grantedByUserId: byUserId, since: now } });
 
   if (clubId === FOUNDERS_CLUB_ID) {
@@ -160,7 +185,16 @@ export async function removeRole(tx: Tx, change: Change): Promise<RemoveResult> 
   const held = await tx.clubRole.findUnique({ where: { clubId_userId_role: { clubId, userId, role } } });
   if (!held) return "already";
   if (role === "admin" && (await tx.clubRole.count({ where: { clubId, role: "admin" } })) <= 1) return "last_admin";
-  await tx.clubRole.delete({ where: { id: held.id } });
+  const account = await tx.user.findUnique({ where: { id: userId }, select: { handle: true } });
+  await dropRole(tx, change, account?.handle ?? null);
+  return "removed";
+}
+
+/** Deletes the role if it's held, writes the column in step, and audits it. */
+async function dropRole(tx: Tx, change: Change, handle: string | null) {
+  const { clubId, userId, role } = change;
+  const { count } = await tx.clubRole.deleteMany({ where: { clubId, userId, role } });
+  if (count === 0) return;
 
   if (clubId === FOUNDERS_CLUB_ID) {
     if (role === "admin") await tx.user.update({ where: { id: userId }, data: { role: "user" } });
@@ -168,9 +202,7 @@ export async function removeRole(tx: Tx, change: Change): Promise<RemoveResult> 
       await tx.user.update({ where: { id: userId }, data: { scorekeeperSince: null, scorekeeperGrantedByUserId: null } });
     }
   }
-  const account = await tx.user.findUnique({ where: { id: userId }, select: { handle: true } });
-  await audit(tx, role === "admin" ? "remove_admin" : "remove_scorekeeper", change, account?.handle ?? null);
-  return "removed";
+  await audit(tx, role === "admin" ? "remove_admin" : "remove_scorekeeper", change, handle);
 }
 
 const audit = (

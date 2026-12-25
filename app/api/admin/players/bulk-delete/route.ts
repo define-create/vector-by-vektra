@@ -1,20 +1,17 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/bulk-delete
 // Admin: soft-delete multiple orphaned shadow profiles (no match history).
-// Protected by middleware (admin only).
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -90,7 +87,7 @@ export async function POST(req: NextRequest) {
         entityType: "Player",
         entityId: id,
         actionType: "delete_player",
-        adminUserId: session.user.id,
+        adminUserId: adminId,
         metadata: { displayName: p.displayName, reason: "orphaned_bulk_cleanup" },
       },
       prisma,

@@ -1,22 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/admin/players/[id]
-// Admin: edit player identity fields. Protected by middleware (admin only).
+// Admin: edit player identity fields.
 // ---------------------------------------------------------------------------
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -55,7 +53,7 @@ export async function PATCH(
       entityType: "Player",
       entityId: id,
       actionType: "edit_player_identity",
-      adminUserId: session.user.id,
+      adminUserId: adminId,
       metadata: { before, after },
     },
     prisma,

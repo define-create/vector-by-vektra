@@ -103,6 +103,12 @@ export function fakePrisma() {
         rows().filter((r) => fits(r, where)).map((r) => withIncludes(r, include)),
       ),
       count: jest.fn(async ({ where } = {}) => rows().filter((r) => fits(r, where)).length),
+      // One field in `by`, counted with `_count: { id: true }`: all the app uses.
+      groupBy: jest.fn(async ({ by: [field], where }: { by: string[]; where?: Record<string, unknown> }) => {
+        const counts = new Map<unknown, number>();
+        for (const r of rows().filter((r) => fits(r, where))) counts.set(r[field], (counts.get(r[field]) ?? 0) + 1);
+        return [...counts].map(([value, n]) => ({ [field]: value, _count: { id: n } }));
+      }),
       create: jest.fn(async ({ data }) => {
         if (uniqueEmailClash(data)) throw clash();
         const row = { id: `${name}-${rows().length + 1}`, createdAt: new Date(), ...DEFAULTS[name], ...data } as Row;

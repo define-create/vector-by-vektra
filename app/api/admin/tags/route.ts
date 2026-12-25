@@ -1,9 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { renameEvent } from "@/lib/services/event-record";
@@ -15,8 +13,8 @@ import { normaliseName } from "@/lib/name-key";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -42,8 +40,8 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -65,7 +63,7 @@ export async function POST(req: NextRequest) {
       entityType: "Match",
       entityId: "bulk",
       actionType: "rename_tag",
-      adminUserId: session.user.id,
+      adminUserId: adminId,
       metadata: { from: fromTag, to: name, matchesUpdated, merged },
     },
     prisma,

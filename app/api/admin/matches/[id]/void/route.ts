@@ -1,9 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { settleWithMatch } from "@/lib/services/settle-dispute";
@@ -11,16 +9,15 @@ import { runRecompute } from "@/lib/services/recompute";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/matches/[id]/void
-// Admin: soft-void a match. Protected by middleware (admin only).
+// Admin: soft-void a match.
 // ---------------------------------------------------------------------------
 
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  // The real check: proxy.ts only reads the session's hint (#77).
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -38,7 +35,7 @@ export async function POST(
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    await settleWithMatch(tx, id, session.user.id, null);
+    await settleWithMatch(tx, id, adminId, null);
     return tx.match.update({ where: { id }, data: { voidedAt: new Date() } });
   });
 
@@ -47,7 +44,7 @@ export async function POST(
       entityType: "Match",
       entityId: id,
       actionType: "void_match",
-      adminUserId: session.user.id,
+      adminUserId: adminId,
     },
     prisma,
   );

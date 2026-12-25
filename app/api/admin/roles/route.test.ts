@@ -106,7 +106,7 @@ describe("who may manage roles", () => {
 
 describe("giving a role", () => {
   it("makes an Account an Admin of the Club, even one with no Player there, writes the column in step and audits it", async () => {
-    // Drew has no Player and isn't a Member: a facility manager who doesn't play.
+    // Drew has no Player and isn't a Member: someone who runs the venue and doesn't play.
     const res = await give("u-drew", "admin");
 
     expect(res.status).toBe(200);
@@ -126,6 +126,18 @@ describe("giving a role", () => {
     expect(rolesOf("u-drew")).toEqual(["founders-club:scorekeeper"]);
     expect(userRow("u-drew")).toMatchObject({ scorekeeperSince: NOW, scorekeeperGrantedByUserId: "u-alex" });
     expect(audits()[0]).toMatchObject({ actionType: "grant_scorekeeper", entityId: "u-drew" });
+  });
+
+  it("moves a Scorekeeper made Admin out of the Scorekeepers, since Admins already record any Match", async () => {
+    const res = await give("u-casey", "admin");
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.admins.map((a: { id: string }) => a.id)).toEqual(["u-alex", "u-casey"]);
+    expect(body.scorekeepers).toEqual([]);
+    expect(rolesOf("u-casey")).toEqual(["founders-club:admin"]);
+    expect(userRow("u-casey")).toMatchObject({ role: "admin", scorekeeperSince: null, scorekeeperGrantedByUserId: null });
+    expect(audits().map((a) => a.actionType)).toEqual(["remove_scorekeeper", "grant_admin"]);
   });
 
   it("keeps the first grant when a role is given twice", async () => {

@@ -1,15 +1,20 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { signedInAdminOf } from "@/lib/admin-access";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/audit-events?page=
-// Admin: read-only paginated audit log. Protected by middleware (admin only).
+// Admin: read-only paginated audit log.
 // NEVER expose update or delete endpoints for this table.
 // ---------------------------------------------------------------------------
 
 const PAGE_SIZE = 30;
 
 export async function GET(req: NextRequest) {
+  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const page = Math.max(
     1,
     parseInt(req.nextUrl.searchParams.get("page") ?? "1", 10),

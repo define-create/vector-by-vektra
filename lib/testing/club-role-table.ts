@@ -7,10 +7,11 @@
 //   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
 
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import type { ClubRoleKind } from "@/lib/services/club-roles";
 
 export interface HeldRole {
   userId: string;
-  role: "admin" | "scorekeeper";
+  role: ClubRoleKind;
   clubId?: string;
 }
 

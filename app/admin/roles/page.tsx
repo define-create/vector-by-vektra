@@ -6,8 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
-
-type Role = "admin" | "scorekeeper";
+import type { ClubRoleKind as Role } from "@/lib/services/club-roles";
 
 interface Holder {
   id: string;
@@ -30,6 +29,8 @@ interface FoundAccount {
   handle: string;
   /** Null for a Guest, whose address is only a placeholder (#60). */
   email: string | null;
+  /** A Guest can't hold a role until it adds an email. */
+  isGuest: boolean;
   isAdmin: boolean;
   isScorekeeper: boolean;
 }
@@ -163,10 +164,11 @@ export default function AdminRolesPage() {
                   </p>
                 </div>
                 <div className="flex flex-none items-center gap-2">
+                  {a.isGuest && <span className="text-sm text-zinc-400">A Guest needs to add an email first</span>}
                   {(a.isAdmin || a.isScorekeeper) && (
                     <span className="text-sm text-zinc-400">{a.isAdmin ? "Admin" : "Scorekeeper"}</span>
                   )}
-                  {!a.isAdmin && (
+                  {!a.isGuest && !a.isAdmin && (
                     <button
                       type="button"
                       disabled={busy}
@@ -177,7 +179,7 @@ export default function AdminRolesPage() {
                       Admin
                     </button>
                   )}
-                  {!a.isAdmin && !a.isScorekeeper && (
+                  {!a.isGuest && !a.isAdmin && !a.isScorekeeper && (
                     <button
                       type="button"
                       disabled={busy}

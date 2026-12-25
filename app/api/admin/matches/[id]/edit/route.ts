@@ -1,9 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { ensureEvent } from "@/lib/services/event-record";
@@ -14,7 +12,6 @@ import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 // ---------------------------------------------------------------------------
 // POST /api/admin/matches/[id]/edit
 // Admin: atomically void the original match and create a replacement.
-// Protected by middleware (admin only).
 // ---------------------------------------------------------------------------
 
 interface EditMatchBody {
@@ -29,8 +26,8 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -99,9 +96,9 @@ export async function POST(
       // 2. Create the replacement match
       const created = await tx.match.create({
         data: {
-          enteredByUserId: session.user.id,
+          enteredByUserId: adminId,
           matchDate: newMatchDate,
-          tag: tag?.trim() ? await ensureEvent(tx, tag, session.user.id) : null,
+          tag: tag?.trim() ? await ensureEvent(tx, tag, adminId) : null,
           fingerprint,
           replacesMatchId: id,
           participants: {
@@ -124,7 +121,7 @@ export async function POST(
       });
 
       // 3. This also settles a Dispute about the original
-      await settleWithMatch(tx, id, session.user.id, created.id);
+      await settleWithMatch(tx, id, adminId, created.id);
 
       return created;
     });
@@ -139,7 +136,7 @@ export async function POST(
       entityType: "Match",
       entityId: id,
       actionType: "edit_match",
-      adminUserId: session.user.id,
+      adminUserId: adminId,
       metadata: { replacementMatchId: newMatch.id, matchDate, tag: newMatch.tag },
     },
     prisma,

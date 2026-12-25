@@ -1,9 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { runRecompute } from "@/lib/services/recompute";
 
 // ---------------------------------------------------------------------------
@@ -12,8 +10,8 @@ import { runRecompute } from "@/lib/services/recompute";
 
 export async function POST(req: NextRequest) {
   // (a) Authenticate — accept either a valid admin session OR a CRON_SECRET header.
-  const session = await getServerSession(authOptions);
-  const isAdmin = Boolean(session?.user?.id && (await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID)));
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const isAdmin = adminId !== null;
 
   const cronSecret = req.headers.get("x-cron-secret");
   const isCron = !!cronSecret && cronSecret === process.env.CRON_SECRET;
@@ -77,8 +75,8 @@ export async function POST(req: NextRequest) {
 
   // (d) Audit event for admin triggers (before run, so we have session context)
   let auditUserId: string | undefined;
-  if (runType === "admin" && session?.user?.id) {
-    auditUserId = session.user.id;
+  if (runType === "admin" && adminId) {
+    auditUserId = adminId;
   }
 
   try {

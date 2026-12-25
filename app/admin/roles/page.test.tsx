@@ -22,6 +22,7 @@ const account = (id: string, displayName: string, more: object = {}) => ({
   displayName,
   handle: displayName.toLowerCase(),
   email: `${id}@example.test`,
+  isGuest: false,
   isAdmin: false,
   isScorekeeper: false,
   ...more,
@@ -46,6 +47,7 @@ beforeEach(() => {
           account("u-drew", "Drew"),
           account("u-casey", "Casey", { isScorekeeper: true }),
           account("u-alex", "Alex", { isAdmin: true }),
+          account("u-sam", "Sam", { email: null, isGuest: true }),
         ],
       });
     }
@@ -98,6 +100,14 @@ it("makes an Account found by search an Admin, offering only the roles it doesn'
   await screen.findByRole("button", { name: "Remove Drew as Admin" });
   expect(sent).toEqual([{ method: "POST", url: "/api/admin/roles", body: { userId: "u-drew", role: "admin" } }]);
   expect(screen.getByLabelText("Add an Admin or Scorekeeper")).toHaveValue("");
+});
+
+it("offers a Guest no role, and says it needs an email first", async () => {
+  render(<AdminRolesPage />);
+  search();
+  const sam = (await screen.findByText("Sam")).closest("li")!;
+  expect(within(sam).queryByRole("button")).not.toBeInTheDocument();
+  expect(sam).toHaveTextContent("A Guest needs to add an email first");
 });
 
 it("makes an Account a Scorekeeper", async () => {

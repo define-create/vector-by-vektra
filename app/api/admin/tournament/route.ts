@@ -1,9 +1,12 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getEventData } from "@/lib/services/events";
-
-// Middleware at middleware.ts already guards all /api/admin/* routes.
+import { signedInAdminOf } from "@/lib/admin-access";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 
 export async function GET(req: NextRequest) {
+  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const tag = req.nextUrl.searchParams.get("tag");
 
   if (!tag || tag.trim() === "") {

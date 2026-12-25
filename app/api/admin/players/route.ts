@@ -1,14 +1,19 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { signedInAdminOf } from "@/lib/admin-access";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/players?q=&page=
-// Admin: list players with optional displayName search. Protected by middleware.
+// Admin: list players with optional displayName search.
 // ---------------------------------------------------------------------------
 
 const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
+  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { searchParams } = req.nextUrl;
   const q = searchParams.get("q")?.trim() ?? "";
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10));

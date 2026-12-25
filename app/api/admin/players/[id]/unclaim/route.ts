@@ -1,24 +1,21 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/[id]/unclaim
 // Admin: revert a claimed player profile back to unclaimed shadow state.
-// Protected by middleware (admin only).
 // ---------------------------------------------------------------------------
 
 export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const session = await getServerSession(authOptions);
-  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
+  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -54,7 +51,7 @@ export async function POST(
         entityType: "Player",
         entityId: id,
         actionType: "unclaim_profile",
-        adminUserId: session.user.id,
+        adminUserId: adminId,
         metadata: { unclaimedUserId },
       },
       prisma,

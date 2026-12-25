@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { adminOf } from "@/lib/admin-access";
+import { signedInAdminOf } from "@/lib/admin-access";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { giveRole, listRoles, removeRole, type ClubRoleKind } from "@/lib/services/club-roles";
 
@@ -23,12 +23,12 @@ const listReply = async () => NextResponse.json(await listRoles(prisma, CLUB_ID,
 const isRole = (v: unknown): v is ClubRoleKind => v === "admin" || v === "scorekeeper";
 
 export async function GET() {
-  if (!(await adminOf(CLUB_ID))) return forbidden();
+  if (!(await signedInAdminOf(CLUB_ID))) return forbidden();
   return listReply();
 }
 
 export async function POST(req: NextRequest) {
-  const byUserId = await adminOf(CLUB_ID);
+  const byUserId = await signedInAdminOf(CLUB_ID);
   if (!byUserId) return forbidden();
 
   const body = (await req.json().catch(() => null)) as { userId?: unknown; role?: unknown } | null;
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const byUserId = await adminOf(CLUB_ID);
+  const byUserId = await signedInAdminOf(CLUB_ID);
   if (!byUserId) return forbidden();
 
   const userId = req.nextUrl.searchParams.get("userId");
