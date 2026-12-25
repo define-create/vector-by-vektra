@@ -1,8 +1,10 @@
 import BottomNav from "@/components/nav/BottomNav";
 import TopHeader from "@/components/nav/TopHeader";
-import { databaseSource } from "@/lib/screen-data/database";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { getServerSession } from "next-auth";
 import { connection } from "next/server";
+import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { clubsOf, openClubOf, type ClubChoice } from "@/lib/services/open-club";
 
 export default async function TabsLayout({
   children,
@@ -11,13 +13,17 @@ export default async function TabsLayout({
 }) {
   // Only at request time, never while building: there's no database then.
   await connection();
-  // Everyone is in the Founders Club until Club mode (#58).
-  const clubName = await databaseSource.clubName(FOUNDERS_CLUB_ID);
+  // The open Club, and the Clubs to switch between (#78).
+  const session = await getServerSession(authOptions);
+  const userId = session?.user?.id;
+  let open: { id: string; name: string } | null = null;
+  let clubs: ClubChoice[] = [];
+  if (userId) [open, clubs] = await Promise.all([openClubOf(prisma, userId), clubsOf(prisma, userId)]);
 
   return (
     // One screen tall, less the test-site strip when there is one (0 in production).
     <div className="flex h-[calc(100dvh_-_var(--test-strip-height,0px))] flex-col overflow-hidden">
-      <TopHeader clubName={clubName} />
+      <TopHeader clubName={open?.name ?? null} clubs={clubs} openClubId={open?.id ?? null} />
       {/* Main content scrolls within this container — header and footer are part of flex flow */}
       <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto mx-auto w-full max-w-xl">{children}</main>
       <BottomNav />

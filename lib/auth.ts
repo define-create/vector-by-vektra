@@ -74,8 +74,10 @@ export const authOptions: NextAuthOptions = {
       if (trigger === "update" && (session as { nameGiven?: unknown } | undefined)?.nameGiven === true) {
         token.askForName = false;
       }
-      // Admin is read from the Club's roles (#77); the hint follows within minutes.
-      if (!user && token.id) return refreshRoleHint(token, new Date());
+      // Admin is read from the Club's roles (#77); the hint follows within
+      // minutes, and at once when the Account switches Clubs (#78).
+      const clubSwitched = trigger === "update" && (session as { clubSwitched?: unknown } | undefined)?.clubSwitched === true;
+      if (!user && token.id) return refreshRoleHint(token, new Date(), { force: clubSwitched });
       return token;
     },
 

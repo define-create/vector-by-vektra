@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { joinFoundersClub } from "@/lib/clubs";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,8 @@ export async function POST(req: NextRequest) {
         claimedAt: new Date(),
         trustTier: "verified_email",
         rating: 1000,
-        ...joinFoundersClub,
+        // A Member of the open Club (#78).
+        clubMemberships: { create: { clubId: await openClubIdOf(prisma, session.user.id) } },
       },
     });
 

@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { parseBatch } from "@/lib/services/match-batch";
 import { acceptDispute, namesMe, rejectDispute } from "@/lib/services/settle-dispute";
 
@@ -20,7 +19,7 @@ const LOG = "[POST /api/admin/disputes/[id]/settle]";
 const badRequest = (message: string) => NextResponse.json({ error: "invalid_request", message }, { status: 400 });
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

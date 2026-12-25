@@ -9,8 +9,7 @@ import { prisma } from "@/lib/db";
 import type { EmailCodePurpose } from "@/app/generated/prisma/client";
 import { deviceSecretHash, isGuest, isUndeliverableEmail } from "@/lib/guests";
 import { sha256Hex } from "@/lib/hash";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { actsAsAdminOf, openClubIdOf } from "@/lib/services/open-club";
 import { generateUniqueHandle, isUniqueClash, isUsablePasswordHash, unusablePasswordHash } from "@/lib/services/new-accounts";
 
 /** Who signed in, as the session needs them. */
@@ -20,7 +19,7 @@ export interface SignedIn {
   email: string | null;
   name: string;
   /**
-   * "admin" for an Admin of the Founders Club, read from its Club roles (#77).
+   * "admin" for an Admin of the open Club or the Vector Team (#77, #78).
    * Only a hint, for the Admin link and the proxy's first check: every Admin
    * screen and route checks the Club's roles itself.
    */
@@ -30,9 +29,9 @@ export interface SignedIn {
   isNew: boolean;
 }
 
-/** The session's Admin hint: until the open Club exists, Admin of the Founders Club. */
+/** The session's Admin hint: an Admin of the open Club, or the Vector Team (#78). */
 export async function roleHint(userId: string): Promise<"admin" | "user"> {
-  return (await isAdminOf(prisma, userId, FOUNDERS_CLUB_ID)) ? "admin" : "user";
+  return (await actsAsAdminOf(prisma, userId, await openClubIdOf(prisma, userId))) ? "admin" : "user";
 }
 
 /** How long a session keeps its Admin hint before reading the Club's roles again. */
@@ -41,13 +40,16 @@ const ROLE_HINT_LIFETIME_MS = 5 * 60_000;
 /**
  * The session's Admin hint, read again once it's 5 minutes old, so someone
  * given or losing Admin sees the Admin link change without signing in again.
- * A session from before has no time on it and is read at once.
+ * A session from before has no time on it and is read at once, and so is one
+ * whose Account just switched Clubs (`force`, #78).
  */
 export async function refreshRoleHint<T extends { id: string; role: string; roleCheckedAt?: number }>(
   token: T,
   now: Date,
+  { force = false }: { force?: boolean } = {},
 ): Promise<T> {
-  if (token.roleCheckedAt !== undefined && now.getTime() - token.roleCheckedAt < ROLE_HINT_LIFETIME_MS) return token;
+  const fresh = token.roleCheckedAt !== undefined && now.getTime() - token.roleCheckedAt < ROLE_HINT_LIFETIME_MS;
+  if (fresh && !force) return token;
   return { ...token, role: await roleHint(token.id), roleCheckedAt: now.getTime() };
 }
 

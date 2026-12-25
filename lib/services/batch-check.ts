@@ -23,8 +23,7 @@ import {
   type Slot,
 } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { canRecordForOthers } from "@/lib/services/club-roles";
+import { mayRecordForOthers, openClubOf } from "@/lib/services/open-club";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
 export interface DuplicateEntry {
@@ -42,7 +41,7 @@ export const slotsOf = (m: BatchMatch): Slot[] => [...m.team1, ...m.team2];
 /** A key that is a Player's id, not "me" or a new name. */
 export const isExistingPlayer = (key: string) => key !== "me" && !key.startsWith("new:");
 
-/** Who is asking, and the batch they sent. */
+/** Who is asking, their open Club (#78), and the batch they sent. */
 export async function readBatchRequest(req: NextRequest) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return refused(401, { error: "Unauthorized" });
@@ -58,11 +57,14 @@ export async function readBatchRequest(req: NextRequest) {
 
   const account = await prisma.user.findUnique({ where: { id: session.user.id }, include: { player: true } });
   if (!account) return refused(404, { error: "User not found" });
+  const userId = session.user.id;
+  const club = await openClubOf(prisma, userId);
   return {
     refusal: null,
-    userId: session.user.id,
+    userId,
     account,
-    trusted: await canRecordForOthers(prisma, session.user.id, FOUNDERS_CLUB_ID),
+    club,
+    trusted: await mayRecordForOthers(prisma, userId, club.id),
     batch: parsed.batch,
   };
 }
@@ -91,6 +93,7 @@ export async function checkBatch(
   event: string | null,
   recorder: { userId: string; playerId: string | null; trusted: boolean },
   receivedAt: Date,
+  timeZone?: string,
 ): Promise<Refused | CheckedBatch> {
   // ---------------------------------------------------------------------------
   // 1. Permission: anyone but an Admin or a Scorekeeper must play in every
@@ -181,7 +184,7 @@ export async function checkBatch(
     const { team1, team2 } = teamKeys[index];
     // A Match with a Player who doesn't exist yet can't have been recorded before.
     if (!earlier.has(key) && [...team1, ...team2].every(isExistingPlayer)) {
-      const match = { team1, team2, games: games[index], matchDate: matchDates[index], event };
+      const match = { team1, team2, games: games[index], matchDate: matchDates[index], event, timeZone };
       earlier.set(key, await findProbableDuplicate(db, match, recorder.userId));
     }
     const existing = earlier.get(key);

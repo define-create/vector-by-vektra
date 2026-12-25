@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { signedInAdminOf } from "@/lib/admin-access";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { signedInAdmin } from "@/lib/admin-access";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/audit-events?page=
@@ -12,7 +11,7 @@ import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 const PAGE_SIZE = 30;
 
 export async function GET(req: NextRequest) {
-  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+  if (!(await signedInAdmin())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const page = Math.max(

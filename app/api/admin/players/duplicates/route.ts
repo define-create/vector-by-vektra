@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
@@ -10,7 +9,7 @@ import { prisma } from "@/lib/db";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

@@ -12,7 +12,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withAccountReads, type HeldRole } from "@/lib/testing/club-role-table";
 import { GET, POST } from "./route";
 import { POST as JOIN } from "@/app/api/join/route";
 
@@ -61,6 +61,8 @@ beforeEach(() => {
   club = { id: "founders-club", name: "Founders Club", joinTokenHash: null, joinTokenReplacedAt: null, closedAt: null };
   Object.assign(prisma, {
     clubRole: clubRoleTable(roles),
+    // Joining opens the Club joined (#78).
+    user: { ...withAccountReads(prisma.user), update: jest.fn() },
     club: {
       findUnique: jest.fn(async ({ where }) => {
         if (where.id && where.id === club.id) return club;

@@ -70,10 +70,10 @@ export function startOfClubDay(now: Date, timeZone = CLUB_TIME_ZONE): Date {
  * A Club Day is 23 or 25 hours long when the clocks change, so this reads the
  * next day's midnight rather than adding 24 hours.
  */
-export function startOfNextClubDay(instant: Date): Date {
-  const start = startOfClubDay(instant);
+export function startOfNextClubDay(instant: Date, timeZone = CLUB_TIME_ZONE): Date {
+  const start = startOfClubDay(instant, timeZone);
   // 36 hours after midnight always falls on the next Club Day (days are 23–25 h).
-  return startOfClubDay(new Date(start.getTime() + 36 * 60 * 60 * 1000));
+  return startOfClubDay(new Date(start.getTime() + 36 * 60 * 60 * 1000), timeZone);
 }
 
 /**
@@ -84,9 +84,12 @@ export function startOfClubDayBefore(now: Date, days: number): Date {
   return startOfClubDay(new Date(startOfClubDay(now).getTime() + (12 - days * 24) * 60 * 60 * 1000));
 }
 
-/** The club's calendar date at `instant`, as YYYY-MM-DD (e.g. a 9 pm game keeps its New York date). */
-export function clubDayKey(instant: Date): string {
-  const { year, month, day } = wallClock(instant);
+/**
+ * The club's calendar date at `instant`, as YYYY-MM-DD (e.g. a 9 pm game keeps
+ * its New York date): the Founders Club's unless another `timeZone` is given.
+ */
+export function clubDayKey(instant: Date, timeZone = CLUB_TIME_ZONE): string {
+  const { year, month, day } = wallClock(instant, timeZone);
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 

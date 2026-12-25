@@ -35,6 +35,7 @@ jest.mock("@/lib/db", () => ({
     match: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn(), count: jest.fn().mockResolvedValue(0) },
     event: { findUnique: jest.fn().mockResolvedValue(null) },
     club: { findUnique: jest.fn() },
+    clubMember: { findMany: jest.fn() },
     $transaction: jest.fn(),
   },
 }));
@@ -73,6 +74,10 @@ let anomalyCount: number;
 
 /** The Recorder's roles (#77): Admin or Scorekeeper of the Founders Club, as signIn says. */
 let roles: HeldRole[];
+/** The Recorder's open Club (#78): null for the Founders Club. */
+let openClubId: string | null;
+/** The Clubs the Recorder's Player is a Member of. */
+let memberOf: string[];
 
 function signIn(
   role: "user" | "admin",
@@ -86,19 +91,26 @@ function signIn(
     ...(scorekeeperSince ? [{ userId: ME_USER, role: "scorekeeper" as const }] : []),
   ];
   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
-  jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: unknown }) =>
+  jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: { openClubId?: true } }) =>
     args.include
       ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince, guestSince }
-      : { handle: "avery", displayName: "Avery" }) as never);
+      : args.select?.openClubId
+        ? { openClubId, vectorTeamSince: null }
+        : { handle: "avery", displayName: "Avery" }) as never);
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   at("2026-03-31T16:00:00.000Z");
+  openClubId = null;
+  memberOf = ["founders-club"];
   signIn("user");
   jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
     KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
-  jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
+  // The Recorder's own Player, for the open Club's lookup; no other Player has a typed name.
+  jest.mocked(prisma.player.findFirst).mockImplementation((async (args: { where: { userId?: string } }) =>
+    args.where.userId === ME_USER ? { id: ME.id } : null) as never);
+  jest.mocked(prisma.clubMember.findMany).mockImplementation((async () => memberOf.map((clubId) => ({ clubId }))) as never);
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   events = fakeEvents();
   jest.mocked(prisma.event.findUnique).mockImplementation(events.table.findUnique as never);
@@ -108,7 +120,10 @@ beforeEach(() => {
     jest.mocked(limiter.limit).mockResolvedValue({ success: true, reset: 0 } as never);
     jest.mocked(limiter.getRemaining).mockResolvedValue({ remaining: 20, limit: 20, reset: 0 });
   }
-  jest.mocked(prisma.club.findUnique).mockResolvedValue({ timeZone: "America/New_York" } as never);
+  jest.mocked(prisma.club.findUnique).mockImplementation((async (args: { where: { id: string } }) =>
+    args.where.id === "club-harbour"
+      ? { name: "Harbour Lane", timeZone: "Asia/Tokyo" }
+      : { name: "Founders Club", timeZone: "America/New_York" }) as never);
   jest.mocked(prisma.match.count).mockResolvedValue(0);
   anomalyCount = 0;
   jest.mocked(redis.incr).mockImplementation((async () => ++anomalyCount) as never);
@@ -727,5 +742,81 @@ describe("the Guest limit: 3 Matches per Club Day in each Club (#62)", () => {
     expect(prisma.match.count).not.toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ enteredByUserId: ME_USER }) }),
     );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The open Club (#78)
+// ---------------------------------------------------------------------------
+
+describe("the open Club (#78)", () => {
+  /** Avery plays in Harbour Lane, a Club in Tokyo, and has it open. */
+  function openHarbour() {
+    memberOf = ["founders-club", "club-harbour"];
+    openClubId = "club-harbour";
+  }
+
+  it("saves the Matches into the open Club", async () => {
+    openHarbour();
+    expect((await post({ matches: [myMatch()] })).status).toBe(201);
+    expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("club-harbour");
+  });
+
+  it("saves into the Founders Club when no Club was chosen", async () => {
+    await post({ matches: [myMatch()] });
+    expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("founders-club");
+  });
+
+  it("saves into the Founders Club when the open Club is one the Recorder has left", async () => {
+    openClubId = "club-harbour";
+    await post({ matches: [myMatch()] });
+    expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("founders-club");
+  });
+
+  it("makes everyone in the Matches a Member of the open Club, keeping who already is", async () => {
+    openHarbour();
+    await post({ matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] })] });
+    const [{ data, skipDuplicates }] = tx.clubMember.createMany.mock.calls[0];
+    expect(skipDuplicates).toBe(true);
+    expect(data).toEqual(
+      [ME, PARTNER, OPP1, OPP2, OTHER1, OTHER2].map((p) => ({ clubId: "club-harbour", playerId: p.id })),
+    );
+  });
+
+  it("creates a new name as an Unclaimed Member of the open Club, and the Recorder's first Player too", async () => {
+    // A Scorekeeper there who doesn't play anywhere yet.
+    openClubId = "club-harbour";
+    memberOf = [];
+    signIn("user", null);
+    Object.assign(prisma, { clubRole: clubRoleTable([{ userId: ME_USER, role: "scorekeeper", clubId: "club-harbour" }]) });
+    await post({ matches: [myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] })] });
+
+    expect(tx.player.create).toHaveBeenCalledTimes(2);
+    for (const [{ data }] of tx.player.create.mock.calls) {
+      expect(data.clubMemberships).toEqual({ create: { clubId: "club-harbour" } });
+    }
+    expect(tx.match.create.mock.calls[0][0].data.clubId).toBe("club-harbour");
+  });
+
+  it("dates the fingerprint by the open Club's day, in its own time zone", async () => {
+    openHarbour();
+    // 4 pm on Mar 31 in UTC is already Apr 1 in Tokyo.
+    await post({ matches: [myMatch()] });
+    expect(tx.match.create.mock.calls[0][0].data.fingerprint).toContain(";2026-04-01;");
+  });
+
+  it("counts a Guest's limit in the open Club, from its own midnight", async () => {
+    openHarbour();
+    signIn("user", ME, null, new Date("2026-03-30T12:00:00.000Z"));
+    await post({ matches: [myMatch()] });
+    expect(prisma.match.count).toHaveBeenCalledWith({
+      where: {
+        enteredByUserId: ME_USER,
+        clubId: "club-harbour",
+        voidedAt: null,
+        // Midnight in Tokyo is 3 pm UTC the day before.
+        createdAt: { gte: new Date("2026-03-31T15:00:00.000Z") },
+      },
+    });
   });
 });

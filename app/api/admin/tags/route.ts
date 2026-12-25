@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { renameEvent } from "@/lib/services/event-record";
@@ -13,7 +12,7 @@ import { normaliseName } from "@/lib/name-key";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
@@ -40,7 +39,7 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

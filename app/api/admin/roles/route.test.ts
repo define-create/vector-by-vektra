@@ -1,7 +1,7 @@
 /**
  * Club roles (#77): Admin and Scorekeeper belong to a Club. An Admin of the
- * Club gives and removes both, in that Club only; until the open Club exists,
- * that's the Founders Club. The Club always keeps an Admin, Guests can't hold
+ * Club gives and removes both, in that Club only: the open Club (#78), where
+ * the Vector Team acts as an Admin too. The Club always keeps an Admin, Guests can't hold
  * either role, and the account-wide columns are written in step but never
  * read. The data is in memory. Every name is made up.
  */
@@ -244,5 +244,40 @@ describe("removing a role", () => {
 
     expect(res.status).toBe(200);
     expect(audits()).toEqual([]);
+  });
+});
+
+describe("in the open Club (#78)", () => {
+  it("manages the roles of the Club that's open, for one of its Admins", async () => {
+    account("u-reese", "Reese", { openClubId: OTHER_CLUB });
+    role("u-reese", "admin", OTHER_CLUB);
+    signIn("u-reese");
+
+    expect((await give("u-drew", "scorekeeper")).status).toBe(200);
+    expect(rolesOf("u-drew")).toEqual([`${OTHER_CLUB}:scorekeeper`]);
+    expect((await get()).status).toBe(200);
+  });
+
+  it("refuses an Admin of the Founders Club who has another Club open there", async () => {
+    userRow("u-alex").openClubId = OTHER_CLUB;
+    fake.db.player.push({ id: "p-alex", userId: "u-alex", deletedAt: null });
+    fake.db.clubMember.push({ id: "cm-alex", clubId: OTHER_CLUB, playerId: "p-alex", leftAt: null });
+    expect((await give("u-drew", "admin")).status).toBe(403);
+    expect(rolesOf("u-drew")).toEqual([]);
+  });
+
+  it("lets the Vector Team make a Member with an email an Admin, when the Club's only Admin is a Guest who lost their phone", async () => {
+    account("u-team", "Morgan", { vectorTeamSince: EARLIER, openClubId: OTHER_CLUB });
+    role("u-sam", "admin", OTHER_CLUB);
+    fake.db.player.push({ id: "p-drew", userId: "u-drew", deletedAt: null });
+    fake.db.clubMember.push({ id: "cm-drew", clubId: OTHER_CLUB, playerId: "p-drew", leftAt: null });
+    signIn("u-team");
+
+    const res = await give("u-drew", "admin");
+
+    expect(res.status).toBe(200);
+    expect(rolesOf("u-drew")).toEqual([`${OTHER_CLUB}:admin`]);
+    expect((await res.json()).admins.map((a: { id: string }) => a.id).sort()).toEqual(["u-drew", "u-sam"]);
+    expect(audits().at(-1)).toMatchObject({ actionType: "grant_admin", adminUserId: "u-team" });
   });
 });

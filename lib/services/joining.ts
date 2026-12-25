@@ -12,17 +12,18 @@ export type MemberJoin = "joined" | "already_member" | "no_player";
 /**
  * Makes the Account's Player a Member of the Club, once. Someone who left
  * comes back. An Account with no Player yet has nothing to make a Member:
- * it gets one first, with an Invite or by recording a Match.
+ * it gets one first, with an Invite or by recording a Match. A Member opens
+ * the Club (#78), as they asked to go there, even if they already were one.
  */
 export async function joinAsMember(userId: string, clubId: string): Promise<MemberJoin> {
   const player = await prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } });
   if (!player) return "no_player";
 
   const existing = await prisma.clubMember.findUnique({ where: { clubId_playerId: { clubId, playerId: player.id } } });
-  if (existing && !existing.leftAt) return "already_member";
-
-  await makeMember(prisma, clubId, player.id);
-  return "joined";
+  const already = existing !== null && !existing.leftAt;
+  if (!already) await makeMember(prisma, clubId, player.id);
+  await prisma.user.update({ where: { id: userId }, data: { openClubId: clubId } });
+  return already ? "already_member" : "joined";
 }
 
 /**
@@ -75,7 +76,7 @@ export async function findNameMatches(name: string, clubId: string): Promise<Nam
 
 /**
  * Makes a Guest (#60, ADR 0003): an Account with only a name, its Player and
- * its membership in this Club, all at once. Returns the device secret, which
+ * its membership in this Club, all at once, with the Club open (#78). Returns the device secret, which
  * the caller puts in the device's cookie and never anywhere else; only its
  * hash is stored.
  */
@@ -86,7 +87,7 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
     try {
       const guest = await prisma.user.create({
         data: {
-          ...(await guestAccount(name, hash, now)),
+          ...(await guestAccount(name, hash, now, clubId)),
           player: {
             create: {
               displayName: name,
@@ -152,7 +153,7 @@ export async function createGuestForInvite(invite: InviteForNewcomer, clubId: st
         const used = await tx.inviteToken.updateMany({ where: { id: invite.id, claimedAt: null }, data: { claimedAt: now } });
         if (used.count === 0) throw new Refusal("used");
 
-        const guest = await tx.user.create({ data: await guestAccount(player.displayName, hash, now), select: { id: true } });
+        const guest = await tx.user.create({ data: await guestAccount(player.displayName, hash, now, clubId), select: { id: true } });
         const claimed = await tx.player.updateMany({
           where: { id: player.id, userId: null, deletedAt: null },
           data: { userId: guest.id, claimed: true, claimedAt: now, trustTier: "unverified" },
@@ -182,8 +183,9 @@ export async function createGuestForInvite(invite: InviteForNewcomer, clubId: st
 }
 
 /** A new Guest Account's own fields (ADR 0003): a name, and no email or password. */
-async function guestAccount(name: string, deviceSecretHash: string, now: Date) {
+async function guestAccount(name: string, deviceSecretHash: string, now: Date, clubId: string) {
   return {
+    openClubId: clubId,
     email: guestPlaceholderEmail(),
     displayName: name,
     handle: await generateUniqueHandle(name),

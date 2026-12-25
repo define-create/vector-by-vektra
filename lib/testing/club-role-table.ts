@@ -32,3 +32,17 @@ export function clubRoleTable(roles: HeldRole[]) {
     ),
   };
 }
+
+/**
+ * The Account reads behind the open Club and the Vector Team (#78), for route
+ * tests that mock the Prisma client by hand: nobody has chosen a Club, so the
+ * Founders Club is open, and nobody is on the Vector Team. A test's own
+ * user.findUnique is kept; whatever it answers without openClubId or
+ * vectorTeamSince reads the same way.
+ *
+ *   Object.assign(prisma, { clubRole: clubRoleTable(roles), user: withAccountReads(prisma.user) });
+ */
+export function withAccountReads<T extends object>(user?: T): T & { findUnique: jest.Mock } {
+  const existing = (user as { findUnique?: jest.Mock } | undefined)?.findUnique;
+  return { ...(user as T), findUnique: existing ?? jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) };
+}

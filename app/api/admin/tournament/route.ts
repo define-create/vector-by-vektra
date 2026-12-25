@@ -1,10 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getEventData } from "@/lib/services/events";
-import { signedInAdminOf } from "@/lib/admin-access";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { signedInAdmin } from "@/lib/admin-access";
 
 export async function GET(req: NextRequest) {
-  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+  if (!(await signedInAdmin())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const tag = req.nextUrl.searchParams.get("tag");

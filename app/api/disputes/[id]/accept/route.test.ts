@@ -13,7 +13,7 @@ jest.mock("@/lib/services/settle-dispute", () => ({ acceptDispute: jest.fn(), re
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
 import { acceptDispute, rejectDispute } from "@/lib/services/settle-dispute";
 import { POST as settleAsAdmin } from "@/app/api/admin/disputes/[id]/settle/route";
 import { at } from "@/app/api/matches/test-fixtures";
@@ -41,7 +41,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   at("2026-12-19T04:59:59.000Z"); // the last second of Dec 18 in New York
   // The Recorder holds no Club role (#77), so the Admin's settle route refuses them.
-  Object.assign(prisma, { clubRole: clubRoleTable([]) });
+  Object.assign(prisma, { clubRole: clubRoleTable([]), user: withAccountReads(prisma.user) });
   signedIn(RECORDER);
   jest.mocked(prisma.dispute.findUnique).mockResolvedValue({
     match: { enteredByUserId: RECORDER, createdAt: new Date("2026-12-18T18:00:00Z") },

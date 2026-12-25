@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { mergePlayers } from "@/lib/services/merge-players";
@@ -12,7 +11,7 @@ import { mergePlayers } from "@/lib/services/merge-players";
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

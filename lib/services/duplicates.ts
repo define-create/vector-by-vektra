@@ -23,6 +23,8 @@ export interface MatchToCheck {
   matchDate: Date;
   /** The Event (today a Tag), already trimmed, or null for none. */
   event: string | null;
+  /** The Club's time zone, for its Club Day (#78); the Founders Club's when left out. */
+  timeZone?: string;
 }
 
 /** An earlier Match, as read for the check. */
@@ -67,8 +69,8 @@ export function isProbableDuplicate(match: MatchToCheck, earlier: EarlierMatch):
   if (earlier.voidedAt) return false;
 
   const sameClubDay =
-    earlier.matchDate >= startOfClubDay(match.matchDate) &&
-    earlier.matchDate < startOfNextClubDay(match.matchDate);
+    earlier.matchDate >= startOfClubDay(match.matchDate, match.timeZone) &&
+    earlier.matchDate < startOfNextClubDay(match.matchDate, match.timeZone);
   const sameEventRecently =
     match.event !== null &&
     earlier.tag === match.event &&
@@ -112,7 +114,12 @@ export async function findProbableDuplicate(
       voidedAt: null,
       AND: players.map((playerId) => ({ participants: { some: { playerId } } })),
       OR: [
-        { matchDate: { gte: startOfClubDay(match.matchDate), lt: startOfNextClubDay(match.matchDate) } },
+        {
+          matchDate: {
+            gte: startOfClubDay(match.matchDate, match.timeZone),
+            lt: startOfNextClubDay(match.matchDate, match.timeZone),
+          },
+        },
         ...(match.event
           ? [{ tag: match.event, matchDate: { gte: sameEventWindowStart(match.matchDate) } }]
           : []),

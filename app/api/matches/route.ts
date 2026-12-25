@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID, joinFoundersClub } from "@/lib/clubs";
 import { isGuest } from "@/lib/guests";
 import { guestLimitMessage, guestMatchesLeftToday } from "@/lib/services/guest-limit";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
@@ -50,14 +49,14 @@ export async function POST(req: NextRequest) {
   try {
     const request = await readBatchRequest(req);
     if (request.refusal) return request.refusal;
-    const { userId, account, trusted, batch } = request;
+    const { userId, account, club, trusted, batch } = request;
     const { matches } = batch;
 
     // A Guest records at most 3 Matches per Club Day in each Club (#62). A
     // group that would go over is refused whole, before the hourly limit
-    // counts it. Until Club mode, every Match is recorded in the Founders Club.
+    // counts it. Every Match is recorded in the open Club (#78).
     if (isGuest(account)) {
-      const left = await guestMatchesLeftToday(userId, FOUNDERS_CLUB_ID, receivedAt);
+      const left = await guestMatchesLeftToday(userId, club.id, receivedAt);
       if (matches.length > left) {
         return NextResponse.json(
           { error: "guest_limit", message: guestLimitMessage(left, matches.length) },
@@ -79,16 +78,18 @@ export async function POST(req: NextRequest) {
     let tag = batch.event ? await findEventName(prisma, batch.event) : null;
 
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
-    const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt);
+    const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club.timeZone);
     if (checked.refusal) return checked.refusal;
     const { knownPlayers, newNames, teamKeys, games, matchDates, duplicates } = checked;
     if (duplicates.length > 0) return duplicateResponse(duplicates);
 
     // The stored fingerprint guards against two simultaneous saves of one Match.
     // A Match marked Keep stores none. Matches with a new Player get theirs once
-    // the Player has an id.
+    // the Player has an id. It uses the open Club's day.
     const fingerprintFor = (i: number, team1: [string, string], team2: [string, string]) =>
-      matches[i].keep ? null : computeMatchFingerprint(team1, team2, matchDates[i], games[i]);
+      matches[i].keep ? null : computeMatchFingerprint(team1, team2, matchDates[i], games[i], club.timeZone);
+    // A new Player is created as a Member of the open Club.
+    const joinOpenClub = { clubMemberships: { create: { clubId: club.id } } };
     const knownFingerprints = teamKeys.map((t, i) =>
       [...t.team1, ...t.team2].every(isExistingPlayer) ? fingerprintFor(i, t.team1, t.team2) : null,
     );
@@ -112,19 +113,28 @@ export async function POST(req: NextRequest) {
                 claimedAt: new Date(),
                 trustTier: account.emailVerifiedAt ? "verified_email" : "unverified",
                 rating: 1000,
-                ...joinFoundersClub,
+                ...joinOpenClub,
               },
             });
             newIds.set("me", mine.id);
           }
           for (const [key, name] of newNames) {
             const player = await tx.player.create({
-              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000, ...joinFoundersClub },
+              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000, ...joinOpenClub },
             });
             newIds.set(`new:${key}`, player.id);
             newPlayers.push({ id: player.id, displayName: player.displayName });
           }
           const idOf = (key: string) => newIds.get(key) ?? key;
+
+          // Everyone else in the Matches who isn't a Member of the open Club becomes one.
+          const existing = [...new Set(teamKeys.flatMap((t) => [...t.team1, ...t.team2]).filter(isExistingPlayer))];
+          if (existing.length > 0) {
+            await tx.clubMember.createMany({
+              data: existing.map((playerId) => ({ clubId: club.id, playerId })),
+              skipDuplicates: true,
+            });
+          }
 
           // The Event is created when a Match first uses it.
           if (tag) tag = await ensureEvent(tx, tag, userId);
@@ -137,6 +147,7 @@ export async function POST(req: NextRequest) {
               data: {
                 enteredByUserId: userId,
                 matchDate: matchDates[i],
+                clubId: club.id,
                 tag,
                 dataSource: "manual",
                 fingerprint: knownFingerprints[i] ?? fingerprintFor(i, team1, team2),
@@ -190,7 +201,7 @@ export async function POST(req: NextRequest) {
     // The high-volume flag, per Match, for everyone but Admins and
     //    Scorekeepers.
     // -------------------------------------------------------------------------
-    if (!trusted) await flagHighVolume(userId, created);
+    if (!trusted) await flagHighVolume(userId, club.id, created);
 
     // -------------------------------------------------------------------------
     // Refresh cached screens now and once Ratings are recalculated, which
@@ -258,9 +269,9 @@ async function countEventMatchesToday(tag: string, now: Date): Promise<number | 
 
 /**
  * Flags each Match past the tenth one an Account records in an hour, and emails
- * the Admins once an hour per Account. Failures here never block the save.
+ * the open Club's Admins once an hour per Account. Failures here never block the save.
  */
-async function flagHighVolume(userId: string, created: { id: string; matchDate: Date }[]) {
+async function flagHighVolume(userId: string, clubId: string, created: { id: string; matchDate: Date }[]) {
   try {
     const anomalyKey = counterKey(`match-anomaly:${userId}`);
     const notifKey = counterKey(`flag-notif:${userId}`);
@@ -279,7 +290,7 @@ async function flagHighVolume(userId: string, created: { id: string; matchDate: 
         notified = true;
         continue;
       }
-      const admins = await adminEmails(prisma, FOUNDERS_CLUB_ID);
+      const admins = await adminEmails(prisma, clubId);
       const user = await prisma.user.findUnique({ where: { id: userId }, select: { handle: true, displayName: true } });
       if (admins.length > 0 && user) {
         await sendFlagNotification({

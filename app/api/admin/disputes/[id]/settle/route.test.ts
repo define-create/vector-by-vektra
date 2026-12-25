@@ -25,7 +25,7 @@ import { NextRequest, after } from "next/server";
 import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
 import { disputeBar } from "@/lib/dispute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { runRecompute } from "@/lib/services/recompute";
@@ -115,7 +115,7 @@ beforeEach(() => {
   jest.mocked(after).mockImplementation((task) => void afterTasks.push(task as () => unknown));
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ADMIN, role: "admin" } } as never);
   // The Admin holds the Founders Club's Admin role (#77).
-  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: ADMIN, role: "admin" }]) });
+  Object.assign(prisma, { clubRole: clubRoleTable([{ userId: ADMIN, role: "admin" }]), user: withAccountReads(prisma.user) });
   jest.mocked(runRecompute).mockResolvedValue({ ratingsDeferred: false } as never);
   disputed();
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);

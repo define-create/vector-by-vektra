@@ -110,6 +110,7 @@ export function fakeTx(events = fakeEvents()) {
       })),
     },
     matchParticipant: { createMany: jest.fn() },
+    clubMember: { createMany: jest.fn() },
     game: { createMany: jest.fn() },
     rosterEntry: { createMany: jest.fn() },
   };

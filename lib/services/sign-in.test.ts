@@ -431,6 +431,18 @@ describe("refreshing the Admin hint in a signed-in session (#77)", () => {
     });
   });
 
+  it("reads it at once after the Account switches Clubs (#78)", async () => {
+    const user = addUser("drew@example.com");
+    const token = { id: user.id, role: "user", roleCheckedAt: NOW.getTime() };
+    db.clubRoles.push({ id: "r1", clubId: "founders-club", userId: user.id, role: "admin" });
+
+    expect(await refreshRoleHint(token, new Date(NOW.getTime() + 1000), { force: true })).toEqual({
+      ...token,
+      role: "admin",
+      roleCheckedAt: NOW.getTime() + 1000,
+    });
+  });
+
   it("reads it at once for a session from before, with no time on it", async () => {
     const user = addUser("drew@example.com");
 

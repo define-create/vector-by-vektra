@@ -34,6 +34,7 @@ insert into refresh_coverage values
   ('User', 'passwordHash', 'scrubbed'),
   ('User', 'scorekeeperGrantedByUserId', 'safe'),
   ('User', 'deviceSecretHash', 'cleared'),
+  ('User', 'openClubId', 'safe'),
 
   ('Player', 'id', 'safe'),
   ('Player', 'userId', 'safe'),

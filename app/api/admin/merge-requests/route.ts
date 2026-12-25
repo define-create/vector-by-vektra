@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { listWaitingMergeRequests } from "@/lib/services/merge-requests";
 
 // ---------------------------------------------------------------------------
@@ -9,7 +8,7 @@ import { listWaitingMergeRequests } from "@/lib/services/merge-requests";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   if (!adminId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }

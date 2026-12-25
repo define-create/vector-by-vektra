@@ -31,6 +31,8 @@ let clubPlayers: {
 }[];
 let users: Record<string, unknown>[];
 let audits: Record<string, unknown>[];
+/** Each Account's open Club as joining sets it (#78). */
+let openClubs: Record<string, string>;
 
 function signIn(userId: string | null) {
   jest.mocked(getServerSession).mockResolvedValue(userId && ({ user: { id: userId, role: "user" } } as never));
@@ -51,6 +53,7 @@ beforeEach(() => {
   clubPlayers = [];
   users = [];
   audits = [];
+  openClubs = {};
   CLUB.closedAt = null;
   signIn(null);
   Object.assign(prisma, {
@@ -89,6 +92,9 @@ beforeEach(() => {
         users.push(row);
         return row;
       }),
+      update: jest.fn(async ({ where, data }) => {
+        openClubs[where.id] = data.openClubId;
+      }),
     },
     auditEvent: { create: jest.fn(async ({ data }) => audits.push(data)) },
   });
@@ -123,6 +129,17 @@ describe("a signed-in visitor", () => {
     expect(members).toEqual([]);
   });
 
+  it("opens the Club joined (#78)", async () => {
+    await join({ token: LIVE_TOKEN });
+    expect(openClubs).toEqual({ "u-riley": "founders-club" });
+  });
+
+  it("opens the Club when they were already a Member, since they asked to go there (#78)", async () => {
+    members.push({ clubId: "founders-club", playerId: "p-riley", leftAt: null });
+    await join({ token: LIVE_TOKEN });
+    expect(openClubs).toEqual({ "u-riley": "founders-club" });
+  });
+
   it("makes no Guest, even with a name", async () => {
     await join({ token: LIVE_TOKEN, name: "Riley" });
     expect(prisma.user.create).not.toHaveBeenCalled();
@@ -151,6 +168,11 @@ describe("a signed-out visitor (#60)", () => {
     });
     expect(data.email).toMatch(/^guest-[0-9a-f]+@guest\.invalid$/);
     expect(data.passwordHash).not.toMatch(/^\$2/);
+  });
+
+  it("opens the Club the Guest joined (#78)", async () => {
+    await join({ token: LIVE_TOKEN, name: "Sam Rivera" });
+    expect((prisma.user.create as jest.Mock).mock.calls[0][0].data.openClubId).toBe("founders-club");
   });
 
   it("keeps the device secret only in an http-only cookie, and only its hash in the database", async () => {

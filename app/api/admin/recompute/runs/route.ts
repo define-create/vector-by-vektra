@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { signedInAdminOf } from "@/lib/admin-access";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { signedInAdmin } from "@/lib/admin-access";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/recompute/runs
@@ -9,7 +8,7 @@ import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+  if (!(await signedInAdmin())) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const runs = await prisma.ratingRun.findMany({

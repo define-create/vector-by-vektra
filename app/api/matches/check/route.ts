@@ -17,11 +17,12 @@ export async function POST(req: NextRequest) {
   try {
     const request = await readBatchRequest(req);
     if (request.refusal) return request.refusal;
-    const { userId, account, trusted, batch } = request;
+    const { userId, account, club, trusted, batch } = request;
 
     const event = batch.event ? await findEventName(prisma, batch.event) : null;
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
-    const checked = await checkBatch(prisma, batch.matches, event, recorder, receivedAt);
+    // Duplicates by the open Club's day (#78).
+    const checked = await checkBatch(prisma, batch.matches, event, recorder, receivedAt, club.timeZone);
     return checked.refusal ?? NextResponse.json({ duplicates: checked.duplicates });
   } catch (error) {
     console.error("[POST /api/matches/check] Error:", error);

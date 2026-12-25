@@ -1,7 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { runRecompute } from "@/lib/services/recompute";
 
 // ---------------------------------------------------------------------------
@@ -10,7 +9,7 @@ import { runRecompute } from "@/lib/services/recompute";
 
 export async function POST(req: NextRequest) {
   // (a) Authenticate — accept either a valid admin session OR a CRON_SECRET header.
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
+  const adminId = (await signedInAdmin())?.userId ?? null;
   const isAdmin = adminId !== null;
 
   const cronSecret = req.headers.get("x-cron-secret");

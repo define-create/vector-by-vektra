@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { canRecordForOthers } from "@/lib/services/club-roles";
+import { mayRecordForOthers, openClubIdOf } from "@/lib/services/open-club";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
 
@@ -76,7 +75,7 @@ export async function GET() {
     ? { participants: { some: { playerId: myPlayerId } } }
     : null;
   const players = playedIn ? orderRecentPlayers(await recentMatches(playedIn), myPlayerId) : [];
-  if (!(await canRecordForOthers(prisma, userId, FOUNDERS_CLUB_ID))) {
+  if (!(await mayRecordForOthers(prisma, userId, await openClubIdOf(prisma, userId)))) {
     return NextResponse.json({ players, canRecordForOthers: false });
   }
 

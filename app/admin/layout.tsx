@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 
 const NAV_LINKS = [
   { href: "/admin", label: "Dashboard" },
@@ -12,7 +11,7 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  if (!(await signedInAdminOf(FOUNDERS_CLUB_ID))) {
+  if (!(await signedInAdmin())) {
     redirect("/");
   }
 

@@ -1,6 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { signedInAdminOf } from "@/lib/admin-access";
+import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { isGuest } from "@/lib/guests";
 import { heldRoles, type ClubRoleKind } from "@/lib/services/club-roles";
@@ -12,8 +11,8 @@ import { heldRoles, type ClubRoleKind } from "@/lib/services/club-roles";
 // ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
-  const adminId = await signedInAdminOf(FOUNDERS_CLUB_ID);
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -38,8 +37,8 @@ export async function GET(req: NextRequest) {
     take: 10,
   });
 
-  // Their roles in the Club (#77), not the account-wide columns.
-  const roles = await heldRoles(prisma, FOUNDERS_CLUB_ID, users.map((u) => u.id));
+  // Their roles in the open Club (#77, #78), not the account-wide columns.
+  const roles = await heldRoles(prisma, admin.clubId, users.map((u) => u.id));
   const holds = (userId: string, role: ClubRoleKind) => roles.some((r) => r.userId === userId && r.role === role);
 
   const results = users.map((u) => ({

@@ -13,6 +13,8 @@ jest.mock("@/lib/db", () => ({
     player: { findMany: jest.fn(), findFirst: jest.fn() },
     match: { findMany: jest.fn() },
     event: { findUnique: jest.fn() },
+    // The open Club (#78): none chosen, so the Founders Club, in its own time zone.
+    club: { findUnique: jest.fn() },
   },
 }));
 

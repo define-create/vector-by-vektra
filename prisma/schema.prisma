@@ -124,6 +124,10 @@ model User {
   // in the database dashboard, never in the app; null for everyone else.
   vectorTeamSince DateTime?
 
+  // The open Club (#78): where this Account records and what its screens
+  // show. Null means the Founders Club. Joining a Club by its link opens it.
+  openClubId String?
+
   // Guests (#60, ADR 0003): an Account with no email, kept on the device it
   // was made on. Its email is a reserved, undeliverable placeholder, and the
   // device holds a secret that signs it back in; only the secret's hash is

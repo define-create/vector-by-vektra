@@ -4,10 +4,23 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { FeedbackSheet } from "@/components/nav/FeedbackSheet";
+import { ClubSwitcher } from "@/components/nav/ClubSwitcher";
+import type { ClubChoice } from "@/lib/services/open-club";
 
-/** clubName: the Club you're in, shown in the middle (#58). */
-export default function TopHeader({ clubName }: { clubName: string | null }) {
-  const { data: session } = useSession();
+/**
+ * clubName: the open Club, shown in the middle (#58). With more than one Club
+ * in `clubs`, it's a switcher (#78).
+ */
+export default function TopHeader({
+  clubName,
+  clubs = [],
+  openClubId = null,
+}: {
+  clubName: string | null;
+  clubs?: ClubChoice[];
+  openClubId?: string | null;
+}) {
+  const { data: session, update } = useSession();
   const isAdmin = session?.user?.role === "admin";
   const [feedbackOpen, setFeedbackOpen] = useState(false);
 
@@ -20,8 +33,14 @@ export default function TopHeader({ clubName }: { clubName: string | null }) {
           <span className="text-base font-bold text-zinc-50">Vector</span>
         </div>
 
-        {/* Center: the Club */}
-        <span className="text-sm font-medium text-zinc-400">{clubName ?? ""}</span>
+        {/* Center: the open Club, or the switcher between the Account's Clubs */}
+        <ClubSwitcher
+          clubName={clubName}
+          clubs={clubs}
+          openClubId={openClubId}
+          // The Admin link follows the Club just opened (#78).
+          onSwitched={() => update?.({ clubSwitched: true })}
+        />
 
         {/* Right: admin gear + profile */}
         <div className="flex items-center gap-3">

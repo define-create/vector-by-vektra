@@ -28,14 +28,16 @@ export function canonicalTeamsAndScore(
 /**
  * The fingerprint stored on a Match, which the database keeps unique among
  * non-Void Matches so that two simultaneous saves of one Match can't both
- * succeed. It uses the Club Day (club time zone) of matchDate, not the UTC date.
+ * succeed. It uses the Club Day of matchDate in the Club's time zone (#78),
+ * the Founders Club's unless another is given, not the UTC date.
  */
 export function computeMatchFingerprint(
   team1: [string, string],
   team2: [string, string],
   matchDate: Date,
   games: Games,
+  timeZone?: string,
 ): string {
   const { teams, scores } = canonicalTeamsAndScore(team1, team2, games);
-  return `${teams};${clubDayKey(matchDate)};${scores}`;
+  return `${teams};${clubDayKey(matchDate, timeZone)};${scores}`;
 }
