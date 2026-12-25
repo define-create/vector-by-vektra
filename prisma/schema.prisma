@@ -171,6 +171,7 @@ model User {
   clubMergesRequested  ClubMergeRequest[] @relation("ClubMergeRequestedBy")
   clubMergesDecided    ClubMergeRequest[] @relation("ClubMergeDecidedBy")
   clubMergeNotices     ClubMergeNotice[]
+  recordedTwiceKept    RecordedTwice[]    @relation("RecordedTwiceKeptBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +236,8 @@ model Match {
   ratingSnapshots RatingSnapshot[]
   disputes        Dispute[]          @relation("DisputedMatch")
   correctionOf    Dispute[]          @relation("DisputeCorrection")
+  twiceAsFirst    RecordedTwice[]    @relation("RecordedTwiceFirst")
+  twiceAsSecond   RecordedTwice[]    @relation("RecordedTwiceSecond")
 
   // One live match per fingerprint; a voided match frees its fingerprint.
   @@unique([fingerprint], map: "match_fingerprint_active", where: { voidedAt: null })
@@ -564,6 +567,7 @@ model Club {
   clubMergesReceived ClubMergeRequest[] @relation("ClubMergeInto")
   mergeNoticesFrom   ClubMergeNotice[]  @relation("ClubMergeNoticeFrom")
   mergeNoticesInto   ClubMergeNotice[]  @relation("ClubMergeNoticeInto")
+  recordedTwice      RecordedTwice[]
 }
 
 enum ClubMergeOutcome {
@@ -655,7 +659,9 @@ model ClubRole {
 model MergeRequest {
   id              String    @id @default(cuid())
   clubId          String?   @default("founders-club")
-  keepUserId      String
+  // Null when neither Player has an Account: two Unclaimed Players with the
+  // same name that a Club merge brought together (#87).
+  keepUserId      String?
   keepPlayerId    String
   mergeUserId     String?
   mergePlayerId   String
@@ -671,13 +677,38 @@ model MergeRequest {
 
   // Relations
   club        Club?  @relation(fields: [clubId], references: [id], onDelete: Restrict)
-  keepUser    User   @relation("MergeRequestKeepUser", fields: [keepUserId], references: [id])
+  // Restrict, as before it was optional: an Account with a request waiting isn't deleted.
+  keepUser    User?  @relation("MergeRequestKeepUser", fields: [keepUserId], references: [id], onDelete: Restrict)
   keepPlayer  Player @relation("MergeRequestKeepPlayer", fields: [keepPlayerId], references: [id])
   mergeUser   User?  @relation("MergeRequestMergeUser", fields: [mergeUserId], references: [id])
   mergePlayer Player @relation("MergeRequestMergePlayer", fields: [mergePlayerId], references: [id])
   decidedBy   User?  @relation("MergeRequestDecidedBy", fields: [decidedByUserId], references: [id])
 
   @@index([clubId, decidedAt])
+}
+
+// "Recorded twice?" (#87): two live Matches in one Club with the same Teams,
+// Club Day and score, found after a Club merge or an approved merge review.
+// Nothing is Voided on its own: an Admin Voids one copy (the Match is then
+// Void, and the pair isn't listed), or keeps both, which is remembered so
+// the pair isn't listed again. firstMatchId is the smaller id of the two.
+model RecordedTwice {
+  id            String    @id @default(cuid())
+  clubId        String
+  firstMatchId  String
+  secondMatchId String
+  createdAt     DateTime  @default(now())
+  keptAt        DateTime?
+  keptByUserId  String?
+
+  // Relations
+  club        Club  @relation(fields: [clubId], references: [id])
+  firstMatch  Match @relation("RecordedTwiceFirst", fields: [firstMatchId], references: [id])
+  secondMatch Match @relation("RecordedTwiceSecond", fields: [secondMatchId], references: [id])
+  keptBy      User? @relation("RecordedTwiceKeptBy", fields: [keptByUserId], references: [id])
+
+  @@unique([firstMatchId, secondMatchId])
+  @@index([clubId, keptAt])
 }
 
 // "Start your club, coming soon" (#76): someone who asked to hear when

@@ -146,3 +146,22 @@ it("shows why Approve was refused, and keeps the request", async () => {
   expect(await within(item).findByRole("alert")).toHaveTextContent(why);
   expect(within(item).getByRole("button", { name: "Decline" })).toBeInTheDocument();
 });
+
+it("shows a Club merge request between two Unclaimed Players, with no Account on either side (#87)", async () => {
+  const unclaimed = { account: null, guest: false, inviteClaimed: false, matchCount: 0, matches: [] };
+  list = [
+    request({
+      reason: "Club merge: two Players with the same name, at least one of them Unclaimed, are now in this Club.",
+      keep: { ...unclaimed, playerId: "p-sam", name: "Sam Rivera" },
+      merge: { ...unclaimed, playerId: "p-sam-2", name: "Sam R" },
+    }),
+  ];
+  render(<AdminMergeRequestsPage />);
+  const item = await card();
+
+  expect(within(item).getByText(/^Club merge:/)).toBeInTheDocument();
+  expect(within(within(item).getByRole("group", { name: "Keeps" })).getByText("0 Matches · No Account")).toBeInTheDocument();
+  expect(within(within(item).getByRole("group", { name: "Merges in" })).getByText("0 Matches · No Account")).toBeInTheDocument();
+  fireEvent.click(within(item).getByRole("button", { name: "Decline" }));
+  expect(within(item).getByText("Decline? Both Players stay as they are.")).toBeInTheDocument();
+});

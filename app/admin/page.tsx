@@ -22,6 +22,11 @@ const LINKS = [
     description: "Approve or decline merges that need a second look.",
   },
   {
+    href: "/admin/recorded-twice",
+    title: "Recorded twice?",
+    description: "Matches that may be one Match recorded twice, after a Club merge or a Player merge.",
+  },
+  {
     href: "/admin/players",
     title: "Merge / Edit Players",
     description: "Merge duplicate profiles or edit player display names.",

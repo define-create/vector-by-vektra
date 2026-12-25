@@ -12,6 +12,7 @@ import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { MATCH_RESULT_SELECT, matchResult } from "@/lib/services/disputes";
 import { mergePlayers } from "@/lib/services/merge-players";
+import { findRecordedTwice } from "@/lib/services/recorded-twice";
 
 /** How many of each Player's Matches the list shows, newest first. */
 const MATCHES_SHOWN = 10;
@@ -115,6 +116,7 @@ export const REVIEW_REASONS = {
   guestInviteClaimed:
     "A Guest who claimed a Player with an Invite added the email of an Account whose Player already has Matches.",
   inviteSharedMatch: "This Account opened an Invite for a Player who played in the same Match as its own Player.",
+  clubMerge: "Club merge: two Players with the same name, at least one of them Unclaimed, are now in this Club.",
 } as const;
 
 export type ReviewReason = (typeof REVIEW_REASONS)[keyof typeof REVIEW_REASONS];
@@ -139,7 +141,7 @@ async function sharedClubOf(keepPlayerId: string, mergePlayerId: string): Promis
  * Players: asking again while one waits adds nothing.
  */
 export async function requestMergeReview(request: {
-  keepUserId: string;
+  keepUserId: string | null;
   keepPlayerId: string;
   mergeUserId: string | null;
   mergePlayerId: string;
@@ -210,6 +212,7 @@ async function approve(request: StoredRequest, adminUserId: string): Promise<Dec
     return { ok: false, reason: "merge_refused", message: merged.message };
   }
 
+  await lookForRecordedTwice(request.keepPlayerId);
   const keep = await prisma.player.findUnique({ where: { id: request.keepPlayerId }, select: { displayName: true } });
   await writeAuditEvent(
     {
@@ -227,6 +230,26 @@ async function approve(request: StoredRequest, adminUserId: string): Promise<Dec
     prisma,
   );
   return { ok: true, message: `Merged ${merged.mergedName} into ${keep?.displayName ?? "their Player"}.` };
+}
+
+/**
+ * After two Players are merged, two of the kept Player's Matches may now be
+ * identical (#87): each Club they play in is checked. A failed check is only
+ * logged: the merge stands.
+ */
+async function lookForRecordedTwice(keepPlayerId: string) {
+  try {
+    const clubs = await prisma.match.findMany({
+      where: { voidedAt: null, participants: { some: { playerId: keepPlayerId } } },
+      select: { clubId: true },
+      distinct: ["clubId"],
+    });
+    for (const clubId of new Set(clubs.map((c) => c.clubId))) {
+      await findRecordedTwice(prisma, clubId, { playerId: keepPlayerId });
+    }
+  } catch (err) {
+    console.error("[merge review] The Recorded twice check failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 async function decline(request: StoredRequest, adminUserId: string): Promise<DecideResult> {

@@ -19,6 +19,11 @@
  * - **The Founders Club** is never absorbed into another; others can join it.
  * - A Club merge can't be undone.
  *
+ * - **Afterwards (#87):** same-name Players it brought together, at least one
+ *   of them Unclaimed, become merge review requests for A's Admins, and
+ *   Matches that look recorded twice are listed for them. Nothing is merged
+ *   or Voided on its own.
+ *
  * Each change runs inside a transaction, with both Clubs locked.
  */
 
@@ -31,6 +36,8 @@ import { adminEmails } from "@/lib/services/club-roles";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { makeMember } from "@/lib/services/joining";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
+import { REVIEW_REASONS } from "@/lib/services/merge-requests";
+import { findRecordedTwice } from "@/lib/services/recorded-twice";
 
 type Tx = Pick<
   Prisma.TransactionClient,
@@ -46,6 +53,7 @@ type Tx = Pick<
   | "mergeRequest"
   | "clubMergeRequest"
   | "clubMergeNotice"
+  | "recordedTwice"
   | "auditEvent"
   | "$queryRaw"
 >;
@@ -265,6 +273,7 @@ async function moveEvents(tx: Tx, from: ClubRow, into: ClubRow, movedMatchIds: s
 
 /** Moves B's current Members and roles to A, one of each where someone is in both. */
 async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
+  const alreadyInA = await tx.clubMember.findMany({ where: { clubId: into.id, leftAt: null }, select: { playerId: true } });
   const members = await tx.clubMember.findMany({ where: { clubId: from.id, leftAt: null }, select: { playerId: true } });
   for (const { playerId } of members) await makeMember(tx, into.id, playerId);
   // B's memberships end at the Club merge: they're the record of who was in B.
@@ -288,7 +297,63 @@ async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
     ? await tx.player.findMany({ where: { id: { in: members.map((m) => m.playerId) } }, select: { userId: true } })
     : [];
   const userIds = new Set([...players.map((p) => p.userId), ...roles.map((r) => r.userId)].filter((id): id is string => !!id));
-  return { members: members.length, roles: roles.length, userIds: [...userIds] };
+  return {
+    members: members.length,
+    roles: roles.length,
+    userIds: [...userIds],
+    fromB: members.map((m) => m.playerId),
+    fromA: alreadyInA.map((m) => m.playerId),
+  };
+}
+
+/**
+ * Same-name Players the Club merge brought together (#87): one from each
+ * Club, with the same name key, at least one of them Unclaimed. Each pair
+ * becomes a merge review request for A's Admins. The Player with an Account
+ * is kept; of two Unclaimed Players, the older one. A pair who played in the
+ * same Match are two people, and a pair already waiting isn't asked twice.
+ */
+async function reviewSameNames(tx: Tx, intoClubId: string, fromB: string[], fromA: string[]) {
+  const ids = [...new Set([...fromB, ...fromA])];
+  if (fromB.length === 0 || fromA.length === 0) return 0;
+  const players = await tx.player.findMany({
+    where: { id: { in: ids }, deletedAt: null },
+    select: { id: true, displayName: true, userId: true, createdAt: true },
+  });
+  const byId = new Map(players.map((p) => [p.id, p]));
+  let asked = 0;
+  for (const bId of fromB) {
+    for (const aId of fromA) {
+      const b = byId.get(bId);
+      const a = byId.get(aId);
+      if (!a || !b || a.id === b.id || nameKey(a.displayName) !== nameKey(b.displayName)) continue;
+      if (a.userId && b.userId) continue; // two Claimed Players aren't offered
+      const [keep, merge] = a.userId || (!b.userId && a.createdAt <= b.createdAt) ? [a, b] : [b, a];
+
+      const shared = await tx.matchParticipant.findFirst({
+        where: { playerId: keep.id, match: { participants: { some: { playerId: merge.id } } } },
+        select: { matchId: true },
+      });
+      if (shared) continue;
+      const waiting =
+        (await tx.mergeRequest.count({ where: { keepPlayerId: keep.id, mergePlayerId: merge.id, decidedAt: null } })) +
+        (await tx.mergeRequest.count({ where: { keepPlayerId: merge.id, mergePlayerId: keep.id, decidedAt: null } }));
+      if (waiting > 0) continue;
+
+      await tx.mergeRequest.create({
+        data: {
+          clubId: intoClubId,
+          keepUserId: keep.userId,
+          keepPlayerId: keep.id,
+          mergeUserId: merge.userId,
+          mergePlayerId: merge.id,
+          reason: REVIEW_REASONS.clubMerge,
+        },
+      });
+      asked++;
+    }
+  }
+  return asked;
 }
 
 /**
@@ -317,6 +382,8 @@ export async function mergeClubs(
   const events = await moveEvents(tx, from, into, matchIds);
   const people = await movePeople(tx, from, into, now);
   await tx.mergeRequest.updateMany({ where: { clubId: from.id, decidedAt: null }, data: { clubId: into.id } });
+  const sameNames = await reviewSameNames(tx, into.id, people.fromB, people.fromA);
+  const recordedTwice = await findRecordedTwice(tx, into.id);
 
   if (requestId) {
     await tx.clubMergeRequest.update({
@@ -365,6 +432,8 @@ export async function mergeClubs(
         members: people.members,
         roles: people.roles,
         reviews,
+        sameNames,
+        recordedTwice,
       },
       clubId: into.id,
     },

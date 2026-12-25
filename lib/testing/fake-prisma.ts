@@ -12,7 +12,7 @@ export type Row = Record<string, unknown> & { id: string };
 const TABLES = [
   "user", "player", "match", "matchParticipant", "inviteToken", "mergeRequest", "auditEvent",
   "emailCode", "club", "clubMember", "clubRole", "rosterEntry", "ratingSnapshot", "disputePlayer", "dispute",
-  "event", "game", "clubMergeRequest", "clubMergeNotice",
+  "event", "game", "clubMergeRequest", "clubMergeNotice", "recordedTwice",
 ] as const;
 export type Table = (typeof TABLES)[number];
 
@@ -22,6 +22,7 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   mergeRequest: { decidedAt: null },
   clubMergeRequest: { decidedAt: null, decidedByUserId: null, outcome: null },
   clubMergeNotice: { seenAt: null },
+  recordedTwice: { keptAt: null, keptByUserId: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
   clubMember: { leftAt: null },
   clubRole: { grantedByUserId: null },

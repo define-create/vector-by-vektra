@@ -147,6 +147,12 @@ insert into refresh_coverage values
   ('MergeRequest', 'reason', 'safe'),          -- set by the app, never a name
   ('MergeRequest', 'decidedByUserId', 'safe'),
 
+  ('RecordedTwice', 'id', 'safe'),
+  ('RecordedTwice', 'clubId', 'safe'),
+  ('RecordedTwice', 'firstMatchId', 'safe'),
+  ('RecordedTwice', 'secondMatchId', 'safe'),
+  ('RecordedTwice', 'keptByUserId', 'safe'),
+
   ('WaitlistEntry', 'id', 'deleted'),
   ('WaitlistEntry', 'email', 'deleted'),
 
