@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   try {
     return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id, clubId) });
   } catch (err) {
-    if (err instanceof TagTaken) return tagTakenReply();
+    if (err instanceof TagTaken) return tagTakenReply(err);
     throw err;
   }
 }

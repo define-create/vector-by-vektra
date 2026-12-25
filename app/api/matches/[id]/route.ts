@@ -174,7 +174,7 @@ export async function PATCH(
       },
     });
   } catch (error) {
-    if (error instanceof TagTaken) return tagTakenReply();
+    if (error instanceof TagTaken) return tagTakenReply(error);
     console.error("[PATCH /api/matches/[id]] Error:", error);
     return NextResponse.json({ error: "Failed to update match" }, { status: 500 });
   }

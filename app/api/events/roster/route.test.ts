@@ -230,7 +230,7 @@ describe("another Club's Event (#81)", () => {
   it("refuses adding to it, as a name that's taken, and adds nothing", async () => {
     const res = await add({ event: "harbour cup", playerIds: ["p-riley"] });
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "That name is taken; choose another." });
+    expect(await res.json()).toEqual({ error: "Another Club already has an Event called “harbour cup”. Choose another name." });
     expect(entries).toHaveLength(4);
   });
 

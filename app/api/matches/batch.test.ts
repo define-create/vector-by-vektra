@@ -317,7 +317,7 @@ describe("the Event", () => {
     const res = await post({ event: "harbour  cup", matches: [myMatch()] });
 
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "tag_taken", message: "That name is taken; choose another." });
+    expect(await res.json()).toEqual({ error: "tag_taken", message: "Another Club already has an Event called “harbour cup”. Tap the Event at the top to choose another name." });
     expect(tx.match.create).not.toHaveBeenCalled();
   });
 

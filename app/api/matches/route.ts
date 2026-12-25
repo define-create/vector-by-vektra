@@ -269,7 +269,7 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
-    if (error instanceof TagTaken) return tagTakenReply();
+    if (error instanceof TagTaken) return tagTakenReply(error, "Tap the Event at the top to choose another name.");
     console.error(`${LOG} Error:`, error);
     return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
   }

@@ -38,14 +38,26 @@ export interface EventSummary {
 const byHandSince = (since: Date) => ({ source: "added" as const, addedAt: { gte: since } });
 
 /**
- * The Event a Recorder starts with until they choose one: the one they set up
- * (created, or added Players to the Roster of) most recently this Club Day that
- * has no Match, not counting Void ones (as for Delete); otherwise the auto-named one, which gets an Event row
- * only when it's first used.
+ * The Event a Recorder starts with until they choose one, and the automatic
+ * Event's name, which the Event sheet also offers. The Event is the one they
+ * set up (created, or added Players to the Roster of) most recently this Club
+ * Day that has no Match, not counting Void ones (as for Delete); otherwise the
+ * automatic one, which gets an Event row only when it's first used.
  */
-export async function defaultEvent(db: Db, userId: string, now: Date, club: EventClub): Promise<string | null> {
+export async function defaultEvent(
+  db: Db,
+  userId: string,
+  now: Date,
+  club: EventClub,
+): Promise<{ event: string; automatic: string } | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   if (!user) return null;
+  const automatic = await automaticEvent(db, user.displayName, now, club);
+  return { event: (await setUpEvent(db, userId, now, club)) ?? automatic, automatic };
+}
+
+/** The Event this Account set up most recently this Club Day with no Match, if any. */
+async function setUpEvent(db: Db, userId: string, now: Date, club: EventClub): Promise<string | null> {
 
   const today = startOfClubDay(now, club.timeZone);
   const added = { addedByUserId: userId, ...byHandSince(today) };
@@ -72,7 +84,26 @@ export async function defaultEvent(db: Db, userId: string, now: Date, club: Even
     const unused = names.find((name) => !used.some((m) => m.tag === name));
     if (unused) return unused;
   }
-  return autoEventName(now, user.displayName, club.timeZone);
+  return null;
+}
+
+/** How many numbered automatic names to try before giving up on a free one. */
+const AUTOMATIC_TRIES = 20;
+
+/**
+ * The automatic Event's name for a Recorder: "MM/DD · <name>", or "MM/DD ·
+ * <name> 2" and on when other Clubs already have it. Event names are still
+ * unique across Clubs (ADR 0002), so recording in two Clubs on one Club Day
+ * would otherwise clash. One this Club has is kept.
+ */
+async function automaticEvent(db: Db, recorder: string, now: Date, club: EventClub): Promise<string> {
+  const base = autoEventName(now, recorder, club.timeZone);
+  for (let n = 1; n <= AUTOMATIC_TRIES; n++) {
+    const name = n === 1 ? base : `${base} ${n}`;
+    const event = await db.event.findUnique({ where: { nameKey: nameKey(name) }, select: { clubId: true } });
+    if (!event || event.clubId === club.id) return name;
+  }
+  return base;
 }
 
 /**

@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   try {
     result = await prisma.$transaction((tx) => moveTodaysMatches(tx, from, to, userId, new Date(), club));
   } catch (err) {
-    if (err instanceof TagTaken) return tagTakenReply();
+    if (err instanceof TagTaken) return tagTakenReply(err);
     throw err;
   }
 

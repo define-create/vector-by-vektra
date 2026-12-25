@@ -17,14 +17,25 @@ type EventDb = Pick<Prisma.TransactionClient, "event">;
  * until a later release (ADR 0002) also across Clubs.
  */
 export class TagTaken extends Error {
-  constructor() {
-    super("That name is taken; choose another.");
+  /** The name as the Recorder typed it, tidied: never the other Club's spelling. */
+  readonly eventName: string;
+
+  constructor(typed: string) {
+    const eventName = normaliseName(typed);
+    super(takenMessage(eventName));
+    this.eventName = eventName;
   }
 }
 
-/** What a route answers for TagTaken. */
-export const tagTakenReply = () =>
-  NextResponse.json({ error: "tag_taken", message: new TagTaken().message }, { status: 409 });
+const takenMessage = (eventName: string, nextStep = "Choose another name.") =>
+  `Another Club already has an Event called “${eventName}”. ${nextStep}`;
+
+/**
+ * What a route answers for TagTaken. On Enter Match the Event is the chip at
+ * the top, far from the message, so that screen's reply says where to go.
+ */
+export const tagTakenReply = (err: TagTaken, nextStep?: string) =>
+  NextResponse.json({ error: "tag_taken", message: takenMessage(err.eventName, nextStep) }, { status: 409 });
 
 /** The Event with this name key, and its Club. */
 const eventByKey = (db: EventDb, key: string) =>
@@ -50,14 +61,14 @@ export async function ensureEvent(tx: EventDb, typed: string, userId: string, cl
   const name = normaliseName(typed);
   const key = nameKey(typed);
   const existing = await eventByKey(tx, key);
-  if (existing && existing.clubId !== clubId) throw new TagTaken();
+  if (existing && existing.clubId !== clubId) throw new TagTaken(name);
   if (existing) return existing.name;
 
   // Two Recorders can use a new Event at the same moment: the second insert is
   // skipped, and the first one's spelling is read back.
   await tx.event.createMany({ data: [{ name, nameKey: key, createdByUserId: userId, clubId }], skipDuplicates: true });
   const created = await eventByKey(tx, key);
-  if (created && created.clubId !== clubId) throw new TagTaken();
+  if (created && created.clubId !== clubId) throw new TagTaken(name);
   return created?.name ?? name;
 }
 
@@ -75,7 +86,7 @@ export async function renameEvent(
   const source = await clubEvent(tx, from, clubId);
   // The same key on both sides only changes the spelling.
   const target = toKey === nameKey(from) ? null : await eventByKey(tx, toKey);
-  if (target && target.clubId !== clubId) throw new TagTaken();
+  if (target && target.clubId !== clubId) throw new TagTaken(to);
   const name = target?.name ?? normaliseName(to);
 
   // A Tag saved before Events were records can lack a row: its first Match says who started it.

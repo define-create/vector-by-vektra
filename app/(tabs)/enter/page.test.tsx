@@ -730,6 +730,17 @@ describe("the Event sheet", () => {
     expect(eventButton()).toHaveTextContent(autoEvent());
   });
 
+  it("offers the server's automatic name, numbered when another Club has it", async () => {
+    // Recording in a second Club on the same day: "<day> · Sam" is the other Club's.
+    defaultReply = () => reply(200, { event: "Sat Social", automatic: `${autoEvent()} 2` });
+    render(<EnterPage />);
+    await waitFor(() => expect(eventButton()).toHaveTextContent("Sat Social"));
+    await openEvents();
+    await tap(`${autoEvent()} 2 Automatic`);
+
+    expect(eventButton()).toHaveTextContent(`${autoEvent()} 2`);
+  });
+
   describe("deleting an unused Event", () => {
     const mistake = anEvent("Sat Socail", { matches: 0, lastMatchAt: null, madeByYou: true });
 

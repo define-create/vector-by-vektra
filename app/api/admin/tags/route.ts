@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   try {
     renamed = await prisma.$transaction((tx) => renameEvent(tx, fromTag, toTag, admin.clubId));
   } catch (err) {
-    if (err instanceof TagTaken) return tagTakenReply();
+    if (err instanceof TagTaken) return tagTakenReply(err);
     throw err;
   }
   const { name, matchesUpdated, merged } = renamed;

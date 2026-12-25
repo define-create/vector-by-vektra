@@ -129,6 +129,8 @@ export default function EnterPage() {
   const [firstMatch, setFirstMatch] = useState(false);
   /** The open Club's time zone, for the automatic Event's name; New York until the server says (#81). */
   const [clubTimeZone, setClubTimeZone] = useState<string | undefined>(undefined);
+  /** The server's automatic Event name, numbered when another Club has it; built here until it answers. */
+  const [serverAutomatic, setServerAutomatic] = useState<string | null>(null);
   /** Recent Players, and whether this Account may record for Others; null until loaded. */
   const [recent, setRecent] = useState<Recent | null>(null);
   const canRecordForOthers = recent?.canRecordForOthers ?? false;
@@ -203,8 +205,9 @@ export default function EnterPage() {
   const fetchDefaultEvent = useCallback(() => {
     fetch("/api/events/default")
       .then((r) => r.json())
-      .then((data: { event?: string | null; timeZone?: string; firstMatch?: boolean }) => {
+      .then((data: { event?: string | null; automatic?: string | null; timeZone?: string; firstMatch?: boolean }) => {
         setFirstMatch(data.firstMatch === true);
+        setServerAutomatic(data.automatic ?? null);
         if (!data.event) throw new Error("no default Event");
         if (data.timeZone) setClubTimeZone(data.timeZone);
         setDefaultEvent(data.event);
@@ -701,7 +704,7 @@ export default function EnterPage() {
       {(sheet === "event" || sheet === "roster") && (
         <EventSheet
           current={event}
-          automatic={sessionName ? autoEventName(new Date(), sessionName, clubTimeZone) : null}
+          automatic={serverAutomatic ?? (sessionName ? autoEventName(new Date(), sessionName, clubTimeZone) : null)}
           roster={roster}
           suggestions={(canRecordForOthers ? recent?.othersPlayers : recent?.players) ?? []}
           startAtRoster={sheet === "roster"}

@@ -127,7 +127,7 @@ export async function POST(
       return created;
     });
   } catch (err) {
-    if (err instanceof TagTaken) return tagTakenReply();
+    if (err instanceof TagTaken) return tagTakenReply(err);
     console.error(`[POST /api/admin/matches/${id}/edit] Transaction failed:`, err);
     return NextResponse.json({ error: "Failed to save edit — no changes were made" }, { status: 500 });
   }

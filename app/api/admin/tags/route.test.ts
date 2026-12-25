@@ -146,7 +146,7 @@ describe("Tags belong to a Club (#81)", () => {
     setup(SOCIAL, LADDER, HARBOUR);
     expect(await rename("Sat Social", "harbour cup")).toEqual({
       status: 409,
-      body: { error: "tag_taken", message: "That name is taken; choose another." },
+      body: { error: "tag_taken", message: "Another Club already has an Event called “harbour cup”. Choose another name." },
     });
     expect(match.updateMany).not.toHaveBeenCalled();
     expect(events.rows.map((e) => e.name)).toEqual(["Sat Social", "Tuesday Ladder", "Harbour Cup"]);

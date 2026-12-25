@@ -79,13 +79,38 @@ describe("the default Event", () => {
   it("follows the open Club's time zone, and says which it is (#81)", async () => {
     // 9 pm in New York is already 2 am the next day in London.
     db.club.findUnique.mockResolvedValue({ name: "Harbour", timeZone: "Europe/London" });
-    expect(await (await getDefault()).json()).toEqual({ event: "12/19 · Sam", timeZone: "Europe/London", firstMatch: false });
+    expect(await (await getDefault()).json()).toEqual({
+      event: "12/19 · Sam",
+      automatic: "12/19 · Sam",
+      timeZone: "Europe/London",
+      firstMatch: false,
+    });
     expect(db.event.findMany.mock.calls[0][0].where.OR[0].createdAt).toEqual({ gte: new Date("2026-12-19T00:00:00.000Z") });
   });
 
   it("says an Account in no Club is recording its first Match, which starts its Club (#83)", async () => {
     db.user.findUnique.mockResolvedValue({ displayName: "Sam", clubRoles: [], player: { deletedAt: null, clubMemberships: [] } });
     expect(await (await getDefault()).json()).toMatchObject({ event: "12/18 · Sam", firstMatch: true });
+  });
+
+  it("numbers the automatic name when other Clubs already have it, ignoring case and spaces", async () => {
+    // Recording in two Clubs on one Club Day gives the same automatic name.
+    const otherClubs = new Set(["12/18 · sam", "12/18 · sam 2"]);
+    db.event.findUnique.mockImplementation(async ({ where }: { where: { nameKey: string } }) =>
+      otherClubs.has(where.nameKey) ? { clubId: "club-harbour" } : null,
+    );
+    expect(await (await getDefault()).json()).toMatchObject({ event: "12/18 · Sam 3", automatic: "12/18 · Sam 3" });
+    expect(db.event.createMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the automatic name when this Club already has it", async () => {
+    db.event.findUnique.mockResolvedValue({ clubId: "founders-club" });
+    expect(await (await getDefault()).json()).toMatchObject({ event: "12/18 · Sam", automatic: "12/18 · Sam" });
+  });
+
+  it("offers the automatic name even when the Event set up comes first", async () => {
+    db.event.findMany.mockResolvedValue([setUp("Sat Social", "2026-12-18T16:00:00.000Z")]);
+    expect(await (await getDefault()).json()).toMatchObject({ event: "Sat Social", automatic: "12/18 · Sam" });
   });
 
   it("is the Event this Account set up most recently this Club Day with no Match", async () => {
@@ -258,7 +283,10 @@ describe("creating an Event", () => {
     events.rows.push({ id: "e9", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-2", clubId: "club-harbour" });
     const res = await create({ name: "harbour  CUP" });
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: "tag_taken", message: "That name is taken; choose another." });
+    expect(await res.json()).toEqual({
+      error: "tag_taken",
+      message: "Another Club already has an Event called “harbour CUP”. Choose another name.",
+    });
     expect(events.rows).toHaveLength(2);
   });
 

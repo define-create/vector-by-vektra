@@ -191,7 +191,7 @@ it("refuses a name another Club's Event has, and moves nothing (#81)", async () 
   events.rows.push({ id: "cup", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-2", clubId: "club-harbour" });
   expect(await move({ from: "Sat Social", to: "harbour cup" })).toEqual({
     status: 409,
-    body: { error: "tag_taken", message: "That name is taken; choose another." },
+    body: { error: "tag_taken", message: "Another Club already has an Event called “harbour cup”. Choose another name." },
   });
   expect(idsUnder("Sat Social")).toHaveLength(5);
 });

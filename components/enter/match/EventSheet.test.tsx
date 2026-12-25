@@ -18,7 +18,7 @@ beforeEach(() => {
       return {
         ok: false,
         status: 409,
-        json: async () => ({ error: "tag_taken", message: "That name is taken; choose another." }),
+        json: async () => ({ error: "tag_taken", message: "Another Club already has an Event called “Harbour Cup”. Choose another name." }),
       };
     }
     return { ok: true, status: 200, json: async () => ({ events: [] }) };
@@ -48,6 +48,6 @@ it("says the name is taken when another Club uses it, and stays open", async () 
     fireEvent.click(create);
   });
 
-  expect(screen.getByRole("alert")).toHaveTextContent("That name is taken; choose another.");
+  expect(screen.getByRole("alert")).toHaveTextContent("Another Club already has an Event called “Harbour Cup”. Choose another name.");
   expect(onPick).not.toHaveBeenCalled();
 });
