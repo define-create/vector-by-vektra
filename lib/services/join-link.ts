@@ -95,11 +95,30 @@ export async function replaceJoinLink(db: Db, clubId: string, now: Date): Promis
   return toJoinLink(club, token);
 }
 
-/** The open Club this token joins, or null for a replaced or unknown one. */
+/** How many Club merges a link is followed through, at most. */
+const MAX_MERGES_FOLLOWED = 5;
+
+/**
+ * The open Club this token joins, or null for a replaced or unknown one.
+ * The link of a Club that was merged into another (#86) joins that one,
+ * until its own link is replaced after the Club merge.
+ */
 export async function clubForJoinToken(db: Db, token: string): Promise<{ id: string; name: string } | null> {
   if (!token) return null;
-  const club = await db.club.findUnique({ where: { joinTokenHash: hashOf(token) } });
-  return club && !club.closedAt && !club.deletedAt ? { id: club.id, name: club.name } : null;
+  let club = await db.club.findUnique({ where: { joinTokenHash: hashOf(token) } });
+  for (let hops = 0; club?.mergedIntoId && club.mergedAt && hops < MAX_MERGES_FOLLOWED; hops++) {
+    const mergedAt: Date = club.mergedAt;
+    const into = await db.club.findUnique({ where: { id: club.mergedIntoId } });
+    club = into && into.joinTokenReplacedAt && into.joinTokenReplacedAt <= mergedAt ? into : null;
+  }
+  return club && !club.closedAt && !club.deletedAt && !club.mergedIntoId ? { id: club.id, name: club.name } : null;
+}
+
+/** The token in a join link as pasted: the whole link, or only its last part. */
+export function tokenFromJoinLink(link: string): string {
+  const text = link.trim();
+  const match = /\/join\/([A-Za-z0-9_-]+)/.exec(text);
+  return match ? match[1] : /^[A-Za-z0-9_-]+$/.test(text) ? text : "";
 }
 
 /** What someone sees when a join link doesn't work. */

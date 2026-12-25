@@ -971,6 +971,6 @@ describe("the first Match of an Account in no Club", () => {
     withClubLimit(5);
     jest.mocked(prisma.club.count).mockResolvedValue(3);
     expect((await post({ matches: [FIRST] })).status).toBe(201);
-    expect(prisma.club.count).toHaveBeenCalledWith({ where: { createdByUserId: ME_USER, deletedAt: null } });
+    expect(prisma.club.count).toHaveBeenCalledWith({ where: { createdByUserId: ME_USER, deletedAt: null, mergedIntoId: null } });
   });
 });

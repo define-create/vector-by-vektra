@@ -39,7 +39,7 @@ const LINKS = [
   {
     href: "/admin/club",
     title: "Members and the Club",
-    description: "Remove a Member, or close or delete the Club.",
+    description: "Remove a Member, merge the Club with another, or close or delete it.",
   },
   {
     href: "/admin/roles",

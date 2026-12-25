@@ -32,6 +32,7 @@ beforeEach(() => {
     const method = init?.method ?? "GET";
     if (url === "/api/admin/club" && method === "GET") return reply(200, club);
     if (url === "/api/admin/club/members") return reply(200, { members });
+    if (url === "/api/admin/club/merge") return reply(200, { emailNeeded: false, asked: null, incoming: [], adminOf: [] });
     if (url.startsWith("/api/admin/club/members?") && method === "DELETE") {
       members = members.filter((m) => !url.includes(m.playerId));
       return reply(200, { ok: true });

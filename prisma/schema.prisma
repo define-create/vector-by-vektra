@@ -75,6 +75,7 @@ enum AuditActionType {
   remove_member
   close_club
   delete_club
+  merge_club // a Club absorbed into another (#86)
 }
 
 enum DisputeStatus {
@@ -157,16 +158,19 @@ model User {
   rosterAdditions      RosterEntry[]
   auditEvents          AuditEvent[]
   matchupShares        MatchupShare[]
-  disputesRaised       Dispute[]      @relation("DisputesRaised")
-  disputesSettled      Dispute[]      @relation("DisputesSettled")
-  invitesSent          InviteToken[]  @relation("InvitesSent")
-  invitesClaimed       InviteToken[]  @relation("InvitesClaimed")
-  clubRoles            ClubRole[]     @relation("ClubRoleHolder")
-  clubRoleGrants       ClubRole[]     @relation("ClubRoleGrants")
+  disputesRaised       Dispute[]          @relation("DisputesRaised")
+  disputesSettled      Dispute[]          @relation("DisputesSettled")
+  invitesSent          InviteToken[]      @relation("InvitesSent")
+  invitesClaimed       InviteToken[]      @relation("InvitesClaimed")
+  clubRoles            ClubRole[]         @relation("ClubRoleHolder")
+  clubRoleGrants       ClubRole[]         @relation("ClubRoleGrants")
   clubsCreated         Club[]
-  mergeRequestsKeeping MergeRequest[] @relation("MergeRequestKeepUser")
-  mergeRequestsMerging MergeRequest[] @relation("MergeRequestMergeUser")
-  mergeRequestsDecided MergeRequest[] @relation("MergeRequestDecidedBy")
+  mergeRequestsKeeping MergeRequest[]     @relation("MergeRequestKeepUser")
+  mergeRequestsMerging MergeRequest[]     @relation("MergeRequestMergeUser")
+  mergeRequestsDecided MergeRequest[]     @relation("MergeRequestDecidedBy")
+  clubMergesRequested  ClubMergeRequest[] @relation("ClubMergeRequestedBy")
+  clubMergesDecided    ClubMergeRequest[] @relation("ClubMergeDecidedBy")
+  clubMergeNotices     ClubMergeNotice[]
 }
 
 // ---------------------------------------------------------------------------
@@ -539,16 +543,75 @@ model Club {
   // Deleted (#85): gone from every screen, and its Matches are Void. Kept, not
   // erased, so the audit log still makes sense and a mistake can be undone.
   deletedAt           DateTime?
+  // A Club merge (#86): this Club was absorbed into another, which now has
+  // its Matches, Members, roles and Events. Kept, gone from every screen; its
+  // old join link joins the other Club until that Club's link is replaced.
+  mergedIntoId        String?
+  mergedAt            DateTime?
   createdByUserId     String?
   createdAt           DateTime  @default(now())
 
   // Relations
-  createdBy     User?          @relation(fields: [createdByUserId], references: [id])
-  members       ClubMember[]
-  roles         ClubRole[]
-  matches       Match[]
-  events        Event[]
-  mergeRequests MergeRequest[]
+  createdBy          User?              @relation(fields: [createdByUserId], references: [id])
+  mergedInto         Club?              @relation("ClubMergedInto", fields: [mergedIntoId], references: [id])
+  absorbed           Club[]             @relation("ClubMergedInto")
+  members            ClubMember[]
+  roles              ClubRole[]
+  matches            Match[]
+  events             Event[]
+  mergeRequests      MergeRequest[]
+  clubMergesAsked    ClubMergeRequest[] @relation("ClubMergeFrom")
+  clubMergesReceived ClubMergeRequest[] @relation("ClubMergeInto")
+  mergeNoticesFrom   ClubMergeNotice[]  @relation("ClubMergeNoticeFrom")
+  mergeNoticesInto   ClubMergeNotice[]  @relation("ClubMergeNoticeInto")
+}
+
+enum ClubMergeOutcome {
+  accepted
+  declined
+  withdrawn // by the asking Club's Admins, or because that Club was merged or ended first
+}
+
+// A Club merge request (#86): an Admin of the Club to be absorbed asks, with
+// the other Club's join link, and an Admin of that Club accepts or declines.
+// It waits until answered or withdrawn: it never expires and is never
+// accepted on its own.
+model ClubMergeRequest {
+  id                String            @id @default(cuid())
+  fromClubId        String // the Club that would be absorbed
+  intoClubId        String // the Club that would keep its name and link
+  requestedByUserId String
+  createdAt         DateTime          @default(now())
+  decidedAt         DateTime?
+  decidedByUserId   String? // null when withdrawn because a Club was merged or ended
+  outcome           ClubMergeOutcome?
+
+  // Relations
+  fromClub    Club  @relation("ClubMergeFrom", fields: [fromClubId], references: [id])
+  intoClub    Club  @relation("ClubMergeInto", fields: [intoClubId], references: [id])
+  requestedBy User  @relation("ClubMergeRequestedBy", fields: [requestedByUserId], references: [id])
+  decidedBy   User? @relation("ClubMergeDecidedBy", fields: [decidedByUserId], references: [id])
+
+  @@index([fromClubId, decidedAt])
+  @@index([intoClubId, decidedAt])
+}
+
+// The one-time notice "<B> is now part of <A>" for an Account that was in B
+// when it was absorbed (#86). Shown on Home until it has been seen once.
+model ClubMergeNotice {
+  id         String    @id @default(cuid())
+  userId     String
+  fromClubId String
+  intoClubId String
+  createdAt  DateTime  @default(now())
+  seenAt     DateTime?
+
+  // Relations
+  user     User @relation(fields: [userId], references: [id])
+  fromClub Club @relation("ClubMergeNoticeFrom", fields: [fromClubId], references: [id])
+  intoClub Club @relation("ClubMergeNoticeInto", fields: [intoClubId], references: [id])
+
+  @@unique([userId, fromClubId])
 }
 
 model ClubMember {
@@ -621,7 +684,7 @@ model MergeRequest {
 // starting a Club is ready. Not an Account. The Vector Team counts them in
 // the database dashboard.
 model WaitlistEntry {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   email     String    @unique // lower-cased
   createdAt DateTime  @default(now())
   emailedAt DateTime? // when its one "Vector is open" email went out (#92)

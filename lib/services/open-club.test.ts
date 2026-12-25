@@ -114,6 +114,13 @@ describe("the open Club", () => {
     expect(await seesClub(db as never, "u-team", "club-riverside")).toBe(false);
     expect(await seesClub(db as never, "u-team", "club-harbour")).toBe(true);
   });
+
+  it("is never a Club merged into another, for the Vector Team either (#86)", async () => {
+    fake.db.club.find((c) => c.id === "club-riverside")!.mergedIntoId = "club-harbour";
+    expect(ids(await clubsOf(db as never, "u-team"))).toEqual([FOUNDERS_CLUB_ID, "club-harbour"]);
+    expect(await openClub(db as never, "u-team", "club-riverside")).toBe("not_yours");
+    expect(await seesClub(db as never, "u-team", "club-riverside")).toBe(false);
+  });
 });
 
 describe("acting as an Admin", () => {

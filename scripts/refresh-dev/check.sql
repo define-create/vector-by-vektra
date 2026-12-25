@@ -111,6 +111,18 @@ insert into refresh_coverage values
   ('Club', 'timeZone', 'safe'),
   ('Club', 'joinTokenHash', 'cleared'),
   ('Club', 'createdByUserId', 'safe'),
+  ('Club', 'mergedIntoId', 'safe'),
+
+  ('ClubMergeRequest', 'id', 'safe'),
+  ('ClubMergeRequest', 'fromClubId', 'safe'),
+  ('ClubMergeRequest', 'intoClubId', 'safe'),
+  ('ClubMergeRequest', 'requestedByUserId', 'safe'),
+  ('ClubMergeRequest', 'decidedByUserId', 'safe'),
+
+  ('ClubMergeNotice', 'id', 'safe'),
+  ('ClubMergeNotice', 'userId', 'safe'),
+  ('ClubMergeNotice', 'fromClubId', 'safe'),
+  ('ClubMergeNotice', 'intoClubId', 'safe'),
 
   ('ClubMember', 'id', 'safe'),
   ('ClubMember', 'clubId', 'safe'),

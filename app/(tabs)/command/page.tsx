@@ -15,6 +15,8 @@ import { ClubSnapshot } from "@/components/command/ClubSnapshot";
 import { FirstMatchPrompt } from "@/components/command/FirstMatchPrompt";
 import { GuestAdminEmailPrompt } from "@/components/command/GuestAdminEmailPrompt";
 import { guestAdminEmailAsk } from "@/lib/services/guest-admin-email";
+import { ClubMergeNotices } from "@/components/command/ClubMergeNotices";
+import { unseenMergeNotices } from "@/lib/services/club-merge";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
@@ -59,6 +61,9 @@ export default async function CommandPage({
 
   return (
     <div className="flex flex-col">
+      <Suspense fallback={null}>
+        <ClubMergeNoticesLoader userId={userId} />
+      </Suspense>
       {session.user.guest === true && (
         <Suspense fallback={null}>
           <GuestAdminEmailPromptLoader userId={userId} />
@@ -116,6 +121,12 @@ async function NewPlayerClub({ userId }: { userId: string }) {
     getClubHome(clubId),
   ]);
   return <ClubSnapshot clubName={clubName ?? "Your Club"} home={home} />;
+}
+
+/** "<B> is now part of <A>", once, for someone who was in a Club that was merged (#86). */
+async function ClubMergeNoticesLoader({ userId }: { userId: string }) {
+  const notices = await unseenMergeNotices(prisma, userId);
+  return notices.length ? <ClubMergeNotices notices={notices} /> : null;
 }
 
 /** A Guest Admin is asked to add their email on a later Club Day than their Club's first (#84). */

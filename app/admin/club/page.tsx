@@ -1,11 +1,13 @@
 "use client";
 
-// The Club (#85): its Members, whom its Admins can remove, and closing or
-// deleting it. Removing someone keeps their Matches; closing keeps the whole
-// history but makes the Club read-only; deleting takes it off every screen.
+// The Club (#85): its Members, whom its Admins can remove, merging it with
+// another (#86), and closing or deleting it. Removing someone keeps their
+// Matches; closing keeps the whole history but makes the Club read-only;
+// deleting takes it off every screen.
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { ClubMergeSection } from "@/components/admin/ClubMergeSection";
 
 interface ClubInfo {
   name: string;
@@ -175,6 +177,8 @@ export default function AdminClubPage() {
           ))}
         </ul>
       </section>
+
+      {club && !club.closed && <ClubMergeSection clubName={club.name} onChanged={load} />}
 
       {club && !club.closed && club.mayClose && (
         <section className="flex flex-col gap-2 rounded-xl border border-zinc-800 p-5">
