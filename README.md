@@ -53,15 +53,14 @@ Identity Model — Detail
     When claiming a shadow: Player.displayName is NOT overwritten by User.displayName
     When creating fresh:    Player.displayName pre-filled from User.displayName (user can change at creation time)
 
-  Claim flow (post-login, /command screen):
-    1. User verifies email
-    2. User searches unclaimed shadows by name
-    3. "This is me" → POST /api/players/{id}/claim
-       Player.userId set, claimed = true, trustTier = verified_email
+  Claim flow: a Claim needs an Invite or an Admin (#70)
+    1. Someone allowed to (played with them, recorded their Match, an Admin or
+       a Scorekeeper) creates an Invite → POST /api/invite, shown as a QR code
+    2. The newcomer opens /invite/{token} → POST /api/invite/{token}/claim
+       Player.userId set, claimed = true; signed out, they become a Guest
        All historical matches and ratings carry over automatically
-    OR
-    3. User creates fresh profile → POST /api/players
-       New Player created and linked immediately
+    OR an Admin claims the Player for an Account from the Admin screens
+    OR the user creates a fresh Player on /setup → POST /api/players
 
   Edge cases:
     - Two real people sharing the same name: both resolve to the same shadow profile

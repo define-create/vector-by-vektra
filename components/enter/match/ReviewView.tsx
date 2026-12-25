@@ -32,13 +32,7 @@ import {
   submitState,
   takenIn,
 } from "@/lib/enter/review";
-import { problemText, type MatchProblem } from "@/lib/services/match-batch";
-
-/** A new Unclaimed Player the save created, whose Invite the Saved screen offers (#69). */
-export interface NewPlayer {
-  id: string;
-  displayName: string;
-}
+import { problemText, type MatchProblem, type NewPlayer } from "@/lib/services/match-batch";
 
 export interface SavedBatch {
   line: string;

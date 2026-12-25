@@ -1,6 +1,9 @@
 // What an Invite that can't be used says (#67), the same on the Invite page
 // and from its claim route, and when its Player is no longer free to claim.
 
+/** How someone who has played here gets their history: a Claim needs an Invite or an Admin (#70). */
+export const ASK_FOR_INVITE = "Ask someone you played with, or an Admin, for your Invite.";
+
 export const INVITE_REFUSALS = {
   unknown: "This Invite link doesn't work. Ask whoever sent it for a new one.",
   used: (inviterName: string) => `This Invite has already been used. Ask ${inviterName} for a new one.`,

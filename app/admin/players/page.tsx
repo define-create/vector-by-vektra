@@ -501,7 +501,7 @@ function IdentityEditPanel() {
                   <p className="text-sm text-amber-300">
                     Remove <strong>{selected.displayName}</strong> from its linked user account?
                     The profile will revert to unclaimed and the user will lose access to their stats
-                    until an Admin links it again or they open an Invite for it.
+                    until an Admin claims it for them again or they open an Invite for it.
                   </p>
                   <div className="flex gap-3">
                     <button

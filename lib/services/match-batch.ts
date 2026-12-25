@@ -13,6 +13,12 @@ import { nameKey, normaliseName } from "@/lib/name-key";
 
 export const MAX_BATCH_SIZE = 50;
 
+/** An Unclaimed Player a saved batch created: the Saved screen offers their Invite (#69). */
+export interface NewPlayer {
+  id: string;
+  displayName: string;
+}
+
 export type Slot =
   | { kind: "player"; playerId: string }
   | { kind: "name"; name: string; key: string; confirmed: boolean }

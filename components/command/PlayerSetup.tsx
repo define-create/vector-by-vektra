@@ -1,8 +1,15 @@
 "use client";
 
+// The setup screen (/setup) for an Account with no Player. An email never
+// verified is verified first, with an emailed code (#56). Then someone who has
+// played here is told to ask for their Invite, since a Claim needs an Invite or
+// an Admin (#70), and anyone else makes a new Player, warned first about
+// Unclaimed Players with a similar name.
+
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
+import { ASK_FOR_INVITE } from "@/lib/invites";
 
 interface Player {
   id: string;
@@ -71,8 +78,6 @@ function UnverifiedState({ userEmail }: { userEmail?: string }) {
 // a new Player.
 // ---------------------------------------------------------------------------
 
-const ASK_FOR_INVITE = "Ask someone you played with, or an Admin, for your Invite.";
-
 export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props) {
   const router = useRouter();
 
@@ -84,7 +89,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
   const [warningDismissed, setWarningDismissed] = useState(false);
   const debouncedDisplayName = useDebounce(displayName, 400);
 
-  // Warning: watch Card 2 display name for similar unclaimed profiles
+  // Warning: watch Card 2 display name for Unclaimed Players with a similar name
   useEffect(() => {
     if (!debouncedDisplayName.trim()) {
       setWarningProfiles([]);
@@ -139,7 +144,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
           </div>
           <div>
             <h3 className="text-sm font-semibold text-zinc-100 leading-snug">Already played here</h3>
-            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Get your stats from past matches</p>
+            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Get your stats from past Matches</p>
           </div>
         </div>
 
@@ -189,7 +194,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
           {warningProfiles.length > 0 && !warningDismissed && (
             <div className="rounded-xl border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
               <p className="text-sm text-amber-300">
-                We found profiles with similar names. If one of these is you, ask for your Invite instead.
+                We found Players with similar names. If one of these is you, ask for your Invite instead.
               </p>
               <ul className="flex flex-col gap-2">
                 {warningProfiles.map((p) => (

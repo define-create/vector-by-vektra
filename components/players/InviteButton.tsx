@@ -23,7 +23,7 @@ interface Props {
 }
 
 const TRIGGER_CLASS =
-  "flex-1 py-2.5 rounded-lg text-xs font-medium text-center text-emerald-400 border border-emerald-400/22 transition-colors";
+  "flex-1 py-2.5 rounded-lg text-xs font-medium text-center text-emerald-400 border border-emerald-400/22 bg-[rgba(52,211,153,0.10)] transition-colors";
 
 const SOMETHING_WENT_WRONG = "Something went wrong. Please try again.";
 
@@ -127,12 +127,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   return (
     <>
       {/* Trigger */}
-      <button
-        type="button"
-        onClick={openSheet}
-        className={triggerClassName ?? TRIGGER_CLASS}
-        style={triggerClassName ? undefined : { background: "rgba(52,211,153,0.10)" }}
-      >
+      <button type="button" onClick={openSheet} className={triggerClassName ?? TRIGGER_CLASS}>
         {label ?? `✦ Invite ${playerFirstName}`}
       </button>
 

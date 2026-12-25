@@ -14,6 +14,7 @@ import {
   type DuplicateEntry,
 } from "@/lib/services/batch-check";
 import { countMatchesToday } from "@/lib/services/event-choice";
+import type { NewPlayer } from "@/lib/services/match-batch";
 import { ensureEvent, findEventName } from "@/lib/services/event-record";
 import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
@@ -96,7 +97,7 @@ export async function POST(req: NextRequest) {
     // -------------------------------------------------------------------------
     let created: { id: string; matchDate: Date; createdAt: Date }[];
     /** The Unclaimed Players this batch created, for the Saved screen's Invites (#69). */
-    const newPlayers: { id: string; displayName: string }[] = [];
+    const newPlayers: NewPlayer[] = [];
     try {
       created = await prisma.$transaction(
         async (tx) => {

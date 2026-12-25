@@ -10,6 +10,6 @@ it("refuses, saying a Claim needs an Invite", async () => {
 
   expect(res.status).toBe(410);
   expect((await res.json()).error).toBe(
-    "Claiming a Player now needs an Invite. Ask someone you played with, or an Admin, for yours.",
+    "Claiming a Player now needs an Invite. Ask someone you played with, or an Admin, for your Invite.",
   );
 });

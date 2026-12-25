@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { ASK_FOR_INVITE } from "@/lib/invites";
 
 // ---------------------------------------------------------------------------
 // POST /api/players/[id]/claim — removed (#70)
@@ -11,7 +12,7 @@ import { NextResponse } from "next/server";
 
 export async function POST() {
   return NextResponse.json(
-    { error: "Claiming a Player now needs an Invite. Ask someone you played with, or an Admin, for yours." },
+    { error: `Claiming a Player now needs an Invite. ${ASK_FOR_INVITE}` },
     { status: 410 },
   );
 }
