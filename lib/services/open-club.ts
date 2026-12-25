@@ -6,7 +6,7 @@
 // first Match starts one (#83): it never sees the Founders Club.
 
 import type { PrismaClient } from "@/app/generated/prisma/client";
-import { FOUNDERS_CLUB_ID, NO_CLUB } from "@/lib/clubs";
+import { CLUB_NOT_GONE, FOUNDERS_CLUB_ID, isClubGone, NO_CLUB } from "@/lib/clubs";
 import { canRecordForOthers } from "@/lib/services/club-roles";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
 
@@ -24,10 +24,6 @@ export interface OpenClub extends ClubChoice {
   closed: boolean;
 }
 
-/** A deleted Club (#85), or one merged into another (#86), is gone from every screen, for the Vector Team too. */
-const NOT_GONE = { deletedAt: null, mergedIntoId: null };
-const gone = (club: { deletedAt: Date | null; mergedIntoId: string | null } | null) =>
-  !club || club.deletedAt != null || club.mergedIntoId != null;
 
 /** Whether the Account is on the Vector Team, set only in the database dashboard. */
 export function isVectorTeam(user: { vectorTeamSince?: Date | null } | null | undefined): boolean {
@@ -59,9 +55,9 @@ function memberClubIds(account: Account): string[] {
 export async function clubsOf(db: Db, userId: string): Promise<ClubChoice[]> {
   const account = await accountOf(db, userId);
   const clubs = isVectorTeam(account)
-    ? await db.club.findMany({ where: NOT_GONE, select: { id: true, name: true, createdAt: true } })
+    ? await db.club.findMany({ where: CLUB_NOT_GONE, select: { id: true, name: true, createdAt: true } })
     : await db.club.findMany({
-        where: { id: { in: memberClubIds(account) }, ...NOT_GONE },
+        where: { id: { in: memberClubIds(account) }, ...CLUB_NOT_GONE },
         select: { id: true, name: true, createdAt: true },
       });
   return clubs
@@ -103,7 +99,7 @@ export async function seesClub(db: Db, userId: string, clubId: string): Promise<
   if (!mayOpen(account, clubId)) return false;
   // A deleted or merged Club's memberships and roles have ended; the Vector Team doesn't see it either (#85, #86).
   if (!isVectorTeam(account)) return true;
-  return !gone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }));
+  return !isClubGone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }));
 }
 
 /** Opens a Club for the Account, if it may open it. */
@@ -112,7 +108,7 @@ export async function openClub(db: Db, userId: string, clubId: string): Promise<
   if (!mayOpen(account, clubId)) return "not_yours";
   // The Vector Team may open any Club, but not a deleted or merged one (#85, #86).
   if (isVectorTeam(account)) {
-    if (gone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }))) {
+    if (isClubGone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }))) {
       return "not_yours";
     }
   }

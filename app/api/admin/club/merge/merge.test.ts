@@ -26,7 +26,7 @@ import { clubsOf } from "@/lib/services/open-club";
 import { clubForJoinToken, currentJoinLink, replaceJoinLink, tokenFromJoinLink } from "@/lib/services/join-link";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { CLOSED_CLUB_MESSAGE } from "@/lib/services/closed-club";
-import { markMergeNoticesSeen, MERGE_REFUSALS, unseenMergeNotices } from "@/lib/services/club-merge";
+import { markMergeNoticesSeen, CLUB_MERGE_REFUSALS, unseenMergeNotices } from "@/lib/services/club-merge";
 import { ALREADY_ASKED, EMAIL_NEEDED, GET as readMerge, POST as merge } from "./route";
 import { ANSWERED, POST as answer } from "./[id]/route";
 
@@ -48,14 +48,14 @@ function club(id: string, name: string, timeZone = "America/New_York") {
 }
 
 /** An Account with a Player, a Member of the given Clubs, Admin of some. */
-function person(id: string, name: string, clubs: string[], adminOf: string[] = [], more: Partial<Row> = {}) {
+function person(id: string, name: string, clubs: string[], directTargets: string[] = [], more: Partial<Row> = {}) {
   fake.db.user.push({
     id, displayName: name, email: `${name.toLowerCase()}@example.test`, handle: name.toLowerCase(),
     openClubId: clubs[0] ?? null, vectorTeamSince: null, guestSince: null, retiredAt: null, ...more,
   });
   fake.db.player.push({ id: `p-${id}`, userId: id, displayName: name, deletedAt: null });
   for (const c of clubs) fake.db.clubMember.push({ id: `cm-${c}-${id}`, clubId: c, playerId: `p-${id}`, leftAt: null });
-  for (const c of adminOf) fake.db.clubRole.push({ id: `r-${c}-${id}`, clubId: c, userId: id, role: "admin", grantedByUserId: null });
+  for (const c of directTargets) fake.db.clubRole.push({ id: `r-${c}-${id}`, clubId: c, userId: id, role: "admin", grantedByUserId: null });
 }
 
 /** A doubles Match in a Club, 11–7, with its Games and fingerprint as recorded there. */
@@ -291,6 +291,17 @@ describe("asking, accepting and declining", () => {
     expect((await respond(fake.db.clubMergeRequest[0].id, "accept")).status).toBe(404);
   });
 
+  it("offers the Vector Team every open Club to merge into, and an Admin only their own", async () => {
+    person("u-vt", "Vesna", [], [], { vectorTeamSince: new Date("2026-01-01") });
+    club("club-dock", "Dock Dinkers");
+    row("club", "club-dock").closedAt = new Date("2026-12-01");
+    actAs("u-vt", B, { vectorTeam: true });
+    expect((await (await readMerge()).json()).directTargets).toEqual([{ id: A, name: "Harbour Paddlers" }]);
+
+    actAs("u-blake", B);
+    expect((await (await readMerge()).json()).directTargets).toEqual([]);
+  });
+
   it("lets the Vector Team merge any two Clubs with a link", async () => {
     person("u-vt", "Vesna", [], [], { vectorTeamSince: new Date("2026-01-01") });
     actAs("u-vt", B, { vectorTeam: true });
@@ -326,11 +337,11 @@ describe("refusals", () => {
 
   it("refuses this Club's own link, the Founders Club joining another, and closed Clubs", async () => {
     actAs("u-blake", B);
-    expect((await (await post({ link: await linkOf(B) })).json()).error).toBe(MERGE_REFUSALS.same_club);
+    expect((await (await post({ link: await linkOf(B) })).json()).error).toBe(CLUB_MERGE_REFUSALS.same_club);
 
     club("founders-club", "Founders");
     actAs("u-blake", "founders-club");
-    expect((await (await post({ link: await linkOf(A) })).json()).error).toBe(MERGE_REFUSALS.founders);
+    expect((await (await post({ link: await linkOf(A) })).json()).error).toBe(CLUB_MERGE_REFUSALS.founders);
 
     actAs("u-blake", B, { closed: true });
     expect((await (await post({ link: await linkOf(A) })).json()).message).toBe(CLOSED_CLUB_MESSAGE);

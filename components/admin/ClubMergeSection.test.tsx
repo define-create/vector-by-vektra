@@ -16,7 +16,7 @@ jest.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh }) }));
 import { ClubMergeSection, movesText } from "./ClubMergeSection";
 
 const MOVES = { matches: 12, events: 1, members: 6, roles: 2, reviews: 0 };
-const EMPTY = { emailNeeded: false, asked: null, incoming: [], adminOf: [] };
+const EMPTY = { emailNeeded: false, asked: null, incoming: [], directTargets: [] };
 let state: Record<string, unknown>;
 const fetchMock = jest.fn();
 const onChanged = jest.fn();
@@ -87,7 +87,7 @@ it("shows the server's words for a link that doesn't work", async () => {
 });
 
 it("merges directly into another Club of the Admin's, after saying it can't be undone", async () => {
-  state = { ...EMPTY, adminOf: [{ id: "club-harbour", name: "Harbour Lane" }] };
+  state = { ...EMPTY, directTargets: [{ id: "club-harbour", name: "Harbour Lane" }] };
   render(<ClubMergeSection clubName="Pier Smashers" onChanged={onChanged} />);
   fireEvent.click(await screen.findByRole("button", { name: "Merge into Harbour Lane" }));
 
@@ -112,7 +112,7 @@ it("accepts a Club's request after the confirmation", async () => {
   expect(screen.getByText(/This can't be undone/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Merge Pier Smashers into Harbour Lane" }));
 
-  expect(await screen.findByRole("status")).toHaveTextContent("Merged. Everything has moved into this Club.");
+  expect(await screen.findByRole("status")).toHaveTextContent("Club merge done. Everything has moved into this Club.");
   expect(sent("/api/admin/club/merge/q2")).toEqual([{ action: "accept" }]);
   expect(onChanged).toHaveBeenCalled();
 });

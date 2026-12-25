@@ -27,7 +27,7 @@ interface MergeState {
   emailNeeded: boolean;
   asked: Waiting | null;
   incoming: (Waiting & { moves: Moves })[];
-  adminOf: { id: string; name: string }[];
+  directTargets: { id: string; name: string }[];
 }
 
 interface Preview {
@@ -136,7 +136,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
     run(async () => {
       const { outcome } = await send<{ outcome: string }>(`/api/admin/club/merge/${id}`, { action });
       setAccepting(null);
-      setNotice(outcome === "merged" ? "Merged. Everything has moved into this Club." : null);
+      setNotice(outcome === "merged" ? "Club merge done. Everything has moved into this Club." : null);
       await load();
       if (outcome === "merged") {
         await onChanged();
@@ -154,7 +154,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
 
   return (
     <section aria-label="Club merge" className="flex flex-col gap-3 rounded-xl border border-zinc-800 p-5">
-      <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Merge Clubs</h2>
+      <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Club merge</h2>
 
       {error && (
         <p role="alert" className="rounded-lg bg-rose-900/30 px-4 py-3 text-rose-400">
@@ -220,7 +220,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
 
       {state.emailNeeded ? (
         <p className="text-sm text-zinc-400">
-          Merging Clubs needs an email.{" "}
+          A Club merge needs an email.{" "}
           <Link href="/profile" className="text-zinc-200 underline">
             Add yours on your Profile
           </Link>
@@ -269,7 +269,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
             For one group that ended up in two Clubs. This Club&apos;s Matches, Members and Events move into the other
             Club, which keeps its name and link.
           </p>
-          {state.adminOf.map((c) => (
+          {state.directTargets.map((c) => (
             <button key={c.id} type="button" disabled={busy} onClick={() => check({ clubId: c.id })} className={outlineButton}>
               Merge into {c.name}
             </button>

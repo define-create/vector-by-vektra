@@ -5,6 +5,7 @@
 // Admin. Its join link is made the first time an Admin opens it.
 
 import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import { CLUB_NOT_GONE } from "@/lib/clubs";
 import { isGuest } from "@/lib/guests";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
 
@@ -35,7 +36,7 @@ export function clubTimeZone(value: unknown): string {
 export async function clubsLeftToStart(db: Pick<PrismaClient, "club">, account: Starter): Promise<number> {
   const limit = account.clubLimit ?? (isGuest(account) ? GUEST_CLUB_LIMIT : CLUB_LIMIT);
   // Closed Clubs count; deleted ones (#85) and those merged into another (#86) don't.
-  const started = await db.club.count({ where: { createdByUserId: account.id, deletedAt: null, mergedIntoId: null } });
+  const started = await db.club.count({ where: { createdByUserId: account.id, ...CLUB_NOT_GONE } });
   return Math.max(0, limit - started);
 }
 

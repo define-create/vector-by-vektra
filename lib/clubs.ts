@@ -9,6 +9,14 @@ export const FOUNDERS_CLUB_ID = "founders-club";
  */
 export const NO_CLUB = "no-club";
 
+/**
+ * A Club that's gone from every screen: deleted (#85), or absorbed into
+ * another by a Club merge (#86). As a Prisma filter, and as a check on a row.
+ */
+export const CLUB_NOT_GONE = { deletedAt: null, mergedIntoId: null };
+export const isClubGone = (club: { deletedAt?: Date | null; mergedIntoId?: string | null } | null): boolean =>
+  !club || club.deletedAt != null || club.mergedIntoId != null;
+
 /** A started Club's name (#83): "Ed's games" for a first Club; "Ed's games 2" for the next. */
 export function clubNameFor(displayName: string, nth = 1): string {
   return nth > 1 ? `${displayName}'s games ${nth}` : `${displayName}'s games`;

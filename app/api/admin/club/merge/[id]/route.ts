@@ -3,8 +3,8 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
-import { answerMergeRequest, emailMerged, hasEmail, MERGE_REFUSALS } from "@/lib/services/club-merge";
-import { EMAIL_NEEDED } from "../route";
+import { answerMergeRequest, emailMerged, hasEmail, CLUB_MERGE_REFUSALS } from "@/lib/services/club-merge";
+import { emailNeededReply } from "../route";
 
 // ---------------------------------------------------------------------------
 // POST { action }: answers a waiting Club merge request (#86) from the open
@@ -28,9 +28,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (action === "accept") {
     if (admin.closed) return closedClubReply();
-    if (!(await hasEmail(prisma, admin.userId))) {
-      return NextResponse.json({ error: "email_needed", message: EMAIL_NEEDED }, { status: 403 });
-    }
+    if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply();
   }
 
   const result = await prisma.$transaction((tx) =>
@@ -49,6 +47,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       await emailMerged(result.emails);
       return NextResponse.json({ outcome: "merged" });
     default:
-      return NextResponse.json({ error: MERGE_REFUSALS[result.outcome] }, { status: 409 });
+      return NextResponse.json({ error: CLUB_MERGE_REFUSALS[result.outcome] }, { status: 409 });
   }
 }

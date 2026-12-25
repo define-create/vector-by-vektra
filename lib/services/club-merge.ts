@@ -23,7 +23,7 @@
  */
 
 import type { Prisma } from "@/app/generated/prisma/client";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { CLUB_NOT_GONE, FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
 import { isGuest } from "@/lib/guests";
 import { nameKey } from "@/lib/name-key";
 import { sendClubMergedEmail, sendClubMergeRequestEmail } from "@/lib/email";
@@ -53,9 +53,9 @@ type Tx = Pick<
 type Db = Omit<Tx, "$queryRaw">;
 
 /** Why two Clubs can't be merged. */
-export type MergeRefusal = "same_club" | "founders" | "not_found" | "closed";
+export type ClubMergeRefusal = "same_club" | "founders" | "not_found" | "closed";
 
-export const MERGE_REFUSALS: Record<MergeRefusal, string> = {
+export const CLUB_MERGE_REFUSALS: Record<ClubMergeRefusal, string> = {
   same_club: "That's this Club's own link. Paste the link of the Club to merge into.",
   founders: "The Founders Club can't be merged into another Club. Other Clubs can join it.",
   not_found: "That Club isn't there any more.",
@@ -63,7 +63,7 @@ export const MERGE_REFUSALS: Record<MergeRefusal, string> = {
 };
 
 /** What a Club merge would move from B into A, for the confirmation. */
-export interface MergeMoves {
+export interface ClubMergeMoves {
   /** Matches that aren't Void. */
   matches: number;
   events: number;
@@ -93,16 +93,22 @@ const CLUB_SELECT = {
   joinTokenReplacedAt: true,
 } as const;
 
-/** Gone from every screen: deleted (#85) or absorbed into another Club. */
-export const isGone = (club: { deletedAt: Date | null; mergedIntoId: string | null }) =>
-  club.deletedAt != null || club.mergedIntoId != null;
+/** Who makes a Club merge, or asks for one: B into A. */
+export interface ClubMergeChange {
+  fromClubId: string;
+  intoClubId: string;
+  byUserId: string;
+}
+
+/** A Club's name from a list of Clubs read together, or "" when it isn't there. */
+const nameIn = (clubs: { id: string; name: string }[]) => (id: string) => clubs.find((c) => c.id === id)?.name ?? "";
 
 /** Whether B can be absorbed into A, and the two Clubs when it can. */
-async function pair(
+async function mergeableClubs(
   db: Db,
   fromClubId: string,
   intoClubId: string,
-): Promise<{ refusal: MergeRefusal } | { from: ClubRow; into: ClubRow }> {
+): Promise<{ refusal: ClubMergeRefusal } | { from: ClubRow; into: ClubRow }> {
   if (fromClubId === intoClubId) return { refusal: "same_club" };
   if (fromClubId === FOUNDERS_CLUB_ID) return { refusal: "founders" };
   const clubs = (await db.club.findMany({
@@ -111,13 +117,13 @@ async function pair(
   })) as ClubRow[];
   const from = clubs.find((c) => c.id === fromClubId);
   const into = clubs.find((c) => c.id === intoClubId);
-  if (!from || !into || isGone(from) || isGone(into)) return { refusal: "not_found" };
+  if (!from || !into || isClubGone(from) || isClubGone(into)) return { refusal: "not_found" };
   if (from.closedAt || into.closedAt) return { refusal: "closed" };
   return { from, into };
 }
 
 /** Whether the Account may merge B into A without asking: an Admin of both, or the Vector Team. */
-export async function mergesDirectly(db: Pick<Db, "user" | "clubRole">, userId: string, fromClubId: string, intoClubId: string) {
+export async function mergesClubsDirectly(db: Pick<Db, "user" | "clubRole">, userId: string, fromClubId: string, intoClubId: string) {
   const account = await db.user.findUnique({ where: { id: userId }, select: { vectorTeamSince: true } });
   if (account?.vectorTeamSince) return true;
   const admin = await db.clubRole.count({ where: { userId, role: "admin", clubId: { in: [fromClubId, intoClubId] } } });
@@ -131,7 +137,7 @@ export async function hasEmail(db: Pick<Db, "user">, userId: string) {
 }
 
 /** What would move from B into A. */
-export async function mergeMoves(db: Db, fromClubId: string): Promise<MergeMoves> {
+export async function clubMergeMoves(db: Db, fromClubId: string): Promise<ClubMergeMoves> {
   const [matches, events, members, roles, reviews] = await Promise.all([
     db.match.count({ where: { clubId: fromClubId, voidedAt: null } }),
     db.event.count({ where: { clubId: fromClubId } }),
@@ -142,25 +148,25 @@ export async function mergeMoves(db: Db, fromClubId: string): Promise<MergeMoves
   return { matches, events, members, roles, reviews };
 }
 
-export interface MergePreview {
+export interface ClubMergePreview {
   from: { id: string; name: string };
   into: { id: string; name: string };
-  moves: MergeMoves;
+  moves: ClubMergeMoves;
 }
 
 /** The confirmation's facts: both Clubs and what moves, or why they can't be merged. */
-export async function previewMerge(
+export async function previewClubMerge(
   db: Db,
   fromClubId: string,
   intoClubId: string,
-): Promise<{ preview: MergePreview } | { refusal: MergeRefusal }> {
-  const found = await pair(db, fromClubId, intoClubId);
+): Promise<{ preview: ClubMergePreview } | { refusal: ClubMergeRefusal }> {
+  const found = await mergeableClubs(db, fromClubId, intoClubId);
   if ("refusal" in found) return { refusal: found.refusal };
   return {
     preview: {
       from: { id: found.from.id, name: found.from.name },
       into: { id: found.into.id, name: found.into.name },
-      moves: await mergeMoves(db, fromClubId),
+      moves: await clubMergeMoves(db, fromClubId),
     },
   };
 }
@@ -170,13 +176,13 @@ export async function previewMerge(
 // ---------------------------------------------------------------------------
 
 /** Someone to email that B is now part of A. */
-export interface MergeEmail {
+export interface ClubMergeEmail {
   email: string;
   fromName: string;
   intoName: string;
 }
 
-export type MergeResult = { outcome: "merged"; emails: MergeEmail[] } | { outcome: MergeRefusal };
+export type ClubMergeResult = { outcome: "merged"; emails: ClubMergeEmail[] } | { outcome: ClubMergeRefusal };
 
 async function lockClubs(tx: Tx, ids: string[]) {
   // Always in the same order, so two Club merges at once can't deadlock.
@@ -203,14 +209,14 @@ async function moveMatches(tx: Tx, from: ClubRow, into: ClubRow) {
     tx.matchParticipant.findMany({ where: { matchId: { in: liveIds } }, select: { matchId: true, playerId: true, team: true } }),
     tx.game.findMany({ where: { matchId: { in: liveIds } }, select: { matchId: true, team1Score: true, team2Score: true } }),
   ]);
-  const wanted = new Map<string, string>();
+  const newFingerprints = new Map<string, string>();
   for (const m of live) {
     const own = participants.filter((p) => p.matchId === m.id);
     const team1 = own.filter((p) => p.team === 1).map((p) => p.playerId);
     const team2 = own.filter((p) => p.team === 2).map((p) => p.playerId);
     const scores = games.filter((g) => g.matchId === m.id);
     if (team1.length !== 2 || team2.length !== 2 || scores.length === 0) continue;
-    wanted.set(
+    newFingerprints.set(
       m.id,
       computeMatchFingerprint([team1[0], team1[1]], [team2[0], team2[1]], m.matchDate, scores, into.timeZone),
     );
@@ -218,11 +224,11 @@ async function moveMatches(tx: Tx, from: ClubRow, into: ClubRow) {
 
   // A fingerprint another live Match holds stays with it: the moved Match keeps none.
   const held = await tx.match.findMany({
-    where: { fingerprint: { in: [...new Set(wanted.values())] }, voidedAt: null },
+    where: { fingerprint: { in: [...new Set(newFingerprints.values())] }, voidedAt: null },
     select: { fingerprint: true },
   });
   const taken = new Set(held.map((m) => m.fingerprint));
-  for (const [id, fingerprint] of wanted) {
+  for (const [id, fingerprint] of newFingerprints) {
     if (taken.has(fingerprint)) continue;
     taken.add(fingerprint);
     await tx.match.update({ where: { id }, data: { fingerprint } });
@@ -293,12 +299,12 @@ async function movePeople(tx: Tx, from: ClubRow, into: ClubRow, now: Date) {
  */
 export async function mergeClubs(
   tx: Tx,
-  change: { fromClubId: string; intoClubId: string; byUserId: string; requestId?: string },
+  change: ClubMergeChange & { requestId?: string },
   now: Date,
-): Promise<MergeResult> {
+): Promise<ClubMergeResult> {
   const { fromClubId, intoClubId, byUserId, requestId } = change;
   await lockClubs(tx, [fromClubId, intoClubId]);
-  const found = await pair(tx, fromClubId, intoClubId);
+  const found = await mergeableClubs(tx, fromClubId, intoClubId);
   if ("refusal" in found) return { outcome: found.refusal };
   const { from, into } = found;
 
@@ -328,10 +334,11 @@ export async function mergeClubs(
   await tx.user.updateMany({ where: { openClubId: from.id }, data: { openClubId: into.id } });
   await tx.club.update({ where: { id: from.id }, data: { mergedIntoId: into.id, mergedAt: now } });
 
-  const told = people.userIds.filter((id) => id !== byUserId);
-  const accounts = told.length
+  // The Account that made it knows already.
+  const others = people.userIds.filter((id) => id !== byUserId);
+  const accounts = others.length
     ? await tx.user.findMany({
-        where: { id: { in: told }, retiredAt: null },
+        where: { id: { in: others }, retiredAt: null },
         select: { id: true, email: true, guestSince: true },
       })
     : [];
@@ -374,7 +381,7 @@ export async function mergeClubs(
  * Emails those with an email that B is now part of A, after the transaction.
  * A send that fails is logged, without the address, and doesn't undo anything.
  */
-export async function emailMerged(emails: MergeEmail[]): Promise<void> {
+export async function emailMerged(emails: ClubMergeEmail[]): Promise<void> {
   for (const e of emails) {
     try {
       await sendClubMergedEmail(e);
@@ -388,7 +395,7 @@ export async function emailMerged(emails: MergeEmail[]): Promise<void> {
 export async function emailAsked(db: Pick<Db, "clubRole" | "club">, fromClubId: string, intoClubId: string): Promise<void> {
   try {
     const clubs = await db.club.findMany({ where: { id: { in: [fromClubId, intoClubId] } }, select: { id: true, name: true } });
-    const name = (id: string) => clubs.find((c) => c.id === id)?.name ?? "";
+    const name = nameIn(clubs);
     for (const email of await adminEmails(db, intoClubId)) {
       await sendClubMergeRequestEmail({ email, fromName: name(fromClubId), intoName: name(intoClubId) });
     }
@@ -401,17 +408,17 @@ export async function emailAsked(db: Pick<Db, "clubRole" | "club">, fromClubId: 
 // Requests
 // ---------------------------------------------------------------------------
 
-export type AskResult = "asked" | "already_asked" | MergeRefusal;
+export type AskResult = "asked" | "already_asked" | ClubMergeRefusal;
 
 /** An Admin of B asks to merge it into A. One waiting request per Club at a time. */
 export async function askToMerge(
   tx: Tx,
-  change: { fromClubId: string; intoClubId: string; byUserId: string },
+  change: ClubMergeChange,
   now: Date,
 ): Promise<AskResult> {
   const { fromClubId, intoClubId, byUserId } = change;
   await lockClubs(tx, [fromClubId]);
-  const found = await pair(tx, fromClubId, intoClubId);
+  const found = await mergeableClubs(tx, fromClubId, intoClubId);
   if ("refusal" in found) return found.refusal;
   const waiting = await tx.clubMergeRequest.count({ where: { fromClubId, decidedAt: null } });
   if (waiting > 0) return "already_asked";
@@ -419,10 +426,7 @@ export async function askToMerge(
   return "asked";
 }
 
-export type AnswerResult =
-  | { outcome: "merged"; emails: MergeEmail[] }
-  | { outcome: "declined" | "withdrawn" | "not_found" | "answered" }
-  | { outcome: MergeRefusal };
+export type AnswerResult = ClubMergeResult | { outcome: "declined" | "withdrawn" | "not_found" | "answered" };
 
 /**
  * Answers a waiting request from the open Club: its Admins accept or decline
@@ -467,33 +471,33 @@ export interface ClubMergeState {
   /** This Club's own waiting request, to merge into another. */
   asked: WaitingMerge | null;
   /** Requests waiting for this Club's answer, with what each would move. */
-  incoming: (WaitingMerge & { moves: MergeMoves })[];
-  /** Other Clubs this Account is an Admin of, which this Club can merge into directly. */
-  adminOf: { id: string; name: string }[];
+  incoming: (WaitingMerge & { moves: ClubMergeMoves })[];
+  /** Clubs this one can merge into directly: others this Account is an Admin of, or every open Club for the Vector Team. */
+  directTargets: { id: string; name: string }[];
 }
 
 /** Everything about Club merges the open Club's screen shows its Admin. */
 export async function clubMergeState(db: Db, clubId: string, userId: string): Promise<ClubMergeState> {
   const [account, asked, incoming, roles] = await Promise.all([
-    db.user.findUnique({ where: { id: userId }, select: { guestSince: true } }),
+    db.user.findUnique({ where: { id: userId }, select: { guestSince: true, vectorTeamSince: true } }),
     db.clubMergeRequest.findFirst({ where: { fromClubId: clubId, decidedAt: null } }),
     db.clubMergeRequest.findMany({ where: { intoClubId: clubId, decidedAt: null } }),
     db.clubRole.findMany({ where: { userId, role: "admin" }, select: { clubId: true } }),
   ]);
   const requests = [...(asked ? [asked] : []), ...incoming];
+  const vectorTeam = account?.vectorTeamSince != null;
   const clubIds = [...new Set([...requests.flatMap((r) => [r.fromClubId, r.intoClubId]), ...roles.map((r) => r.clubId)])];
-  const [clubs, people] = await Promise.all([
-    clubIds.length
-      ? db.club.findMany({ where: { id: { in: clubIds } }, select: { id: true, name: true, deletedAt: true, mergedIntoId: true, closedAt: true, createdAt: true } })
-      : [],
+  const select = { id: true, name: true, deletedAt: true, mergedIntoId: true, closedAt: true, createdAt: true } as const;
+  const [named, everyOpen, people] = await Promise.all([
+    clubIds.length ? db.club.findMany({ where: { id: { in: clubIds } }, select }) : [],
+    vectorTeam ? db.club.findMany({ where: CLUB_NOT_GONE, select }) : [],
     requests.length
       ? db.user.findMany({ where: { id: { in: requests.map((r) => r.requestedByUserId) } }, select: { id: true, displayName: true } })
       : [],
   ]);
-  const clubOf = (id: string) => {
-    const club = clubs.find((c) => c.id === id);
-    return { id, name: club?.name ?? "" };
-  };
+  const clubs = [...named, ...everyOpen.filter((c) => !named.some((n) => n.id === c.id))];
+  const nameOf = nameIn(clubs);
+  const clubOf = (id: string) => ({ id, name: nameOf(id) });
   const waiting = (r: (typeof requests)[number], other: string): WaitingMerge => ({
     id: r.id,
     createdAt: r.createdAt,
@@ -505,10 +509,10 @@ export async function clubMergeState(db: Db, clubId: string, userId: string): Pr
     emailNeeded: !account || isGuest(account),
     asked: asked ? waiting(asked, asked.intoClubId) : null,
     incoming: await Promise.all(
-      incoming.map(async (r) => ({ ...waiting(r, r.fromClubId), moves: await mergeMoves(db, r.fromClubId) })),
+      incoming.map(async (r) => ({ ...waiting(r, r.fromClubId), moves: await clubMergeMoves(db, r.fromClubId) })),
     ),
-    adminOf: clubs
-      .filter((c) => c.id !== clubId && roles.some((r) => r.clubId === c.id) && !isGone(c) && !c.closedAt)
+    directTargets: clubs
+      .filter((c) => c.id !== clubId && (vectorTeam || roles.some((r) => r.clubId === c.id)) && !isClubGone(c) && !c.closedAt)
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
       .map(({ id, name }) => ({ id, name })),
   };
@@ -519,7 +523,7 @@ export async function clubMergeState(db: Db, clubId: string, userId: string): Pr
 // ---------------------------------------------------------------------------
 
 /** "<B> is now part of <A>", once, for an Account that was in B. */
-export interface MergeNoticeToShow {
+export interface ClubMergeNoticeToShow {
   fromName: string;
   intoName: string;
 }
@@ -527,7 +531,7 @@ export interface MergeNoticeToShow {
 export async function unseenMergeNotices(
   db: Pick<Db, "clubMergeNotice" | "club">,
   userId: string,
-): Promise<MergeNoticeToShow[]> {
+): Promise<ClubMergeNoticeToShow[]> {
   const notices = await db.clubMergeNotice.findMany({ where: { userId, seenAt: null } });
   if (notices.length === 0) return [];
   const clubs = await db.club.findMany({

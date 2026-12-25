@@ -499,9 +499,9 @@ export async function sendClubMergeRequestEmail(params: { email: string; fromNam
     from: process.env.EMAIL_FROM ?? "Vector by Vektra <noreply@yourdomain.com>",
     to: params.email,
     replyTo: TEAM_EMAIL,
-    subject: `${params.fromName} asks to merge into ${params.intoName}`,
+    subject: `${params.fromName} asks for a Club merge into ${params.intoName}`,
     html: `
-      <p>An Admin of ${fromName} asks to merge it into ${intoName}, so the group is in one Club.</p>
+      <p>An Admin of ${fromName} asks for a Club merge into ${intoName}, so everyone is in one Club.</p>
       <p>If you accept, ${fromName}'s Matches, Members and Events move into ${intoName}, which keeps its name and link. It can't be undone.</p>
       <p><a href="${environment.baseUrl}/admin/club">Accept or decline →</a></p>
       <p style="font-size:12px;color:#71717a;">Open ${intoName} in Vector first if you're in more than one Club.</p>
@@ -531,7 +531,7 @@ export async function sendClubMergedEmail(params: { email: string; fromName: str
     replyTo: TEAM_EMAIL,
     subject: `${params.fromName} is now part of ${params.intoName}`,
     html: `
-      <p>${fromName} has been merged into ${intoName} on Vector, so the group is in one Club.</p>
+      <p>${fromName} has been merged into ${intoName} on Vector, so everyone is in one Club.</p>
       <p>Your Matches, Events and Ratings are all still there, now in ${intoName}. Nothing changes in how you record.</p>
       <p><a href="${environment.baseUrl}/command">Open Vector →</a></p>
     `,
