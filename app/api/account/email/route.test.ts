@@ -267,6 +267,7 @@ describe("an email whose Account has a Player", () => {
 
   it("asks an Admin instead when the two Players played in the same Match, and merges nothing", async () => {
     match("m1", GUEST_ID, "p-guest", "p-riley");
+    db.clubMember.push({ id: "cm-riley", clubId: "founders-club", playerId: "p-riley" });
 
     const res = await addWithCode("riley@example.com");
     const body = await res.json();
@@ -284,6 +285,14 @@ describe("an email whose Account has a Player", () => {
     expect(sendMergeNoticeEmail).not.toHaveBeenCalled();
     // Meanwhile the phone uses the Account.
     expect(await checkEmailLink(body.signInToken)).toMatchObject({ id: "u-riley" });
+  });
+
+  it("asks the Vector Team when the two Players aren't Members of the same Club (#82)", async () => {
+    match("m1", GUEST_ID, "p-guest", "p-riley");
+    db.clubMember.push({ id: "cm-riley", clubId: "club-harbour", playerId: "p-riley" });
+
+    expect(await (await addWithCode("riley@example.com")).json()).toMatchObject({ outcome: "review" });
+    expect(db.mergeRequest).toEqual([expect.objectContaining({ keepPlayerId: "p-riley", clubId: null })]);
   });
 
   describe("when the Guest claimed its Player with an Invite", () => {

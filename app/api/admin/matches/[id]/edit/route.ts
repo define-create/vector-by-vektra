@@ -122,7 +122,7 @@ export async function POST(
       });
 
       // 3. This also settles a Dispute about the original
-      await settleWithMatch(tx, id, adminId, created.id);
+      await settleWithMatch(tx, id, adminId, created.id, admin.clubId);
 
       return created;
     });

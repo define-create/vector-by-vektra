@@ -115,6 +115,7 @@ describe("an Account with a Player", () => {
 
   it("asks an Admin instead when the two Players played in the same Match, and merges nothing", async () => {
     match("m2", "p-jo", "p-jo-shadow");
+    for (const playerId of ["p-jo", "p-jo-shadow"]) db.clubMember.push({ id: `cm-${playerId}`, clubId: "founders-club", playerId });
 
     const res = await open();
 
@@ -141,6 +142,15 @@ describe("an Account with a Player", () => {
     // Nothing was claimed, so the Invite still works if an Admin declines.
     expect(invite()).toMatchObject({ claimedAt: null, claimedByUserId: null });
     expect(sendInviteClaimedEmail).not.toHaveBeenCalled();
+  });
+
+  it("asks the Admins of the Club both Players are Members of (#82)", async () => {
+    match("m2", "p-jo", "p-jo-shadow");
+    for (const playerId of ["p-jo", "p-jo-shadow"]) db.clubMember.push({ id: `cm-${playerId}`, clubId: "club-harbour", playerId });
+
+    await open();
+
+    expect(db.mergeRequest).toEqual([expect.objectContaining({ keepPlayerId: "p-jo", clubId: "club-harbour" })]);
   });
 
   it("merges only once when the Invite is opened twice at the same moment", async () => {

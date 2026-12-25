@@ -61,6 +61,7 @@ function openDispute(over: object = {}, match: object = {}) {
     players: FOUR,
     match: {
       clubId: "founders-club",
+      club: { timeZone: "America/New_York" },
       voidedAt: null,
       matchDate: PLAYED,
       tag: "Tuesday Ladder",
@@ -155,6 +156,31 @@ describe("who can settle", () => {
     ["“me” as a Player", { action: "accept", result: { ...ADJUSTED, team1: [{ me: true }, id(PARTNER.id)] } }],
   ])("refuses a request with %s", async (_, body) => {
     await expectRefused(await settle(body), 400, "invalid_request");
+  });
+});
+
+describe("the Match's Club (#82)", () => {
+  it("treats another Club's Dispute as not found, accepting or rejecting", async () => {
+    disputed({}, { clubId: "club-harbour" });
+    for (const action of ["accept", "reject"]) await expectRefused(await settle({ action }), 404, "not_found");
+    expect(prisma.dispute.updateMany).not.toHaveBeenCalled();
+    expect(prisma.match.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("records the Correction in the Match's Club, on its day in the Club's time zone", async () => {
+    // The Vector Team, with Harbour open, acts as its Admin.
+    jest.mocked(prisma.user.findUnique).mockResolvedValue({ openClubId: "club-harbour", vectorTeamSince: new Date(NOW) } as never);
+    const played = new Date("2026-12-16T02:00:00.000Z"); // still Dec 15 in New York, Dec 16 in London
+    disputed({}, { clubId: "club-harbour", club: { timeZone: "Europe/London" }, matchDate: played });
+    jest.mocked(prisma.event.findUnique).mockResolvedValue({ id: "e1", clubId: "club-harbour" } as never);
+
+    expect((await settle({ action: "accept" })).status).toBe(200);
+    const games = [{ team1Score: 9, team2Score: 11 }];
+    expect(correction()).toMatchObject({
+      clubId: "club-harbour",
+      fingerprint: computeMatchFingerprint([ME.id, PARTNER.id], [OPP1.id, OPP2.id], played, games, "Europe/London"),
+    });
+    expect(jest.mocked(prisma.auditEvent.create).mock.calls[0]![0].data).toMatchObject({ clubId: "club-harbour" });
   });
 });
 

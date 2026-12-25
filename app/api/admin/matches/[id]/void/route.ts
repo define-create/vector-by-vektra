@@ -36,7 +36,7 @@ export async function POST(
   }
 
   const updated = await prisma.$transaction(async (tx) => {
-    await settleWithMatch(tx, id, adminId, null);
+    await settleWithMatch(tx, id, adminId, null, admin.clubId);
     return tx.match.update({ where: { id }, data: { voidedAt: new Date() } });
   });
 

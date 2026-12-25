@@ -160,6 +160,7 @@ describe("a new Dispute", () => {
     raisedBy: "Casey",
     proposedResult: "Casey & Drew beat Avery & Blake 11–9",
     note: "<img src=x> we won",
+    club: "Harbour <2>",
     adminEmails: ["admin1@example.com", "admin2@example.com"],
   };
 
@@ -173,6 +174,7 @@ describe("a new Dispute", () => {
     expect(calls[0].html).toContain("Avery &amp; Blake beat Casey &amp; Drew 11–9 (by Gray, Ladder &lt;1&gt;)");
     expect(calls[0].html).toContain("Casey &amp; Drew beat Avery &amp; Blake 11–9");
     expect(calls[0].html).toContain("&lt;img src=x&gt; we won");
+    expect(calls[0].html).toContain("<strong>Club:</strong> Harbour &lt;2&gt;");
     expect(calls[0].html).toContain('href="https://vector.example.com/admin/disputes"');
   });
 
@@ -202,6 +204,7 @@ describe("the daily reminder of Disputes left open", () => {
   it("lists them all in one email to each Admin, with typed text escaped", async () => {
     const { sendDisputeReminder } = loadEmail(PROD);
     await sendDisputeReminder({
+      club: "Harbour <2>",
       disputes: [WAITING, { ...WAITING, event: null, raisedBy: "Drew", raisedOn: "Dec 19", daysOpen: 1 }],
       adminEmails: ADMINS,
     });
@@ -210,7 +213,7 @@ describe("the daily reminder of Disputes left open", () => {
     expect(calls.map((c) => c.to)).toEqual(ADMINS);
     expect(calls[0].subject).toBe("[Vector] 2 Disputes waiting to be settled");
     const { html } = calls[0];
-    expect(html).toContain("2 Disputes have been open for more than a day.");
+    expect(html).toContain("2 Disputes in Harbour &lt;2&gt; have been open for more than a day.");
     expect(html).toContain("Raised by Casey on Dec 17, open 3 days");
     expect(html).toContain("Recorded: Avery &amp; Blake beat Casey &amp; Drew 11–9 (by Gray, Ladder &lt;1&gt;)");
     expect(html).toContain("Should be: Casey &amp; Drew beat Avery &amp; Blake 11–9");
@@ -221,16 +224,16 @@ describe("the daily reminder of Disputes left open", () => {
 
   it("speaks of one Dispute when there's one", async () => {
     const { sendDisputeReminder } = loadEmail(PROD);
-    await sendDisputeReminder({ disputes: [WAITING], adminEmails: ["admin1@example.com"] });
+    await sendDisputeReminder({ club: "Founders Club", disputes: [WAITING], adminEmails: ["admin1@example.com"] });
     expect(sent().subject).toBe("[Vector] 1 Dispute waiting to be settled");
-    expect(sent().html).toContain("1 Dispute has been open for more than a day.");
+    expect(sent().html).toContain("1 Dispute in Founders Club has been open for more than a day.");
     expect(sent().html).toContain("Settle it →");
     expect(sent().html).not.toContain("expires and the Match stays");
   });
 
   it("marks a final reminder, and says what happens next", async () => {
     const { sendDisputeReminder } = loadEmail(PROD);
-    await sendDisputeReminder({ disputes: [{ ...WAITING, final: true }], adminEmails: ["admin1@example.com"] });
+    await sendDisputeReminder({ club: "Founders Club", disputes: [{ ...WAITING, final: true }], adminEmails: ["admin1@example.com"] });
     expect(sent().subject).toBe("[Vector] Final reminder: 1 Dispute waiting to be settled");
     expect(sent().html).toContain("<strong>Final reminder: raised by Casey on Dec 17, open 3 days</strong>");
     expect(sent().html).toContain(
@@ -241,6 +244,7 @@ describe("the daily reminder of Disputes left open", () => {
   it("says how many are final when only some are", async () => {
     const { sendDisputeReminder } = loadEmail(PROD);
     await sendDisputeReminder({
+      club: "Founders Club",
       disputes: [{ ...WAITING, final: true }, WAITING, WAITING],
       adminEmails: ["admin1@example.com"],
     });
@@ -250,7 +254,7 @@ describe("the daily reminder of Disputes left open", () => {
 
   it("goes to the owner on staging, marked as a test", async () => {
     const { sendDisputeReminder } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
-    await sendDisputeReminder({ disputes: [WAITING], adminEmails: ["admin1@example.com"] });
+    await sendDisputeReminder({ club: "Founders Club", disputes: [WAITING], adminEmails: ["admin1@example.com"] });
     expect(sent().to).toBe(OWNER);
     expect(sent().subject).toBe("[Test] [Vector] 1 Dispute waiting to be settled");
   });
@@ -259,7 +263,7 @@ describe("the daily reminder of Disputes left open", () => {
     const error = jest.spyOn(console, "error").mockImplementation(() => {});
     const { sendDisputeReminder } = loadEmail(PROD);
     send.mockRejectedValueOnce(new Error("bad address"));
-    await sendDisputeReminder({ disputes: [WAITING], adminEmails: ADMINS });
+    await sendDisputeReminder({ club: "Founders Club", disputes: [WAITING], adminEmails: ADMINS });
     expect(send).toHaveBeenCalledTimes(2);
     error.mockRestore();
   });

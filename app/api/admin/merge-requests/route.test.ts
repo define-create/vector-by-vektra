@@ -37,7 +37,8 @@ import { POST } from "./[id]/route";
 
 interface Request {
   id: string;
-  clubId: string;
+  /** Null when the Players share no Club: the Vector Team decides (#82). */
+  clubId: string | null;
   keepUserId: string;
   keepPlayerId: string;
   mergeUserId: string | null;
@@ -70,6 +71,12 @@ const aRequest = (over: Partial<Request> = {}): Request => ({
   approved: null,
   ...over,
 });
+
+/** An Account on the Vector Team, with the Founders Club open. */
+function asVectorTeam() {
+  jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-team", role: "user" } } as never);
+  Object.assign(prisma, { user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: new Date() })) } });
+}
 
 function signIn(role: "admin" | "user" | null) {
   jest.mocked(getServerSession).mockResolvedValue(role && ({ user: { id: `u-${role}`, role } } as never));
@@ -134,6 +141,8 @@ beforeEach(() => {
   );
 
   Object.assign(prisma, {
+    // An Account off the Vector Team, with the Founders Club open.
+    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) },
     $transaction: jest.fn(async (fn: (t: unknown) => unknown) => fn({ ...tx, mergeRequest: prisma.mergeRequest, auditEvent: {} })),
     player: {
       findUnique: jest.fn(async ({ where }) => players[where.id] ?? null),
@@ -142,7 +151,8 @@ beforeEach(() => {
     mergeRequest: {
       findMany: jest.fn(async ({ where }) =>
         requests
-          .filter((r) => r.clubId === where.clubId && r.decidedAt === null)
+          .filter((r) => (where.OR ?? [where]).some((w: { clubId: string | null }) => r.clubId === w.clubId))
+          .filter((r) => r.decidedAt === null)
           .map((r) => ({
             id: r.id,
             reason: r.reason,
@@ -220,6 +230,17 @@ describe("the list", () => {
     ]);
   });
 
+  it("lists only the open Club's requests, not another Club's or the Vector Team's (#82)", async () => {
+    requests.push(aRequest({ id: "req-harbour", clubId: "club-harbour" }), aRequest({ id: "req-team", clubId: null }));
+    expect((await (await GET()).json()).requests.map((r: { id: string }) => r.id)).toEqual(["req-1"]);
+  });
+
+  it("shows the Vector Team the requests whose Players share no Club too (#82)", async () => {
+    requests.push(aRequest({ id: "req-harbour", clubId: "club-harbour" }), aRequest({ id: "req-team", clubId: null }));
+    asVectorTeam();
+    expect((await (await GET()).json()).requests.map((r: { id: string }) => r.id)).toEqual(["req-1", "req-team"]);
+  });
+
   it("asks only for the Founders Club's requests still waiting, the oldest first", async () => {
     await GET();
     expect(prisma.mergeRequest.findMany).toHaveBeenCalledWith(
@@ -230,6 +251,21 @@ describe("the list", () => {
   it("leaves out decided requests", async () => {
     requests[0].decidedAt = new Date();
     expect((await (await GET()).json()).requests).toEqual([]);
+  });
+});
+
+describe("deciding in the right Club (#82)", () => {
+  it("treats another Club's request, or the Vector Team's, as not found, and leaves it waiting", async () => {
+    requests.push(aRequest({ id: "req-harbour", clubId: "club-harbour" }), aRequest({ id: "req-team", clubId: null }));
+    for (const id of ["req-harbour", "req-team"]) expect((await decide(id, { decision: "decline" })).status).toBe(404);
+    expect(requests.every((r) => r.decidedAt === null)).toBe(true);
+  });
+
+  it("lets the Vector Team decide a request whose Players share no Club", async () => {
+    requests = [aRequest({ clubId: null })];
+    asVectorTeam();
+    expect((await decide("req-1", { decision: "decline" })).status).toBe(200);
+    expect(requests[0]).toMatchObject({ decidedByUserId: "u-team", approved: false });
   });
 });
 

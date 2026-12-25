@@ -15,8 +15,8 @@ import { decideMergeRequest } from "@/lib/services/merge-requests";
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id } = await params;
   let result: Awaited<ReturnType<typeof decideMergeRequest>>;
   try {
-    result = await decideMergeRequest(id, decision, adminId);
+    result = await decideMergeRequest(id, decision, admin);
   } catch (err) {
     console.error("[POST /api/admin/merge-requests/[id]] Error:", err);
     return NextResponse.json({ error: "The request wasn't decided. Please try again." }, { status: 500 });

@@ -2,7 +2,6 @@ import { type NextRequest, NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { MAX_NOTE_LENGTH, disputeBar, resultText, type DisputeBar } from "@/lib/dispute";
 import { sendDisputeNotification } from "@/lib/email";
 import { checkBatch, isExistingPlayer } from "@/lib/services/batch-check";
@@ -68,6 +67,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       select: {
         enteredByUserId: true,
         clubId: true,
+        club: { select: { name: true } },
         voidedAt: true,
         matchDate: true,
         tag: true,
@@ -110,7 +110,16 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!dispute) return barred("already_disputed");
 
     const recordedResult = resultText(namesOf(1), namesOf(2), match.games);
-    after(() => emailAdmins(dispute, { id, event: match.tag, recordedBy: match.enteredBy.displayName, recordedResult }));
+    after(() =>
+      emailAdmins(dispute, {
+        id,
+        clubId: match.clubId,
+        club: match.club.name,
+        event: match.tag,
+        recordedBy: match.enteredBy.displayName,
+        recordedResult,
+      }),
+    );
     return NextResponse.json({ ok: true, disputeId: dispute.id }, { status: 201 });
   } catch (error) {
     console.error(`${LOG} Error:`, error);
@@ -118,13 +127,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 }
 
-/** Tells every Admin. The Dispute is saved either way. */
+/** Tells the Admins of the Match's Club (#82). The Dispute is saved either way. */
 async function emailAdmins(
   dispute: OpenDispute,
-  match: { id: string; event: string | null; recordedBy: string; recordedResult: string },
+  match: { id: string; clubId: string; club: string; event: string | null; recordedBy: string; recordedResult: string },
 ) {
   try {
-    const admins = await adminEmails(prisma, FOUNDERS_CLUB_ID);
+    const admins = await adminEmails(prisma, match.clubId);
     await sendDisputeNotification({
       matchId: match.id,
       event: match.event,
@@ -133,6 +142,7 @@ async function emailAdmins(
       raisedBy: dispute.raisedBy,
       proposedResult: dispute.proposed,
       note: dispute.note,
+      club: match.club,
       adminEmails: admins,
     });
   } catch (err) {

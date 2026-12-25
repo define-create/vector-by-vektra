@@ -24,7 +24,7 @@ const NOW = new Date("2026-12-21T03:00:00Z"); // 10 pm on Dec 20 in New York
 const seats = (names: string[]) =>
   names.map((displayName, i) => ({ team: i < 2 ? 1 : 2, newName: null, player: { id: displayName, displayName, deletedAt: null } }));
 
-function row(id: string, raisedAt: string, remindersSent = 0, tag: string | null = "Tuesday Ladder") {
+function row(id: string, raisedAt: string, remindersSent = 0, tag: string | null = "Tuesday Ladder", club = { id: "founders-club", name: "Founders Club" }) {
   return {
     id,
     raisedAt: new Date(raisedAt),
@@ -35,6 +35,8 @@ function row(id: string, raisedAt: string, remindersSent = 0, tag: string | null
     remindersSent,
     players: seats(["Avery", "Blake", "Casey", "Drew"]),
     match: {
+      clubId: club.id,
+      club: { name: club.name },
       tag,
       createdAt: new Date("2026-12-17T18:00:00Z"),
       enteredBy: { displayName: "Gray" },
@@ -89,6 +91,7 @@ describe("reminders", () => {
     expect(count).toBe(2);
     expect(sendDisputeReminder).toHaveBeenCalledTimes(1);
     expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0].adminEmails).toEqual(["admin1@example.test", "admin2@example.test"]);
+    expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0].club).toBe("Founders Club");
     expect(sentDisputes()).toEqual([
       {
         event: "Tuesday Ladder",
@@ -101,6 +104,31 @@ describe("reminders", () => {
         final: true,
       },
       expect.objectContaining({ event: null, raisedOn: "Dec 19", daysOpen: 1, final: false }),
+    ]);
+  });
+
+  it("sends each Club's Disputes to that Club's Admins, in one email per Club (#82)", async () => {
+    Object.assign(prisma, {
+      clubRole: clubRoleTable([
+        { userId: "admin1", role: "admin" },
+        { userId: "harbour-admin", role: "admin", clubId: "club-harbour" },
+      ]),
+    });
+    const harbour = { id: "club-harbour", name: "Harbour" };
+    expect(await remind(row("d1", "2026-12-17T20:00:00Z"), row("d2", "2026-12-19T20:00:00Z", 0, "Harbour Cup", harbour))).toBe(2);
+
+    const sent = jest.mocked(sendDisputeReminder).mock.calls.map(([email]) => ({
+      club: email.club,
+      to: email.adminEmails,
+      events: email.disputes.map((d) => d.event),
+    }));
+    expect(sent).toEqual([
+      { club: "Founders Club", to: ["admin1@example.test"], events: ["Tuesday Ladder"] },
+      { club: "Harbour", to: ["harbour-admin@example.test"], events: ["Harbour Cup"] },
+    ]);
+    expect(jest.mocked(prisma.dispute.updateMany).mock.calls.map(([args]) => args.where)).toEqual([
+      { id: { in: ["d1"] } },
+      { id: { in: ["d2"] } },
     ]);
   });
 
@@ -121,7 +149,7 @@ describe("reminders", () => {
 
 describe("expiry", () => {
   it("expires the open ones whose final reminder went out before tonight, as settled by nobody", async () => {
-    findMany.mockResolvedValue([{ id: "d1", matchId: "m1" }, { id: "d2", matchId: "m2" }] as never);
+    findMany.mockResolvedValue([{ id: "d1", matchId: "m1", match: { clubId: "founders-club" } }, { id: "d2", matchId: "m2", match: { clubId: "club-harbour" } }] as never);
     jest.mocked(markSettled).mockResolvedValueOnce(true).mockResolvedValueOnce(false); // d2 was settled meanwhile
     expect(await expireUnsettledDisputes(NOW)).toBe(1);
     expect(findMany.mock.calls[0]![0]!.where).toEqual({
@@ -129,11 +157,12 @@ describe("expiry", () => {
       remindersSent: { gte: 3 },
       lastRemindedAt: { lt: new Date("2026-12-20T15:00:00Z") },
     });
-    expect(markSettled).toHaveBeenCalledWith({}, { id: "d1", matchId: "m1" }, null, "expired", null);
+    expect(markSettled).toHaveBeenCalledWith({}, { id: "d1", matchId: "m1", clubId: "founders-club" }, null, "expired", null);
+    expect(markSettled).toHaveBeenCalledWith({}, { id: "d2", matchId: "m2", clubId: "club-harbour" }, null, "expired", null);
   });
 
   it("expires before reminding, and reports both", async () => {
-    findMany.mockResolvedValueOnce([{ id: "d1", matchId: "m1" }] as never).mockResolvedValueOnce([row("d2", "2026-12-19T20:00:00Z")] as never);
+    findMany.mockResolvedValueOnce([{ id: "d1", matchId: "m1", match: { clubId: "founders-club" } }] as never).mockResolvedValueOnce([row("d2", "2026-12-19T20:00:00Z")] as never);
     jest.mocked(markSettled).mockResolvedValue(true);
     expect(await runDisputeReminders(NOW)).toEqual({ expired: 1, reminded: 1 });
     expect(jest.mocked(markSettled).mock.invocationCallOrder[0]).toBeLessThan(

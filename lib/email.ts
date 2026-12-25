@@ -122,6 +122,8 @@ export async function sendDisputeNotification(params: {
   raisedBy: string;
   proposedResult: string;
   note: string | null;
+  /** The Match's Club, whose Admins these are (#82). */
+  club: string;
   adminEmails: string[];
 }): Promise<void> {
   if (!process.env.RESEND_API_KEY) {
@@ -136,6 +138,7 @@ export async function sendDisputeNotification(params: {
   const line = (label: string, value: string) => `<p><strong>${label}:</strong> ${escapeHtml(value)}</p>`;
   const html = [
     `<p><strong>${escapeHtml(params.raisedBy)} says a Match was recorded wrongly.</strong></p>`,
+    line("Club", params.club),
     line("Recorded", `${params.recordedResult} (by ${params.recordedBy}${params.event ? `, ${params.event}` : ""})`),
     line("Should be", params.proposedResult),
     params.note ? line("Note", params.note) : "",
@@ -176,8 +179,13 @@ export interface WaitingDispute {
  * The daily reminder of Disputes still open after a day: one email to each
  * Admin. One address failing doesn't stop the others.
  */
-export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; adminEmails: string[] }): Promise<void> {
-  const { disputes, adminEmails } = params;
+export async function sendDisputeReminder(params: {
+  /** The Club the Disputes are in, whose Admins these are (#82). */
+  club: string;
+  disputes: WaitingDispute[];
+  adminEmails: string[];
+}): Promise<void> {
+  const { club, disputes, adminEmails } = params;
   const count = disputes.length === 1 ? "1 Dispute" : `${disputes.length} Disputes`;
   const finals = disputes.filter((d) => d.final).length;
   const subject =
@@ -206,7 +214,7 @@ export async function sendDisputeReminder(params: { disputes: WaitingDispute[]; 
     );
   });
   const html = [
-    `<p><strong>${count} ${disputes.length === 1 ? "has" : "have"} been open for more than a day.</strong></p>`,
+    `<p><strong>${count} in ${escapeHtml(club)} ${disputes.length === 1 ? "has" : "have"} been open for more than a day.</strong></p>`,
     ...each,
     `<p><a href="${environment.baseUrl}/admin/disputes">Settle ${disputes.length === 1 ? "it" : "them"} →</a></p>`,
     `<p style="font-size:12px;color:#71717a;">Each Match keeps counting as recorded until its Dispute is settled. ` +

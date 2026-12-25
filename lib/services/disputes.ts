@@ -127,6 +127,9 @@ export interface DisputeToSettle extends OpenDispute {
   /** Daily reminders sent to Admins so far (#52). */
   remindersSent: number;
   match: {
+    /** The Match's Club, whose Admins settle it (#82). */
+    clubId: string;
+    club: string;
     event: string | null;
     recordedAt: Date;
     recordedBy: string;
@@ -143,9 +146,12 @@ export interface DisputeToSettle extends OpenDispute {
 }
 
 /** Every open Dispute on a Match that still counts, the oldest first; `where` narrows it. */
-export async function listOpenDisputes(where: Prisma.DisputeWhereInput = {}): Promise<DisputeToSettle[]> {
+export async function listOpenDisputes(
+  where: Prisma.DisputeWhereInput = {},
+  clubId?: string,
+): Promise<DisputeToSettle[]> {
   const rows = await prisma.dispute.findMany({
-    where: { status: "open", match: { voidedAt: null }, ...where },
+    where: { status: "open", match: clubId ? { voidedAt: null, clubId } : { voidedAt: null }, ...where },
     orderBy: { raisedAt: "asc" },
     select: {
       ...DISPUTE_SELECT,
@@ -155,6 +161,8 @@ export async function listOpenDisputes(where: Prisma.DisputeWhereInput = {}): Pr
       },
       match: {
         select: {
+          clubId: true,
+          club: { select: { name: true } },
           tag: true,
           createdAt: true,
           enteredBy: { select: { displayName: true } },
@@ -177,6 +185,8 @@ export async function listOpenDisputes(where: Prisma.DisputeWhereInput = {}): Pr
       ...toOpenDispute(row),
       remindersSent: row.remindersSent,
       match: {
+        clubId: match.clubId,
+        club: match.club.name,
         event: match.tag,
         recordedAt: match.createdAt,
         recordedBy: match.enteredBy.displayName,

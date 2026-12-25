@@ -573,11 +573,12 @@ model ClubRole {
 // A merge review request (#64): a merge that shouldn't happen on its own, for
 // an Admin to Approve (the Merge service merges) or Decline. The keep side is
 // the Account that keeps its Player; the merge side is the Player that would
-// move into it, and its Account if it has one (a Guest, say). Until Club mode,
-// requests go to the Founders Club's Admins.
+// move into it, and its Account if it has one (a Guest, say). A request goes
+// to the Admins of a Club both Players are Members of; with none, clubId is
+// null and it goes to the Vector Team (#82).
 model MergeRequest {
   id              String    @id @default(cuid())
-  clubId          String    @default("founders-club")
+  clubId          String?   @default("founders-club")
   keepUserId      String
   keepPlayerId    String
   mergeUserId     String?
@@ -593,7 +594,7 @@ model MergeRequest {
   approved        Boolean?
 
   // Relations
-  club        Club   @relation(fields: [clubId], references: [id])
+  club        Club?  @relation(fields: [clubId], references: [id], onDelete: Restrict)
   keepUser    User   @relation("MergeRequestKeepUser", fields: [keepUserId], references: [id])
   keepPlayer  Player @relation("MergeRequestKeepPlayer", fields: [keepPlayerId], references: [id])
   mergeUser   User?  @relation("MergeRequestMergeUser", fields: [mergeUserId], references: [id])

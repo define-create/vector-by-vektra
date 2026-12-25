@@ -1,11 +1,13 @@
 // Merge review requests (#64): merges that shouldn't happen on their own wait
 // here for an Admin. Approve merges through the Merge service; Decline puts an
 // Invite-claimed Player, or one whose Guest was retired, back to Unclaimed,
-// and the Account keeps its own Player. Each request is decided once. Until
-// Club mode (part 6 of #53), requests go to the Founders Club's Admins.
+// and the Account keeps its own Player. Each request is decided once. It goes
+// to the Admins of a Club both Players are Members of, or to the Vector Team
+// when they share none (#82).
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
+import type { SignedInAdmin } from "@/lib/admin-access";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { MATCH_RESULT_SELECT, matchResult } from "@/lib/services/disputes";
@@ -81,10 +83,19 @@ function side(
   };
 }
 
-/** The requests waiting for a decision, the oldest first. */
-export async function listWaitingMergeRequests(): Promise<MergeRequestToReview[]> {
+/** Who decides: the Admins of the open Club, and the Vector Team those of no Club (#82). */
+type Decider = Pick<SignedInAdmin, "clubId" | "vectorTeam">;
+
+const forDecider = ({ clubId, vectorTeam }: Decider): Prisma.MergeRequestWhereInput =>
+  vectorTeam ? { OR: [{ clubId }, { clubId: null }] } : { clubId };
+
+const decides = (admin: Decider, request: { clubId: string | null }) =>
+  request.clubId === admin.clubId || (request.clubId === null && admin.vectorTeam);
+
+/** The requests waiting for this Admin's decision, the oldest first. */
+export async function listWaitingMergeRequests(admin: Decider): Promise<MergeRequestToReview[]> {
   const rows = await prisma.mergeRequest.findMany({
-    where: { clubId: FOUNDERS_CLUB_ID, decidedAt: null },
+    where: { ...forDecider(admin), decidedAt: null },
     orderBy: { createdAt: "asc" },
     select: REQUEST_SELECT,
   });
@@ -109,6 +120,21 @@ export const REVIEW_REASONS = {
 export type ReviewReason = (typeof REVIEW_REASONS)[keyof typeof REVIEW_REASONS];
 
 /**
+ * The Club whose Admins decide a merge of these two Players: one both are
+ * Members of, the Founders Club first. Null when they share none: the Vector
+ * Team decides (#82).
+ */
+async function sharedClubOf(keepPlayerId: string, mergePlayerId: string): Promise<string | null> {
+  const memberships = await prisma.clubMember.findMany({
+    where: { playerId: { in: [keepPlayerId, mergePlayerId] }, leftAt: null },
+    select: { playerId: true, clubId: true },
+  });
+  const clubsOf = (playerId: string) => memberships.filter((m) => m.playerId === playerId).map((m) => m.clubId);
+  const shared = clubsOf(keepPlayerId).filter((clubId) => clubsOf(mergePlayerId).includes(clubId));
+  return shared.includes(FOUNDERS_CLUB_ID) ? FOUNDERS_CLUB_ID : (shared[0] ?? null);
+}
+
+/**
  * Asks an Admin to decide a merge (#65, #68). One request waits per pair of
  * Players: asking again while one waits adds nothing.
  */
@@ -125,7 +151,8 @@ export async function requestMergeReview(request: {
     select: { id: true },
   });
   if (waiting) return;
-  await prisma.mergeRequest.create({ data: { clubId: FOUNDERS_CLUB_ID, ...request } });
+  const clubId = await sharedClubOf(request.keepPlayerId, request.mergePlayerId);
+  await prisma.mergeRequest.create({ data: { clubId, ...request } });
 }
 
 export type MergeDecision = "approve" | "decline";
@@ -136,10 +163,15 @@ export type DecideResult =
 
 const ALREADY_DECIDED: DecideResult = { ok: false, reason: "already_decided", message: "This request was already decided." };
 
-/** Decides a request once. A refused merge leaves it waiting. */
-export async function decideMergeRequest(id: string, decision: MergeDecision, adminUserId: string): Promise<DecideResult> {
+/** Decides a request once. A refused merge leaves it waiting. Another Club's request is not found. */
+export async function decideMergeRequest(
+  id: string,
+  decision: MergeDecision,
+  admin: Decider & { userId: string },
+): Promise<DecideResult> {
+  const adminUserId = admin.userId;
   const request = await prisma.mergeRequest.findUnique({ where: { id } });
-  if (!request) return { ok: false, reason: "not_found", message: "Request not found." };
+  if (!request || !decides(admin, request)) return { ok: false, reason: "not_found", message: "Request not found." };
   if (request.decidedAt) return ALREADY_DECIDED;
   return decision === "approve" ? approve(request, adminUserId) : decline(request, adminUserId);
 }

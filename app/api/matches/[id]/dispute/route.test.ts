@@ -40,6 +40,8 @@ function recordedMatch(over: object = {}) {
   });
   return {
     enteredByUserId: "user-gray",
+    clubId: "founders-club",
+    club: { name: "Founders Club" },
     voidedAt: null,
     matchDate: new Date("2026-12-18T18:00:00Z"),
     tag: "Tuesday Ladder",
@@ -314,8 +316,19 @@ describe("what raising it does", () => {
       raisedBy: "Avery",
       proposedResult: "Casey & Drew beat Avery & Blake 11–9",
       note: "We lost",
+      club: "Founders Club",
       adminEmails: ["a@example.test", "b@example.test"],
     });
+  });
+
+  it("emails the Admins of the Match's Club, naming it (#82)", async () => {
+    recorded({ clubId: "club-harbour", club: { name: "Harbour" } });
+    roles.push({ userId: "h", role: "admin", clubId: "club-harbour" });
+    await dispute();
+    await runAfterTasks();
+    expect(sendDisputeNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ club: "Harbour", adminEmails: ["h@example.test"] }),
+    );
   });
 
   it("is still raised when the email fails", async () => {

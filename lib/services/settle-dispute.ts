@@ -45,12 +45,13 @@ class Refused extends Error {
 }
 
 /**
- * Marks an open Dispute settled and writes its audit event. False when it was
- * settled already. `settledBy` is null when nobody settled it: it expired.
+ * Marks an open Dispute settled and writes its audit event, in the Match's
+ * Club when given. False when it was settled already. `settledBy` is null
+ * when nobody settled it: it expired.
  */
 export async function markSettled(
   tx: Pick<Prisma.TransactionClient, "dispute" | "auditEvent">,
-  dispute: { id: string; matchId: string },
+  dispute: { id: string; matchId: string; clubId?: string },
   settledBy: string | null,
   outcome: Outcome,
   correctionMatchId: string | null,
@@ -67,6 +68,7 @@ export async function markSettled(
       actionType: "settle_dispute",
       adminUserId: settledBy ?? undefined,
       metadata: { disputeId: dispute.id, outcome, correctionMatchId },
+      clubId: dispute.clubId,
     },
     tx,
   );
@@ -82,14 +84,25 @@ export async function settleWithMatch(
   matchId: string,
   settledBy: string,
   correctionMatchId: string | null,
+  clubId?: string,
 ): Promise<void> {
   const open = await tx.dispute.findFirst({ where: { matchId, status: "open" }, select: { id: true } });
-  if (open) await markSettled(tx, { id: open.id, matchId }, settledBy, "adjusted", correctionMatchId);
+  if (open) await markSettled(tx, { id: open.id, matchId, clubId }, settledBy, "adjusted", correctionMatchId);
 }
 
-export async function rejectDispute(disputeId: string, settledBy: string): Promise<NextResponse> {
-  const dispute = await prisma.dispute.findUnique({ where: { id: disputeId }, select: { id: true, matchId: true } });
-  if (!dispute) return refuse("not_found");
+/** An Admin settles only their open Club's Disputes: another Club's is not found (#82). */
+export interface SettleIn {
+  /** The Club the Dispute's Match must be in; none for its Recorder accepting it. */
+  inClub?: string;
+}
+
+export async function rejectDispute(disputeId: string, settledBy: string, { inClub }: SettleIn = {}): Promise<NextResponse> {
+  const found = await prisma.dispute.findUnique({
+    where: { id: disputeId },
+    select: { id: true, matchId: true, match: { select: { clubId: true } } },
+  });
+  if (!found || (inClub && found.match.clubId !== inClub)) return refuse("not_found");
+  const dispute = { id: found.id, matchId: found.matchId, clubId: found.match.clubId };
   const settled = await prisma.$transaction((tx) => markSettled(tx, dispute, settledBy, "rejected", null));
   return settled ? NextResponse.json({ ok: true, outcome: "rejected" }) : refuse("already_settled");
 }
@@ -112,9 +125,9 @@ function asWritten(m: BatchMatch): string {
 export async function acceptDispute(
   disputeId: string,
   settledBy: string,
-  { adjusted = null, keep = false }: { adjusted?: BatchMatch | null; keep?: boolean } = {},
+  { adjusted = null, keep = false, inClub }: { adjusted?: BatchMatch | null; keep?: boolean } & SettleIn = {},
 ): Promise<NextResponse> {
-  const dispute = await prisma.dispute.findUnique({
+  const found = await prisma.dispute.findUnique({
     where: { id: disputeId },
     select: {
       id: true,
@@ -126,6 +139,7 @@ export async function acceptDispute(
       match: {
         select: {
           clubId: true,
+          club: { select: { timeZone: true } },
           voidedAt: true,
           matchDate: true,
           tag: true,
@@ -135,9 +149,11 @@ export async function acceptDispute(
       },
     },
   });
-  if (!dispute) return refuse("not_found");
+  if (!found || (inClub && found.match.clubId !== inClub)) return refuse("not_found");
+  const dispute = { ...found, clubId: found.match.clubId };
   if (dispute.status !== "open") return refuse("already_settled");
   const { match, matchId } = dispute;
+  const club = { id: match.clubId, timeZone: match.club.timeZone };
   if (match.voidedAt) return refuse("void");
 
   const proposedTeam = (n: number) =>
@@ -158,7 +174,7 @@ export async function acceptDispute(
 
   // The same checks as recording a Match, on the day it was played.
   const recorder = { userId: settledBy, playerId: null, trusted: true };
-  const checked = await checkBatch(prisma, [result], match.tag, recorder, match.matchDate, { id: match.clubId });
+  const checked = await checkBatch(prisma, [result], match.tag, recorder, match.matchDate, club);
   if (checked.refusal) return adjusted ? checked.refusal : refuse("needs_adjusting");
   const teams = checked.teamKeys[0]!;
   const games = checked.games[0]!;
@@ -198,11 +214,12 @@ export async function acceptDispute(
 
         const correction = await tx.match.create({
           data: {
+            clubId: club.id,
             enteredByUserId: settledBy,
             matchDate: match.matchDate,
             tag,
             dataSource: "manual",
-            fingerprint: keep ? null : computeMatchFingerprint(team1, team2, match.matchDate, games),
+            fingerprint: keep ? null : computeMatchFingerprint(team1, team2, match.matchDate, games, club.timeZone),
             replacesMatchId: matchId,
             participants: {
               create: [

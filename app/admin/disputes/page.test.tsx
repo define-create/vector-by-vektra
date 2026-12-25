@@ -23,6 +23,8 @@ const dispute = (over: Partial<Dispute> = {}): Dispute => ({
   note: "We lost",
   remindersSent: 0,
   match: {
+    clubId: "founders-club",
+    club: "Founders Club",
     event: "Tuesday Ladder",
     recordedAt: "2026-12-18T18:00:00.000Z",
     recordedBy: "Gray",

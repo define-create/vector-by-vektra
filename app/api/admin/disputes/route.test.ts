@@ -36,6 +36,8 @@ beforeEach(() => {
         { team: 1, newName: null, player: person("p1", "Avery") },
       ],
       match: {
+        clubId: "founders-club",
+        club: { name: "Founders Club" },
         tag: "Tuesday Ladder",
         createdAt: new Date("2026-12-18T18:00:00Z"),
         enteredBy: { displayName: "Gray" },
@@ -60,7 +62,7 @@ it("is only for Admins", async () => {
 it("lists open Disputes on Matches that count, the oldest first", async () => {
   const { disputes } = await (await GET()).json();
   expect(jest.mocked(prisma.dispute.findMany).mock.calls[0]![0]).toMatchObject({
-    where: { status: "open", match: { voidedAt: null } },
+    where: { status: "open", match: { voidedAt: null, clubId: "founders-club" } },
     orderBy: { raisedAt: "asc" },
   });
   expect(disputes).toHaveLength(1);
@@ -83,5 +85,14 @@ it("gives the proposal in Team order, with no id for a new or deleted Player", a
       { id: null, name: "Harper", isNew: true },
     ],
     scores: [9, 11],
+  });
+});
+
+it("lists only the open Club's Disputes, for the Vector Team too (#82)", async () => {
+  Object.assign(prisma, { user: { findUnique: jest.fn(async () => ({ openClubId: "club-harbour", vectorTeamSince: new Date() })) } });
+  await GET();
+  expect(jest.mocked(prisma.dispute.findMany).mock.calls[0]![0]!.where).toEqual({
+    status: "open",
+    match: { voidedAt: null, clubId: "club-harbour" },
   });
 });
