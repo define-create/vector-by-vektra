@@ -12,6 +12,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { GET, POST } from "./route";
 import { POST as JOIN } from "@/app/api/join/route";
 
@@ -28,9 +29,12 @@ let club: ClubRow;
 
 const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 
+/** Alex signs in, holding the Founders Club's Admin role (#77) or not. */
 function signIn(role: "admin" | "user" | null) {
   jest.mocked(getServerSession).mockResolvedValue(role && ({ user: { id: "u-alex", role } } as never));
+  roles.splice(0, roles.length, ...(role === "admin" ? [{ userId: "u-alex", role: "admin" as const }] : []));
 }
+const roles: HeldRole[] = [];
 
 const tokenOf = (url: string) => new URL(url).pathname.split("/").pop()!;
 
@@ -56,6 +60,7 @@ beforeEach(() => {
   signIn("admin");
   club = { id: "founders-club", name: "Founders Club", joinTokenHash: null, joinTokenReplacedAt: null, closedAt: null };
   Object.assign(prisma, {
+    clubRole: clubRoleTable(roles),
     club: {
       findUnique: jest.fn(async ({ where }) => {
         if (where.id && where.id === club.id) return club;

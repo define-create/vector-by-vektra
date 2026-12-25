@@ -20,6 +20,10 @@ jest.mock("@/lib/db", () => ({
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable } from "@/lib/testing/club-role-table";
+
+// The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin", role: "admin" }]) }));
 import { POST } from "./route";
 
 const voidIt = () =>

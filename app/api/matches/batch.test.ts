@@ -49,6 +49,7 @@ import { prisma } from "@/lib/db";
 import { matchEntryLimiterTrusted, matchEntryLimiterUser, redis } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 import { fakeEvents } from "@/lib/services/fake-events";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { POST } from "./route";
 import {
   ME,
@@ -70,6 +71,9 @@ let tx: ReturnType<typeof fakeTx>;
 let events: ReturnType<typeof fakeEvents>;
 let anomalyCount: number;
 
+/** The Recorder's roles (#77): Admin or Scorekeeper of the Founders Club, as signIn says. */
+let roles: HeldRole[];
+
 function signIn(
   role: "user" | "admin",
   player: typeof ME | null = ME,
@@ -77,6 +81,11 @@ function signIn(
   guestSince: Date | null = null,
 ) {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role } } as never);
+  roles = [
+    ...(role === "admin" ? [{ userId: ME_USER, role: "admin" as const }] : []),
+    ...(scorekeeperSince ? [{ userId: ME_USER, role: "scorekeeper" as const }] : []),
+  ];
+  Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.mocked(prisma.user.findUnique).mockImplementation((async (args: { include?: unknown; select?: unknown }) =>
     args.include
       ? { id: ME_USER, displayName: "Avery", emailVerifiedAt: null, player, scorekeeperSince, guestSince }
@@ -91,7 +100,6 @@ beforeEach(() => {
     KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
-  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin@example.test" }] as never);
   events = fakeEvents();
   jest.mocked(prisma.event.findUnique).mockImplementation(events.table.findUnique as never);
   tx = fakeTx(events);
@@ -320,6 +328,23 @@ describe("permission", () => {
     expect(tx.player.create).not.toHaveBeenCalled();
   });
 
+  it("refuses an Admin or Scorekeeper of another Club a Match they didn't play in (#77)", async () => {
+    for (const role of ["admin", "scorekeeper"] as const) {
+      roles.splice(0, roles.length, { userId: ME_USER, role, clubId: "club-riverside" });
+      const res = await post({ matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
+      expect(res.status).toBe(403);
+    }
+  });
+
+  it("doesn't read the account-wide columns: marked admin and Scorekeeper there but holding no Club role is refused (#77)", async () => {
+    signIn("admin", ME, new Date("2026-03-01T12:00:00.000Z"));
+    roles.splice(0, roles.length);
+
+    const res = await post({ matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
+
+    expect(res.status).toBe(403);
+  });
+
   it("ignores an adminMode flag from the client", async () => {
     const res = await post({ adminMode: true, matches: [{ ...myMatch(), team1: [id(OTHER1.id), id(OTHER2.id)] }] });
 
@@ -516,8 +541,9 @@ describe("new Unclaimed Players in the reply, for their Invites (#69)", () => {
 // ---------------------------------------------------------------------------
 
 describe("the high-volume flag", () => {
-  it("flags each Match past the tenth in an hour, and tells the Admins once", async () => {
+  it("flags each Match past the tenth in an hour, and tells the Club's Admins once", async () => {
     anomalyCount = 9;
+    roles.push({ userId: "u-admin", role: "admin" });
 
     const res = await post({
       matches: [myMatch(), myMatch({ team2: [id(OTHER1.id), id(OTHER2.id)] }), myMatch({ score: { team1: 2, team2: 11 } })],
@@ -531,6 +557,7 @@ describe("the high-volume flag", () => {
       data: { flaggedAt: expect.any(Date), flagReason: "anomaly:high_volume" },
     });
     expect(sendFlagNotification).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(sendFlagNotification).mock.calls[0]![0].adminEmails).toEqual(["u-admin@example.test"]);
   });
 
   it.each([

@@ -23,6 +23,7 @@ jest.mock("@/lib/db", () => ({
 import { NextRequest, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { sendDisputeNotification } from "@/lib/email";
 import { runRecompute } from "@/lib/services/recompute";
 import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, PARTNER, at, id, type Slot } from "../../test-fixtures";
@@ -94,6 +95,8 @@ async function expectRefused(res: Response, status: number, error: string) {
   expect(after).not.toHaveBeenCalled();
 }
 
+let roles: HeldRole[];
+
 beforeEach(() => {
   jest.clearAllMocks();
   at(NOW);
@@ -102,7 +105,12 @@ beforeEach(() => {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role: "user" } } as never);
   signedInWith(ME);
   recorded();
-  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "a@example.com" }, { email: "b@example.com" }] as never);
+  // The Club's Admins (#77), emailed about a new Dispute.
+  roles = [
+    { userId: "a", role: "admin" },
+    { userId: "b", role: "admin" },
+  ];
+  Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id: { in: string[] } } }) =>
     KNOWN_PLAYERS.filter((p) => args.where.id.in.includes(p.id))) as never);
@@ -141,7 +149,7 @@ describe("who can raise a Dispute, and when", () => {
   });
 
   it("refuses an Admin or Scorekeeper who didn't play in it", async () => {
-    jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME_USER, role: "admin" } } as never);
+    roles.push({ userId: ME_USER, role: "admin" });
     signedInWith({ id: OTHER1.id, deletedAt: null });
     await expectRefused(await dispute(), 403, "not_in_match");
   });
@@ -293,7 +301,6 @@ describe("what raising it does", () => {
     expect(sendDisputeNotification).not.toHaveBeenCalled();
 
     await runAfterTasks();
-    expect(prisma.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { role: "admin" } }));
     expect(sendDisputeNotification).toHaveBeenCalledTimes(1);
     expect(sendDisputeNotification).toHaveBeenCalledWith({
       matchId: "m1",
@@ -303,7 +310,7 @@ describe("what raising it does", () => {
       raisedBy: "Avery",
       proposedResult: "Casey & Drew beat Avery & Blake 11–9",
       note: "We lost",
-      adminEmails: ["a@example.com", "b@example.com"],
+      adminEmails: ["a@example.test", "b@example.test"],
     });
   });
 

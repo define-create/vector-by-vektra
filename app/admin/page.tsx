@@ -37,9 +37,9 @@ const LINKS = [
     description: "Show the Club's join link and QR code to bring newcomers in.",
   },
   {
-    href: "/admin/scorekeepers",
-    title: "Scorekeepers",
-    description: "Choose who can record Matches they didn't play in.",
+    href: "/admin/roles",
+    title: "Admins and Scorekeepers",
+    description: "Choose who runs the Club, and who can record Matches they didn't play in.",
   },
   {
     href: "/admin/recompute",

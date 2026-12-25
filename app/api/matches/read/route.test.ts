@@ -18,6 +18,7 @@ jest.mock("@/lib/db", () => ({
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import type { ReadMatch } from "@/lib/enter/review";
 import { POST } from "./route";
 
@@ -50,8 +51,13 @@ async function read(body: unknown = { text: TEXT, event: "Sat Social" }) {
 const nameRead = async (written: string) =>
   (await read({ text: `${written} & blake beat casey & devon 11-7`, event: "Sat Social" })).matches[0]!.names[0];
 
+/** The Recorder's Club roles (#77): none unless a test gives one. */
+let roles: HeldRole[];
+
 beforeEach(() => {
   jest.useFakeTimers().setSystemTime(NOW);
+  roles = [];
+  Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.spyOn(console, "error").mockImplementation(() => {});
   roster = ["Blake", "Casey", "Devon"];
   recent = ["Alex", "Blake", "Emery", "Finley Hart"];
@@ -59,7 +65,6 @@ beforeEach(() => {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-me", role: "user" } } as never);
   jest.mocked(prisma.user.findUnique).mockReset().mockResolvedValue({
     displayName: "Alex Account",
-    scorekeeperSince: null,
     player: { id: "id-Alex", displayName: "Alex", deletedAt: null },
   } as never);
   jest.mocked(prisma.rosterEntry.findMany).mockReset().mockImplementation((async () => roster.map(entry)) as never);
@@ -99,8 +104,9 @@ it("reads every line into a draft Match, with “me” as the Recorder", async (
   });
 });
 
-it("says whether the Account may record for others", async () => {
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({ displayName: "Alex", scorekeeperSince: NOW, player: null } as never);
+it("says whether the Account may record for others: an Admin or Scorekeeper of the Club", async () => {
+  roles.push({ userId: "user-me", role: "scorekeeper" });
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ displayName: "Alex", player: null } as never);
   expect((await read()).recorder).toEqual({ playerId: null, name: "Alex", canRecordForOthers: true });
 });
 

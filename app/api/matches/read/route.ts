@@ -8,7 +8,8 @@ import { nameKey, normaliseName } from "@/lib/name-key";
 import { isMe, readRound, whoIs, type OutsidePlayer, type TypedMatch } from "@/lib/reading/read-round";
 import { MAX_BATCH_SIZE } from "@/lib/services/match-batch";
 import { peopleToRead } from "@/lib/services/people-to-read";
-import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { canRecordForOthers } from "@/lib/services/club-roles";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/read — reads typed results into draft Matches for the
@@ -45,7 +46,6 @@ export async function POST(req: NextRequest) {
       where: { id: userId },
       select: {
         displayName: true,
-        scorekeeperSince: true,
         player: { select: { id: true, displayName: true, deletedAt: true } },
       },
     });
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
     const recorder: Recorder = {
       playerId: mine?.id ?? null,
       name: mine?.displayName ?? account.displayName,
-      canRecordForOthers: canRecordForOthers(session.user.role, account),
+      canRecordForOthers: await canRecordForOthers(prisma, userId, FOUNDERS_CLUB_ID),
     };
 
     const people = await peopleToRead(prisma, { userId, ...recorder }, event, new Date());

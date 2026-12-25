@@ -41,6 +41,11 @@ const player = (id: string, userId: string | null, displayName: string): Row => 
   id, userId, displayName, claimed: userId !== null, deletedAt: null,
 });
 
+/** A role in a Club (#77): the Founders Club unless another is given. */
+function role(userId: string, kind: "admin" | "scorekeeper", clubId = "founders-club") {
+  db.clubRole.push({ id: `${clubId}-${userId}-${kind}`, clubId, userId, role: kind });
+}
+
 /** A Match recorded by `by`, with these four Players. */
 function match(id: string, by: string, players: string[], voidedAt: Date | null = null) {
   db.match.push({ id, enteredByUserId: by, voidedAt });
@@ -78,16 +83,18 @@ describe("who can create an Invite", () => {
     expect(db.inviteToken).toEqual([expect.objectContaining({ playerId: "p-drew", invitedByUserId: "u-rec" })]);
   });
 
-  it("an Admin, with no Match in common", async () => {
-    db.user.push(user("u-admin", "Ada", { role: "admin" }));
+  it("an Admin of the Club, with no Match in common", async () => {
+    db.user.push(user("u-admin", "Ada"));
+    role("u-admin", "admin");
     signInAs("u-admin");
 
     expect((await invite()).status).toBe(200);
     expect(db.inviteToken).toHaveLength(1);
   });
 
-  it("a Scorekeeper, with no Match in common", async () => {
-    db.user.push(user("u-keeper", "Kee", { scorekeeperSince: new Date("2026-12-01") }));
+  it("a Scorekeeper of the Club, with no Match in common", async () => {
+    db.user.push(user("u-keeper", "Kee"));
+    role("u-keeper", "scorekeeper");
     signInAs("u-keeper");
 
     expect((await invite()).status).toBe(200);
@@ -96,6 +103,22 @@ describe("who can create an Invite", () => {
 });
 
 describe("who can't", () => {
+  it("an Admin or Scorekeeper of another Club, or one marked so only in the account-wide columns (#77)", async () => {
+    db.user.push(
+      user("u-reese", "Reese"),
+      user("u-quinn", "Quinn"),
+      user("u-old", "Old", { role: "admin", scorekeeperSince: new Date("2026-12-01") }),
+    );
+    role("u-reese", "admin", "club-riverside");
+    role("u-quinn", "scorekeeper", "club-riverside");
+
+    for (const id of ["u-reese", "u-quinn", "u-old"]) {
+      signInAs(id);
+      expect((await invite()).status).toBe(403);
+    }
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
   it("anyone else, and nothing is made", async () => {
     db.user.push(user("u-stranger", "Stan"));
     db.player.push(player("p-stranger", "u-stranger", "Stan"));
@@ -134,7 +157,8 @@ describe("who can't", () => {
   });
 
   it("anyone, for a Player who is already Claimed", async () => {
-    db.user.push(user("u-admin", "Ada", { role: "admin" }), user("u-drew", "Drew"));
+    db.user.push(user("u-admin", "Ada"), user("u-drew", "Drew"));
+    role("u-admin", "admin");
     db.player.find((p) => p.id === "p-drew")!.userId = "u-drew";
     db.player.find((p) => p.id === "p-drew")!.claimed = true;
     signInAs("u-admin");

@@ -11,7 +11,7 @@ export type Row = Record<string, unknown> & { id: string };
 
 const TABLES = [
   "user", "player", "match", "matchParticipant", "inviteToken", "mergeRequest", "auditEvent",
-  "emailCode", "clubMember", "rosterEntry", "ratingSnapshot", "disputePlayer",
+  "emailCode", "club", "clubMember", "clubRole", "rosterEntry", "ratingSnapshot", "disputePlayer",
 ] as const;
 export type Table = (typeof TABLES)[number];
 
@@ -21,6 +21,7 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   mergeRequest: { decidedAt: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
   clubMember: { leftAt: null },
+  clubRole: { grantedByUserId: null },
   user: { role: "user", scorekeeperSince: null, guestSince: null, retiredAt: null },
 };
 
@@ -64,6 +65,8 @@ export function fakePrisma() {
   const RELATIONS: Record<string, { table: Table; field: string }> = {
     player: { table: "player", field: "playerId" },
     invitedBy: { table: "user", field: "invitedByUserId" },
+    user: { table: "user", field: "userId" },
+    grantedBy: { table: "user", field: "grantedByUserId" },
   };
 
   /** A row with the relations an `include` asks for. */
@@ -96,7 +99,9 @@ export function fakePrisma() {
         const found = rows().filter((r) => fits(r, where));
         return withIncludes(orderBy?.createdAt === "desc" ? found[found.length - 1] : found[0], include);
       }),
-      findMany: jest.fn(async ({ where } = {}) => rows().filter((r) => fits(r, where))),
+      findMany: jest.fn(async ({ where, include } = {}) =>
+        rows().filter((r) => fits(r, where)).map((r) => withIncludes(r, include)),
+      ),
       count: jest.fn(async ({ where } = {}) => rows().filter((r) => fits(r, where)).length),
       create: jest.fn(async ({ data }) => {
         if (uniqueEmailClash(data)) throw clash();
@@ -120,6 +125,17 @@ export function fakePrisma() {
         rows().push(made);
         return made;
       }),
+      delete: jest.fn(async ({ where }) => {
+        const row = rows().find((r) => fits(r, where));
+        if (!row) throw new Error(`No ${name} to delete`);
+        db[name] = rows().filter((r) => r !== row);
+        return row;
+      }),
+      deleteMany: jest.fn(async ({ where } = {}) => {
+        const before = rows().length;
+        db[name] = rows().filter((r) => !fits(r, where));
+        return { count: before - rows().length };
+      }),
       updateMany: jest.fn(async ({ where, data }) => {
         const found = rows().filter((r) => fits(r, where));
         if (uniqueEmailClash(data, found)) throw clash();
@@ -133,6 +149,8 @@ export function fakePrisma() {
   function reset() {
     for (const t of TABLES) db[t] = [];
     const client: Record<string, unknown> = Object.fromEntries(TABLES.map((t) => [t, table(t)]));
+    // Row locks (SELECT … FOR UPDATE) have nothing to do in memory.
+    client.$queryRaw = jest.fn(async () => []);
     client.$transaction = jest.fn(async (arg: unknown) =>
       Array.isArray(arg) ? Promise.all(arg) : (arg as (tx: unknown) => unknown)(client),
     );

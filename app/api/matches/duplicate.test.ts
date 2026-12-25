@@ -50,6 +50,14 @@ jest.mock("@/lib/db", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
+
+// Nobody here holds a Club role (#77): an ordinary Player records.
+const roles: HeldRole[] = [];
+beforeEach(() => {
+  roles.splice(0, roles.length);
+  Object.assign(prisma, { clubRole: clubRoleTable(roles) });
+});
 import { POST } from "./route";
 import {
   ME,

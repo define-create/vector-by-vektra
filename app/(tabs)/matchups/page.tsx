@@ -1,6 +1,9 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isAdminOf } from "@/lib/services/club-roles";
 import { databaseSource } from "@/lib/screen-data/database";
 import { recentOpponents } from "@/lib/services/pickers";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
@@ -17,7 +20,7 @@ export default async function MatchupsPage({
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/sign-in");
-  const isAdmin = session.user.role === "admin";
+  const isAdmin = await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID);
 
   const myPlayer = await databaseSource.playerOfAccount(session.user.id);
 

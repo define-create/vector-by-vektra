@@ -22,6 +22,7 @@ import { correctionWindowEnd } from "@/lib/correction-window";
 import { overLimit } from "@/lib/services/limit-reply";
 import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
+import { adminEmails } from "@/lib/services/club-roles";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches — records a batch of Matches (spec #15, "Recording a batch")
@@ -278,7 +279,7 @@ async function flagHighVolume(userId: string, created: { id: string; matchDate: 
         notified = true;
         continue;
       }
-      const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { email: true } });
+      const admins = await adminEmails(prisma, FOUNDERS_CLUB_ID);
       const user = await prisma.user.findUnique({ where: { id: userId }, select: { handle: true, displayName: true } });
       if (admins.length > 0 && user) {
         await sendFlagNotification({
@@ -287,7 +288,7 @@ async function flagHighVolume(userId: string, created: { id: string; matchDate: 
           matchId: match.id,
           matchDate: match.matchDate,
           matchCountInWindow: count,
-          adminEmails: admins.map((a) => a.email),
+          adminEmails: admins,
         });
       }
       await redis.set(notifKey, "1", { ex: 3600 });

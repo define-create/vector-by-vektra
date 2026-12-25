@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isAdminOf } from "@/lib/services/club-roles";
 import { prisma } from "@/lib/db";
 
 // ---------------------------------------------------------------------------
@@ -11,7 +13,7 @@ import { prisma } from "@/lib/db";
 
 export async function GET() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id || session.user.role !== "admin") {
+  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

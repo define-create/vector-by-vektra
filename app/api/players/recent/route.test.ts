@@ -9,6 +9,7 @@ jest.mock("@/lib/db", () => ({ prisma: { user: { findUnique: jest.fn() }, match:
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable } from "@/lib/testing/club-role-table";
 import { GET } from "./route";
 
 const matchWith = (...names: string[]) => ({
@@ -21,10 +22,16 @@ const matchWith = (...names: string[]) => ({
 const PLAYED = { participants: { some: { playerId: "p-Sam" } } };
 const RECORDED = { enteredByUserId: "user-me" };
 
+/** Sam's recent Players, as an Admin or Scorekeeper of the Club (#77) or neither. */
 async function recentFor(role: "user" | "admin", account: { scorekeeper?: boolean; player?: boolean }) {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-me", role } } as never);
+  Object.assign(prisma, {
+    clubRole: clubRoleTable([
+      ...(role === "admin" ? [{ userId: "user-me", role: "admin" as const }] : []),
+      ...(account.scorekeeper ? [{ userId: "user-me", role: "scorekeeper" as const }] : []),
+    ]),
+  });
   jest.mocked(prisma.user.findUnique).mockResolvedValue({
-    scorekeeperSince: account.scorekeeper ? new Date() : null,
     player: account.player === false ? null : { id: "p-Sam", deletedAt: null },
   } as never);
   const body = await (await GET()).json();

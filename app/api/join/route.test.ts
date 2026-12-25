@@ -14,6 +14,7 @@ jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable } from "@/lib/testing/club-role-table";
 import { POST } from "./route";
 
 const sha256 = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
@@ -53,6 +54,8 @@ beforeEach(() => {
   CLUB.closedAt = null;
   signIn(null);
   Object.assign(prisma, {
+    // Nobody here holds a Club role (#77): signing a Guest back in reads them.
+    clubRole: clubRoleTable([]),
     club: {
       findUnique: jest.fn(async ({ where }) => (where.joinTokenHash === CLUB.joinTokenHash ? CLUB : null)),
     },

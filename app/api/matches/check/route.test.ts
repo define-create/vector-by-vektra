@@ -18,6 +18,14 @@ jest.mock("@/lib/db", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
+
+// The Recorder holds no Club role (#77) unless a test gives one.
+const roles: HeldRole[] = [];
+beforeEach(() => {
+  roles.splice(0, roles.length);
+  Object.assign(prisma, { clubRole: clubRoleTable(roles) });
+});
 import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, at, batchRequest, earlierMatch, id, myMatch } from "../test-fixtures";
 import { POST } from "./route";
 
@@ -92,13 +100,9 @@ it("refuses what saving would: signed out, a body it can't read, someone else's 
   expect(prisma.match.findMany).not.toHaveBeenCalled();
 });
 
-it("lets a Scorekeeper check a Match they didn't play in", async () => {
-  jest.mocked(prisma.user.findUnique).mockResolvedValue({
-    id: ME_USER,
-    displayName: "Avery",
-    player: ME,
-    scorekeeperSince: new Date(),
-  } as never);
+it("lets a Scorekeeper of the Club check a Match they didn't play in", async () => {
+  roles.push({ userId: ME_USER, role: "scorekeeper" });
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ id: ME_USER, displayName: "Avery", player: ME } as never);
   const res = await check({ matches: [myMatch({ team1: [id(OTHER1.id), id(OTHER2.id)] })] });
   expect(res.status).toBe(200);
 });

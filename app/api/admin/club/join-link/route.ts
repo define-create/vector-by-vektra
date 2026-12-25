@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { adminOf } from "@/lib/admin-access";
 import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { currentJoinLink, replaceJoinLink } from "@/lib/services/join-link";
 
@@ -13,10 +12,7 @@ import { currentJoinLink, replaceJoinLink } from "@/lib/services/join-link";
 //   POST   replaces it: the old link stops working at once
 // ---------------------------------------------------------------------------
 
-async function isAdmin(): Promise<boolean> {
-  const session = await getServerSession(authOptions);
-  return session?.user?.role === "admin";
-}
+const isAdmin = async () => (await adminOf(FOUNDERS_CLUB_ID)) !== null;
 
 const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const notFound = () => NextResponse.json({ error: "Club not found" }, { status: 404 });

@@ -9,6 +9,8 @@ import { prisma } from "@/lib/db";
 import type { EmailCodePurpose } from "@/app/generated/prisma/client";
 import { deviceSecretHash, isGuest, isUndeliverableEmail } from "@/lib/guests";
 import { sha256Hex } from "@/lib/hash";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isAdminOf } from "@/lib/services/club-roles";
 import { generateUniqueHandle, isUniqueClash, isUsablePasswordHash, unusablePasswordHash } from "@/lib/services/new-accounts";
 
 /** Who signed in, as the session needs them. */
@@ -17,10 +19,36 @@ export interface SignedIn {
   /** Null for a Guest: its placeholder address is never shown. */
   email: string | null;
   name: string;
-  role: string;
+  /**
+   * "admin" for an Admin of the Founders Club, read from its Club roles (#77).
+   * Only a hint, for the Admin link and the proxy's first check: every Admin
+   * screen and route checks the Club's roles itself.
+   */
+  role: "admin" | "user";
   guest: boolean;
   /** The Account was made just now, by this sign-in (#56). */
   isNew: boolean;
+}
+
+/** The session's Admin hint: until the open Club exists, Admin of the Founders Club. */
+export async function roleHint(userId: string): Promise<"admin" | "user"> {
+  return (await isAdminOf(prisma, userId, FOUNDERS_CLUB_ID)) ? "admin" : "user";
+}
+
+/** How long a session keeps its Admin hint before reading the Club's roles again. */
+const ROLE_HINT_LIFETIME_MS = 5 * 60_000;
+
+/**
+ * The session's Admin hint, read again once it's 5 minutes old, so someone
+ * given or losing Admin sees the Admin link change without signing in again.
+ * A session from before has no time on it and is read at once.
+ */
+export async function refreshRoleHint<T extends { id: string; role: string; roleCheckedAt?: number }>(
+  token: T,
+  now: Date,
+): Promise<T> {
+  if (token.roleCheckedAt !== undefined && now.getTime() - token.roleCheckedAt < ROLE_HINT_LIFETIME_MS) return token;
+  return { ...token, role: await roleHint(token.id), roleCheckedAt: now.getTime() };
 }
 
 /** A code and its link stop working this long after they're sent. */
@@ -48,17 +76,16 @@ interface AccountRow {
   id: string;
   email: string;
   displayName: string;
-  role: string;
   guestSince: Date | null;
 }
 
-function signedIn(user: AccountRow, isNew = false): SignedIn {
+async function signedIn(user: AccountRow, isNew = false): Promise<SignedIn> {
   const guest = isGuest(user);
   return {
     id: user.id,
     email: guest ? null : user.email,
     name: user.displayName,
-    role: user.role,
+    role: await roleHint(user.id),
     guest,
     isNew,
   };

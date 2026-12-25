@@ -25,6 +25,10 @@ jest.mock("@/lib/db", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { clubRoleTable } from "@/lib/testing/club-role-table";
+
+// The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]) }));
 
 const mockGetServerSession = getServerSession as jest.Mock;
 const mockFindMany = prisma.user.findMany as jest.Mock;
@@ -89,6 +93,34 @@ describe("GET /api/admin/users — validation", () => {
 describe("GET /api/admin/users — results", () => {
   beforeEach(() => {
     mockGetServerSession.mockResolvedValue(adminSession);
+  });
+
+  it("says which roles each Account holds in the Club, from its Club roles and not the account-wide columns (#77)", async () => {
+    Object.assign(prisma, {
+      clubRole: clubRoleTable([
+        { userId: "admin-1", role: "admin" },
+        { userId: "u-casey", role: "scorekeeper" },
+        { userId: "u-reese", role: "admin", clubId: "club-riverside" },
+      ]),
+    });
+    const person = (id: string, more: object = {}) => ({
+      id, email: `${id}@example.com`, handle: id, displayName: id, emailVerifiedAt: null, guestSince: null, player: null, ...more,
+    });
+    mockFindMany.mockResolvedValue([
+      person("admin-1"),
+      person("u-casey"),
+      person("u-reese"),
+      person("u-old", { role: "admin", scorekeeperSince: new Date() }),
+    ]);
+
+    const body = (await (await GET(makeRequest("e"))).json()) as { users: { id: string; isAdmin: boolean; isScorekeeper: boolean }[] };
+
+    expect(body.users.map(({ id, isAdmin, isScorekeeper }) => ({ id, isAdmin, isScorekeeper }))).toEqual([
+      { id: "admin-1", isAdmin: true, isScorekeeper: false },
+      { id: "u-casey", isAdmin: false, isScorekeeper: true },
+      { id: "u-reese", isAdmin: false, isScorekeeper: false },
+      { id: "u-old", isAdmin: false, isScorekeeper: false },
+    ]);
   });
 
   it("returns empty array when no users match", async () => {

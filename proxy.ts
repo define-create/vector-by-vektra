@@ -82,7 +82,9 @@ export async function proxy(req: NextRequest) {
 
   // --- Auth / role checks ---
 
-  // Admin UI routes — require admin role, redirect to sign-in otherwise
+  // Admin UI routes — a first check on the session's Admin hint, read from the
+  // Club's roles at sign-in and every few minutes after (#77). The screens and
+  // routes check the Club's roles themselves.
   if (pathname.startsWith("/admin")) {
     if (!token || token.role !== "admin") {
       return NextResponse.redirect(new URL("/sign-in", req.url));
@@ -90,7 +92,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  // Admin API routes — require admin role, return 403 otherwise.
+  // Admin API routes — the same first check on the hint, 403 otherwise.
   // Exception: also accept requests authenticated via CRON_SECRET so the
   // Vercel cron job (which has no user session) can reach /api/admin/recompute.
   if (pathname.startsWith("/api/admin")) {

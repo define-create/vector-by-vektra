@@ -4,7 +4,7 @@
 
 import { type NextAuthOptions } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
-import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword } from "@/lib/services/sign-in";
+import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, refreshRoleHint } from "@/lib/services/sign-in";
 import { guestSecretFromCookieHeader } from "@/lib/guests";
 
 export const authOptions: NextAuthOptions = {
@@ -64,6 +64,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.id = user.id;
         token.role = user.role;
+        token.roleCheckedAt = Date.now();
         token.guest = user.guest ?? false;
         // An Account made by this sign-in is asked for its name once (#56).
         token.askForName = user.isNew ?? false;
@@ -73,6 +74,8 @@ export const authOptions: NextAuthOptions = {
       if (trigger === "update" && (session as { nameGiven?: unknown } | undefined)?.nameGiven === true) {
         token.askForName = false;
       }
+      // Admin is read from the Club's roles (#77); the hint follows within minutes.
+      if (!user && token.id) return refreshRoleHint(token, new Date());
       return token;
     },
 

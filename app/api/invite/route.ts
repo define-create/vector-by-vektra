@@ -7,7 +7,8 @@ import { environment } from "@/lib/environment";
 import { sendInviteEmail } from "@/lib/email";
 import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { canRecordForOthers } from "@/lib/services/club-roles";
 
 // ---------------------------------------------------------------------------
 // POST /api/invite { playerId, email? }
@@ -126,11 +127,8 @@ export async function POST(req: NextRequest) {
  * Whether this Account can vouch for the Player: an Admin or Scorekeeper, or
  * someone who recorded or played in a Match with them that isn't Void.
  */
-async function knowsPlayer(
-  inviter: { id: string; role: string; scorekeeperSince: Date | null },
-  playerId: string,
-): Promise<boolean> {
-  if (canRecordForOthers(inviter.role, inviter)) return true;
+async function knowsPlayer(inviter: { id: string }, playerId: string): Promise<boolean> {
+  if (await canRecordForOthers(prisma, inviter.id, FOUNDERS_CLUB_ID)) return true;
 
   const recorded = await prisma.match.findFirst({
     where: { enteredByUserId: inviter.id, voidedAt: null, participants: { some: { playerId } } },

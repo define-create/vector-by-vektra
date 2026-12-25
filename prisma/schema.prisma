@@ -67,6 +67,8 @@ enum AuditActionType {
   claim_via_invite
   grant_scorekeeper
   remove_scorekeeper
+  grant_admin // in a Club (#77)
+  remove_admin
   raise_dispute
   settle_dispute
 }

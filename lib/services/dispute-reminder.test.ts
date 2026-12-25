@@ -15,6 +15,7 @@ jest.mock("@/lib/email", () => ({ sendDisputeReminder: jest.fn() }));
 jest.mock("@/lib/services/settle-dispute", () => ({ markSettled: jest.fn() }));
 
 import { prisma } from "@/lib/db";
+import { clubRoleTable } from "@/lib/testing/club-role-table";
 import { sendDisputeReminder } from "@/lib/email";
 import { markSettled } from "@/lib/services/settle-dispute";
 import { expireUnsettledDisputes, remindAdminsOfOpenDisputes, runDisputeReminders } from "./dispute-reminder";
@@ -52,7 +53,13 @@ const sentDisputes = () => jest.mocked(sendDisputeReminder).mock.calls[0]![0].di
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(prisma.user.findMany).mockResolvedValue([{ email: "admin1@example.com" }, { email: "admin2@example.com" }] as never);
+  // The Club's Admins (#77).
+  Object.assign(prisma, {
+    clubRole: clubRoleTable([
+      { userId: "admin1", role: "admin" },
+      { userId: "admin2", role: "admin" },
+    ]),
+  });
   jest.mocked(prisma.$transaction).mockImplementation(((fn: (tx: object) => unknown) => fn({})) as never);
 });
 
@@ -81,7 +88,7 @@ describe("reminders", () => {
     );
     expect(count).toBe(2);
     expect(sendDisputeReminder).toHaveBeenCalledTimes(1);
-    expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0].adminEmails).toEqual(["admin1@example.com", "admin2@example.com"]);
+    expect(jest.mocked(sendDisputeReminder).mock.calls[0]![0].adminEmails).toEqual(["admin1@example.test", "admin2@example.test"]);
     expect(sentDisputes()).toEqual([
       {
         event: "Tuesday Ladder",

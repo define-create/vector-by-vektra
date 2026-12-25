@@ -23,7 +23,8 @@ import {
   type Slot,
 } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
-import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { canRecordForOthers } from "@/lib/services/club-roles";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
 export interface DuplicateEntry {
@@ -61,7 +62,7 @@ export async function readBatchRequest(req: NextRequest) {
     refusal: null,
     userId: session.user.id,
     account,
-    trusted: canRecordForOthers(session.user.role, account),
+    trusted: await canRecordForOthers(prisma, session.user.id, FOUNDERS_CLUB_ID),
     batch: parsed.batch,
   };
 }

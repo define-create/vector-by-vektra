@@ -6,6 +6,8 @@
  */
 
 import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { adminEmails } from "@/lib/services/club-roles";
 import { sendDisputeReminder } from "@/lib/email";
 import { listOpenDisputes } from "@/lib/services/disputes";
 import { markSettled } from "@/lib/services/settle-dispute";
@@ -49,7 +51,7 @@ export async function remindAdminsOfOpenDisputes(now: Date = new Date()): Promis
   });
   if (due.length === 0) return 0;
 
-  const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { email: true } });
+  const admins = await adminEmails(prisma, FOUNDERS_CLUB_ID);
   await sendDisputeReminder({
     disputes: due.map((d) => ({
       event: d.match.event,
@@ -61,7 +63,7 @@ export async function remindAdminsOfOpenDisputes(now: Date = new Date()): Promis
       proposedResult: d.proposed,
       final: d.remindersSent + 1 >= REMINDERS,
     })),
-    adminEmails: admins.map((a) => a.email),
+    adminEmails: admins,
   });
   // Counted once sent, so an email that never went out is tried again tomorrow.
   await prisma.dispute.updateMany({

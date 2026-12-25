@@ -2,12 +2,14 @@ import { type NextRequest, NextResponse, after } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { MAX_NOTE_LENGTH, disputeBar, resultText, type DisputeBar } from "@/lib/dispute";
 import { sendDisputeNotification } from "@/lib/email";
 import { checkBatch, isExistingPlayer } from "@/lib/services/batch-check";
 import { BARRING_DISPUTES, raiseDispute, type OpenDispute, type ProposedPlayer } from "@/lib/services/disputes";
 import { parseBatch } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
+import { adminEmails } from "@/lib/services/club-roles";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/[id]/dispute — a Player proposes the right result (#47).
@@ -121,7 +123,7 @@ async function emailAdmins(
   match: { id: string; event: string | null; recordedBy: string; recordedResult: string },
 ) {
   try {
-    const admins = await prisma.user.findMany({ where: { role: "admin" }, select: { email: true } });
+    const admins = await adminEmails(prisma, FOUNDERS_CLUB_ID);
     await sendDisputeNotification({
       matchId: match.id,
       event: match.event,
@@ -130,7 +132,7 @@ async function emailAdmins(
       raisedBy: dispute.raisedBy,
       proposedResult: dispute.proposed,
       note: dispute.note,
-      adminEmails: admins.map((a) => a.email),
+      adminEmails: admins,
     });
   } catch (err) {
     console.error(`${LOG} Emailing the Admins failed (non-fatal):`, err);

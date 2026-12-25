@@ -11,6 +11,8 @@ type Row = Record<string, unknown> & { id: string };
 const db = {
   users: [] as Row[],
   codes: [] as Row[],
+  /** Club roles (#77). */
+  clubRoles: [] as Row[],
 };
 
 function matches(row: Row, where: Record<string, unknown>): boolean {
@@ -47,6 +49,9 @@ jest.mock("@/lib/db", () => ({
         return row;
       }),
     },
+    clubRole: {
+      count: jest.fn(async ({ where }) => db.clubRoles.filter((r) => matches(r, where)).length),
+    },
     emailCode: {
       create: jest.fn(async ({ data }) => {
         const row = { id: `code-${db.codes.length + 1}`, wrongTries: 0, usedAt: null, ...data };
@@ -72,7 +77,7 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 
-import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, issueEmailCode, proveEmailToAdd } from "./sign-in";
+import { checkEmailCode, checkEmailLink, checkGuestSecret, checkPassword, issueEmailCode, proveEmailToAdd, refreshRoleHint } from "./sign-in";
 import crypto from "crypto";
 
 const NOW = new Date("2026-12-23T18:00:00Z");
@@ -97,6 +102,7 @@ function addUser(email: string, more: Partial<Row> = {}) {
 beforeEach(() => {
   db.users = [];
   db.codes = [];
+  db.clubRoles = [];
   jest.useFakeTimers({ now: NOW, doNotFake: ["nextTick", "setImmediate"] });
 });
 
@@ -390,5 +396,48 @@ describe("a retired Account", () => {
     const { code } = await issueEmailCode("riley@example.com", "sign_in");
     expect(await checkEmailCode("riley@example.com", code)).toBeNull();
     expect(await checkPassword("riley@example.com", "correct horse")).toBeNull();
+  });
+});
+
+describe("the Admin hint in the session (#77)", () => {
+  it("comes from the Account's Admin role in the Founders Club", async () => {
+    const user = addUser("alex@example.com");
+    db.clubRoles.push({ id: "r1", clubId: "founders-club", userId: user.id, role: "admin" });
+
+    expect((await checkPassword("alex@example.com", "correct horse"))?.role).toBe("admin");
+  });
+
+  it("ignores the account-wide column, and roles in other Clubs", async () => {
+    const user = addUser("reese@example.com", { role: "admin" });
+    db.clubRoles.push({ id: "r1", clubId: "club-riverside", userId: user.id, role: "admin" });
+
+    expect((await checkPassword("reese@example.com", "correct horse"))?.role).toBe("user");
+  });
+});
+
+describe("refreshing the Admin hint in a signed-in session (#77)", () => {
+  const FIVE_MINUTES = 5 * 60_000;
+
+  it("keeps it for 5 minutes, then reads the Club's roles again", async () => {
+    const user = addUser("drew@example.com");
+    const token = { id: user.id, role: "user", roleCheckedAt: NOW.getTime() };
+    db.clubRoles.push({ id: "r1", clubId: "founders-club", userId: user.id, role: "admin" });
+
+    expect(await refreshRoleHint(token, new Date(NOW.getTime() + FIVE_MINUTES - 1))).toEqual(token);
+    expect(await refreshRoleHint(token, new Date(NOW.getTime() + FIVE_MINUTES))).toEqual({
+      ...token,
+      role: "admin",
+      roleCheckedAt: NOW.getTime() + FIVE_MINUTES,
+    });
+  });
+
+  it("reads it at once for a session from before, with no time on it", async () => {
+    const user = addUser("drew@example.com");
+
+    expect(await refreshRoleHint({ id: user.id, role: "admin" }, NOW)).toEqual({
+      id: user.id,
+      role: "user",
+      roleCheckedAt: NOW.getTime(),
+    });
   });
 });

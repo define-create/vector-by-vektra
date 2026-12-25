@@ -1,0 +1,33 @@
+// For tests only: the Club roles table (#77) for route tests that mock the
+// Prisma client by hand. The Accounts listed hold those roles; the Club is the
+// Founders Club unless another is given. Push to or empty the array to change
+// who holds what.
+//
+//   const roles = [{ userId: "admin-1", role: "admin" as const }];
+//   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
+
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+
+export interface HeldRole {
+  userId: string;
+  role: "admin" | "scorekeeper";
+  clubId?: string;
+}
+
+type Condition = string | { in?: string[] } | undefined;
+
+const meets = (value: string, condition: Condition) =>
+  condition === undefined || (typeof condition === "string" ? value === condition : (condition.in ?? []).includes(value));
+
+export function clubRoleTable(roles: HeldRole[]) {
+  const matching = (where: { clubId?: Condition; userId?: Condition; role?: Condition } = {}) =>
+    roles
+      .map((r) => ({ ...r, clubId: r.clubId ?? FOUNDERS_CLUB_ID }))
+      .filter((r) => meets(r.clubId, where.clubId) && meets(r.userId, where.userId) && meets(r.role, where.role));
+  return {
+    count: jest.fn(async ({ where }: { where?: Parameters<typeof matching>[0] } = {}) => matching(where).length),
+    findMany: jest.fn(async ({ where }: { where?: Parameters<typeof matching>[0] } = {}) =>
+      matching(where).map((r) => ({ ...r, user: { email: `${r.userId}@example.test`, guestSince: null } })),
+    ),
+  };
+}

@@ -2,6 +2,9 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isAdminOf } from "@/lib/services/club-roles";
 
 const NAV_LINKS = [
   { href: "/admin", label: "Dashboard" },
@@ -14,8 +17,8 @@ export default async function AdminLayout({
 }) {
   const session = await getServerSession(authOptions);
 
-  // Defense in depth — middleware already redirects non-admins
-  if (!session?.user?.id || session.user.role !== "admin") {
+  // The real check: proxy.ts only reads the session's hint (#77).
+  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
     redirect("/");
   }
 

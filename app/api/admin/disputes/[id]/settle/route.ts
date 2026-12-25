@@ -1,6 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { prisma } from "@/lib/db";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { isAdminOf } from "@/lib/services/club-roles";
 import { parseBatch } from "@/lib/services/match-batch";
 import { acceptDispute, namesMe, rejectDispute } from "@/lib/services/settle-dispute";
 
@@ -21,8 +24,8 @@ const badRequest = (message: string) => NextResponse.json({ error: "invalid_requ
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getServerSession(authOptions);
-  // proxy.ts already enforces admin — this is defense in depth
-  if (!session?.user?.id || session.user.role !== "admin") {
+  // The real check: proxy.ts only reads the session's hint (#77).
+  if (!session?.user?.id || !(await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID))) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { id } = await params;

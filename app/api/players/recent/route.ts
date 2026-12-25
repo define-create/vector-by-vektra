@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { canRecordForOthers } from "@/lib/services/scorekeepers";
+import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { canRecordForOthers } from "@/lib/services/club-roles";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
 
@@ -67,7 +68,7 @@ export async function GET() {
 
   const account = await prisma.user.findUnique({
     where: { id: userId },
-    select: { scorekeeperSince: true, player: { select: { id: true, deletedAt: true } } },
+    select: { player: { select: { id: true, deletedAt: true } } },
   });
   const myPlayerId = account?.player && !account.player.deletedAt ? account.player.id : null;
 
@@ -75,7 +76,7 @@ export async function GET() {
     ? { participants: { some: { playerId: myPlayerId } } }
     : null;
   const players = playedIn ? orderRecentPlayers(await recentMatches(playedIn), myPlayerId) : [];
-  if (!canRecordForOthers(session.user.role, account)) {
+  if (!(await canRecordForOthers(prisma, userId, FOUNDERS_CLUB_ID))) {
     return NextResponse.json({ players, canRecordForOthers: false });
   }
 
