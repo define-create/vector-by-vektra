@@ -1,17 +1,11 @@
 import Link from "next/link";
-
-/** The "Demo" label on every demo screen (#74): the same look as "Example". */
-export function DemoTag() {
-  return (
-    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest text-amber-300">
-      Demo
-    </span>
-  );
-}
+import { DemoTag } from "./DemoTag";
 
 const TABS = [
   { key: "home", label: "Home", href: "/demo" },
   { key: "leaderboards", label: "Leaderboards", href: "/demo/leaderboards" },
+  { key: "stats", label: "Stats", href: "/demo/stats" },
+  { key: "matchup", label: "Matchup", href: "/demo/matchup" },
 ] as const;
 
 /**
@@ -52,7 +46,7 @@ export function DemoFrame({
           </div>
         </div>
 
-        <nav aria-label="Demo screens" className="flex gap-2 px-5 pt-4">
+        <nav aria-label="Demo screens" className="flex flex-wrap gap-2 px-5 pt-4">
           {TABS.map((t) => (
             <Link
               key={t.key}

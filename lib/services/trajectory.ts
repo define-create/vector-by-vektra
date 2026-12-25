@@ -7,7 +7,12 @@ import type { TrajectoryData } from "@/components/trajectory/TrajectorySection";
 
 export type Horizon = "10games" | "7days" | "30days";
 
-export async function buildTrajectory(source: ScreenSource, userId: string, horizon: Horizon): Promise<TrajectoryData> {
+export async function buildTrajectory(
+  source: ScreenSource,
+  userId: string,
+  horizon: Horizon,
+  now: Date = new Date(),
+): Promise<TrajectoryData> {
   const myPlayer = await source.playerOfAccount(userId);
 
   if (!myPlayer) {
@@ -23,7 +28,6 @@ export async function buildTrajectory(source: ScreenSource, userId: string, hori
   // Fetch match participations within the horizon
   // -------------------------------------------------------------------------
 
-  const now = new Date();
   const matchParticipations = await source.trajectoryMatches(
     myPlayer.id,
     horizon === "10games"

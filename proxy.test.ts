@@ -43,6 +43,8 @@ describe("signed out", () => {
     "/api/join",
     "/demo", // the public demo (#74)
     "/demo/leaderboards?event=Doubles%20Cup",
+    "/demo/stats", // the rest of the demo (#75)
+    "/demo/matchup?partner=demo-p02&opp1=demo-p03&opp2=demo-p04",
     "/api/start", // "Start tracking your games" (#83)
   ])("opens %s", async (path) => {
     expect(await sentTo(path)).toBeNull();

@@ -3,12 +3,13 @@
 import { useState, useEffect } from "react";
 import RatingChart from "@/components/trajectory/RatingChart";
 import { ExampleTag } from "@/components/command/ExampleTag";
+import { DemoTag } from "@/components/demo/DemoTag";
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
 
-type Horizon = "10games" | "7days" | "30days";
+export type Horizon = "10games" | "7days" | "30days";
 
 export interface TrajectoryData {
   ratingSeries: { matchDate: string; rating: number }[];
@@ -40,15 +41,24 @@ function StatCard({ label, value }: { label: string; value: string }) {
 // TrajectorySection — reusable client component
 // ---------------------------------------------------------------------------
 
-export function TrajectorySection({ previewOverride }: { previewOverride?: TrajectoryData } = {}) {
+export function TrajectorySection({
+  previewOverride,
+  demo,
+}: {
+  /** Labelled example numbers for a new Player (#72), the same for every time range. */
+  previewOverride?: TrajectoryData;
+  /** The public demo's numbers for every time range (#75): nothing is fetched. */
+  demo?: Record<Horizon, TrajectoryData>;
+} = {}) {
   const [horizon, setHorizon] = useState<Horizon>("10games");
   const [fetched, setFetched] = useState<TrajectoryData | null>(null);
   // The last time range fetched, or tried. Any other is still loading.
   const [loadedHorizon, setLoadedHorizon] = useState<Horizon | null>(null);
-  const loading = !previewOverride && loadedHorizon !== horizon;
+  const given = demo?.[horizon] ?? previewOverride;
+  const loading = !given && loadedHorizon !== horizon;
 
   useEffect(() => {
-    if (previewOverride) return;
+    if (previewOverride || demo) return;
     let cancelled = false;
     fetch(`/api/trajectory?horizon=${horizon}`)
       .then((r) => r.json())
@@ -62,9 +72,9 @@ export function TrajectorySection({ previewOverride }: { previewOverride?: Traje
     return () => {
       cancelled = true;
     };
-  }, [horizon, previewOverride]);
+  }, [horizon, previewOverride, demo]);
 
-  const data = previewOverride ?? fetched;
+  const data = given ?? fetched;
 
   function pct(value: number | null): string {
     if (value === null) return "—";
@@ -81,7 +91,7 @@ export function TrajectorySection({ previewOverride }: { previewOverride?: Traje
       <div>
         <div className="flex items-center gap-3">
           <h1 className="text-3xl font-bold text-zinc-50">Match Statistics</h1>
-          {previewOverride && <ExampleTag />}
+          {demo ? <DemoTag /> : previewOverride && <ExampleTag />}
         </div>
         <p className="text-sm text-zinc-500 mt-0.5">Select a time range to see how your results have changed across recent matches.</p>
       </div>
