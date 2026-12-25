@@ -19,11 +19,37 @@ export default async function MatchHistorySection({
   const [data, disputed] = previewOverride
     ? [previewOverride, []]
     : await Promise.all([getCommandData(userId, filter), disputedMatchIds(userId)]);
+  return (
+    <MatchHistoryView
+      data={data}
+      disputedIds={[...disputed]}
+      filter={filter}
+      example={previewOverride !== undefined}
+    />
+  );
+}
 
+/**
+ * The card itself, for data from any source. The demo shows it without the
+ * filter, which opens the signed-in Home (#74).
+ */
+export function MatchHistoryView({
+  data,
+  disputedIds = [],
+  filter,
+  example = false,
+  showFilter = true,
+}: {
+  data: CommandData;
+  disputedIds?: string[];
+  filter?: CommandFilter;
+  example?: boolean;
+  showFilter?: boolean;
+}) {
   return (
     <div className="px-5 pb-5 flex flex-col gap-4 pt-4">
-      <FilterChip filter={filter} />
-      {previewOverride && (
+      {showFilter && <FilterChip filter={filter} />}
+      {example && (
         <div className="flex items-center gap-2">
           <p className="text-xs uppercase tracking-widest text-zinc-500">Your Matches</p>
           <ExampleTag />
@@ -44,7 +70,7 @@ export default async function MatchHistorySection({
         </div>
       )}
 
-      <MatchHistoryList matches={data.recentMatchHistory} myPlayerId={data.myPlayerId} disputedIds={[...disputed]} />
+      <MatchHistoryList matches={data.recentMatchHistory} myPlayerId={data.myPlayerId} disputedIds={disputedIds} />
     </div>
   );
 }

@@ -41,6 +41,8 @@ describe("signed out", () => {
     "/sign-in/guest?next=%2Fstats", // a Guest signing back in (#60)
     "/join/abc", // a Club's join link (#59)
     "/api/join",
+    "/demo", // the public demo (#74)
+    "/demo/leaderboards?event=Doubles%20Cup",
   ])("opens %s", async (path) => {
     expect(await sentTo(path)).toBeNull();
   });
@@ -51,6 +53,26 @@ describe("signed out", () => {
       expect(await sentTo(path)).toBe("/sign-in");
     },
   );
+});
+
+describe("a visitor from the demo, who is signed out (#74)", () => {
+  beforeEach(() => jest.mocked(getToken).mockResolvedValue(null));
+
+  it("isn't let into a path that only starts like the demo's", async () => {
+    expect(await sentTo("/demonstration")).toBe("/sign-in");
+  });
+
+  it.each([
+    ["POST", "/api/matches"],
+    ["POST", "/api/events"],
+    ["DELETE", "/api/events?name=Doubles%20Cup"],
+    ["POST", "/api/disputes"],
+    ["POST", "/api/players"],
+    ["PATCH", "/api/account"],
+  ])("can't write: %s %s is refused", async (method, path) => {
+    const res = await proxy(new NextRequest(`http://localhost${path}`, { method }));
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/sign-in");
+  });
 });
 
 it("opens the app's pages when signed in", async () => {

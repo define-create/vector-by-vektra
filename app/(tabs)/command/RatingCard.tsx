@@ -15,13 +15,17 @@ export default async function RatingCard({
   previewOverride?: CommandData;
 }) {
   const data = previewOverride ?? (await getCommandData(userId, filter));
+  return <RatingCardView data={data} example={previewOverride !== undefined} />;
+}
 
+/** The card itself, for data from any source: the demo shows it too (#74). */
+export function RatingCardView({ data, example = false }: { data: CommandData; example?: boolean }) {
   return (
     <div className="flex flex-col items-center pt-3 pb-1 px-5">
       <div className="flex items-center gap-1">
         <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Rating</p>
         <MetricInfoSheet metric={METRIC_INFO.rating} />
-        {previewOverride && <ExampleTag />}
+        {example && <ExampleTag />}
       </div>
       <p className="text-7xl font-bold tabular-nums text-zinc-50 leading-none mt-1">
         {data.rating !== null ? Math.round(data.rating) : "—"}

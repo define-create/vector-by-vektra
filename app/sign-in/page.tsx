@@ -177,6 +177,12 @@ function SignInForm() {
           New to the Club? Ask a member for its link or QR code.
         </p>
         <p className="mt-2 text-sm text-zinc-500 text-center">
+          New to Vector?{" "}
+          <Link href="/demo" className="text-zinc-300 hover:text-white">
+            Look around the demo
+          </Link>
+        </p>
+        <p className="mt-2 text-sm text-zinc-500 text-center">
           Don&apos;t have an account?{" "}
           <Link href="/register" className="text-zinc-300 hover:text-white">
             Create one

@@ -19,6 +19,7 @@ const PUBLIC_PATHS = [
   "/api/invite",
   "/join", // a Club's join link (#59)
   "/api/join",
+  "/demo", // the public demo, invented data only (#74)
 ];
 
 const AUTH_MUTATION_PATHS = new Set([

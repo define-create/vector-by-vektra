@@ -13,13 +13,18 @@ export default async function DriversGrid({
   previewOverride?: CommandData;
 }) {
   const data = previewOverride ?? (await getCommandData(userId, filter));
+  return <DriversGridView data={data} example={previewOverride !== undefined} />;
+}
+
+/** The card itself, for data from any source: the demo shows it too (#74). */
+export function DriversGridView({ data, example = false }: { data: CommandData; example?: boolean }) {
   const formState = ciToFormState(data.compoundingIndex);
 
   return (
     <div className="px-5 pb-3">
       <div className="flex items-center gap-2 mb-2">
         <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Key Drivers</p>
-        {previewOverride && <ExampleTag />}
+        {example && <ExampleTag />}
       </div>
       <div className="grid grid-cols-3 gap-2">
         <DriverTile

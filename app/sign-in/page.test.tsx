@@ -124,6 +124,11 @@ it("tells visitors without a link to ask a member for the Club's link or QR code
   expect(screen.getByText("New to the Club? Ask a member for its link or QR code.")).toBeInTheDocument();
 });
 
+it("offers visitors without a link a look around the demo (#74)", () => {
+  render(<SignInPage />);
+  expect(screen.getByRole("link", { name: "Look around the demo" })).toHaveAttribute("href", "/demo");
+});
+
 it("offers no verification email to resend (#56)", () => {
   params = new URLSearchParams("registered=true&email=riley%40example.com");
   render(<SignInPage />);

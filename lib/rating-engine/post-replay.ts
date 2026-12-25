@@ -56,11 +56,13 @@ export function computeRatingVolatility(
  * @param playerId   - player to compute confidence for
  * @param allMatches - all non-voided matches (caller filters voided matches before passing in)
  * @param snapshots  - snapshots from the current rating run
+ * @param now        - when recency is measured from; the demo's generator fixes it (#74)
  */
 export function computeRatingConfidence(
   playerId: string,
   allMatches: MatchRecord[],
   snapshots: SnapshotWrite[],
+  now: Date = new Date(),
 ): number {
   const playerMatches = allMatches.filter(
     (m) =>
@@ -79,7 +81,7 @@ export function computeRatingConfidence(
   );
   const lastMatchDate = sorted[0]!.matchDate;
   const daysSinceLast =
-    (Date.now() - lastMatchDate.getTime()) / (1000 * 60 * 60 * 24);
+    (now.getTime() - lastMatchDate.getTime()) / (1000 * 60 * 60 * 24);
   const Cr = Math.exp(-daysSinceLast / 45);
 
   // Last 20 matches for diversity and stability components
