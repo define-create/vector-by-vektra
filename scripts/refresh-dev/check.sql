@@ -91,6 +91,7 @@ insert into refresh_coverage values
   ('AuditEvent', 'id', 'safe'),
   ('AuditEvent', 'entityId', 'safe'),
   ('AuditEvent', 'adminUserId', 'safe'),
+  ('AuditEvent', 'clubId', 'safe'),
   ('AuditEvent', 'metadata', 'cleared'),  -- names, Tags and notes
 
   ('MatchupShare', 'id', 'deleted'),

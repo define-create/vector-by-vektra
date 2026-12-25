@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { signedInAdmin } from "@/lib/admin-access";
+import { playersOfClub, signedInAdmin } from "@/lib/admin-access";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/players?q=&page=
@@ -10,7 +10,8 @@ import { signedInAdmin } from "@/lib/admin-access";
 const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
-  if (!(await signedInAdmin())) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { searchParams } = req.nextUrl;
@@ -26,6 +27,7 @@ export async function GET(req: NextRequest) {
         claimed: false,
         deletedAt: null,
         matchParticipants: { none: {} },
+        ...playersOfClub(admin.clubId),
       },
       select: {
         id: true,
@@ -47,9 +49,12 @@ export async function GET(req: NextRequest) {
     });
   }
 
-  const where = q
-    ? { displayName: { contains: q, mode: "insensitive" as const }, deletedAt: null }
-    : { deletedAt: null };
+  // Only the open Club's Players (#79).
+  const where = {
+    deletedAt: null,
+    ...playersOfClub(admin.clubId),
+    ...(q ? { displayName: { contains: q, mode: "insensitive" as const } } : {}),
+  };
 
   const [players, total] = await Promise.all([
     prisma.player.findMany({

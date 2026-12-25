@@ -2,9 +2,8 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
-import { databaseSource } from "@/lib/screen-data/database";
+import { actsAsAdminOf, openClubIdOf } from "@/lib/services/open-club";
+import { databaseSourceFor } from "@/lib/screen-data/database";
 import { eventTags, recentOpponents, type RecentPlayer } from "@/lib/services/pickers";
 import StatsTabView from "@/components/stats/StatsTabView";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
@@ -23,7 +22,9 @@ export default async function StatsPage({
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/sign-in");
 
-  const isAdmin = await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID);
+  const clubId = await openClubIdOf(prisma, session.user.id);
+  const databaseSource = databaseSourceFor(clubId);
+  const isAdmin = await actsAsAdminOf(prisma, session.user.id, clubId);
 
   const myPlayer = await databaseSource.playerOfAccount(session.user.id);
 

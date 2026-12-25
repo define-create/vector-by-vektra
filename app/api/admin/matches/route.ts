@@ -10,7 +10,8 @@ import { signedInAdmin } from "@/lib/admin-access";
 const PAGE_SIZE = 20;
 
 export async function GET(req: NextRequest) {
-  if (!(await signedInAdmin())) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const { searchParams } = req.nextUrl;
@@ -18,7 +19,9 @@ export async function GET(req: NextRequest) {
   const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10));
   const flaggedOnly = searchParams.get("flagged") === "true";
 
+  // Only the open Club's Matches (#79).
   const baseWhere = {
+    clubId: admin.clubId,
     ...(q
       ? {
           participants: {
@@ -46,7 +49,7 @@ export async function GET(req: NextRequest) {
       take: PAGE_SIZE,
     }),
     prisma.match.count({ where: baseWhere }),
-    prisma.match.count({ where: { flaggedAt: { not: null }, voidedAt: null } }),
+    prisma.match.count({ where: { clubId: admin.clubId, flaggedAt: { not: null }, voidedAt: null } }),
   ]);
 
   return NextResponse.json({

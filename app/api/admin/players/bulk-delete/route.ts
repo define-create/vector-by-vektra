@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { signedInAdmin } from "@/lib/admin-access";
+import { playersOfClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
@@ -9,10 +9,11 @@ import { writeAuditEvent } from "@/lib/services/audit";
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   let body: { ids?: unknown };
   try {
@@ -34,7 +35,8 @@ export async function POST(req: NextRequest) {
 
   // Server-side validation: every ID must be an unclaimed shadow with zero matches
   const players = await prisma.player.findMany({
-    where: { id: { in: ids as string[] } },
+    // Only the open Club's Players: any other answers "not found" (#79).
+    where: { id: { in: ids as string[] }, ...playersOfClub(admin.clubId) },
     select: {
       id: true,
       displayName: true,
@@ -87,6 +89,7 @@ export async function POST(req: NextRequest) {
         entityId: id,
         actionType: "delete_player",
         adminUserId: adminId,
+        clubId: admin.clubId,
         metadata: { displayName: p.displayName, reason: "orphaned_bulk_cleanup" },
       },
       prisma,

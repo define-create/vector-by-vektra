@@ -10,7 +10,7 @@ jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/services/events", () => ({
   getEventData: jest.fn().mockResolvedValue({ leaderboard: [], matches: [{ id: "m1" }, { id: "m2" }] }),
 }));
-jest.mock("@/lib/db", () => ({ prisma: { dispute: { findMany: jest.fn() } } }));
+jest.mock("@/lib/db", () => ({ prisma: { dispute: { findMany: jest.fn() }, user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) } } }));
 
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";

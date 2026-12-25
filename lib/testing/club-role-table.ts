@@ -46,3 +46,22 @@ export function withAccountReads<T extends object>(user?: T): T & { findUnique: 
   const existing = (user as { findUnique?: jest.Mock } | undefined)?.findUnique;
   return { ...(user as T), findUnique: existing ?? jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) };
 }
+
+/**
+ * The Player reads behind an Admin's Club checks (#79), for route tests that
+ * mock the Prisma client by hand: every Player is a Member of the Founders
+ * Club, unless `clubs` names the one they're in instead. A test's own
+ * player reads are kept.
+ *
+ *   Object.assign(prisma, { player: withClubMembers(prisma.player, { "p-elsewhere": "club-harbour" }) });
+ */
+export function withClubMembers<T extends object>(player?: T, clubs: Record<string, string> = {}): T & { count: jest.Mock } {
+  type Where = { id?: { in?: string[] }; clubMemberships?: { some?: { clubId?: string } } };
+  return {
+    ...(player as T),
+    count: jest.fn(async ({ where }: { where?: Where } = {}) => {
+      const clubId = where?.clubMemberships?.some?.clubId;
+      return (where?.id?.in ?? []).filter((id) => (clubs[id] ?? FOUNDERS_CLUB_ID) === clubId).length;
+    }),
+  };
+}

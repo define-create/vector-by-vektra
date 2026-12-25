@@ -1,7 +1,11 @@
-// The database-backed ScreenSource (#73). Each query is the one its screen
-// used before, moved here unchanged.
+// The database-backed ScreenSource (#73), for one Club (#79): every read of
+// Matches is limited to that Club, so a screen shows only the open Club's
+// Matches, Events and stats. A Player's Rating and its history stay the one
+// Rating across all their Clubs (ADR 0004). Name search is limited to the
+// Club's Members in #80.
 
 import { prisma } from "@/lib/db";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { disputedMatchIds } from "@/lib/services/disputes";
 import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
 import type { CommandFilter } from "@/lib/services/command";
@@ -31,233 +35,263 @@ const searchWhere = ({ query, unclaimedOnly }: PlayerSearch) => ({
   ...(unclaimedOnly ? { userId: null } : {}),
 });
 
-export const databaseSource: ScreenSource = {
-  clubName: async (clubId) =>
-    (await prisma.club.findUnique({ where: { id: clubId }, select: { name: true } }))?.name ?? null,
+/** The Club's current Members who haven't been removed, for its stats. */
+const membersOf = (clubId: string) => ({ deletedAt: null, clubMemberships: { some: { clubId, leftAt: null } } });
 
-  taggedMatches: (playerId) =>
-    prisma.match.findMany({
-      where: {
-        voidedAt: null,
-        tag: { not: null },
-        ...(playerId ? { participants: { some: { playerId } } } : {}),
-      },
-      select: { tag: true, matchDate: true },
-      orderBy: [{ matchDate: "desc" }, { tag: "asc" }],
-    }),
+/** The screens' reads in the Account's open Club (#79). */
+export async function openClubSource(userId: string): Promise<ScreenSource> {
+  return databaseSourceFor(await openClubIdOf(prisma, userId));
+}
 
-  eventMatches: (tag) =>
-    prisma.match.findMany({
-      where: { tag, voidedAt: null },
-      include: NAMED_MATCH_INCLUDE,
-      orderBy: { matchDate: "desc" },
-    }),
+/** The screens' reads in one Club: every Match read is limited to it (#79). */
+export function databaseSourceFor(clubId: string): ScreenSource {
+  return {
+    clubName: async (clubId) =>
+      (await prisma.club.findUnique({ where: { id: clubId }, select: { name: true } }))?.name ?? null,
 
-  playerRatings: (ids) =>
-    prisma.player.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, displayName: true, rating: true },
-    }),
-
-  recentClubMatches: (clubId, take) =>
-    prisma.match.findMany({
-      where: { clubId, voidedAt: null },
-      include: NAMED_MATCH_INCLUDE,
-      orderBy: { matchDate: "desc" },
-      take,
-    }),
-
-  latestClubEvent: async (clubId) => {
-    const m = await prisma.match.findFirst({
-      where: { clubId, voidedAt: null, tag: { not: null } },
-      orderBy: { matchDate: "desc" },
-      select: { tag: true, matchDate: true },
-    });
-    return m?.tag ? { tag: m.tag, matchDate: m.matchDate } : null;
-  },
-
-  taggedMatchesRecordedBy: (userId) =>
-    prisma.match.findMany({
-      where: { enteredByUserId: userId, tag: { not: null }, voidedAt: null },
-      select: { tag: true, matchDate: true },
-      orderBy: { matchDate: "desc" },
-    }),
-
-  searchPlayers: (search) =>
-    prisma.player.findMany({
-      where: searchWhere(search),
-      select: {
-        id: true,
-        displayName: true,
-        rating: true,
-        claimed: true,
-        optOutPredictions: true,
-        _count: { select: { matchParticipants: true } },
-      },
-      orderBy: { displayName: "asc" },
-      take: 10,
-    }),
-
-  searchPlayersWithStats: (search) =>
-    prisma.player.findMany({
-      where: searchWhere(search),
-      select: {
-        id: true,
-        displayName: true,
-        rating: true,
-        claimed: true,
-        optOutPredictions: true,
-        winPct: true,
-        _count: { select: { matchParticipants: true } },
-        matchParticipants: {
-          select: { match: { select: { matchDate: true } } },
-          orderBy: { match: { matchDate: "desc" } },
-          take: 1,
+    taggedMatches: (playerId) =>
+      prisma.match.findMany({
+        where: {
+          clubId,
+          voidedAt: null,
+          tag: { not: null },
+          ...(playerId ? { participants: { some: { playerId } } } : {}),
         },
-      },
-      orderBy: { displayName: "asc" },
-      take: 10,
-    }),
+        select: { tag: true, matchDate: true },
+        orderBy: [{ matchDate: "desc" }, { tag: "asc" }],
+      }),
 
-  playedWithAccount: async (userId, playerIds) => {
-    const account = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { player: { select: { id: true } } },
-    });
-    const myPlayerId = account?.player?.id ?? null;
-    if (!myPlayerId || playerIds.length === 0) return new Set();
+    eventMatches: (tag) =>
+      prisma.match.findMany({
+        where: { clubId, tag, voidedAt: null },
+        include: NAMED_MATCH_INCLUDE,
+        orderBy: { matchDate: "desc" },
+      }),
 
-    const myMatches = await prisma.matchParticipant.findMany({
-      where: { playerId: myPlayerId, match: { voidedAt: null } },
-      select: { matchId: true },
-    });
-    const matchIds = new Set(myMatches.map((m) => m.matchId));
-    if (matchIds.size === 0) return new Set();
+    playerRatings: (ids) =>
+      prisma.player.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, displayName: true, rating: true },
+      }),
 
-    const shared = await prisma.matchParticipant.findMany({
-      where: { playerId: { in: playerIds }, matchId: { in: Array.from(matchIds) } },
-      select: { playerId: true },
-    });
-    return new Set(shared.map((p) => p.playerId));
-  },
+    recentClubMatches: (clubId, take) =>
+      prisma.match.findMany({
+        where: { clubId, voidedAt: null },
+        include: NAMED_MATCH_INCLUDE,
+        orderBy: { matchDate: "desc" },
+        take,
+      }),
 
-  playerOfAccount: (userId) => prisma.player.findFirst({ where: { userId, deletedAt: null } }),
+    latestClubEvent: async (clubId) => {
+      const m = await prisma.match.findFirst({
+        where: { clubId, voidedAt: null, tag: { not: null } },
+        orderBy: { matchDate: "desc" },
+        select: { tag: true, matchDate: true },
+      });
+      return m?.tag ? { tag: m.tag, matchDate: m.matchDate } : null;
+    },
 
-  trajectoryMatches: (playerId, window) =>
-    prisma.matchParticipant.findMany({
-      where:
-        "lastMatches" in window
-          ? { playerId, match: { voidedAt: null } }
-          : { playerId, match: { voidedAt: null, matchDate: { gte: window.since } } },
-      include: { match: { include: { games: { orderBy: { gameOrder: "asc" } } } } },
-      orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
-      ...("lastMatches" in window ? { take: window.lastMatches } : {}),
-    }),
+    taggedMatchesRecordedBy: (userId) =>
+      prisma.match.findMany({
+        where: { clubId, enteredByUserId: userId, tag: { not: null }, voidedAt: null },
+        select: { tag: true, matchDate: true },
+        orderBy: { matchDate: "desc" },
+      }),
 
-  ratingsAfter: (playerId, matchIds) =>
-    matchIds.length
-      ? prisma.ratingSnapshot.findMany({
-          where: { playerId, matchId: { in: matchIds } },
-          orderBy: { matchDate: "asc" },
-        })
-      : Promise.resolve([]),
+    searchPlayers: (search) =>
+      prisma.player.findMany({
+        where: searchWhere(search),
+        select: {
+          id: true,
+          displayName: true,
+          rating: true,
+          claimed: true,
+          optOutPredictions: true,
+          _count: { select: { matchParticipants: true } },
+        },
+        orderBy: { displayName: "asc" },
+        take: 10,
+      }),
 
-  accountSummary: (userId) =>
-    prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, displayName: true } }),
-
-  homeMatches: (playerId, filter) =>
-    prisma.matchParticipant.findMany({
-      where: {
-        playerId,
-        match: { voidedAt: null, ...dateRange(filter), ...(filter?.tag ? { tag: filter.tag } : {}) },
-      },
-      include: {
-        match: {
-          include: {
-            participants: { include: { player: { select: { id: true, displayName: true } } } },
-            games: true,
-            ratingSnapshots: { where: { playerId }, take: 1 },
+    searchPlayersWithStats: (search) =>
+      prisma.player.findMany({
+        where: searchWhere(search),
+        select: {
+          id: true,
+          displayName: true,
+          rating: true,
+          claimed: true,
+          optOutPredictions: true,
+          winPct: true,
+          _count: { select: { matchParticipants: true } },
+          matchParticipants: {
+            select: { match: { select: { matchDate: true } } },
+            orderBy: { match: { matchDate: "desc" } },
+            take: 1,
           },
         },
-      },
-      orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
-    }),
+        orderBy: { displayName: "asc" },
+        take: 10,
+      }),
 
-  homeSnapshots: (playerId, filter) =>
-    prisma.ratingSnapshot.findMany({
-      where: { playerId, ...dateRange(filter), ...(filter?.tag ? { match: { tag: filter.tag } } : {}) },
-      orderBy: { matchDate: "desc" },
-      take: 20,
-    }),
+    playedWithAccount: async (userId, playerIds) => {
+      const account = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { player: { select: { id: true } } },
+      });
+      const myPlayerId = account?.player?.id ?? null;
+      if (!myPlayerId || playerIds.length === 0) return new Set();
 
-  matchesRecordedSince: (userId, since) =>
-    prisma.match.findMany({
-      where: { enteredByUserId: userId, createdAt: { gte: since }, voidedAt: null },
-      include: EDITABLE_MATCH_INCLUDE,
-      orderBy: { createdAt: "desc" },
-    }),
+      const myMatches = await prisma.matchParticipant.findMany({
+        where: { playerId: myPlayerId, match: { clubId, voidedAt: null } },
+        select: { matchId: true },
+      });
+      const matchIds = new Set(myMatches.map((m) => m.matchId));
+      if (matchIds.size === 0) return new Set();
 
-  recentMatchesWithRatings: (playerId) =>
-    prisma.matchParticipant.findMany({
-      where: { playerId, match: { voidedAt: null } },
-      include: {
-        match: {
-          include: {
-            participants: { select: { playerId: true, team: true, player: { select: { rating: true } } } },
+      const shared = await prisma.matchParticipant.findMany({
+        where: { playerId: { in: playerIds }, matchId: { in: Array.from(matchIds) } },
+        select: { playerId: true },
+      });
+      return new Set(shared.map((p) => p.playerId));
+    },
+
+    playerOfAccount: (userId) => prisma.player.findFirst({ where: { userId, deletedAt: null } }),
+
+    trajectoryMatches: (playerId, window) =>
+      prisma.matchParticipant.findMany({
+        where:
+          "lastMatches" in window
+            ? { playerId, match: { clubId, voidedAt: null } }
+            : { playerId, match: { clubId, voidedAt: null, matchDate: { gte: window.since } } },
+        include: { match: { include: { games: { orderBy: { gameOrder: "asc" } } } } },
+        orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
+        ...("lastMatches" in window ? { take: window.lastMatches } : {}),
+      }),
+
+    ratingsAfter: (playerId, matchIds) =>
+      matchIds.length
+        ? prisma.ratingSnapshot.findMany({
+            where: { playerId, matchId: { in: matchIds } },
+            orderBy: { matchDate: "asc" },
+          })
+        : Promise.resolve([]),
+
+    accountSummary: (userId) =>
+      prisma.user.findUnique({ where: { id: userId }, select: { emailVerifiedAt: true, displayName: true } }),
+
+    homeMatches: (playerId, filter) =>
+      prisma.matchParticipant.findMany({
+        where: {
+          playerId,
+          match: { clubId, voidedAt: null, ...dateRange(filter), ...(filter?.tag ? { tag: filter.tag } : {}) },
+        },
+        include: {
+          match: {
+            include: {
+              participants: { include: { player: { select: { id: true, displayName: true } } } },
+              games: true,
+              ratingSnapshots: { where: { playerId }, take: 1 },
+            },
           },
         },
-      },
-      orderBy: { match: { matchDate: "desc" } },
-      take: 20,
-    }),
+        orderBy: [{ match: { matchDate: "desc" } }, { match: { createdAt: "desc" } }],
+      }),
 
-  communityStats: () => prisma.communityStats.findUnique({ where: { id: 1 } }),
+    homeSnapshots: (playerId, filter) =>
+      prisma.ratingSnapshot.findMany({
+        where: { playerId, ...dateRange(filter), match: { clubId, ...(filter?.tag ? { tag: filter.tag } : {}) } },
+        orderBy: { matchDate: "desc" },
+        take: 20,
+      }),
 
-  players: (ids) => prisma.player.findMany({ where: { id: { in: ids }, deletedAt: null } }),
+    matchesRecordedSince: (userId, since) =>
+      prisma.match.findMany({
+        where: { clubId, enteredByUserId: userId, createdAt: { gte: since }, voidedAt: null },
+        include: EDITABLE_MATCH_INCLUDE,
+        orderBy: { createdAt: "desc" },
+      }),
 
-  projectionSnapshots: (playerId) =>
-    prisma.ratingSnapshot.findMany({
-      where: { playerId },
-      select: { matchId: true, matchDate: true, rating: true, effectiveK: true, expectedScore: true, runId: true, playerId: true },
-      orderBy: { matchDate: "asc" },
-    }),
+    recentMatchesWithRatings: (playerId) =>
+      prisma.matchParticipant.findMany({
+        where: { playerId, match: { clubId, voidedAt: null } },
+        include: {
+          match: {
+            include: {
+              participants: { select: { playerId: true, team: true, player: { select: { rating: true } } } },
+            },
+          },
+        },
+        orderBy: { match: { matchDate: "desc" } },
+        take: 20,
+      }),
 
-  recentMatchesWithPlayers: (playerId) =>
-    prisma.matchParticipant.findMany({
-      where: { playerId, match: { voidedAt: null } },
-      include: {
-        match: {
-          include: {
-            participants: {
-              include: {
-                player: {
-                  select: {
-                    id: true,
-                    displayName: true,
-                    rating: true,
-                    claimed: true,
-                    optOutPredictions: true,
-                    _count: { select: { matchParticipants: true } },
+    // Club stats (#79): the Ratings of the Club's current Members.
+    communityStats: async () => {
+      const stats = await prisma.player.aggregate({
+        where: membersOf(clubId),
+        _avg: { rating: true },
+        _min: { rating: true },
+        _max: { rating: true },
+        _count: { _all: true },
+      });
+      if (stats._count._all === 0) return null;
+      return {
+        id: 1,
+        avgRating: stats._avg.rating ?? 0,
+        minRating: stats._min.rating ?? 0,
+        maxRating: stats._max.rating ?? 0,
+        totalCount: stats._count._all,
+        updatedAt: new Date(),
+      };
+    },
+
+    players: (ids) => prisma.player.findMany({ where: { id: { in: ids }, deletedAt: null } }),
+
+    projectionSnapshots: (playerId) =>
+      prisma.ratingSnapshot.findMany({
+        where: { playerId },
+        select: { matchId: true, matchDate: true, rating: true, effectiveK: true, expectedScore: true, runId: true, playerId: true },
+        orderBy: { matchDate: "asc" },
+      }),
+
+    recentMatchesWithPlayers: (playerId) =>
+      prisma.matchParticipant.findMany({
+        where: { playerId, match: { clubId, voidedAt: null } },
+        include: {
+          match: {
+            include: {
+              participants: {
+                include: {
+                  player: {
+                    select: {
+                      id: true,
+                      displayName: true,
+                      rating: true,
+                      claimed: true,
+                      optOutPredictions: true,
+                      _count: { select: { matchParticipants: true } },
+                    },
                   },
                 },
               },
             },
           },
         },
-      },
-      orderBy: { match: { matchDate: "desc" } },
-      take: 50,
-    }),
+        orderBy: { match: { matchDate: "desc" } },
+        take: 50,
+      }),
 
-  projectionMatches: (playerId) =>
-    prisma.match.findMany({
-      where: { voidedAt: null, participants: { some: { playerId } } },
-      include: {
-        participants: { select: { playerId: true, team: true } },
-        games: { orderBy: { gameOrder: "asc" } },
-      },
-      orderBy: { matchDate: "desc" },
-    }),
+    projectionMatches: (playerId) =>
+      prisma.match.findMany({
+        where: { clubId, voidedAt: null, participants: { some: { playerId } } },
+        include: {
+          participants: { select: { playerId: true, team: true } },
+          games: { orderBy: { gameOrder: "asc" } },
+        },
+        orderBy: { matchDate: "desc" },
+      }),
 
-  disputedMatchIds: (userId) => disputedMatchIds(userId),
-};
+    disputedMatchIds: (userId) => disputedMatchIds(userId),
+  };
+}

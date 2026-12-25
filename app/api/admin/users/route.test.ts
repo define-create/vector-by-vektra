@@ -218,3 +218,47 @@ describe("GET /api/admin/users — Guests (#60)", () => {
     expect(JSON.parse(text).users[0]).toMatchObject({ email: null, isGuest: true });
   });
 });
+
+describe("GET /api/admin/users — the open Club (#79)", () => {
+  const contains = (q: string) => ({ contains: q, mode: "insensitive" });
+  const byNameHandleOrEmail = (q: string) => ({
+    OR: [{ displayName: contains(q) }, { handle: contains(q) }, { email: contains(q) }],
+  });
+
+  it("finds the open Club's Accounts by part of a name, handle or email, and any other Account only by its whole email", async () => {
+    mockGetServerSession.mockResolvedValue(adminSession);
+    mockFindMany.mockResolvedValue([]);
+
+    await GET(makeRequest("rowan@example.com"));
+
+    expect(mockFindMany.mock.calls[0][0].where).toEqual({
+      OR: [
+        {
+          AND: [
+            byNameHandleOrEmail("rowan@example.com"),
+            {
+              OR: [
+                { player: { clubMemberships: { some: { clubId: "founders-club" } } } },
+                { clubRoles: { some: { clubId: "founders-club" } } },
+              ],
+            },
+          ],
+        },
+        { email: { equals: "rowan@example.com", mode: "insensitive" } },
+      ],
+    });
+  });
+
+  it("lets the Vector Team find any Account by part of a name, handle or email", async () => {
+    mockGetServerSession.mockResolvedValue({ user: { id: "team-1" } });
+    Object.assign(prisma, {
+      clubRole: clubRoleTable([]),
+      user: { ...prisma.user, findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: new Date("2026-01-01") })) },
+    });
+    mockFindMany.mockResolvedValue([]);
+
+    await GET(makeRequest("row"));
+
+    expect(mockFindMany.mock.calls[0][0].where).toEqual(byNameHandleOrEmail("row"));
+  });
+});

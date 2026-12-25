@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { databaseSource } from "@/lib/screen-data/database";
+import { openClubSource } from "@/lib/screen-data/database";
 import { buildTrajectory, type Horizon } from "@/lib/services/trajectory";
 
 // ---------------------------------------------------------------------------
@@ -19,5 +19,5 @@ export async function GET(req: NextRequest) {
   const horizon: Horizon =
     rawHorizon === "7days" || rawHorizon === "30days" ? rawHorizon : "10games";
 
-  return NextResponse.json(await buildTrajectory(databaseSource, session.user.id, horizon));
+  return NextResponse.json(await buildTrajectory(await openClubSource(session.user.id), session.user.id, horizon));
 }

@@ -218,6 +218,7 @@ const audit = (
       actionType,
       adminUserId: change.byUserId,
       metadata: { handle, clubId: change.clubId },
+      clubId: change.clubId,
     },
     tx,
   );

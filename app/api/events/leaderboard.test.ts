@@ -12,6 +12,7 @@ jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({
   prisma: {
+    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) },
     match: { findMany: jest.fn() },
     player: { findMany: jest.fn() },
     dispute: { findMany: jest.fn() },
@@ -62,4 +63,29 @@ it("reads only the Event's Matches that aren't Void, newest first", async () => 
     where: { tag: "Tuesday Ladder", voidedAt: null },
     orderBy: { matchDate: "desc" },
   });
+});
+
+it("shows only the open Club's Matches when two Clubs use the same Event name (#79)", async () => {
+  const inClub = {
+    "founders-club": [match("m2", 20, ["Riley", "Casey"], ["Morgan", "Drew"], [[11, 7]])],
+    "club-harbour": [match("h1", 21, ["Riley", "Drew"], ["Casey", "Morgan"], [[11, 9]])],
+  };
+  jest.mocked(prisma.match.findMany).mockImplementation((async ({ where }: { where: { clubId: keyof typeof inClub } }) =>
+    inClub[where.clubId] ?? []) as never);
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({ openClubId: "club-harbour", vectorTeamSince: null } as never);
+  Object.assign(prisma, {
+    player: { ...prisma.player, findFirst: jest.fn().mockResolvedValue({ id: "Riley" }) },
+    clubMember: { findMany: jest.fn().mockResolvedValue([{ clubId: "founders-club" }, { clubId: "club-harbour" }]) },
+    clubRole: { findMany: jest.fn().mockResolvedValue([]) },
+  });
+
+  const { leaderboard, matches } = await (await GET(new NextRequest("http://localhost/api/events?tag=Tuesday%20Ladder"))).json();
+
+  expect(matches.map((m: { id: string }) => m.id)).toEqual(["h1"]);
+  expect(leaderboard.map((r: { displayName: string; wins: number }) => [r.displayName, r.wins])).toEqual([
+    ["Riley", 1],
+    ["Drew", 1],
+    ["Casey", 0],
+    ["Morgan", 0],
+  ]);
 });

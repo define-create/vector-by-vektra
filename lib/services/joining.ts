@@ -107,6 +107,7 @@ export async function createGuest(name: string, clubId: string, now: Date): Prom
           entityId: guest.player!.id,
           actionType: "claim_profile",
           metadata: { createdByUserId: guest.id, type: "guest_joined", clubId },
+          clubId,
         },
         prisma,
       );
@@ -168,6 +169,7 @@ export async function createGuestForInvite(invite: InviteForNewcomer, clubId: st
             entityId: player.id,
             actionType: "claim_via_invite",
             metadata: { claimedByUserId: guest.id, inviteTokenId: invite.id, type: "guest_via_invite", clubId },
+            clubId,
           },
           tx,
         );

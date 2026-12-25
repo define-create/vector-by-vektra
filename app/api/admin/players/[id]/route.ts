@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { signedInAdmin } from "@/lib/admin-access";
+import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 
@@ -12,10 +12,11 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   const { id } = await params;
 
@@ -35,7 +36,8 @@ export async function PATCH(
   }
 
   const player = await prisma.player.findUnique({ where: { id } });
-  if (!player || player.deletedAt) {
+  // Not found, too, when they aren't in the open Club (#79).
+  if (!player || player.deletedAt || !(await playersInClub([id], admin.clubId))) {
     return NextResponse.json({ error: "Player not found" }, { status: 404 });
   }
 
@@ -53,6 +55,7 @@ export async function PATCH(
       entityId: id,
       actionType: "edit_player_identity",
       adminUserId: adminId,
+      clubId: admin.clubId,
       metadata: { before, after },
     },
     prisma,

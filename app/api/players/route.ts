@@ -47,6 +47,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Display name is required" }, { status: 400 });
     }
 
+    const clubId = await openClubIdOf(prisma, session.user.id);
     const player = await prisma.player.create({
       data: {
         userId: session.user.id,
@@ -56,7 +57,7 @@ export async function POST(req: NextRequest) {
         trustTier: "verified_email",
         rating: 1000,
         // A Member of the open Club (#78).
-        clubMemberships: { create: { clubId: await openClubIdOf(prisma, session.user.id) } },
+        clubMemberships: { create: { clubId } },
       },
     });
 
@@ -66,6 +67,7 @@ export async function POST(req: NextRequest) {
         entityId: player.id,
         actionType: "claim_profile",
         metadata: { createdByUserId: session.user.id, type: "fresh_profile" },
+        clubId,
       },
       prisma,
     );

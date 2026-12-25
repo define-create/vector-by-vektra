@@ -1,5 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { signedInAdmin } from "@/lib/admin-access";
+import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { mergePlayers } from "@/lib/services/merge-players";
@@ -11,10 +11,11 @@ import { mergePlayers } from "@/lib/services/merge-players";
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   let body: { keepId?: string; mergeId?: string };
   try {
@@ -37,6 +38,11 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Both in the open Club (#79); Players in different Clubs are for the Vector Team (#82).
+  if (!(await playersInClub([keepId, mergeId], admin.clubId))) {
+    return NextResponse.json({ error: "Player not found" }, { status: 404 });
+  }
+
   const result = await mergePlayers(keepId, mergeId);
   if (!result.ok) {
     const status = { same_player: 400, not_found: 404, already_merged: 409, shared_match: 409 }[result.reason];
@@ -49,6 +55,7 @@ export async function POST(req: NextRequest) {
       entityId: keepId,
       actionType: "merge_player",
       adminUserId: adminId,
+      clubId: admin.clubId,
       metadata: { keepId, mergeId, mergeDisplayName: result.mergedName },
     },
     prisma,

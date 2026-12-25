@@ -3,8 +3,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { isAdminOf } from "@/lib/services/club-roles";
+import { actsAsAdminOf } from "@/lib/services/open-club";
 import OpenDisputeCard from "@/components/command/OpenDisputeCard";
 import { getOpenDispute } from "@/lib/services/disputes";
 
@@ -58,7 +57,7 @@ export default async function MatchPage({
   const seesDispute =
     match.enteredByUserId === session.user.id ||
     match.participants.some((p) => p.player.userId === session.user.id) ||
-    (await isAdminOf(prisma, session.user.id, FOUNDERS_CLUB_ID));
+    (await actsAsAdminOf(prisma, session.user.id, match.clubId));
   const dispute = seesDispute ? await getOpenDispute(match.id) : null;
 
   // ---------------------------------------------------------------------------

@@ -6,7 +6,8 @@ import { heldRoles, type ClubRoleKind } from "@/lib/services/club-roles";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/users?q=<name, handle or email>
-// Admin: search users (case-insensitive, partial match).
+// Admin: search the open Club's Accounts (case-insensitive, partial match),
+// or any Account by its whole email.
 // Returns up to 10 results with basic profile info and their Club roles.
 // ---------------------------------------------------------------------------
 
@@ -22,8 +23,21 @@ export async function GET(req: NextRequest) {
   }
 
   const contains = { contains: q.trim(), mode: "insensitive" as const };
+  const byNameHandleOrEmail = { OR: [{ displayName: contains }, { handle: contains }, { email: contains }] };
+  // The open Club's Accounts, by part of a name, handle or email; any other
+  // Account only by its whole email, so other Clubs' people can't be browsed.
+  // The Vector Team can find anyone (#79).
+  const inClub = {
+    OR: [
+      { player: { clubMemberships: { some: { clubId: admin.clubId } } } },
+      { clubRoles: { some: { clubId: admin.clubId } } },
+    ],
+  };
+  const where = admin.vectorTeam
+    ? byNameHandleOrEmail
+    : { OR: [{ AND: [byNameHandleOrEmail, inClub] }, { email: { equals: q.trim(), mode: "insensitive" as const } }] };
   const users = await prisma.user.findMany({
-    where: { OR: [{ displayName: contains }, { handle: contains }, { email: contains }] },
+    where,
     orderBy: [{ displayName: "asc" }, { id: "asc" }],
     select: {
       id: true,

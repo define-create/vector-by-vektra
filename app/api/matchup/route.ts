@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { databaseSource } from "@/lib/screen-data/database";
+import { openClubSource } from "@/lib/screen-data/database";
 import { buildProjection } from "@/lib/services/projection";
 
 // ---------------------------------------------------------------------------
@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const result = await buildProjection(databaseSource, session.user.id, [player1Id, player2Id, player3Id, player4Id]);
+  const result = await buildProjection(await openClubSource(session.user.id), session.user.id, [player1Id, player2Id, player3Id, player4Id]);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status });
   return NextResponse.json(result.data);
 }

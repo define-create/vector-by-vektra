@@ -209,3 +209,17 @@ describe("POST /api/admin/players/bulk-delete", () => {
     });
   });
 });
+
+describe("POST /api/admin/players/bulk-delete — the open Club (#79)", () => {
+  it("looks only among the open Club's Players, so one elsewhere isn't found and nothing is deleted", async () => {
+    adminSession();
+    mockFindMany.mockResolvedValue([]);
+    const res = await POST(makeRequest({ ids: ["p-elsewhere"] }));
+    expect(res.status).toBe(404);
+    expect(mockFindMany.mock.calls[0][0].where).toEqual({
+      id: { in: ["p-elsewhere"] },
+      clubMemberships: { some: { clubId: "founders-club" } },
+    });
+    expect(mockUpdateMany).not.toHaveBeenCalled();
+  });
+});

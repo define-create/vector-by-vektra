@@ -1,7 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { databaseSource } from "@/lib/screen-data/database";
+import { openClubSource } from "@/lib/screen-data/database";
 import { searchPlayers } from "@/lib/services/pickers";
 
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = req.nextUrl;
-  const players = await searchPlayers(databaseSource, session.user.id, {
+  const players = await searchPlayers(await openClubSource(session.user.id), session.user.id, {
     query: searchParams.get("q")?.trim() ?? "",
     unclaimedOnly: searchParams.get("unclaimed") === "true",
     includeStats: searchParams.get("includeStats") === "true",

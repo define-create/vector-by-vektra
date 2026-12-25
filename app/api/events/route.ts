@@ -3,7 +3,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
-import { databaseSource } from "@/lib/screen-data/database";
+import { openClubIdOf } from "@/lib/services/open-club";
+import { databaseSourceFor } from "@/lib/screen-data/database";
 import { deleteUnusedEvent, ensureEvent } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
 
@@ -21,8 +22,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "tag is required" }, { status: 400 });
   }
 
-  const data = await getEventData(tag.trim());
-  const disputed = await databaseSource.disputedMatchIds(session.user.id);
+  const clubId = await openClubIdOf(prisma, session.user.id);
+  const data = await getEventData(clubId, tag.trim());
+  const disputed = await databaseSourceFor(clubId).disputedMatchIds(session.user.id);
   return NextResponse.json({
     ...data,
     matches: data.matches.map((m) => ({ ...m, disputed: disputed.has(m.id) })),

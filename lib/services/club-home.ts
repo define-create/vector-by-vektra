@@ -4,7 +4,7 @@
 // through a ScreenSource (#73), so the demo can show its own Club the same way.
 
 import { buildEventData, computeTeam1Won, type EventPlayer } from "@/lib/services/events";
-import { databaseSource } from "@/lib/screen-data/database";
+import { databaseSourceFor } from "@/lib/screen-data/database";
 import type { ScreenSource } from "@/lib/screen-data/source";
 
 const RECENT_MATCHES = 5;
@@ -23,7 +23,7 @@ export interface ClubHome {
   recentMatches: ClubMatch[];
 }
 
-export async function getClubHome(clubId: string, source: ScreenSource = databaseSource): Promise<ClubHome> {
+export async function getClubHome(clubId: string, source: ScreenSource = databaseSourceFor(clubId)): Promise<ClubHome> {
   const [matches, latest] = await Promise.all([
     source.recentClubMatches(clubId, RECENT_MATCHES),
     source.latestClubEvent(clubId),

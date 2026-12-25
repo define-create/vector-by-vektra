@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { databaseSource } from "@/lib/screen-data/database";
+import { openClubSource } from "@/lib/screen-data/database";
 import { recordedEventTags } from "@/lib/services/pickers";
 
 // ---------------------------------------------------------------------------
@@ -15,5 +15,5 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  return NextResponse.json({ tags: await recordedEventTags(databaseSource, session.user.id) });
+  return NextResponse.json({ tags: await recordedEventTags(await openClubSource(session.user.id), session.user.id) });
 }

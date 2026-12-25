@@ -430,6 +430,9 @@ model AuditEvent {
   adminUserId String?
   metadata    Json?
   createdAt   DateTime        @default(now())
+  // The Club it happened in, for its Admins' audit log (#79). Older entries are
+  // the Founders Club's; null is about no one Club and only the Vector Team sees it.
+  clubId      String?         @default("founders-club")
 
   // Relations
   admin User? @relation(fields: [adminUserId], references: [id])

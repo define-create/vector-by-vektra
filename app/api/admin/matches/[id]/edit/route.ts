@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
-import { signedInAdmin } from "@/lib/admin-access";
+import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { ensureEvent } from "@/lib/services/event-record";
@@ -25,19 +25,21 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   const { id } = await params;
 
   // Fetch original match
   const original = await prisma.match.findUnique({
     where: { id },
-    select: { id: true, voidedAt: true, matchDate: true, tag: true },
+    select: { id: true, voidedAt: true, matchDate: true, tag: true, clubId: true },
   });
-  if (!original) {
+  // Not found, too, when it's in another Club than the open one (#79).
+  if (!original || original.clubId !== admin.clubId) {
     return NextResponse.json({ error: "Match not found" }, { status: 404 });
   }
   if (original.voidedAt) {
@@ -67,6 +69,9 @@ export async function POST(
   if (new Set(allPlayerIds).size !== 4) {
     return NextResponse.json({ error: "All four player slots must be unique" }, { status: 400 });
   }
+  if (!(await playersInClub(allPlayerIds, admin.clubId))) {
+    return NextResponse.json({ error: "Every Player must be in this Club." }, { status: 400 });
+  }
 
   // Parse matchDate — treat as local noon to avoid UTC day boundary shifts
   const newMatchDate = new Date(`${matchDate}T12:00:00.000Z`);
@@ -75,12 +80,8 @@ export async function POST(
   }
 
   // Compute fingerprint for the new match (fingerprint check is skipped for admin edits)
-  const fingerprint = computeMatchFingerprint(
-    team1,
-    team2,
-    newMatchDate,
-    games,
-  );
+  const club = await prisma.club.findUnique({ where: { id: admin.clubId }, select: { timeZone: true } });
+  const fingerprint = computeMatchFingerprint(team1, team2, newMatchDate, games, club?.timeZone);
 
   // Atomic transaction: void original + create replacement
   let newMatch: { id: string; tag: string | null };
@@ -96,6 +97,7 @@ export async function POST(
       const created = await tx.match.create({
         data: {
           enteredByUserId: adminId,
+          clubId: admin.clubId,
           matchDate: newMatchDate,
           tag: tag?.trim() ? await ensureEvent(tx, tag, adminId) : null,
           fingerprint,
@@ -136,6 +138,7 @@ export async function POST(
       entityId: id,
       actionType: "edit_match",
       adminUserId: adminId,
+      clubId: admin.clubId,
       metadata: { replacementMatchId: newMatch.id, matchDate, tag: newMatch.tag },
     },
     prisma,

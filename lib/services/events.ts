@@ -4,7 +4,7 @@
  */
 
 import { unstable_cache } from "next/cache";
-import { databaseSource } from "@/lib/screen-data/database";
+import { databaseSourceFor } from "@/lib/screen-data/database";
 import type { ScreenSource } from "@/lib/screen-data/source";
 
 // ---------------------------------------------------------------------------
@@ -295,9 +295,9 @@ export async function buildEventData(source: ScreenSource, tag: string): Promise
   return { leaderboard, matches: matchList };
 }
 
-/** An Event's Leaderboard and Matches from the database, cached for 60 seconds. */
+/** An Event's Leaderboard and Matches in a Club, from the database, cached for 60 seconds. */
 export const getEventData = unstable_cache(
-  async (tag: string): Promise<EventData> => buildEventData(databaseSource, tag),
+  async (clubId: string, tag: string): Promise<EventData> => buildEventData(databaseSourceFor(clubId), tag),
   ["event-data"],
   {
     tags: ["event"],

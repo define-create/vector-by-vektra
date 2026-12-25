@@ -5,7 +5,7 @@
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
-jest.mock("@/lib/db", () => ({ prisma: { match: { findMany: jest.fn() } } }));
+jest.mock("@/lib/db", () => ({ prisma: { match: { findMany: jest.fn() }, user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) } } }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
@@ -28,11 +28,11 @@ it("lists each Event once, the one with the latest Match first", async () => {
   expect(await res.json()).toEqual({ tags: ["Winter League", "Holiday Cup"] });
 });
 
-it("reads only the Matches this Account recorded that have an Event and aren't Void", async () => {
+it("reads only the open Club's Matches this Account recorded that have an Event and aren't Void", async () => {
   jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
   await GET();
   expect(prisma.match.findMany).toHaveBeenCalledWith({
-    where: { enteredByUserId: "user-1", tag: { not: null }, voidedAt: null },
+    where: { clubId: "founders-club", enteredByUserId: "user-1", tag: { not: null }, voidedAt: null },
     select: { tag: true, matchDate: true },
     orderBy: { matchDate: "desc" },
   });

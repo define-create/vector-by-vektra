@@ -11,7 +11,8 @@ import { signedInAdmin } from "@/lib/admin-access";
 const PAGE_SIZE = 30;
 
 export async function GET(req: NextRequest) {
-  if (!(await signedInAdmin())) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
   const page = Math.max(
@@ -19,8 +20,12 @@ export async function GET(req: NextRequest) {
     parseInt(req.nextUrl.searchParams.get("page") ?? "1", 10),
   );
 
+  // The open Club's entries; the Vector Team also sees those about no one Club (#79).
+  const where = admin.vectorTeam ? { OR: [{ clubId: admin.clubId }, { clubId: null }] } : { clubId: admin.clubId };
+
   const [events, total] = await Promise.all([
     prisma.auditEvent.findMany({
+      where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * PAGE_SIZE,
       take: PAGE_SIZE,
@@ -28,7 +33,7 @@ export async function GET(req: NextRequest) {
         admin: { select: { id: true, handle: true } },
       },
     }),
-    prisma.auditEvent.count(),
+    prisma.auditEvent.count({ where }),
   ]);
 
   return NextResponse.json({

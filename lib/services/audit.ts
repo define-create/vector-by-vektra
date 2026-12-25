@@ -16,6 +16,8 @@ interface WriteAuditEventParams {
   actionType: AuditActionType;
   adminUserId?: string;
   metadata?: Prisma.InputJsonValue;
+  /** The Club it happened in (#79). Left out, it's the Founders Club; null is about no one Club. */
+  clubId?: string | null;
 }
 
 export async function writeAuditEvent(
@@ -29,6 +31,7 @@ export async function writeAuditEvent(
       actionType: params.actionType,
       adminUserId: params.adminUserId ?? null,
       metadata: params.metadata ?? undefined,
+      ...(params.clubId !== undefined ? { clubId: params.clubId } : {}),
     },
   });
 }

@@ -35,7 +35,7 @@ const actions = () => jest.mocked(prisma.auditEvent.create).mock.calls.map(([{ d
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "admin", role: "admin" } } as never);
-  jest.mocked(prisma.match.findUnique).mockResolvedValue({ id: "m1", voidedAt: null, tag: null } as never);
+  jest.mocked(prisma.match.findUnique).mockResolvedValue({ id: "m1", voidedAt: null, tag: null, clubId: "founders-club" } as never);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
 });
 
@@ -55,4 +55,17 @@ it("voids a Match that isn't disputed", async () => {
   expect((await voidIt()).status).toBe(200);
   expect(prisma.dispute.updateMany).not.toHaveBeenCalled();
   expect(actions()).toEqual(["void_match"]);
+});
+
+it("doesn't find a Match in another Club than the open one, and changes nothing (#79)", async () => {
+  jest.mocked(prisma.match.findUnique).mockResolvedValue({ id: "m1", voidedAt: null, tag: null, clubId: "club-harbour" } as never);
+  expect((await voidIt()).status).toBe(404);
+  expect(prisma.match.update).not.toHaveBeenCalled();
+  expect(prisma.auditEvent.create).not.toHaveBeenCalled();
+});
+
+it("records the void in the open Club's audit log (#79)", async () => {
+  jest.mocked(prisma.dispute.findFirst).mockResolvedValue(null);
+  await voidIt();
+  expect(jest.mocked(prisma.auditEvent.create).mock.calls[0]![0].data).toMatchObject({ actionType: "void_match", clubId: "founders-club" });
 });

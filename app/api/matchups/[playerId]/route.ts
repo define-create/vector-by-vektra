@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { expectedScore } from "@/lib/rating-engine/elo";
 import { computeVolatilityBand } from "@/lib/metrics/volatility-band";
 
@@ -34,6 +35,8 @@ export async function GET(
   }
 
   const myPlayer = me.player;
+  // Head-to-Heads count only the open Club's Matches (#79).
+  const clubId = await openClubIdOf(prisma, session.user.id);
 
   // Fetch target player
   const targetPlayer = await prisma.player.findUnique({
@@ -56,6 +59,7 @@ export async function GET(
       where: {
         playerId: myPlayer.id,
         match: {
+          clubId,
           voidedAt: null,
           participants: {
             some: { playerId: targetPlayerId },
@@ -84,6 +88,7 @@ export async function GET(
       where: {
         playerId: myPlayer.id,
         match: {
+          clubId,
           voidedAt: null,
           participants: { some: { playerId: targetPlayerId } },
         },

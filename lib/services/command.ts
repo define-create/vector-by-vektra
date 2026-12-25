@@ -7,7 +7,9 @@
 import { unstable_cache } from "next/cache";
 import { startOfClubDay } from "@/lib/time/club-day";
 import { toEditableMatch, type EditableMatch } from "@/lib/services/editable-matches";
-import { databaseSource } from "@/lib/screen-data/database";
+import { databaseSourceFor } from "@/lib/screen-data/database";
+import { prisma } from "@/lib/db";
+import { openClubIdOf } from "@/lib/services/open-club";
 import type { ScreenSource } from "@/lib/screen-data/source";
 import { computeCI } from "@/lib/metrics/compounding-index";
 import { computeDriftScore } from "@/lib/metrics/drift-score";
@@ -366,13 +368,14 @@ export async function buildCommandData(
 
 const _cacheMap = new Map<string, (filter?: CommandFilter) => Promise<CommandData>>();
 
-function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Promise<CommandData> {
-  if (!_cacheMap.has(userId)) {
+function _getCommandDataCached(userId: string, clubId: string): (filter?: CommandFilter) => Promise<CommandData> {
+  const key = `${userId}:${clubId}`;
+  if (!_cacheMap.has(key)) {
     _cacheMap.set(
-      userId,
+      key,
       unstable_cache(
-        (filter?: CommandFilter) => buildCommandData(databaseSource, userId, filter),
-        [`command-data:${userId}`],
+        (filter?: CommandFilter) => buildCommandData(databaseSourceFor(clubId), userId, filter),
+        [`command-data:${key}`],
         {
           tags: ["command-data", `command-data:${userId}`],
           revalidate: 300, // 5-minute fallback in case tag-based invalidation misses
@@ -380,9 +383,10 @@ function _getCommandDataCached(userId: string): (filter?: CommandFilter) => Prom
       )
     );
   }
-  return _cacheMap.get(userId)!;
+  return _cacheMap.get(key)!;
 }
 
-export function getCommandData(userId: string, filter?: CommandFilter): Promise<CommandData> {
-  return _getCommandDataCached(userId)(filter);
+/** Home's data in the Account's open Club (#79). */
+export async function getCommandData(userId: string, filter?: CommandFilter): Promise<CommandData> {
+  return _getCommandDataCached(userId, await openClubIdOf(prisma, userId))(filter);
 }

@@ -28,10 +28,10 @@ jest.mock("@/lib/db", () => ({
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withAccountReads, withClubMembers } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
-beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]), user: withAccountReads(prisma.user) }));
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-1", role: "admin" }]), user: withAccountReads(prisma.user), player: withClubMembers(prisma.player) }));
 import { writeAuditEvent } from "@/lib/services/audit";
 import { POST } from "./route";
 
@@ -143,4 +143,12 @@ it("is for Admins only", async () => {
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-1", role: "user" } } as never);
   const res = await merge({ keepId: "keep", mergeId: "dupe" });
   expect(res.status).toBe(403);
+});
+
+it("doesn't find a Player in another Club than the open one, and merges nothing (#79)", async () => {
+  Object.assign(prisma, { player: withClubMembers(prisma.player, { dupe: "club-harbour" }) });
+  const res = await merge({ keepId: "keep", mergeId: "dupe" });
+  expect(res.status).toBe(404);
+  expect(tx.matchParticipant.updateMany).not.toHaveBeenCalled();
+  expect(writeAuditEvent).not.toHaveBeenCalled();
 });

@@ -7,17 +7,22 @@
 jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 jest.mock("@/lib/db", () => ({
   prisma: {
-    player: { findFirst: jest.fn() },
+    player: { findFirst: jest.fn(), aggregate: jest.fn() },
     user: { findUnique: jest.fn() },
     matchParticipant: { findMany: jest.fn() },
     ratingSnapshot: { findMany: jest.fn() },
     match: { findMany: jest.fn() },
-    communityStats: { findUnique: jest.fn() },
+    clubMember: { findMany: jest.fn().mockResolvedValue([]) },
+    clubRole: { findMany: jest.fn().mockResolvedValue([]) },
   },
 }));
 
 import { prisma } from "@/lib/db";
 import { getCommandData } from "./command";
+
+/** The open Club's Members' Ratings, as the database sums them up. */
+const memberStats = (count: number, avg: number, min: number, max: number) =>
+  ({ _count: { _all: count }, _avg: { rating: avg }, _min: { rating: min }, _max: { rating: max } }) as never;
 
 const NAMES: Record<string, string> = {
   p1: "Riley",
@@ -139,14 +144,7 @@ beforeEach(() => {
     .mocked(prisma.ratingSnapshot.findMany)
     .mockResolvedValue(DAYS.map(snapshot) as never);
   jest.mocked(prisma.match.findMany).mockResolvedValue(EDITABLE as never);
-  jest
-    .mocked(prisma.communityStats.findUnique)
-    .mockResolvedValue({
-      totalCount: 12,
-      avgRating: 1020,
-      minRating: 900,
-      maxRating: 1150,
-    } as never);
+  jest.mocked(prisma.player.aggregate).mockResolvedValue(memberStats(12, 1020, 900, 1150));
 });
 
 it("shows an Account with no Player as such", async () => {
@@ -167,18 +165,11 @@ it("builds Home for a Player, as before", async () => {
 });
 
 it("hides the community stats with fewer than three Players", async () => {
-  jest
-    .mocked(prisma.communityStats.findUnique)
-    .mockResolvedValue({
-      totalCount: 2,
-      avgRating: 1,
-      minRating: 1,
-      maxRating: 1,
-    } as never);
+  jest.mocked(prisma.player.aggregate).mockResolvedValue(memberStats(2, 1, 1, 1));
   expect((await getCommandData("user-1")).communityStats).toBeNull();
 });
 
-it("reads a filtered window the same way as before", async () => {
+it("reads a filtered window in the open Club", async () => {
   const filter = { from: day(5), to: day(10), tag: "Winter League" };
   await getCommandData("user-2", filter);
   const [participations] = jest
@@ -187,6 +178,7 @@ it("reads a filtered window the same way as before", async () => {
   expect((participations as { where: unknown }).where).toEqual({
     playerId: "p1",
     match: {
+      clubId: "founders-club",
       voidedAt: null,
       matchDate: { gte: day(5), lte: day(10) },
       tag: "Winter League",
@@ -198,7 +190,7 @@ it("reads a filtered window the same way as before", async () => {
     where: {
       playerId: "p1",
       matchDate: { gte: day(5), lte: day(10) },
-      match: { tag: "Winter League" },
+      match: { clubId: "founders-club", tag: "Winter League" },
     },
     orderBy: { matchDate: "desc" },
     take: 20,
@@ -210,6 +202,29 @@ it("reads a filtered window the same way as before", async () => {
       }
     ).where.enteredByUserId,
   ).toBe("user-2");
+});
+
+it("shows Home in the open Club: its Matches, Ratings over time and Members' stats", async () => {
+  jest.mocked(prisma.user.findUnique).mockResolvedValue({
+    emailVerifiedAt: day(1),
+    displayName: "Riley R",
+    openClubId: "club-harbour",
+    vectorTeamSince: null,
+  } as never);
+  jest.mocked(prisma.clubMember.findMany).mockResolvedValue([{ clubId: "founders-club" }, { clubId: "club-harbour" }] as never);
+
+  await getCommandData("user-3");
+
+  const participationClubs = jest
+    .mocked(prisma.matchParticipant.findMany)
+    .mock.calls.map(([a]) => (a as { where: { match: { clubId: string } } }).where.match.clubId);
+  expect(new Set(participationClubs)).toEqual(new Set(["club-harbour"]));
+  const snapshots = jest.mocked(prisma.ratingSnapshot.findMany).mock.calls.at(-1)![0] as { where: { match: object } };
+  expect(snapshots.where.match).toEqual({ clubId: "club-harbour" });
+  const recorded = jest.mocked(prisma.match.findMany).mock.calls.at(-1)![0] as { where: { clubId: string } };
+  expect(recorded.where.clubId).toBe("club-harbour");
+  const stats = jest.mocked(prisma.player.aggregate).mock.calls.at(-1)![0] as { where: object };
+  expect(stats.where).toEqual({ deletedAt: null, clubMemberships: { some: { clubId: "club-harbour", leftAt: null } } });
 });
 
 // Recorded from getCommandData before the move.

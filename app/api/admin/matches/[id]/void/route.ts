@@ -15,18 +15,20 @@ export async function POST(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   const { id } = await params;
 
   const match = await prisma.match.findUnique({
     where: { id },
-    select: { id: true, voidedAt: true, tag: true },
+    select: { id: true, voidedAt: true, tag: true, clubId: true },
   });
-  if (!match) {
+  // Not found, too, when it's in another Club than the open one (#79).
+  if (!match || match.clubId !== admin.clubId) {
     return NextResponse.json({ error: "Match not found" }, { status: 404 });
   }
   if (match.voidedAt) {
@@ -44,6 +46,7 @@ export async function POST(
       entityId: id,
       actionType: "void_match",
       adminUserId: adminId,
+      clubId: admin.clubId,
     },
     prisma,
   );

@@ -13,7 +13,9 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { databaseSource } from "@/lib/screen-data/database";
+import { databaseSourceFor } from "@/lib/screen-data/database";
+
+const databaseSource = databaseSourceFor("founders-club");
 import { eventTags, recentOpponents } from "./pickers";
 
 const person = (id: string, displayName: string, more: object = {}) => ({
@@ -84,8 +86,8 @@ describe("eventTags", () => {
     await eventTags(databaseSource, { isAdmin: true, playerId: "me" });
     const wheres = jest.mocked(prisma.match.findMany).mock.calls.map(([a]) => (a as { where: object }).where);
     expect(wheres).toEqual([
-      { voidedAt: null, tag: { not: null }, participants: { some: { playerId: "me" } } },
-      { voidedAt: null, tag: { not: null } },
+      { clubId: "founders-club", voidedAt: null, tag: { not: null }, participants: { some: { playerId: "me" } } },
+      { clubId: "founders-club", voidedAt: null, tag: { not: null } },
     ]);
   });
 

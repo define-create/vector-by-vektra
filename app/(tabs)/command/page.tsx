@@ -5,8 +5,9 @@ import { authOptions } from "@/lib/auth";
 import { type CommandFilter } from "@/lib/services/command";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { getClubHome } from "@/lib/services/club-home";
-import { databaseSource } from "@/lib/screen-data/database";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { prisma } from "@/lib/db";
+import { databaseSourceFor } from "@/lib/screen-data/database";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { buildDemoCommandData } from "@/lib/services/demo-command-data";
 import { PreviewBanner } from "@/components/PreviewBanner";
 import { ClubSnapshot } from "@/components/command/ClubSnapshot";
@@ -59,7 +60,7 @@ export default async function CommandPage({
         <>
           <FirstMatchPrompt matchCount={newPlayer.matchCount} hasPlayer={newPlayer.hasPlayer} />
           <Suspense fallback={null}>
-            <NewPlayerClub />
+            <NewPlayerClub userId={userId} />
           </Suspense>
           <PreviewBanner />
         </>
@@ -97,11 +98,12 @@ export default async function CommandPage({
   );
 }
 
-/** The Founders Club, real, on a new Player's Home (#71). */
-async function NewPlayerClub() {
+/** The open Club, real, on a new Player's Home (#71, #79). */
+async function NewPlayerClub({ userId }: { userId: string }) {
+  const clubId = await openClubIdOf(prisma, userId);
   const [clubName, home] = await Promise.all([
-    databaseSource.clubName(FOUNDERS_CLUB_ID),
-    getClubHome(FOUNDERS_CLUB_ID),
+    databaseSourceFor(clubId).clubName(clubId),
+    getClubHome(clubId),
   ]);
   return <ClubSnapshot clubName={clubName ?? "Your Club"} home={home} />;
 }

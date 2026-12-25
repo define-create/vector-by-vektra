@@ -12,14 +12,14 @@ import { normaliseName } from "@/lib/name-key";
 // ---------------------------------------------------------------------------
 
 export async function GET() {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const rows = await prisma.match.groupBy({
     by: ["tag"],
-    where: { tag: { not: null }, voidedAt: null },
+    where: { clubId: admin.clubId, tag: { not: null }, voidedAt: null },
     _count: { id: true },
     orderBy: { tag: "asc" },
   });
@@ -39,10 +39,11 @@ export async function GET() {
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const adminId = (await signedInAdmin())?.userId ?? null;
-  if (!adminId) {
+  const admin = await signedInAdmin();
+  if (!admin) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  const adminId = admin.userId;
 
   const body = await req.json().catch(() => ({})) as { from?: unknown; to?: unknown };
   const fromTag = typeof body.from === "string" ? body.from.trim() : "";
@@ -63,6 +64,7 @@ export async function POST(req: NextRequest) {
       entityId: "bulk",
       actionType: "rename_tag",
       adminUserId: adminId,
+      clubId: admin.clubId,
       metadata: { from: fromTag, to: name, matchesUpdated, merged },
     },
     prisma,

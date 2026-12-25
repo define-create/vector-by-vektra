@@ -36,10 +36,10 @@ jest.mock("@/lib/db", () => ({
 import { POST } from "./route";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
-import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
+import { clubRoleTable, withAccountReads, withClubMembers } from "@/lib/testing/club-role-table";
 
 // The Admin holds the Founders Club's Admin role (#77); everyone else holds none.
-beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-user-id", role: "admin" }]), user: withAccountReads(prisma.user) }));
+beforeEach(() => Object.assign(prisma, { clubRole: clubRoleTable([{ userId: "admin-user-id", role: "admin" }]), user: withAccountReads(prisma.user), player: withClubMembers(), club: { findUnique: jest.fn(async () => ({ timeZone: "America/New_York" })) } }));
 import { fakeEvents } from "@/lib/services/fake-events";
 import { runRecompute } from "@/lib/services/recompute";
 
@@ -56,6 +56,7 @@ const ORIGINAL_MATCH = {
   voidedAt: null,
   matchDate: new Date("2026-04-11T12:00:00.000Z"),
   tag: "April 11 new",
+  clubId: "founders-club",
 };
 
 const VALID_BODY = {
@@ -187,5 +188,42 @@ describe("POST /api/admin/matches/[id]/edit", () => {
 
     expect(res.status).toBe(400);
     expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  describe("in the open Club (#79)", () => {
+    const edit = (body: unknown = VALID_BODY) =>
+      POST(makeRequest("match-original-id", body), { params: Promise.resolve({ id: "match-original-id" }) });
+
+    beforeEach(() => {
+      (getServerSession as jest.Mock).mockResolvedValue(ADMIN_SESSION);
+    });
+
+    it("doesn't find a Match in another Club, and changes nothing", async () => {
+      (prisma.match.findUnique as jest.Mock).mockResolvedValue({ ...ORIGINAL_MATCH, clubId: "club-harbour" });
+      expect((await edit()).status).toBe(404);
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("refuses a Player who isn't in the Club, and changes nothing", async () => {
+      (prisma.match.findUnique as jest.Mock).mockResolvedValue(ORIGINAL_MATCH);
+      Object.assign(prisma, { player: withClubMembers(undefined, { "player-elsewhere": "club-harbour" }) });
+      const res = await edit({ ...VALID_BODY, team2: ["player-3", "player-elsewhere"] });
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as { error: string }).error).toBe("Every Player must be in this Club.");
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("puts the replacement in the same Club", async () => {
+      (prisma.match.findUnique as jest.Mock).mockResolvedValue(ORIGINAL_MATCH);
+      const create = jest.fn(async () => ({ id: "new", tag: null }));
+      (prisma.$transaction as jest.Mock).mockImplementation(async (fn: (tx: unknown) => unknown) =>
+        fn({
+          event: fakeEvents([]).table,
+          match: { update: jest.fn(), create },
+          dispute: { findFirst: jest.fn().mockResolvedValue(null) },
+        }));
+      expect((await edit({ ...VALID_BODY, tag: null })).status).toBe(200);
+      expect((create.mock.calls[0] as unknown as [{ data: { clubId: string } }])[0].data.clubId).toBe("founders-club");
+    });
   });
 });
