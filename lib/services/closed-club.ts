@@ -1,3 +1,6 @@
+// A closed Club is read-only (#85): whether one is, and what a route that
+// would change something in it answers.
+
 import { NextResponse } from "next/server";
 import type { PrismaClient } from "@/app/generated/prisma/client";
 

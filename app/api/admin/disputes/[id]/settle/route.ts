@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { signedInAdmin } from "@/lib/admin-access";
 import { parseBatch } from "@/lib/services/match-batch";
 import { acceptDispute, namesMe, rejectDispute } from "@/lib/services/settle-dispute";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/disputes/[id]/settle — an Admin settles a Dispute (#48).

@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { giveRole, listRoles, removeRole, type ClubRoleKind } from "@/lib/services/club-roles";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // Club roles (#77): an Admin of the open Club (#78), or the Vector Team, gives

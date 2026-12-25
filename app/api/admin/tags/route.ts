@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { renameEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { normaliseName } from "@/lib/name-key";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/tags

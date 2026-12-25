@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { prisma } from "@/lib/db";
 import { acceptDispute } from "@/lib/services/settle-dispute";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/disputes/[id]/accept — the Recorder of a disputed Match accepts the

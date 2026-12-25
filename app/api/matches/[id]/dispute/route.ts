@@ -9,7 +9,7 @@ import { BARRING_DISPUTES, raiseDispute, type OpenDispute, type ProposedPlayer }
 import { parseBatch } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { adminEmails } from "@/lib/services/club-roles";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/[id]/dispute — a Player proposes the right result (#47).

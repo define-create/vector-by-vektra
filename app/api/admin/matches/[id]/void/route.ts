@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { settleWithMatch } from "@/lib/services/settle-dispute";
 import { runRecompute } from "@/lib/services/recompute";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/matches/[id]/void

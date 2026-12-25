@@ -7,7 +7,7 @@ import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-recor
 import { settleWithMatch } from "@/lib/services/settle-dispute";
 import { runRecompute } from "@/lib/services/recompute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/matches/[id]/edit

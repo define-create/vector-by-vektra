@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { NO_CLUB } from "@/lib/clubs";
+import { isClubClosed } from "@/lib/services/closed-club";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 // ---------------------------------------------------------------------------
@@ -48,7 +49,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Display name is required" }, { status: 400 });
     }
 
-    const clubId = await openClubIdOf(prisma, session.user.id);
+    const openId = await openClubIdOf(prisma, session.user.id);
+    // A closed Club gains no Members (#85): the Player is in no Club, as if there were none open.
+    const clubId = openId !== NO_CLUB && (await isClubClosed(prisma, openId)) ? NO_CLUB : openId;
     const player = await prisma.player.create({
       data: {
         userId: session.user.id,

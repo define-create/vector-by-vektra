@@ -97,7 +97,12 @@ export async function openClubOf(db: Db, userId: string): Promise<OpenClub> {
 
 /** Whether the Account may see the Club's Matches: it's in the Club, or on the Vector Team. */
 export async function seesClub(db: Db, userId: string, clubId: string): Promise<boolean> {
-  return mayOpen(await accountOf(db, userId), clubId);
+  const account = await accountOf(db, userId);
+  if (!mayOpen(account, clubId)) return false;
+  // A deleted Club's memberships and roles have ended; the Vector Team doesn't see it either (#85).
+  if (!isVectorTeam(account)) return true;
+  const club = await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true } });
+  return club != null && !club.deletedAt;
 }
 
 /** Opens a Club for the Account, if it may open it. */

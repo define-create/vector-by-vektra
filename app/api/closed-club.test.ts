@@ -38,7 +38,7 @@ const table = (reads: Record<string, unknown> = {}) => ({
 jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { prisma } from "@/lib/db";
 
-import { CLOSED_CLUB_MESSAGE } from "@/lib/services/closed-club-reply";
+import { CLOSED_CLUB_MESSAGE } from "@/lib/services/closed-club";
 import { POST as record } from "./matches/route";
 import { POST as check } from "./matches/check/route";
 import { PATCH as editOwn } from "./matches/[id]/route";

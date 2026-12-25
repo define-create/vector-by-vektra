@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
-import { deleteClub } from "@/lib/services/club-lifecycle";
+import { deleteClub, endingsAllowed } from "@/lib/services/club-lifecycle";
 import { runRecompute } from "@/lib/services/recompute";
 import { signedInAdmin } from "@/lib/admin-access";
 import { CLUB_NAME_RULE, MAX_CLUB_NAME_LENGTH, tidyName } from "@/lib/names";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // The open Club, for its Admins and the Vector Team.
@@ -37,9 +36,8 @@ export async function GET() {
     prisma.club.findUnique({ where: { id: admin.clubId }, select: { name: true } }),
     prisma.match.count({ where: { clubId: admin.clubId, voidedAt: null } }),
   ]);
-  const founders = admin.clubId === FOUNDERS_CLUB_ID;
-  const mayDelete = !founders && (matches === 0 || admin.vectorTeam);
-  return NextResponse.json({ name: club?.name ?? "", closed: admin.closed, matches, mayDelete, mayClose: !founders });
+  const allowed = endingsAllowed(admin.clubId, matches, admin.vectorTeam);
+  return NextResponse.json({ name: club?.name ?? "", closed: admin.closed, matches, ...allowed });
 }
 
 export async function DELETE() {

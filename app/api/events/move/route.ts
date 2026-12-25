@@ -9,7 +9,7 @@ import { NO_CLUB } from "@/lib/clubs";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { countMatchesToday } from "@/lib/services/event-choice";
 import { findEventName, moveTodaysMatches, TagTaken, tagTakenReply } from "@/lib/services/event-record";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // Moving the Matches this Account recorded this Club Day to another Event (#39).

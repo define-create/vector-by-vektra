@@ -25,7 +25,7 @@ import {
 } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { mayRecordForOthers, openClubOf } from "@/lib/services/open-club";
-import { closedClubReply } from "@/lib/services/closed-club-reply";
+import { closedClubReply } from "@/lib/services/closed-club";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
 export interface DuplicateEntry {

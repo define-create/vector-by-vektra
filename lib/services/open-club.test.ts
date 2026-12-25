@@ -5,7 +5,7 @@
 
 import { fakePrisma } from "@/lib/testing/fake-prisma";
 import { FOUNDERS_CLUB_ID, NO_CLUB } from "@/lib/clubs";
-import { actsAsAdminOf, clubsOf, openClub, openClubOf } from "./open-club";
+import { actsAsAdminOf, clubsOf, openClub, openClubOf, seesClub } from "./open-club";
 
 const fake = fakePrisma();
 let db: ReturnType<typeof fake.reset>;
@@ -111,6 +111,8 @@ describe("the open Club", () => {
     expect(ids(await clubsOf(db as never, "u-team"))).toEqual([FOUNDERS_CLUB_ID, "club-harbour"]);
     expect(await openClub(db as never, "u-team", "club-riverside")).toBe("not_yours");
     expect(await openClub(db as never, "u-team", "club-nowhere")).toBe("not_yours");
+    expect(await seesClub(db as never, "u-team", "club-riverside")).toBe(false);
+    expect(await seesClub(db as never, "u-team", "club-harbour")).toBe(true);
   });
 });
 

@@ -121,6 +121,17 @@ export async function removeMember(
 // Closing and deleting
 // ---------------------------------------------------------------------------
 
+/**
+ * What an Admin may do to the Club, for the Club screen: close it, unless it's
+ * the Founders Club; delete it, too, when it has no Matches (Void ones aside),
+ * or with Matches when they're on the Vector Team. closeClub and deleteClub
+ * hold to the same rules.
+ */
+export function endingsAllowed(clubId: string, matches: number, vectorTeam: boolean) {
+  const founders = clubId === FOUNDERS_CLUB_ID;
+  return { mayClose: !founders, mayDelete: !founders && (matches === 0 || vectorTeam) };
+}
+
 /** Closes the Club, once. The Founders Club stays open. */
 export async function closeClub(
   tx: Tx,
@@ -128,7 +139,7 @@ export async function closeClub(
   byUserId: string,
   now: Date,
 ): Promise<"closed" | "already" | "founders"> {
-  if (clubId === FOUNDERS_CLUB_ID) return "founders";
+  if (!endingsAllowed(clubId, 0, false).mayClose) return "founders";
   const { count } = await tx.club.updateMany({
     where: { id: clubId, closedAt: null, deletedAt: null },
     data: { closedAt: now },
@@ -157,13 +168,13 @@ export async function deleteClub(
   now: Date,
 ): Promise<DeleteResult> {
   const { clubId, byUserId, vectorTeam } = change;
-  if (clubId === FOUNDERS_CLUB_ID) return { outcome: "founders" };
+  if (!endingsAllowed(clubId, 0, true).mayDelete) return { outcome: "founders" };
   await lockClub(tx, clubId);
   const club = await tx.club.findUnique({ where: { id: clubId }, select: { name: true, deletedAt: true } });
   if (!club || club.deletedAt) return { outcome: "not_found" };
 
   const live = await tx.match.findMany({ where: { clubId, voidedAt: null }, select: { id: true } });
-  if (live.length > 0 && !vectorTeam) return { outcome: "has_matches" };
+  if (!endingsAllowed(clubId, live.length, vectorTeam).mayDelete) return { outcome: "has_matches" };
 
   for (const { id } of live) await settleWithMatch(tx, id, byUserId, null, clubId);
   if (live.length > 0) await tx.match.updateMany({ where: { clubId, voidedAt: null }, data: { voidedAt: now } });

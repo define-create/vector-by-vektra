@@ -9,7 +9,7 @@ import { NO_CLUB } from "@/lib/clubs";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { deleteUnusedEvent, ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
-import { closedClubReply, isClubClosed } from "@/lib/services/closed-club-reply";
+import { closedClubReply, isClubClosed } from "@/lib/services/closed-club";
 
 // Public (auth-required) event data endpoint — no admin role check.
 

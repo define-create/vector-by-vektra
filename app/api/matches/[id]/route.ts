@@ -7,7 +7,7 @@ import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { closedClubReply, isClubClosed } from "@/lib/services/closed-club-reply";
+import { closedClubReply, isClubClosed } from "@/lib/services/closed-club";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/matches/[id]
