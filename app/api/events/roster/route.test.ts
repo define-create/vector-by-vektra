@@ -62,7 +62,9 @@ beforeEach(() => {
     { eventId: "sat", playerId: "p-riley", addedByUserId: "user-2", source: "recorded" },
     { eventId: "sat", playerId: "p-gone", addedByUserId: "user-2", source: "recorded" },
   ];
-  const eventIdOf = (key: string) => events.rows.find((e) => e.nameKey === key)?.id;
+  // A Roster is read by its Event's name key and Club (#81).
+  const eventIdOf = (where: { nameKey: string; clubId: string }) =>
+    events.rows.find((e) => e.nameKey === where.nameKey && (e.clubId ?? "founders-club") === where.clubId)?.id;
   const find = (id: string) => players.find((p) => p.id === id)!;
 
   Object.assign(prisma, {
@@ -90,7 +92,7 @@ beforeEach(() => {
     rosterEntry: {
       findMany: jest.fn(async ({ where }) =>
         entries
-          .filter((e) => e.eventId === eventIdOf(where.event.nameKey) && !find(e.playerId).deletedAt)
+          .filter((e) => e.eventId === eventIdOf(where.event) && !find(e.playerId).deletedAt)
           .map((e) => ({ ...e, player: find(e.playerId) })),
       ),
       createMany: jest.fn(async ({ data }: { data: Entry[] }) => {
@@ -100,7 +102,7 @@ beforeEach(() => {
       }),
       deleteMany: jest.fn(async ({ where }) => {
         entries = entries.filter(
-          (e) => !(e.playerId === where.playerId && e.eventId === eventIdOf(where.event.nameKey)),
+          (e) => !(e.playerId === where.playerId && e.eventId === eventIdOf(where.event)),
         );
       }),
     },
@@ -205,6 +207,29 @@ it("copies another Event's Roster, as added by hand and without deleted Players"
   expect(await namesIn(await add({ event: "Tuesday Ladder", copyFrom: "Sat Social" }))).toEqual(["Riley", "Sam"]);
   expect(entries.filter((e) => e.eventId === "tue").map((e) => e.source)).toEqual(["added", "added"]);
   expect(entries.filter((e) => e.eventId === "sat")).toHaveLength(3);
+});
+
+describe("another Club's Event (#81)", () => {
+  beforeEach(() => {
+    events.rows.push({ id: "cup", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-3", clubId: "club-harbour" });
+    entries.push({ eventId: "cup", playerId: "p-casey", addedByUserId: "user-3", source: "added" });
+  });
+
+  it("shows no Roster for it", async () => {
+    expect(await (await read("Harbour Cup")).json()).toEqual({ players: [] });
+  });
+
+  it("refuses adding to it, as a name that's taken, and adds nothing", async () => {
+    const res = await add({ event: "harbour cup", playerIds: ["p-riley"] });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "That name is taken; choose another." });
+    expect(entries).toHaveLength(4);
+  });
+
+  it("removes nobody from it", async () => {
+    await remove("Harbour Cup", "p-casey");
+    expect(entries).toHaveLength(4);
+  });
 });
 
 it("removes a Player from this Roster only, and twice is fine", async () => {

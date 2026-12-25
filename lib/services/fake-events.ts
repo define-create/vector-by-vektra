@@ -1,6 +1,7 @@
 /**
  * An in-memory "Event" table for route tests: the Prisma calls that
- * lib/services/event-record.ts makes, with the unique name key. Test use only.
+ * lib/services/event-record.ts makes, with the unique name key. An Event
+ * without a Club is the Founders Club's (#81). Test use only.
  */
 
 export interface FakeEvent {
@@ -9,7 +10,10 @@ export interface FakeEvent {
   nameKey: string;
   createdByUserId: string;
   createdAt?: Date;
+  clubId?: string;
 }
+
+const withClub = (r: FakeEvent) => ({ clubId: "founders-club", ...r });
 
 type NewEvent = Omit<FakeEvent, "id">;
 
@@ -21,8 +25,10 @@ export function fakeEvents(rows: FakeEvent[] = []) {
     return row;
   };
   const table = {
-    findUnique: jest.fn(async ({ where }: { where: { nameKey: string } }) =>
-      rows.find((r) => r.nameKey === where.nameKey) ?? null),
+    findUnique: jest.fn(async ({ where }: { where: { nameKey: string } }) => {
+      const row = rows.find((r) => r.nameKey === where.nameKey);
+      return row ? withClub(row) : null;
+    }),
     createMany: jest.fn(async ({ data }: { data: NewEvent[] }) => {
       const fresh = data.filter((d) => !rows.some((r) => r.nameKey === d.nameKey));
       fresh.forEach(add);

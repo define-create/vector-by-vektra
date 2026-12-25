@@ -30,6 +30,7 @@ const ME_USER = "user-me";
 const RECORDED_AT = new Date("2026-03-31T18:00:00.000Z");
 
 const MATCH = {
+  clubId: "founders-club",
   id: "m1",
   enteredByUserId: ME_USER,
   matchDate: RECORDED_AT,

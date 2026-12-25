@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { ensureEvent } from "@/lib/services/event-record";
+import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { settleWithMatch } from "@/lib/services/settle-dispute";
 import { runRecompute } from "@/lib/services/recompute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
@@ -99,7 +99,7 @@ export async function POST(
           enteredByUserId: adminId,
           clubId: admin.clubId,
           matchDate: newMatchDate,
-          tag: tag?.trim() ? await ensureEvent(tx, tag, adminId) : null,
+          tag: tag?.trim() ? await ensureEvent(tx, tag, adminId, admin.clubId) : null,
           fingerprint,
           replacesMatchId: id,
           participants: {
@@ -127,6 +127,7 @@ export async function POST(
       return created;
     });
   } catch (err) {
+    if (err instanceof TagTaken) return tagTakenReply();
     console.error(`[POST /api/admin/matches/${id}/edit] Transaction failed:`, err);
     return NextResponse.json({ error: "Failed to save edit — no changes were made" }, { status: 500 });
   }

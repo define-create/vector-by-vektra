@@ -306,6 +306,10 @@ model Event {
   club      Club          @relation(fields: [clubId], references: [id])
   createdBy User          @relation(fields: [createdByUserId], references: [id])
   roster    RosterEntry[]
+
+  // A Tag is unique within its Club (#81). The app-wide key on nameKey stays
+  // until a later release (ADR 0002), so for now a Tag is also unused elsewhere.
+  @@unique([clubId, nameKey])
 }
 
 // ---------------------------------------------------------------------------

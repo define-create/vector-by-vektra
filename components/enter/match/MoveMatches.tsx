@@ -24,25 +24,26 @@ export default function MoveMatches({
   onClose: () => void;
 }) {
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  /** Why they weren't moved, e.g. a name another Club has (#81). */
+  const [error, setError] = useState<string | null>(null);
   const one = count === 1;
   const them = one ? "it" : "them";
 
   async function move() {
     setBusy(true);
-    setFailed(false);
+    setError(null);
     try {
       const res = await fetch("/api/events/move", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ from, to }),
       });
-      const data = (await res.json()) as { event?: string | null };
-      if (!res.ok || data.event === undefined) throw new Error("not moved");
+      const data = (await res.json()) as { event?: string | null; message?: string };
+      if (!res.ok || data.event === undefined) throw new Error(data.message);
       onMoved(data.event);
       onDone();
-    } catch {
-      setFailed(true);
+    } catch (e) {
+      setError((e as Error).message || `${one ? "The Match wasn’t moved." : "The Matches weren’t moved."} Please try again.`);
       setBusy(false);
     }
   }
@@ -60,9 +61,9 @@ export default function MoveMatches({
           : `Moving puts ${them} under “${to}”, and the Players join its Roster.`}
         {" Scores stay the same."}
       </p>
-      {failed && (
+      {error && (
         <p role="alert" className={errorBox}>
-          {one ? "The Match wasn’t moved." : "The Matches weren’t moved."} Please try again.
+          {error}
         </p>
       )}
       <button type="button" className={primaryButton} disabled={busy} onClick={move}>

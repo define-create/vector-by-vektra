@@ -57,7 +57,7 @@ it("renames the Event and the Tag on its Matches", async () => {
   expect(body).toEqual({ ok: true, name: "Saturday Social", matchesUpdated: 3, merged: false });
   expect(events.rows).toEqual([{ ...SOCIAL, name: "Saturday Social", nameKey: "saturday social" }, LADDER]);
   expect(match.updateMany).toHaveBeenCalledWith({
-    where: { tag: { in: ["Sat Social"] }, voidedAt: null },
+    where: { clubId: "founders-club", tag: { in: ["Sat Social"] }, voidedAt: null },
     data: { tag: "Saturday Social" },
   });
 });
@@ -137,4 +137,25 @@ it("is for Admins only", async () => {
 
   expect((await rename("Sat Social", "X")).status).toBe(403);
   expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
+describe("Tags belong to a Club (#81)", () => {
+  const HARBOUR: FakeEvent = { id: "e3", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-3", clubId: "club-harbour" };
+
+  it("refuses renaming onto a name another Club's Event has, and changes nothing", async () => {
+    setup(SOCIAL, LADDER, HARBOUR);
+    expect(await rename("Sat Social", "harbour cup")).toEqual({
+      status: 409,
+      body: { error: "tag_taken", message: "That name is taken; choose another." },
+    });
+    expect(match.updateMany).not.toHaveBeenCalled();
+    expect(events.rows.map((e) => e.name)).toEqual(["Sat Social", "Tuesday Ladder", "Harbour Cup"]);
+  });
+
+  it("renames only this Club's Matches, and leaves another Club's Event alone", async () => {
+    setup(SOCIAL, LADDER, HARBOUR);
+    await rename("Harbour Cup", "Harbour Open");
+    expect(match.updateMany.mock.calls[0][0].where.clubId).toBe("founders-club");
+    expect(events.rows[2]).toEqual(HARBOUR);
+  });
 });

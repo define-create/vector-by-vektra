@@ -94,7 +94,8 @@ export default function EventSheet({
   const [found, setFound] = useState<{ q: string; events: EventSummary[] }>({ q: "", events: [] });
   const [view, setView] = useState<"events" | "roster" | "copy">(startAtRoster ? "roster" : "events");
   const [creating, setCreating] = useState(false);
-  const [createFailed, setCreateFailed] = useState(false);
+  /** Why the Event wasn't created, e.g. a name another Club has (#81). */
+  const [createError, setCreateError] = useState<string | null>(null);
   /** The unused Event being deleted, until confirmed. */
   const [deleting, setDeleting] = useState<EventSummary | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
@@ -140,18 +141,18 @@ export default function EventSheet({
 
   async function create() {
     setCreating(true);
-    setCreateFailed(false);
+    setCreateError(null);
     try {
       const res = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: q }),
       });
-      const data = (await res.json()) as { event?: string };
-      if (!res.ok || !data.event) throw new Error("not created");
+      const data = (await res.json()) as { event?: string; message?: string };
+      if (!res.ok || !data.event) throw new Error(data.message);
       pick(data.event, true);
-    } catch {
-      setCreateFailed(true);
+    } catch (e) {
+      setCreateError((e as Error).message || "The Event wasn’t created. Please try again.");
       setCreating(false);
     }
   }
@@ -319,7 +320,7 @@ export default function EventSheet({
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
-          setCreateFailed(false);
+          setCreateError(null);
         }}
         placeholder="Find or create an Event…"
         autoComplete="off"
@@ -328,9 +329,9 @@ export default function EventSheet({
       />
       {q ? (
         <>
-          {createFailed && (
+          {createError && (
             <p role="alert" className={errorBox}>
-              The Event wasn&rsquo;t created. Please try again.
+              {createError}
             </p>
           )}
           {canCreate && (

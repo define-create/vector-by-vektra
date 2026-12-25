@@ -4,30 +4,61 @@
  * the Event's own spelling: these functions return it.
  */
 
+import { NextResponse } from "next/server";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { todaysMatches } from "@/lib/services/event-choice";
+import { todaysMatches, type EventClub } from "@/lib/services/event-choice";
 import { addToRoster, moveRosterEntries } from "@/lib/services/roster";
 
 type EventDb = Pick<Prisma.TransactionClient, "event">;
 
-/** The existing Event's name for a typed Tag, ignoring case and spaces, or the Tag tidied up. */
-export async function findEventName(db: EventDb, typed: string): Promise<string> {
-  const event = await db.event.findUnique({ where: { nameKey: nameKey(typed) }, select: { name: true } });
-  return event?.name ?? normaliseName(typed);
+/**
+ * A Tag another Club already uses (#81). Tags are unique within a Club, and
+ * until a later release (ADR 0002) also across Clubs.
+ */
+export class TagTaken extends Error {
+  constructor() {
+    super("That name is taken; choose another.");
+  }
 }
 
-/** Like findEventName, and creates the Event on first use. Run it in the transaction that saves the Tag. */
-export async function ensureEvent(tx: EventDb, typed: string, userId: string): Promise<string> {
+/** What a route answers for TagTaken. */
+export const tagTakenReply = () =>
+  NextResponse.json({ error: "tag_taken", message: new TagTaken().message }, { status: 409 });
+
+/** The Event with this name key, and its Club. */
+const eventByKey = (db: EventDb, key: string) =>
+  db.event.findUnique({ where: { nameKey: key }, select: { id: true, name: true, clubId: true, createdByUserId: true } });
+
+/** The Club's Event for a typed Tag, ignoring case and spaces; another Club's is none (#81). */
+async function clubEvent(db: EventDb, typed: string, clubId: string) {
+  const event = await eventByKey(db, nameKey(typed));
+  return event?.clubId === clubId ? event : null;
+}
+
+/** The Club's existing Event's name for a typed Tag, ignoring case and spaces, or the Tag tidied up. */
+export async function findEventName(db: EventDb, typed: string, clubId: string): Promise<string> {
+  return (await clubEvent(db, typed, clubId))?.name ?? normaliseName(typed);
+}
+
+/**
+ * Like findEventName, and creates the Event in the Club on first use. Throws
+ * TagTaken for a name another Club uses. Run it in the transaction that saves
+ * the Tag.
+ */
+export async function ensureEvent(tx: EventDb, typed: string, userId: string, clubId: string): Promise<string> {
   const name = normaliseName(typed);
   const key = nameKey(typed);
-  const existing = await tx.event.findUnique({ where: { nameKey: key }, select: { name: true } });
+  const existing = await eventByKey(tx, key);
+  if (existing && existing.clubId !== clubId) throw new TagTaken();
   if (existing) return existing.name;
 
   // Two Recorders can use a new Event at the same moment: the second insert is
   // skipped, and the first one's spelling is read back.
-  await tx.event.createMany({ data: [{ name, nameKey: key, createdByUserId: userId }], skipDuplicates: true });
-  return findEventName(tx, name);
+  await tx.event.createMany({ data: [{ name, nameKey: key, createdByUserId: userId, clubId }], skipDuplicates: true });
+  const created = await eventByKey(tx, key);
+  if (created && created.clubId !== clubId) throw new TagTaken();
+  return created?.name ?? name;
 }
 
 /**
@@ -38,11 +69,13 @@ export async function renameEvent(
   tx: Pick<Prisma.TransactionClient, "event" | "match" | "rosterEntry">,
   from: string,
   to: string,
+  clubId: string,
 ): Promise<{ name: string; matchesUpdated: number; merged: boolean }> {
   const toKey = nameKey(to);
-  const source = await tx.event.findUnique({ where: { nameKey: nameKey(from) } });
+  const source = await clubEvent(tx, from, clubId);
   // The same key on both sides only changes the spelling.
-  const target = toKey === nameKey(from) ? null : await tx.event.findUnique({ where: { nameKey: toKey } });
+  const target = toKey === nameKey(from) ? null : await eventByKey(tx, toKey);
+  if (target && target.clubId !== clubId) throw new TagTaken();
   const name = target?.name ?? normaliseName(to);
 
   // A Tag saved before Events were records can lack a row: its first Match says who started it.
@@ -50,13 +83,13 @@ export async function renameEvent(
     source || target
       ? null
       : await tx.match.findFirst({
-          where: { tag: from, voidedAt: null },
+          where: { clubId, tag: from, voidedAt: null },
           orderBy: { createdAt: "asc" },
           select: { enteredByUserId: true, createdAt: true },
         });
 
   const { count } = await tx.match.updateMany({
-    where: { tag: { in: [...new Set([from, source?.name ?? from])] }, voidedAt: null },
+    where: { clubId, tag: { in: [...new Set([from, source?.name ?? from])] }, voidedAt: null },
     data: { tag: name },
   });
 
@@ -69,7 +102,7 @@ export async function renameEvent(
     await tx.event.update({ where: { id: source.id }, data: { name, nameKey: toKey } });
   } else if (firstMatch) {
     await tx.event.create({
-      data: { name, nameKey: toKey, createdByUserId: firstMatch.enteredByUserId, createdAt: firstMatch.createdAt },
+      data: { name, nameKey: toKey, createdByUserId: firstMatch.enteredByUserId, createdAt: firstMatch.createdAt, clubId },
     });
   }
   return { name, matchesUpdated: count, merged: target !== null };
@@ -86,21 +119,22 @@ export async function moveTodaysMatches(
   to: string | null,
   userId: string,
   now: Date,
+  club: EventClub,
 ): Promise<{ event: string | null; moved: number }> {
   const matches = await tx.match.findMany({
-    where: todaysMatches(from && (await findEventName(tx, from)), now, userId),
+    where: todaysMatches(from && (await findEventName(tx, from, club.id)), now, club, userId),
     select: { id: true, participants: { select: { playerId: true } } },
   });
-  if (matches.length === 0) return { event: to && (await findEventName(tx, to)), moved: 0 };
+  if (matches.length === 0) return { event: to && (await findEventName(tx, to, club.id)), moved: 0 };
 
-  const event = to && (await ensureEvent(tx, to, userId));
+  const event = to && (await ensureEvent(tx, to, userId, club.id));
   const { count } = await tx.match.updateMany({
     where: { id: { in: matches.map((m) => m.id) }, voidedAt: null },
     data: { tag: event },
   });
   if (event) {
     const played = matches.flatMap((m) => m.participants.map((p) => p.playerId));
-    await addToRoster(tx, event, played, userId, "recorded");
+    await addToRoster(tx, event, played, userId, "recorded", club.id);
   }
   return { event, moved: count };
 }
@@ -113,11 +147,12 @@ export async function deleteUnusedEvent(
   tx: Pick<Prisma.TransactionClient, "event" | "match">,
   name: string,
   userId: string,
+  clubId: string,
 ): Promise<"deleted" | "not_found" | "not_yours" | "has_matches"> {
-  const event = await tx.event.findUnique({ where: { nameKey: nameKey(name) } });
+  const event = await clubEvent(tx, name, clubId);
   if (!event) return "not_found";
   if (event.createdByUserId !== userId) return "not_yours";
-  if ((await tx.match.count({ where: { tag: event.name, voidedAt: null } })) > 0) return "has_matches";
+  if ((await tx.match.count({ where: { clubId, tag: event.name, voidedAt: null } })) > 0) return "has_matches";
   await tx.event.delete({ where: { id: event.id } });
   return "deleted";
 }

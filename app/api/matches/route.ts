@@ -12,9 +12,9 @@ import {
   slotsOf,
   type DuplicateEntry,
 } from "@/lib/services/batch-check";
-import { countMatchesToday } from "@/lib/services/event-choice";
+import { countMatchesToday, type EventClub } from "@/lib/services/event-choice";
 import type { NewPlayer } from "@/lib/services/match-batch";
-import { ensureEvent, findEventName } from "@/lib/services/event-record";
+import { ensureEvent, findEventName, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
 
     // An existing Event's own spelling, so one occasion never becomes two Events.
-    let tag = batch.event ? await findEventName(prisma, batch.event) : null;
+    let tag = batch.event ? await findEventName(prisma, batch.event, club.id) : null;
 
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
     const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club);
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest) {
           }
 
           // The Event is created when a Match first uses it.
-          if (tag) tag = await ensureEvent(tx, tag, userId);
+          if (tag) tag = await ensureEvent(tx, tag, userId, club.id);
 
           const saved = [];
           for (const [i, keys] of teamKeys.entries()) {
@@ -168,7 +168,7 @@ export async function POST(req: NextRequest) {
           }
           if (tag) {
             const played = teamKeys.flatMap((t) => [...t.team1, ...t.team2].map(idOf));
-            await addToRoster(tx, tag, played, userId, "recorded");
+            await addToRoster(tx, tag, played, userId, "recorded", club.id);
           }
           return saved;
         },
@@ -235,7 +235,7 @@ export async function POST(req: NextRequest) {
       {
         ok: true,
         event: tag,
-        eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt) : null,
+        eventMatchesToday: tag ? await countEventMatchesToday(tag, receivedAt, club) : null,
         // Whoever recorded the Match may give its new Players their Invites,
         // except a Guest, who can't create Invites.
         newPlayers: isGuest(account) ? [] : newPlayers,
@@ -249,6 +249,7 @@ export async function POST(req: NextRequest) {
       { status: 201 },
     );
   } catch (error) {
+    if (error instanceof TagTaken) return tagTakenReply();
     console.error(`${LOG} Error:`, error);
     return NextResponse.json({ error: "Failed to record the Matches" }, { status: 500 });
   }
@@ -258,9 +259,9 @@ export async function POST(req: NextRequest) {
  * The Event's Matches recorded this Club Day by anyone, for the Saved screen,
  * or null if counting fails: the Matches are saved either way.
  */
-async function countEventMatchesToday(tag: string, now: Date): Promise<number | null> {
+async function countEventMatchesToday(tag: string, now: Date, club: EventClub): Promise<number | null> {
   try {
-    return await countMatchesToday(prisma, tag, now);
+    return await countMatchesToday(prisma, tag, now, club);
   } catch (err) {
     console.error(`${LOG} Counting today's Matches for the Event failed (non-fatal):`, err);
     return null;

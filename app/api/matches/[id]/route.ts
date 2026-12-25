@@ -4,7 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
-import { ensureEvent } from "@/lib/services/event-record";
+import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
 
@@ -140,7 +140,7 @@ export async function PATCH(
       }
 
       // Update tag and/or fingerprint if changed
-      const tagValue = body.tag?.trim() ? await ensureEvent(tx, body.tag, session.user.id) : null;
+      const tagValue = body.tag?.trim() ? await ensureEvent(tx, body.tag, session.user.id, match.clubId) : null;
       if (hasTag || updatedFingerprint !== undefined) {
         await tx.match.update({
           where: { id },
@@ -174,6 +174,7 @@ export async function PATCH(
       },
     });
   } catch (error) {
+    if (error instanceof TagTaken) return tagTakenReply();
     console.error("[PATCH /api/matches/[id]] Error:", error);
     return NextResponse.json({ error: "Failed to update match" }, { status: 500 });
   }

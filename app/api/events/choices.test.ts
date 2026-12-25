@@ -11,6 +11,7 @@ jest.mock("@/lib/services/events", () => ({ getEventData: jest.fn() }));
 jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn() },
+    club: { findUnique: jest.fn() },
     event: { findMany: jest.fn(), findUnique: jest.fn(), createMany: jest.fn(), delete: jest.fn() },
     match: { findMany: jest.fn(), groupBy: jest.fn(), count: jest.fn() },
     $transaction: jest.fn(),
@@ -33,6 +34,7 @@ const MIDNIGHT = new Date("2026-12-18T05:00:00.000Z");
 
 const db = prisma as unknown as {
   user: { findUnique: jest.Mock };
+  club: { findUnique: jest.Mock };
   event: { findMany: jest.Mock; findUnique: jest.Mock; createMany: jest.Mock; delete: jest.Mock };
   match: { findMany: jest.Mock; groupBy: jest.Mock; count: jest.Mock };
   $transaction: jest.Mock;
@@ -43,6 +45,7 @@ beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: ME, role: "user" } } as never);
   db.user.findUnique.mockResolvedValue({ displayName: "Sam" });
+  db.club.findUnique.mockResolvedValue({ name: "Founders Club", timeZone: "America/New_York" });
   db.event.findMany.mockResolvedValue([]);
   db.match.findMany.mockResolvedValue([]);
   db.match.groupBy.mockResolvedValue([]);
@@ -71,6 +74,13 @@ describe("the default Event", () => {
   it("is auto-named by the Club Day when nothing was set up, and creates nothing", async () => {
     expect(await defaultEvent()).toBe("12/18 · Sam");
     expect(db.event.createMany).not.toHaveBeenCalled();
+  });
+
+  it("follows the open Club's time zone, and says which it is (#81)", async () => {
+    // 9 pm in New York is already 2 am the next day in London.
+    db.club.findUnique.mockResolvedValue({ name: "Harbour", timeZone: "Europe/London" });
+    expect(await (await getDefault()).json()).toEqual({ event: "12/19 · Sam", timeZone: "Europe/London" });
+    expect(db.event.findMany.mock.calls[0][0].where.OR[0].createdAt).toEqual({ gte: new Date("2026-12-19T00:00:00.000Z") });
   });
 
   it("is the Event this Account set up most recently this Club Day with no Match", async () => {
@@ -105,7 +115,7 @@ describe("the default Event", () => {
     db.match.findMany.mockResolvedValue([{ tag: "Sat Social" }]);
 
     expect(await defaultEvent()).toBe("12/18 · Sam");
-    expect(db.match.findMany.mock.calls[0][0].where).toEqual({ tag: { in: ["Sat Social"] }, voidedAt: null });
+    expect(db.match.findMany.mock.calls[0][0].where).toEqual({ clubId: "founders-club", tag: { in: ["Sat Social"] }, voidedAt: null });
   });
 });
 
@@ -150,7 +160,7 @@ describe("recent Events", () => {
       { name: "Tuesday Ladder", matches: 12, matchesToday: 0, lastMatchAt: "2026-12-15T23:00:00.000Z", madeByYou: false, madeBy: "Alex", roster: [] },
     ]);
     const [recent, all, today] = db.match.groupBy.mock.calls.map(([args]) => args.where);
-    expect(recent).toEqual({ tag: { not: null }, voidedAt: null, matchDate: { gte: WEEK_AGO } });
+    expect(recent).toEqual({ clubId: "founders-club", tag: { not: null }, voidedAt: null, matchDate: { gte: WEEK_AGO } });
     expect(all.matchDate).toBeUndefined(); // every Match of the Event, not just this week's
     expect(today.matchDate).toEqual({ gte: MIDNIGHT });
   });
@@ -209,7 +219,7 @@ describe("search", () => {
 
     const { events } = await (await search("  SAT   social")).json();
 
-    expect(db.event.findMany.mock.calls[0][0].where).toEqual({ nameKey: { contains: "sat social" } });
+    expect(db.event.findMany.mock.calls[0][0].where).toEqual({ clubId: "founders-club", nameKey: { contains: "sat social" } });
     expect(events.map((e: { name: string }) => e.name)).toEqual(["Sat Social", "Big Sat Social"]);
     expect(events[0]).toMatchObject({ matches: 0, lastMatchAt: null, madeBy: "Alex" });
   });
@@ -232,6 +242,19 @@ describe("creating an Event", () => {
     const res = await create({ name: "  Winter   Cup " });
     expect(await res.json()).toEqual({ event: "Winter Cup" });
     expect(events.rows[1]).toMatchObject({ name: "Winter Cup", nameKey: "winter cup", createdByUserId: ME });
+  });
+
+  it("creates it in the open Club (#81)", async () => {
+    await create({ name: "Winter Cup" });
+    expect(events.rows[1]?.clubId).toBe("founders-club");
+  });
+
+  it("refuses a name another Club's Event has, ignoring case and spaces (#81)", async () => {
+    events.rows.push({ id: "e9", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-2", clubId: "club-harbour" });
+    const res = await create({ name: "harbour  CUP" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "tag_taken", message: "That name is taken; choose another." });
+    expect(events.rows).toHaveLength(2);
   });
 
   it("answers with the existing Event when the name is taken, ignoring case and spaces", async () => {
@@ -264,7 +287,7 @@ describe("deleting an unused Event", () => {
   it("deletes one this Account created that has no Match, not counting Void ones", async () => {
     expect((await del("Sat Socail")).status).toBe(200);
     expect(names()).toEqual(["Tuesday Ladder"]);
-    expect(db.match.count).toHaveBeenCalledWith({ where: { tag: "Sat Socail", voidedAt: null } });
+    expect(db.match.count).toHaveBeenCalledWith({ where: { clubId: "founders-club", tag: "Sat Socail", voidedAt: null } });
   });
 
   it("refuses once it has a Match", async () => {
@@ -281,6 +304,12 @@ describe("deleting an unused Event", () => {
 
   it("says when it doesn't exist", async () => {
     expect((await del("Nowhere Open")).status).toBe(404);
+  });
+
+  it("treats another Club's Event as not there, even one this Account created (#81)", async () => {
+    events.rows.push({ id: "e9", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: ME, clubId: "club-harbour" });
+    expect((await del("Harbour Cup")).status).toBe(404);
+    expect(names()).toContain("Harbour Cup");
   });
 
   it("needs an Account", async () => {

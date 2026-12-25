@@ -23,6 +23,7 @@ export default async function DisputeMatchPage({ params }: { params: Promise<{ i
     prisma.match.findUnique({
       where: { id },
       select: {
+        clubId: true,
         enteredByUserId: true,
         voidedAt: true,
         matchDate: true,
@@ -66,7 +67,7 @@ export default async function DisputeMatchPage({ params }: { params: Promise<{ i
     details: `Recorded by ${match.enteredBy.displayName} ${clubMomentLabel(match.createdAt, now)}${match.tag ? ` · ${match.tag}` : ""}`,
   };
 
-  const roster = match.tag ? await readRoster(prisma, match.tag, userId) : [];
+  const roster = match.tag ? await readRoster(prisma, match.tag, userId, match.clubId) : [];
   return (
     <DisputeView
       recorded={recorded}

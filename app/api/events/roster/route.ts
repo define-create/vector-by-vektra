@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { nameKey, normaliseName } from "@/lib/name-key";
-import { ensureEvent } from "@/lib/services/event-record";
+import { ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { findOrCreateShadowPlayer, WhichPlayer } from "@/lib/services/players";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster";
@@ -26,8 +26,9 @@ async function signedInUserId(): Promise<string | null> {
 const unauthorized = () => NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 const refuse = (status: number, error: string) => NextResponse.json({ error }, { status });
 
-const rosterReply = async (event: string, userId: string) =>
-  NextResponse.json({ players: await readRoster(prisma, event, userId) });
+// The open Club's Event's Roster (#81).
+const rosterReply = async (event: string, userId: string, clubId: string) =>
+  NextResponse.json({ players: await readRoster(prisma, event, userId, clubId) });
 
 export async function GET(req: NextRequest) {
   const userId = await signedInUserId();
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   const event = req.nextUrl.searchParams.get("event") ?? "";
   if (!nameKey(event)) return refuse(400, "event is required");
-  return rosterReply(event, userId);
+  return rosterReply(event, userId, await openClubIdOf(prisma, userId));
 }
 
 export async function POST(req: NextRequest) {
@@ -70,17 +71,18 @@ export async function POST(req: NextRequest) {
   const clubId = await openClubIdOf(prisma, userId);
   try {
     const event = await prisma.$transaction(async (tx) => {
-      const name = await ensureEvent(tx, typedEvent, userId);
+      const name = await ensureEvent(tx, typedEvent, userId, clubId);
       const ids = [...playerIds];
       // One at a time: the same new name twice is one Player.
       for (const newName of names) ids.push((await findOrCreateShadowPlayer(newName, tx, clubId)).id);
-      if (copyFrom) ids.push(...(await rosterPlayerIds(tx, copyFrom)));
-      await addToRoster(tx, name, ids, userId, "added");
+      if (copyFrom) ids.push(...(await rosterPlayerIds(tx, copyFrom, clubId)));
+      await addToRoster(tx, name, ids, userId, "added", clubId);
       return name;
     });
-    return rosterReply(event, userId);
+    return rosterReply(event, userId, clubId);
   } catch (err) {
     if (err instanceof WhichPlayer) return refuse(409, err.message);
+    if (err instanceof TagTaken) return refuse(409, err.message);
     throw err;
   }
 }
@@ -94,6 +96,7 @@ export async function DELETE(req: NextRequest) {
   if (!nameKey(event) || !playerId) return refuse(400, "event and playerId are required");
 
   // Already removed by another Recorder: the same result.
-  await prisma.rosterEntry.deleteMany({ where: { playerId, event: { nameKey: nameKey(event) } } });
-  return rosterReply(event, userId);
+  const clubId = await openClubIdOf(prisma, userId);
+  await prisma.rosterEntry.deleteMany({ where: { playerId, event: { nameKey: nameKey(event), clubId } } });
+  return rosterReply(event, userId, clubId);
 }

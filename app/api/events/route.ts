@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { databaseSourceFor } from "@/lib/screen-data/database";
-import { deleteUnusedEvent, ensureEvent } from "@/lib/services/event-record";
+import { deleteUnusedEvent, ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
 
 // Public (auth-required) event data endpoint — no admin role check.
@@ -47,7 +47,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "name is required" }, { status: 400 });
   }
 
-  return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id) });
+  // In the open Club; a name another Club uses is refused (#81).
+  const clubId = await openClubIdOf(prisma, session.user.id);
+  try {
+    return NextResponse.json({ event: await ensureEvent(prisma, name, session.user.id, clubId) });
+  } catch (err) {
+    if (err instanceof TagTaken) return tagTakenReply();
+    throw err;
+  }
 }
 
 // DELETE /api/events?name=: deletes an Event you created that has no Matches.
@@ -66,7 +73,8 @@ export async function DELETE(req: NextRequest) {
   const userId = session.user.id;
 
   const name = req.nextUrl.searchParams.get("name") ?? "";
-  const result = await prisma.$transaction((tx) => deleteUnusedEvent(tx, name, userId));
+  const clubId = await openClubIdOf(prisma, userId);
+  const result = await prisma.$transaction((tx) => deleteUnusedEvent(tx, name, userId, clubId));
   if (result !== "deleted") {
     const { status, error } = REFUSED[result];
     return NextResponse.json({ error }, { status });

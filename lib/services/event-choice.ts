@@ -8,6 +8,12 @@ import { autoEventName } from "@/lib/auto-event-name";
 import { nameKey } from "@/lib/name-key";
 import { startOfClubDay } from "@/lib/time/club-day";
 
+/** The open Club: its Events, its Matches and its days (#81). */
+export interface EventClub {
+  id: string;
+  timeZone: string;
+}
+
 type Db = Pick<PrismaClient, "event" | "match" | "user">;
 
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -37,14 +43,17 @@ const byHandSince = (since: Date) => ({ source: "added" as const, addedAt: { gte
  * has no Match, not counting Void ones (as for Delete); otherwise the auto-named one, which gets an Event row
  * only when it's first used.
  */
-export async function defaultEvent(db: Db, userId: string, now: Date): Promise<string | null> {
+export async function defaultEvent(db: Db, userId: string, now: Date, club: EventClub): Promise<string | null> {
   const user = await db.user.findUnique({ where: { id: userId }, select: { displayName: true } });
   if (!user) return null;
 
-  const today = startOfClubDay(now);
+  const today = startOfClubDay(now, club.timeZone);
   const added = { addedByUserId: userId, ...byHandSince(today) };
   const setUp = await db.event.findMany({
-    where: { OR: [{ createdByUserId: userId, createdAt: { gte: today } }, { roster: { some: added } }] },
+    where: {
+      clubId: club.id,
+      OR: [{ createdByUserId: userId, createdAt: { gte: today } }, { roster: { some: added } }],
+    },
     select: {
       name: true,
       createdAt: true,
@@ -56,52 +65,66 @@ export async function defaultEvent(db: Db, userId: string, now: Date): Promise<s
   const names = setUp.sort((a, b) => setUpAt(b) - setUpAt(a)).map((e) => e.name);
   if (names.length > 0) {
     const used = await db.match.findMany({
-      where: { tag: { in: names }, voidedAt: null },
+      where: { clubId: club.id, tag: { in: names }, voidedAt: null },
       distinct: ["tag"],
       select: { tag: true },
     });
     const unused = names.find((name) => !used.some((m) => m.tag === name));
     if (unused) return unused;
   }
-  return autoEventName(now, user.displayName);
+  return autoEventName(now, user.displayName, club.timeZone);
 }
 
 /**
  * The last 7 days' Events, newest first: those anyone recorded a Match under or
  * added Players to the Roster of, and those this Account created, used or not.
  */
-export async function recentEvents(db: Db, userId: string, now: Date): Promise<EventSummary[]> {
+export async function recentEvents(db: Db, userId: string, now: Date, club: EventClub): Promise<EventSummary[]> {
   const since = windowStart(now);
   const [played, setUp] = await Promise.all([
-    db.match.groupBy({ by: ["tag"], where: { tag: { not: null }, voidedAt: null, matchDate: { gte: since } } }),
+    db.match.groupBy({
+      by: ["tag"],
+      where: { clubId: club.id, tag: { not: null }, voidedAt: null, matchDate: { gte: since } },
+    }),
     db.event.findMany({
-      where: { OR: [{ createdByUserId: userId, createdAt: { gte: since } }, { roster: { some: byHandSince(since) } }] },
+      where: {
+        clubId: club.id,
+        OR: [{ createdByUserId: userId, createdAt: { gte: since } }, { roster: { some: byHandSince(since) } }],
+      },
       select: { name: true },
     }),
   ]);
   const names = new Set([...played.flatMap((r) => (r.tag ? [r.tag] : [])), ...setUp.map((e) => e.name)]);
-  return summarise(db, [...names], userId, now);
+  return summarise(db, [...names], userId, now, club);
 }
 
-/** Every Event whose name contains the text, ignoring case and spaces: the exact name first, then newest first. */
-export async function searchEvents(db: Db, query: string, userId: string, now: Date): Promise<EventSummary[]> {
+/** The Club's Events whose name contains the text, ignoring case and spaces: the exact name first, then newest first. */
+export async function searchEvents(
+  db: Db,
+  query: string,
+  userId: string,
+  now: Date,
+  club: EventClub,
+): Promise<EventSummary[]> {
   const key = nameKey(query);
   if (!key) return [];
-  const rows = await db.event.findMany({ where: { nameKey: { contains: key } }, select: { name: true } });
-  const found = await summarise(db, rows.map((r) => r.name), userId, now);
+  const rows = await db.event.findMany({ where: { clubId: club.id, nameKey: { contains: key } }, select: { name: true } });
+  const found = await summarise(db, rows.map((r) => r.name), userId, now, club);
   const isExact = (e: EventSummary) => Number(nameKey(e.name) === key);
   return found.sort((a, b) => isExact(b) - isExact(a)).slice(0, SEARCH_LIMIT);
 }
 
 /**
- * Picks out the Matches recorded this Club Day under an Event, or under No Event
- * (null), by anyone or by one Recorder. A Correction keeps its Match's own date.
+ * Picks out the Club's Matches recorded this Club Day under an Event, or under
+ * No Event (null), by anyone or by one Recorder. A Correction keeps its Match's
+ * own date.
  */
-export function todaysMatches(name: string | null, now: Date, recorderUserId?: string) {
+export function todaysMatches(name: string | null, now: Date, club: EventClub, recorderUserId?: string) {
   return {
+    clubId: club.id,
     tag: name,
     voidedAt: null,
-    matchDate: { gte: startOfClubDay(now) },
+    matchDate: { gte: startOfClubDay(now, club.timeZone) },
     ...(recorderUserId && { enteredByUserId: recorderUserId }),
   };
 }
@@ -110,24 +133,25 @@ export function countMatchesToday(
   db: Pick<PrismaClient, "match">,
   name: string | null,
   now: Date,
+  club: EventClub,
   recorderUserId?: string,
 ): Promise<number> {
-  return db.match.count({ where: todaysMatches(name, now, recorderUserId) });
+  return db.match.count({ where: todaysMatches(name, now, club, recorderUserId) });
 }
 
 /** Newest first, by last Match or Roster change by hand, or by when it was created if it has neither. */
-async function summarise(db: Db, names: string[], userId: string, now: Date): Promise<EventSummary[]> {
+async function summarise(db: Db, names: string[], userId: string, now: Date, club: EventClub): Promise<EventSummary[]> {
   if (names.length === 0) return [];
-  const live = { tag: { in: names }, voidedAt: null };
+  const live = { clubId: club.id, tag: { in: names }, voidedAt: null };
   const [all, today, events] = await Promise.all([
     db.match.groupBy({ by: ["tag"], where: live, _count: { id: true }, _max: { matchDate: true } }),
     db.match.groupBy({
       by: ["tag"],
-      where: { ...live, matchDate: { gte: startOfClubDay(now) } },
+      where: { ...live, matchDate: { gte: startOfClubDay(now, club.timeZone) } },
       _count: { id: true },
     }),
     db.event.findMany({
-      where: { name: { in: names } },
+      where: { clubId: club.id, name: { in: names } },
       select: {
         name: true,
         createdByUserId: true,

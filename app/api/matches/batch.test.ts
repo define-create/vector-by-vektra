@@ -193,6 +193,7 @@ describe("saving a batch", () => {
     expect(body.eventMatchesToday).toBe(4);
     expect(prisma.match.count).toHaveBeenCalledWith({
       where: {
+        clubId: "founders-club",
         tag: "Tuesday Ladder",
         voidedAt: null,
         matchDate: { gte: new Date("2026-03-31T04:00:00.000Z") }, // midnight, New York
@@ -273,7 +274,7 @@ describe("the Event", () => {
 
     expect((await first.json()).event).toBe("Tuesday Ladder");
     expect(events.rows).toEqual([
-      { id: "event-0", name: "Tuesday Ladder", nameKey: "tuesday ladder", createdByUserId: ME_USER },
+      { id: "event-0", name: "Tuesday Ladder", nameKey: "tuesday ladder", createdByUserId: ME_USER, clubId: "founders-club" },
     ]);
     expect(tx.event.createMany).toHaveBeenCalledTimes(1);
   });
@@ -298,6 +299,16 @@ describe("the Event", () => {
     await post({ event: "Tuesday Ladder", matches: [myMatch()] });
 
     expect(tx.match.create.mock.calls[0][0].data.tag).toBe("TUESDAY Ladder");
+  });
+
+  it("refuses a name another Club's Event has, saving nothing (#81)", async () => {
+    events.rows.push({ id: "e1", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-other", clubId: "club-harbour" });
+
+    const res = await post({ event: "harbour  cup", matches: [myMatch()] });
+
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "tag_taken", message: "That name is taken; choose another." });
+    expect(tx.match.create).not.toHaveBeenCalled();
   });
 
   it("isn't created for No Event or a refused batch", async () => {

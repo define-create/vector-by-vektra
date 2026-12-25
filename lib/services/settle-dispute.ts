@@ -214,7 +214,7 @@ export async function acceptDispute(
           },
           select: { id: true },
         });
-        if (tag) await addToRoster(tx, tag, [...team1, ...team2], settledBy, "recorded");
+        if (tag) await addToRoster(tx, tag, [...team1, ...team2], settledBy, "recorded", match.clubId);
         if (!(await markSettled(tx, dispute, settledBy, outcome, correction.id))) throw new Refused("already_settled");
         return correction.id;
       },

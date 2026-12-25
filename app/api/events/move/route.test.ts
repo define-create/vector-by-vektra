@@ -22,6 +22,7 @@ const NOW = new Date("2026-12-19T02:00:00.000Z");
 
 interface Match {
   id: string;
+  clubId: string;
   tag: string | null;
   enteredByUserId: string;
   matchDate: Date;
@@ -41,6 +42,7 @@ let events: ReturnType<typeof fakeEvents>;
 
 const match = (id: string, more: Partial<Match> = {}): Match => ({
   id,
+  clubId: "founders-club",
   tag: "Sat Social",
   enteredByUserId: ME,
   matchDate: new Date("2026-12-18T22:00:00.000Z"),
@@ -67,17 +69,22 @@ beforeEach(() => {
     match("someone-elses", { enteredByUserId: "user-2" }),
     match("mine-no-event", { tag: null }),
     match("someone-elses-no-event", { tag: null, enteredByUserId: "user-2" }),
+    match("mine-in-harbour", { clubId: "club-harbour" }),
   ];
 
-  const find = ({ where }: { where: { tag: string | null; enteredByUserId: string; matchDate: { gte: Date } } }) =>
+  type Where = { clubId: string; tag: string | null; enteredByUserId: string; matchDate: { gte: Date } };
+  const find = ({ where }: { where: Where }) =>
     matches.filter(
       (m) =>
+        m.clubId === where.clubId &&
         m.tag === where.tag &&
         m.enteredByUserId === where.enteredByUserId &&
         m.matchDate >= where.matchDate.gte &&
         !m.voidedAt,
     );
   Object.assign(prisma, {
+    user: { findUnique: jest.fn(async () => ({ openClubId: null, vectorTeamSince: null })) },
+    club: { findUnique: jest.fn(async () => ({ name: "Founders Club", timeZone: "America/New_York" })) },
     event: events.table,
     match: {
       count: jest.fn(async (args) => find(args).length),
@@ -110,7 +117,8 @@ const count = async (query = "") => {
   const res = await GET(new NextRequest(`http://localhost/api/events/move${query}`));
   return { status: res.status, body: await res.json() };
 };
-const idsUnder = (tag: string | null) => matches.filter((m) => m.tag === tag).map((m) => m.id);
+const idsUnder = (tag: string | null) =>
+  matches.filter((m) => m.tag === tag && m.clubId === "founders-club").map((m) => m.id);
 
 it("moves only the Matches you recorded this Club Day, and changes only their Event", async () => {
   const before = structuredClone(matches);
@@ -172,6 +180,20 @@ it("moves to No Event without touching a Roster", async () => {
   expect((await move({ from: "Sat Social", to: null })).body).toEqual({ event: null, moved: 2 });
   expect(idsUnder(null)).toEqual(["mine-1", "mine-2", "mine-no-event", "someone-elses-no-event"]);
   expect(entries).toHaveLength(1);
+});
+
+it("moves only the open Club's Matches, and leaves another Club's Event alone (#81)", async () => {
+  expect((await move({ from: "Sat Social", to: "Tuesday Ladder" })).body.moved).toBe(2);
+  expect(matches.find((m) => m.id === "mine-in-harbour")?.tag).toBe("Sat Social");
+});
+
+it("refuses a name another Club's Event has, and moves nothing (#81)", async () => {
+  events.rows.push({ id: "cup", name: "Harbour Cup", nameKey: "harbour cup", createdByUserId: "user-2", clubId: "club-harbour" });
+  expect(await move({ from: "Sat Social", to: "harbour cup" })).toEqual({
+    status: 409,
+    body: { error: "tag_taken", message: "That name is taken; choose another." },
+  });
+  expect(idsUnder("Sat Social")).toHaveLength(5);
 });
 
 it("creates nothing when there's nothing to move", async () => {

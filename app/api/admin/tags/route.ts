@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { renameEvent } from "@/lib/services/event-record";
+import { renameEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 import { normaliseName } from "@/lib/name-key";
 
 // ---------------------------------------------------------------------------
@@ -56,7 +56,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "'from' and 'to' must be different" }, { status: 400 });
   }
 
-  const { name, matchesUpdated, merged } = await prisma.$transaction((tx) => renameEvent(tx, fromTag, toTag));
+  let renamed: Awaited<ReturnType<typeof renameEvent>>;
+  try {
+    renamed = await prisma.$transaction((tx) => renameEvent(tx, fromTag, toTag, admin.clubId));
+  } catch (err) {
+    if (err instanceof TagTaken) return tagTakenReply();
+    throw err;
+  }
+  const { name, matchesUpdated, merged } = renamed;
 
   await writeAuditEvent(
     {

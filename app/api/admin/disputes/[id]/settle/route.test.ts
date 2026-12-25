@@ -132,7 +132,7 @@ beforeEach(() => {
   jest.mocked(prisma.match.findUniqueOrThrow).mockResolvedValue({ tag: "Tuesday Ladder" } as never);
   jest.mocked(prisma.match.create).mockResolvedValue({ id: "m2" } as never);
   jest.mocked(prisma.dispute.updateMany).mockResolvedValue({ count: 1 });
-  jest.mocked(prisma.event.findUnique).mockResolvedValue({ id: "e1" } as never);
+  jest.mocked(prisma.event.findUnique).mockResolvedValue({ id: "e1", clubId: "founders-club" } as never);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
 });
 afterEach(() => jest.useRealTimers());

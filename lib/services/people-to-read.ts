@@ -17,7 +17,7 @@ export async function peopleToRead(
   clubId: string,
 ): Promise<DraftPlayer[]> {
   const { userId, playerId, name } = recorder;
-  const roster = event ? await readRoster(db, event, userId) : [];
+  const roster = event ? await readRoster(db, event, userId, clubId) : [];
   const matches = await db.match.findMany({
     where: {
       clubId,

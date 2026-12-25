@@ -81,7 +81,7 @@ it("answers with none when nothing matches", async () => {
 });
 
 it("looks up the Event under its own spelling", async () => {
-  jest.mocked(prisma.event.findUnique).mockResolvedValue({ name: "Sat Social" } as never);
+  jest.mocked(prisma.event.findUnique).mockResolvedValue({ name: "Sat Social", clubId: "founders-club" } as never);
   jest.mocked(prisma.match.findMany).mockResolvedValue([
     earlierMatch({ tag: "Sat Social", matchDate: "2026-03-27T15:00:00.000Z" }),
   ] as never);

@@ -3,9 +3,10 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { openClubOf } from "@/lib/services/open-club";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { countMatchesToday } from "@/lib/services/event-choice";
-import { findEventName, moveTodaysMatches } from "@/lib/services/event-record";
+import { findEventName, moveTodaysMatches, TagTaken, tagTakenReply } from "@/lib/services/event-record";
 
 // ---------------------------------------------------------------------------
 // Moving the Matches this Account recorded this Club Day to another Event (#39).
@@ -23,8 +24,10 @@ export async function GET(req: NextRequest) {
   }
 
   const from = normaliseName(req.nextUrl.searchParams.get("from") ?? "");
-  const name = from ? await findEventName(prisma, from) : null;
-  return NextResponse.json({ count: await countMatchesToday(prisma, name, new Date(), session.user.id) });
+  // The open Club's Matches and day (#81).
+  const club = await openClubOf(prisma, session.user.id);
+  const name = from ? await findEventName(prisma, from, club.id) : null;
+  return NextResponse.json({ count: await countMatchesToday(prisma, name, new Date(), club, session.user.id) });
 }
 
 /** A named Event, null for No Event, or undefined if it's neither. */
@@ -50,7 +53,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "These Matches are already under this Event" }, { status: 400 });
   }
 
-  const result = await prisma.$transaction((tx) => moveTodaysMatches(tx, from, to, userId, new Date()));
+  const club = await openClubOf(prisma, userId);
+  let result: Awaited<ReturnType<typeof moveTodaysMatches>>;
+  try {
+    result = await prisma.$transaction((tx) => moveTodaysMatches(tx, from, to, userId, new Date(), club));
+  } catch (err) {
+    if (err instanceof TagTaken) return tagTakenReply();
+    throw err;
+  }
 
   // Every Leaderboard is cached under "event", so this covers both Events.
   revalidateTag("event", "default");
