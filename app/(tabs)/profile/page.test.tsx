@@ -10,8 +10,14 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
-jest.mock("next/navigation", () => ({ redirect: jest.fn(), useRouter: () => ({ refresh: jest.fn(), push: jest.fn() }) }));
-jest.mock("next-auth/react", () => ({ signIn: jest.fn(), signOut: jest.fn(), useSession: () => ({ data: null, update: jest.fn() }) }));
+const mockRefresh = jest.fn();
+jest.mock("next/navigation", () => ({ redirect: jest.fn(), useRouter: () => ({ refresh: mockRefresh, push: jest.fn() }) }));
+const mockSignIn = jest.fn();
+jest.mock("next-auth/react", () => ({
+  signIn: (...args: unknown[]) => mockSignIn(...args),
+  signOut: jest.fn(),
+  useSession: () => ({ data: null, update: jest.fn() }),
+}));
 jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(async () => ({ displayName: "Sam" })) },
@@ -48,4 +54,25 @@ it("doesn't offer it to an Account with an email", async () => {
 
   expect(screen.getByText("sam@example.com")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
+});
+
+it("says the email is added, and shows Profile with it once that's closed", async () => {
+  global.fetch = jest.fn(async (url: string) =>
+    url === "/api/account/email/code"
+      ? { ok: true, status: 200, json: async () => ({ ok: true }) }
+      : { ok: true, status: 200, json: async () => ({ message: "Your email is added.", signInToken: "t" }) },
+  ) as unknown as typeof fetch;
+  mockSignIn.mockResolvedValue({ ok: true, error: undefined });
+  await openProfile({ guest: true, email: null });
+
+  fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
+  const sheet = screen.getByRole("dialog", { name: "Add your email" });
+  fireEvent.change(within(sheet).getByRole("textbox", { name: "Email" }), { target: { value: "sam@example.com" } });
+  fireEvent.click(within(sheet).getByRole("button", { name: "Email me a code" }));
+  fireEvent.change(await within(sheet).findByRole("textbox", { name: "Digit 1" }), { target: { value: "123456" } });
+
+  expect(await screen.findByText("Your email is added.")).toBeInTheDocument();
+  expect(mockRefresh).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Done" }));
+  expect(mockRefresh).toHaveBeenCalled();
 });

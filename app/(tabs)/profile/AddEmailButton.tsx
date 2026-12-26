@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
+import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
+import { emailAskButton } from "@/components/auth/AdminEmailAsk";
 
 /**
  * "Add your email" on a Guest's Profile (#103): the same code flow as the
@@ -11,23 +12,23 @@ import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 export function AddEmailButton() {
   const router = useRouter();
   const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
 
   return (
     <>
       <p className="text-sm text-zinc-400">Add your email to keep your Account if you lose your phone.</p>
-      <button
-        type="button"
-        onClick={() => setAdding(true)}
-        // The same button as the Guest Admin's email ask (components/auth/AdminEmailAsk.tsx).
-        className="self-start mt-1 rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500"
-      >
+      <button type="button" onClick={() => setAdding(true)} className={`self-start mt-1 ${emailAskButton}`}>
         Add your email
       </button>
       {adding && (
-        // The sheet's colours come from the Enter Match palette.
-        <div className="enter-screen" data-scheme="dark">
-          <AddEmailSheet onClose={() => setAdding(false)} onAdded={() => router.refresh()} />
-        </div>
+        <GuestEmailSheet
+          onAdded={() => setAdded(true)}
+          onClose={() => {
+            setAdding(false);
+            // Only now: refreshing shows Profile with the email, and without this button.
+            if (added) router.refresh();
+          }}
+        />
       )}
     </>
   );

@@ -20,8 +20,8 @@ interface Props {
   /** The sheet's title; "Add your email" unless it's asked for something, as Feedback (#103). */
   title?: string;
   onClose: () => void;
-  /** Called once the email is added and the phone is signed in. */
-  onAdded?: () => void;
+  /** Called once the email is added; signedIn says whether the phone is now signed in with it. */
+  onAdded?: (signedIn: boolean) => void;
 }
 
 export default function AddEmailSheet({ title = "Add your email", onClose, onAdded }: Props) {
@@ -76,13 +76,14 @@ export default function AddEmailSheet({ title = "Add your email", onClose, onAdd
         setError(data.error ?? SOMETHING_WRONG);
         return;
       }
-      const signedIn = await signIn("email-link", { token: data.signInToken, redirect: false });
+      const result = await signIn("email-link", { token: data.signInToken, redirect: false });
+      const signedIn = Boolean(result && !result.error);
       setDone(
-        signedIn && !signedIn.error
+        signedIn
           ? (data.message ?? "Your email is added.")
           : `${data.message ?? "Your email is added."} Sign in with your email to carry on.`,
       );
-      onAdded?.();
+      onAdded?.(signedIn);
     } catch {
       setError(SOMETHING_WRONG);
     } finally {

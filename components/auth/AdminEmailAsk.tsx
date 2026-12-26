@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
+import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
 
-const button =
+/** The outlined button of the Guest email asks, here and on Profile (#103). */
+export const emailAskButton =
   "rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500";
 
 /**
@@ -28,12 +29,7 @@ export function AdminEmailAsk({
   const [adding, setAdding] = useState(false);
 
   if (adding) {
-    return (
-      // The sheet's colours come from the Enter Match palette.
-      <div className="enter-screen" data-scheme="dark">
-        <AddEmailSheet onClose={onDone} onAdded={() => router.refresh()} />
-      </div>
-    );
+    return <GuestEmailSheet onClose={onDone} onAdded={() => router.refresh()} />;
   }
 
   return (
@@ -49,7 +45,7 @@ export function AdminEmailAsk({
             onAnswer?.();
             setAdding(true);
           }}
-          className={button}
+          className={emailAskButton}
         >
           Add your email
         </button>
@@ -59,7 +55,7 @@ export function AdminEmailAsk({
             onAnswer?.();
             onDone();
           }}
-          className={`${button} text-zinc-400`}
+          className={`${emailAskButton} text-zinc-400`}
         >
           Not now
         </button>

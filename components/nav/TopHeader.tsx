@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { FeedbackSheet } from "@/components/nav/FeedbackSheet";
-import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
+import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
 import { ClubSwitcher } from "@/components/nav/ClubSwitcher";
 import type { ClubChoice } from "@/lib/services/open-club";
 
@@ -28,7 +28,7 @@ export default function TopHeader({
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   // A Guest has no email to be replied to: Feedback asks for one first (#103).
   const [askingEmail, setAskingEmail] = useState(false);
-  const [emailAdded, setEmailAdded] = useState(false);
+  const [signedInWithEmail, setSignedInWithEmail] = useState(false);
 
   return (
     <header className="pt-safe-top shrink-0 border-b border-zinc-800 bg-zinc-950">
@@ -62,7 +62,10 @@ export default function TopHeader({
           )}
           <button
             type="button"
-            onClick={() => (session?.user?.email ? setFeedbackOpen(true) : setAskingEmail(true))}
+            onClick={() => {
+              if (session?.user?.guest) setAskingEmail(true);
+              else setFeedbackOpen(true);
+            }}
             aria-label="Send feedback"
             className="text-zinc-400 hover:text-zinc-200 transition-colors"
           >
@@ -84,18 +87,17 @@ export default function TopHeader({
         </p>
       )}
       {askingEmail && (
-        // The sheet's colours come from the Enter Match palette.
-        <div className="enter-screen" data-scheme="dark">
-          <AddEmailSheet
-            title="Add your email to send Feedback"
-            onAdded={() => setEmailAdded(true)}
-            onClose={() => {
-              setAskingEmail(false);
-              // Once the email is added, on to the Feedback it was opened for.
-              if (emailAdded) setFeedbackOpen(true);
-            }}
-          />
-        </div>
+        <GuestEmailSheet
+          title="Add your email to send Feedback"
+          onAdded={setSignedInWithEmail}
+          onClose={() => {
+            setAskingEmail(false);
+            // Signed in with the new email: on to the Feedback it was opened for.
+            // If the sign-in didn't work, the sheet said to sign in with the email.
+            if (signedInWithEmail) setFeedbackOpen(true);
+            setSignedInWithEmail(false);
+          }}
+        />
       )}
       {session?.user?.email && (
         <FeedbackSheet

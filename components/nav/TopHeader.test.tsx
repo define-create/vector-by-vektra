@@ -196,6 +196,27 @@ describe("Feedback for a Guest (#103)", () => {
     expect(screen.queryByRole("dialog", { name: "Add your email to send Feedback" })).not.toBeInTheDocument();
   });
 
+  it("doesn't open Feedback when the sign-in with the new email didn't work", async () => {
+    mockSession = guest();
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/account/email/code"
+        ? { ok: true, status: 200, json: async () => ({ ok: true }) }
+        : { ok: true, status: 200, json: async () => ({ message: "Your email is added.", signInToken: "t" }) },
+    );
+    mockSignIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
+    render(<TopHeader clubName="Founders Club" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
+    const sheet = screen.getByRole("dialog", { name: "Add your email to send Feedback" });
+    fireEvent.change(within(sheet).getByRole("textbox", { name: "Email" }), { target: { value: "sam@example.com" } });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Email me a code" }));
+    fireEvent.change(await within(sheet).findByRole("textbox", { name: "Digit 1" }), { target: { value: "123456" } });
+    expect(await within(sheet).findByText(/Sign in with your email to carry on/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("opens Feedback straight away for an Account with an email, as before", () => {
     mockSession = { user: { name: "Sam", role: "user", guest: false, email: "sam@example.com" } };
     render(<TopHeader clubName="Founders Club" />);
