@@ -2,21 +2,22 @@
  * Badges next to names (#90, #108): the Leaderboard and the Podium show each
  * Player's first two Badges beside their name as icons, each named for its
  * Badge, with a count of the rest, and nothing for a Player with none.
- * Every name is made up.
+ * Tapping them opens the Player's Badges sheet with every Badge they show
+ * (#109). Every name is made up.
  * @jest-environment jsdom
  */
 
 import "@testing-library/jest-dom";
 import React from "react";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { LeaderboardTable } from "./LeaderboardTable";
 import { Podium } from "./Podium";
 import { type EventPlayer } from "@/lib/services/events";
 
-const founders = { id: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start." } as const;
-const champion = { id: "honour_club_champion", kind: "honour", name: "Club Champion", description: "Won the Club's own championship." } as const;
-const sport = { id: "honour_good_sport", kind: "honour", name: "Good Sport", description: null } as const;
-const tenWins = { id: "achievement_ten_wins", kind: "achievement", name: "Ten Wins", description: null } as const;
+const founders = { id: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null } as const;
+const champion = { id: "honour_club_champion", kind: "honour", name: "Club Champion", description: "Won the Club's own championship.", clubName: "Harbour Paddlers" } as const;
+const sport = { id: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "Harbour Paddlers" } as const;
+const tenWins = { id: "achievement_ten_wins", kind: "achievement", name: "Ten Wins", description: null, clubName: null } as const;
 
 const players: EventPlayer[] = [
   { id: "p-joel", displayName: "Joel", rating: 1100, wins: 3, losses: 0, rank: 1, tied: false, badges: [founders, champion, sport, tenWins] },
@@ -25,7 +26,7 @@ const players: EventPlayer[] = [
   { id: "p-ava", displayName: "Ava", rating: 940, wins: 0, losses: 3, rank: 4, tied: false, badges: [sport, tenWins] },
 ];
 
-const badges = (name: string) => within(screen.getByLabelText(`${name}'s Badges`));
+const badges = (name: string) => within(screen.getByRole("button", { name: `${name}'s Badges` }));
 const iconsOf = (name: string) => badges(name).getAllByRole("img").map((icon) => icon.getAttribute("aria-label"));
 
 it("shows each Player's first two Badges as icons next to their name on the Leaderboard", () => {
@@ -33,15 +34,14 @@ it("shows each Player's first two Badges as icons next to their name on the Lead
 
   expect(iconsOf("Joel")).toEqual(["Founders", "Club Champion"]);
   expect(screen.queryByText("Founders")).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Paul's Badges")).not.toBeInTheDocument();
-  expect(screen.queryByLabelText("Stone's Badges")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Paul's Badges" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Stone's Badges" })).not.toBeInTheDocument();
 });
 
 it("counts the Badges that don't fit, and shows no count when they all fit", () => {
   render(<LeaderboardTable players={players} />);
 
   expect(badges("Joel").getByText("+2")).toBeVisible();
-  expect(badges("Joel").getByText("2 more Badges")).toBeInTheDocument();
   expect(iconsOf("Ava")).toEqual(["Good Sport", "Ten Wins"]);
   expect(badges("Ava").queryByText(/^\+/)).not.toBeInTheDocument();
 });
@@ -56,7 +56,7 @@ it("names each icon, and says what it means, when you point at it", () => {
 });
 
 it("draws a Badge that has no drawing yet as a star", () => {
-  const mystery = { id: "honour_not_drawn_yet", kind: "honour", name: "Mystery", description: null } as const;
+  const mystery = { id: "honour_not_drawn_yet", kind: "honour", name: "Mystery", description: null, clubName: null } as const;
   const star = "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z";
   render(<LeaderboardTable players={[{ ...players[1], badges: [mystery, champion] }]} />);
 
@@ -70,5 +70,57 @@ it("shows them on the Podium too", () => {
 
   expect(iconsOf("Joel")).toEqual(["Founders", "Club Champion"]);
   expect(badges("Joel").getByText("+2")).toBeInTheDocument();
-  expect(screen.queryByLabelText("Paul's Badges")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Paul's Badges" })).not.toBeInTheDocument();
+});
+
+/** Each row of the open sheet, as text: name, kind and Club, meaning. */
+const rowsOf = (sheet: HTMLElement) => within(sheet).getAllByRole("listitem").map((row) => row.textContent);
+
+it("opens every Badge a Player shows, with its kind, Club and meaning, when you tap their icons", () => {
+  render(<LeaderboardTable players={players} />);
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole("button", { name: "Joel's Badges" }));
+
+  const sheet = screen.getByRole("dialog", { name: "Joel's Badges" });
+  expect(within(sheet).getAllByRole("img").map((icon) => icon.getAttribute("aria-label"))).toEqual([
+    "Founders", "Club Champion", "Good Sport", "Ten Wins",
+  ]);
+  expect(rowsOf(sheet)).toEqual([
+    "FoundersHonour · Every ClubHere from the start.",
+    "Club ChampionHonour · Harbour PaddlersWon the Club's own championship.",
+    "Good SportHonour · Harbour Paddlers",
+    "Ten WinsAchievement",
+  ]);
+});
+
+it("closes the sheet on Escape, and only the sheet", () => {
+  const underneath = jest.fn();
+  window.addEventListener("keydown", underneath);
+  render(<LeaderboardTable players={players} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ava's Badges" }));
+  expect(screen.getByRole("dialog", { name: "Ava's Badges" })).toBeInTheDocument();
+
+  fireEvent.keyDown(window, { key: "Escape" });
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  expect(underneath).not.toHaveBeenCalled();
+  window.removeEventListener("keydown", underneath);
+});
+
+it("closes the sheet with its close button", () => {
+  render(<LeaderboardTable players={players} />);
+  fireEvent.click(screen.getByRole("button", { name: "Ava's Badges" }));
+
+  fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
+
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
+it("opens the sheet from the Podium too", () => {
+  render(<Podium players={players} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "Joel's Badges" }));
+
+  expect(rowsOf(screen.getByRole("dialog", { name: "Joel's Badges" }))).toHaveLength(4);
 });

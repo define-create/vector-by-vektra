@@ -4,7 +4,7 @@
  * Where Badges show (#90): an Honour given in a Club shows next to the
  * Player's name in that Club only; a Badge given with no Club shows in every
  * Club; one taken back shows nowhere. They show in the list's order, each
- * once, with what they mean. Read as every Leaderboard and Podium reads them,
+ * once, with what they mean and the Club they were given in. Read as every Leaderboard and Podium reads them,
  * through the screens' data source. The data is in memory. Every name is made
  * up.
  */
@@ -72,9 +72,17 @@ it("shows an Honour in its own Club only, with what it means", async () => {
   expect(await shownIn(HARBOUR)).toEqual({ "p-blake": ["Most Improved"] });
   expect(await shownIn(RIVER)).toEqual({});
   expect((await databaseSourceFor(HARBOUR).badgesShown(["p-blake"])).get("p-blake")).toEqual([
-    { id: "honour_most_improved", kind: "honour", name: "Most Improved", description: "The biggest step up, as the Club sees it." },
+    { id: "honour_most_improved", kind: "honour", name: "Most Improved", description: "The biggest step up, as the Club sees it.", clubName: HARBOUR },
   ]);
   expect(revalidateTag).toHaveBeenCalledWith("event", "default");
+});
+
+it("says which Club each Badge was given in, and none for one that shows in every Club (#109)", async () => {
+  founders("p-blake");
+  await give("p-blake", IMPROVED);
+
+  const blake = (await databaseSourceFor(HARBOUR).badgesShown(["p-blake"])).get("p-blake") ?? [];
+  expect(blake.map((b) => [b.name, b.clubName])).toEqual([["Founders", null], ["Most Improved", HARBOUR]]);
 });
 
 it("shows a Badge given with no Club in every Club, and Badges in the list's order", async () => {

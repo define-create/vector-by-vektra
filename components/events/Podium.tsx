@@ -39,7 +39,7 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
             <p className="text-sm font-semibold text-zinc-100 leading-tight text-center">
               {player.displayName}
             </p>
-            <PlayerBadges name={player.displayName} badges={player.badges} className="justify-center my-0.5" />
+            <PlayerBadges name={player.displayName} badges={player.badges} className="mx-auto my-0.5" />
             <p className="text-xs text-zinc-400">
               {player.wins}W – {player.losses}L
             </p>

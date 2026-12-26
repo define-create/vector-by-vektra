@@ -172,6 +172,8 @@ export interface ShownBadge {
   kind: BadgeKind;
   name: string;
   description: string | null;
+  /** The Club it was given in; null when it shows in every Club. */
+  clubName: string | null;
 }
 
 /** Given badges in the order Badges show: the list's order, then oldest first. */
@@ -192,12 +194,12 @@ export async function badgesShownIn(
   if (playerIds.length === 0) return shown;
   const given = await db.givenBadge.findMany({
     where: { playerId: { in: playerIds }, takenBackAt: null, OR: [{ clubId: null }, { clubId }] },
-    include: { badge: true },
+    include: { badge: true, club: true },
   });
   for (const g of inListOrder(given)) {
     const mine = shown.get(g.playerId) ?? [];
     if (!mine.some((b) => b.id === g.badge.id)) {
-      mine.push({ id: g.badge.id, kind: g.badge.kind, name: g.badge.name, description: g.badge.description });
+      mine.push({ id: g.badge.id, kind: g.badge.kind, name: g.badge.name, description: g.badge.description, clubName: g.club?.name ?? null });
     }
     shown.set(g.playerId, mine);
   }
