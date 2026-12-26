@@ -8,6 +8,7 @@ import { addRow, chosen, errorBox, ghostButton, primaryButton, searchBox, sheetR
 import { nameKey, normaliseName } from "@/lib/name-key";
 import type { RosterPlayer } from "@/lib/services/roster";
 import { clubDayLabel } from "@/lib/time/club-day";
+import { TERM_INFO } from "@/lib/explanations";
 
 interface EventSummary {
   name: string;
@@ -314,7 +315,7 @@ export default function EventSheet({
   const canCreate = found.q === q && !found.events.some((e) => nameKey(e.name) === nameKey(q));
 
   return (
-    <Sheet title="Event" onClose={onClose}>
+    <Sheet title="Event" info={TERM_INFO.event} onClose={onClose}>
       <input
         type="search"
         value={query}

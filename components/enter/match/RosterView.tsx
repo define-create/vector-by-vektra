@@ -7,6 +7,7 @@ import { addRow, chosen, errorBox, ghostButton, offButton, primaryButton, search
 import { usePlayerSearch } from "./usePlayerSearch";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import type { RosterPlayer } from "@/lib/services/roster";
+import { TERM_INFO } from "@/lib/explanations";
 
 export interface RosterSourceEvent {
   name: string;
@@ -120,7 +121,7 @@ export default function RosterView({
     );
 
   return (
-    <Sheet title="Roster" closeLabel={backCloses ? null : undefined} onClose={onClose}>
+    <Sheet title="Roster" info={TERM_INFO.roster} closeLabel={backCloses ? null : undefined} onClose={onClose}>
       <p className={`${smallText} truncate`}>
         {event} · {players(roster.length)}
       </p>

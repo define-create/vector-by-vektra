@@ -7,6 +7,8 @@ import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import { type EventData } from "@/lib/services/events";
 import { GetYourHistoryLink } from "@/components/new-player/links";
+import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { TERM_INFO } from "@/lib/explanations";
 
 interface EventsTabProps {
   initialTags: string[];
@@ -59,6 +61,10 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer }: EventsT
     <div className="flex flex-col gap-8 p-5 pb-24">
       {/* Tag selector — uses server-provided tags, no fetch */}
       <div>
+        <div className="mb-2 flex items-center gap-1.5">
+          <span className="text-xs font-medium uppercase tracking-widest text-zinc-500">Event</span>
+          <MetricInfoSheet metric={TERM_INFO.event} />
+        </div>
         <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} />
         {lastEvent && selectedTag === lastEvent && (
           <p className="mt-2 text-sm text-zinc-400">Your last Event</p>

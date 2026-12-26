@@ -7,6 +7,8 @@ import HistoryCard from "@/components/matchups/HistoryCard";
 import ShareButton from "@/components/matchups/ShareButton";
 import InviteButton from "@/components/players/InviteButton";
 import ProLabel from "@/components/ProLabel";
+import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { TERM_INFO } from "@/lib/explanations";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -172,7 +174,10 @@ export default function MatchupsClient({
     <div className="flex flex-col p-5 gap-6 pb-24">
       {/* Page header */}
       <div>
-        <h1 className="text-3xl font-bold text-zinc-50">Matchup Projection</h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-3xl font-bold text-zinc-50">Matchup Projection</h1>
+          <MetricInfoSheet metric={TERM_INFO.projection} />
+        </div>
         <p className="text-sm text-zinc-500">Pick four players to see the win probability and fair-line favorite.</p>
       </div>
 

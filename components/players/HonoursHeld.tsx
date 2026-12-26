@@ -1,4 +1,6 @@
 import type { HeldHonour } from "@/lib/services/honours";
+import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { TERM_INFO } from "@/lib/explanations";
 
 /**
  * The Honours a Player holds, on their Profile (#90): each with the Club it
@@ -9,7 +11,10 @@ export function HonoursHeld({ honours }: { honours: HeldHonour[] }) {
   if (honours.length === 0) return null;
   return (
     <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-4">
-      <p className="mb-3 text-sm font-semibold text-zinc-200">Your Honours</p>
+      <div className="mb-3 flex items-center gap-1.5">
+        <p className="text-sm font-semibold text-zinc-200">Your Honours</p>
+        <MetricInfoSheet metric={TERM_INFO.honour} />
+      </div>
       <ul aria-label="Your Honours" className="flex flex-col gap-3">
         {honours.map((h) => (
           <li key={h.id} className="flex flex-col gap-0.5">

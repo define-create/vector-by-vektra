@@ -1008,7 +1008,7 @@ describe("the Event sheet", () => {
     await openEvents();
     await screen.findByText("Recent Events");
 
-    expect(rows()).toEqual(["Close", "Sat Social3 today", "Roster0 Players ›", "Tuesday LadderToday · 1 Match · by you", `${autoEvent()}Automatic`, "No Event"]);
+    expect(rows()).toEqual(["ⓘ", "Close", "Sat Social3 today", "Roster0 Players ›", "Tuesday LadderToday · 1 Match · by you", `${autoEvent()}Automatic`, "No Event"]);
     expect(within(eventSheet()).getByRole("button", { name: /^Sat Social/ })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -1017,7 +1017,7 @@ describe("the Event sheet", () => {
     await openEvents();
     await screen.findByText("Recent Events");
 
-    expect(rows().slice(1, 4)).toEqual([`${autoEvent()}0 today`, "Roster0 Players ›", "Sat SocialToday · 12 Matches · by Alex"]);
+    expect(rows().slice(2, 5)).toEqual([`${autoEvent()}0 today`, "Roster0 Players ›", "Sat SocialToday · 12 Matches · by Alex"]);
   });
 
   it("always offers the automatic Event, so a wrong choice is undone in one tap", async () => {

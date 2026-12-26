@@ -1,20 +1,23 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { MetricInfoSheet, type MetricInfo } from "@/components/command/MetricInfoSheet";
 
 /**
  * A bottom sheet in the Enter Match palette, placed like the app's other sheets
  * (components/nav/FeedbackSheet.tsx). Rendered only while open; Escape and the
  * backdrop close it. Pass a null closeLabel when one of its buttons already
- * does what Close would.
+ * does what Close would. An info explains the title with an ⓘ beside it (#105).
  */
 export default function Sheet({
   title,
   closeLabel = "Close",
+  info,
   onClose,
   children,
 }: {
   title: string;
+  info?: MetricInfo;
   closeLabel?: string | null;
   onClose: () => void;
   children: ReactNode;
@@ -36,7 +39,10 @@ export default function Sheet({
         style={{ paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))" }}
       >
         <div className="flex items-center justify-between text-[19px]">
-          <b>{title}</b>
+          <span className="flex items-center gap-2">
+            <b>{title}</b>
+            {info && <MetricInfoSheet metric={info} />}
+          </span>
           {closeLabel && (
             <button type="button" onClick={onClose} className="py-1.5 font-bold text-(--em-act-text)">
               {closeLabel}
