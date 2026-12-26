@@ -13,6 +13,7 @@
 // for you". The demo has no Disputes and no Claims (#74), so its
 // disputedMatchIds is always empty.
 
+import type { ShownBadge } from "@/lib/services/honours";
 import type { Prisma } from "@/app/generated/prisma/client";
 import type { CommandFilter } from "@/lib/services/command";
 import type { EditableMatchRow } from "@/lib/services/editable-matches";
@@ -174,8 +175,8 @@ export interface ScreenSource {
 
   /** An Event's Matches that aren't Void, newest first. */
   eventMatches(tag: string): Promise<NamedMatchRow[]>;
-  /** The names of the Badges each Player shows in this Club, oldest first (#90). */
-  badgesShown(playerIds: string[]): Promise<Map<string, string[]>>;
+  /** The Badges each Player shows in this Club, in the list's order (#90). */
+  badgesShown(playerIds: string[]): Promise<Map<string, ShownBadge[]>>;
   /** Players' current Ratings, merged or removed Players included. */
   playerRatings(ids: string[]): Promise<PlayerRating[]>;
   /** A Club's most recent Matches that aren't Void, newest first. */

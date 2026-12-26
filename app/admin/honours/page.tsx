@@ -1,12 +1,12 @@
 "use client";
 
-// Honours (#90): an Admin gives a Member of the open Club an Honour, with a
-// name and an optional description. It shows next to their name on this
-// Club's Leaderboards and Podiums until an Admin takes it back.
+// Honours (#90): an Admin gives a Member of the open Club an Honour chosen
+// from Vector's list, with an optional personal note. It shows next to their
+// name on this Club's Leaderboards and Podiums until an Admin takes it back.
 
 import { useCallback, useEffect, useState } from "react";
 import { clubDateLabel } from "@/lib/time/club-day";
-import { HONOUR_DESCRIPTION_MAX, HONOUR_NAME_MAX, type GivenHonour } from "@/lib/services/honours";
+import { HONOUR_NOTE_MAX, type GivenHonour, type Honour } from "@/lib/services/honours";
 
 interface Member {
   id: string;
@@ -23,9 +23,10 @@ const field =
 export default function AdminHonoursPage() {
   const [members, setMembers] = useState<Member[]>([]);
   const [honours, setHonours] = useState<GivenHonour[] | null>(null);
+  const [list, setList] = useState<Honour[]>([]);
   const [playerId, setPlayerId] = useState("");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
+  const [badgeId, setBadgeId] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
@@ -34,9 +35,10 @@ export default function AdminHonoursPage() {
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/admin/honours");
-      const data = (await res.json()) as { members?: Member[]; honours?: GivenHonour[] };
+      const data = (await res.json()) as { members?: Member[]; list?: Honour[]; honours?: GivenHonour[] };
       if (!res.ok || !data.honours) throw new Error();
       setMembers(data.members ?? []);
+      setList(data.list ?? []);
       setHonours(data.honours);
     } catch {
       setError("The Honours didn’t load. Reload the page to try again.");
@@ -69,14 +71,17 @@ export default function AdminHonoursPage() {
     return false;
   }
 
+  const chosen = list.find((h) => h.id === badgeId);
+  // Who holds a one-holder Honour now: giving it takes it back from them.
+  const holder = chosen?.oneHolder ? honours?.find((h) => h.name === chosen.name && h.playerId !== playerId) : undefined;
+
   async function give() {
     const member = members.find((m) => m.id === playerId);
-    if (!member) return;
-    const honour = name.trim();
-    const body = { playerId, name: honour, ...(description.trim() ? { description: description.trim() } : {}) };
-    if (await change("/api/admin/honours", body, `${member.displayName} was given ${honour}.`)) {
-      setName("");
-      setDescription("");
+    if (!member || !chosen) return;
+    const body = { playerId, badgeId, ...(note.trim() ? { note: note.trim() } : {}) };
+    if (await change("/api/admin/honours", body, `${member.displayName} was given ${chosen.name}.`)) {
+      setBadgeId("");
+      setNote("");
     }
   }
 
@@ -85,8 +90,8 @@ export default function AdminHonoursPage() {
       <div>
         <h1 className="text-2xl font-bold text-zinc-50">Honours</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Give a Member an Honour. It shows next to their name on this Club&apos;s Leaderboards and Podiums, until you
-          take it back.
+          Give a Member an Honour from Vector&apos;s list. It shows next to their name on this Club&apos;s Leaderboards
+          and Podiums, until you take it back.
         </p>
       </div>
 
@@ -115,27 +120,35 @@ export default function AdminHonoursPage() {
         </label>
         <label className="flex flex-col gap-1 text-sm text-zinc-300">
           Honour
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={HONOUR_NAME_MAX}
-            placeholder="Most improved"
-            autoComplete="off"
-            className={field}
-          />
+          <select value={badgeId} onChange={(e) => setBadgeId(e.target.value)} className={field}>
+            <option value="">Choose an Honour…</option>
+            {list.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+          </select>
         </label>
+        {chosen && (
+          <p className="text-sm text-zinc-400">
+            {chosen.description}
+            {chosen.oneHolder && " One Player holds it at a time."}
+            {holder && ` Giving it takes it back from ${holder.playerName}.`}
+          </p>
+        )}
         <label className="flex flex-col gap-1 text-sm text-zinc-300">
-          Description (optional)
+          Note (optional)
           <input
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            maxLength={HONOUR_DESCRIPTION_MAX}
-            placeholder="Autumn ladder, 2026"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            maxLength={HONOUR_NOTE_MAX}
+            placeholder="For running Thursday nights all summer"
             autoComplete="off"
             className={field}
           />
+          <span className="text-xs text-zinc-500">Only they and this Club&apos;s Admins see it.</span>
         </label>
-        <button type="button" disabled={busy || !playerId || !name.trim()} onClick={() => void give()} className={`${quietButton} self-start`}>
+        <button type="button" disabled={busy || !playerId || !badgeId} onClick={() => void give()} className={`${quietButton} self-start`}>
           Give Honour
         </button>
       </section>
@@ -152,7 +165,7 @@ export default function AdminHonoursPage() {
               <div className="min-w-0">
                 <p className="truncate text-zinc-100">{h.name}</p>
                 <p className="truncate text-sm text-zinc-400">{h.playerName}</p>
-                {h.description && <p className="text-sm text-zinc-500">{h.description}</p>}
+                {h.note && <p className="text-sm text-zinc-500">{h.note}</p>}
                 <p className="text-xs text-zinc-500">{clubDateLabel(new Date(h.givenAt), now)}</p>
               </div>
               <button

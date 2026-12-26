@@ -729,8 +729,8 @@ model WaitlistEntry {
 
 // Badges (#90): a mark shown with a Player's name. An Achievement is earned
 // by play, an Honour is given by an Admin, a Supporter badge comes with
-// support. Each Honour an Admin gives is its own Badge, with the name and
-// description they typed.
+// support. Honours come from Vector's list, added by migrations: Admins
+// choose from it and can't make up their own.
 enum BadgeKind {
   achievement
   honour
@@ -738,11 +738,14 @@ enum BadgeKind {
 }
 
 model Badge {
-  id          String    @id @default(cuid())
-  name        String
-  description String?
-  kind        BadgeKind
-  createdAt   DateTime  @default(now())
+  id            String    @id @default(cuid())
+  name          String
+  description   String?
+  kind          BadgeKind
+  createdAt     DateTime  @default(now())
+  position      Int       @default(0) // Badges show in this order, lowest first
+  oneHolder     Boolean   @default(false) // one Player holds it in a Club at a time
+  adminsCanGive Boolean   @default(false) // false for Founders and every Achievement
 
   // Relations
   given GivenBadge[]
@@ -760,6 +763,7 @@ model GivenBadge {
   givenAt           DateTime  @default(now())
   takenBackAt       DateTime?
   takenBackByUserId String?
+  note              String? // the giver's personal note, shown to the holder
 
   // Relations
   player      Player @relation(fields: [playerId], references: [id])

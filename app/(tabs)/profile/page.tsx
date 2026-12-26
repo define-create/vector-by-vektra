@@ -10,6 +10,8 @@ import { SignOutButton } from "./SignOutButton";
 import { LeaveClubButton } from "./LeaveClubButton";
 import { NO_CLUB } from "@/lib/clubs";
 import { openClubOf } from "@/lib/services/open-club";
+import { honoursHeldBy } from "@/lib/services/honours";
+import { HonoursHeld } from "@/components/players/HonoursHeld";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -22,8 +24,10 @@ export default async function ProfilePage() {
 
   const myPlayer = await prisma.player.findFirst({
     where: { userId: session.user.id, deletedAt: null },
-    select: { displayName: true, optOutPredictions: true },
+    select: { id: true, displayName: true, optOutPredictions: true },
   });
+  // The Honours they hold, with the notes that came with them (#90).
+  const honours = myPlayer ? await honoursHeldBy(prisma, myPlayer.id) : [];
 
   const displayName = myPlayer?.displayName ?? user?.displayName ?? "";
 
@@ -55,6 +59,8 @@ export default async function ProfilePage() {
         <span className="text-sm text-zinc-400">Display name</span>
         <DisplayNameEdit displayName={displayName} />
       </div>
+
+      <HonoursHeld honours={honours} />
 
       {/* Prediction opt-in */}
       {myPlayer && (

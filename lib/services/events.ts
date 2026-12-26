@@ -6,6 +6,7 @@
 import { unstable_cache } from "next/cache";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import type { ScreenSource } from "@/lib/screen-data/source";
+import type { ShownBadge } from "@/lib/services/honours";
 
 // ---------------------------------------------------------------------------
 // Public interfaces
@@ -19,8 +20,8 @@ export interface EventPlayer {
   losses: number;
   rank: number;
   tied: boolean; // true when another player shares this rank
-  /** The names of the Badges they show in this Club (#90). */
-  badges?: string[];
+  /** The Badges they show in this Club, in the list's order (#90). */
+  badges?: ShownBadge[];
 }
 
 export interface EventMatch {

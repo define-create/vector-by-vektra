@@ -23,8 +23,8 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   clubMergeRequest: { decidedAt: null, decidedByUserId: null, outcome: null },
   clubMergeNotice: { seenAt: null },
   recordedTwice: { keptAt: null, keptByUserId: null },
-  badge: { description: null },
-  givenBadge: { clubId: null, givenByUserId: null, takenBackAt: null, takenBackByUserId: null },
+  badge: { description: null, position: 0, oneHolder: false, adminsCanGive: false },
+  givenBadge: { clubId: null, givenByUserId: null, takenBackAt: null, takenBackByUserId: null, note: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
   clubMember: { leftAt: null },
   clubRole: { grantedByUserId: null },
@@ -81,6 +81,7 @@ export function fakePrisma() {
     user: { table: "user", field: "userId" },
     grantedBy: { table: "user", field: "grantedByUserId" },
     badge: { table: "badge", field: "badgeId" },
+    club: { table: "club", field: "clubId" },
   };
 
   /** A row with the relations an `include` asks for. */

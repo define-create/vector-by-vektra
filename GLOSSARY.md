@@ -93,7 +93,7 @@ A **Badge** earned automatically by what a **Player** does in their **Matches**.
 _Avoid_: award (for this), trophy
 
 **Honour**:
-A **Badge** that an **Admin** gives to a **Player**, and can take back.
+A **Badge** that an **Admin** gives to a **Player**, chosen from Vector's list, and can take back. Honours recognise what Vector can't measure; what it can measure is an **Achievement**. Some Honours have one holder in a **Club** at a time.
 _Avoid_: title, achievement
 
 ### Play

@@ -154,14 +154,15 @@ insert into refresh_coverage values
   ('RecordedTwice', 'keptByUserId', 'safe'),
 
   ('Badge', 'id', 'safe'),
-  ('Badge', 'name', 'scrubbed'),           -- typed by an Admin, and can name someone
-  ('Badge', 'description', 'cleared'),     -- typed by an Admin
+  ('Badge', 'name', 'safe'),               -- Vector's list, set by migrations
+  ('Badge', 'description', 'safe'),        -- Vector's list, set by migrations
   ('GivenBadge', 'id', 'safe'),
   ('GivenBadge', 'playerId', 'safe'),
   ('GivenBadge', 'badgeId', 'safe'),
   ('GivenBadge', 'clubId', 'safe'),
   ('GivenBadge', 'givenByUserId', 'safe'),
   ('GivenBadge', 'takenBackByUserId', 'safe'),
+  ('GivenBadge', 'note', 'cleared'),       -- typed by an Admin, and can name someone
 
   ('WaitlistEntry', 'id', 'deleted'),
   ('WaitlistEntry', 'email', 'deleted'),

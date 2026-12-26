@@ -6,6 +6,7 @@
 
 import { prisma } from "@/lib/db";
 import { moveRosterEntries } from "@/lib/services/roster";
+import { takeBackClashes } from "@/lib/services/honours";
 
 export type MergeResult =
   | { ok: true; mergedName: string }
@@ -55,7 +56,9 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
     await tx.ratingSnapshot.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place in the results proposed by Disputes
     await tx.disputePlayer.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
-    // Their Badges go with their Matches (#90).
+    // Their Badges go with their Matches (#90), each once in a Club: where both
+    // hold one, the kept Player's stays.
+    await takeBackClashes(tx, { playerId: mergeId }, { playerId: keepId }, null, new Date());
     await tx.givenBadge.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place on Rosters
     await moveRosterEntries(tx, "playerId", mergeId, keepId);

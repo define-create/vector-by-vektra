@@ -22,6 +22,7 @@ import { signedInAdmin } from "@/lib/admin-access";
 import { runRecompute } from "@/lib/services/recompute";
 import { sendClubMergedEmail, sendClubMergeRequestEmail } from "@/lib/email";
 import { fakePrisma, type Row } from "@/lib/testing/fake-prisma";
+import { TEST_BADGES } from "@/lib/testing/honours-list";
 import { clubsOf } from "@/lib/services/open-club";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { clubForJoinToken, currentJoinLink, replaceJoinLink, tokenFromJoinLink } from "@/lib/services/join-link";
@@ -147,13 +148,23 @@ describe("merging directly", () => {
     expect(fake.db.auditEvent.map((a) => a.actionType)).toEqual(["merge_club"]);
   });
 
-  it("shows B's Honours in A afterwards (#90)", async () => {
-    fake.db.badge.push({ id: "b1", name: "Most improved", description: null, kind: "honour" });
-    fake.db.givenBadge.push({ id: "g1", playerId: "p-ellis", badgeId: "b1", clubId: B, givenAt: new Date("2026-12-01"), takenBackAt: null });
+  it("shows B's Honours in A afterwards, keeping A's where both have one (#90)", async () => {
+    fake.db.badge.push(...TEST_BADGES.map((b) => ({ ...b })));
+    const honour = (id: string, playerId: string, badgeId: string, clubId: string) =>
+      fake.db.givenBadge.push({ id, playerId, badgeId, clubId, givenAt: new Date("2026-12-01"), takenBackAt: null });
+    honour("g-b-improved", "p-ellis", "honour_most_improved", B);
+    honour("g-b-sport", "p-ellis", "honour_good_sport", B);
+    honour("g-a-improved", "p-ellis", "honour_most_improved", A);
+    honour("g-b-champion", "p-u-casey", "honour_club_champion", B);
+    honour("g-a-champion", "p-u-alex", "honour_club_champion", A);
 
     await post({ clubId: A });
 
-    expect(await databaseSourceFor(A).badgesShown(["p-ellis"])).toEqual(new Map([["p-ellis", ["Most improved"]]]));
+    const shown = await databaseSourceFor(A).badgesShown(["p-ellis", "p-u-alex", "p-u-casey"]);
+    const names = Object.fromEntries([...shown].map(([id, badges]) => [id, badges.map((b) => b.name)]));
+    expect(names).toEqual({ "p-ellis": ["Most Improved", "Good Sport"], "p-u-alex": ["Club Champion"] });
+    expect(row("givenBadge", "g-a-improved").takenBackAt).toBeNull();
+    expect(row("givenBadge", "g-b-improved").takenBackAt).toEqual(expect.any(Date));
   });
 
   it("leaves Ratings as they were", async () => {

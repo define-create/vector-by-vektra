@@ -38,6 +38,7 @@ import { makeMember } from "@/lib/services/joining";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { REVIEW_REASONS } from "@/lib/services/merge-requests";
 import { findRecordedTwice } from "@/lib/services/recorded-twice";
+import { takeBackClashes } from "@/lib/services/honours";
 
 type Tx = Pick<
   Prisma.TransactionClient,
@@ -376,7 +377,9 @@ export async function mergeClubs(
   const events = await moveEvents(tx, from, into, matchIds);
   const people = await movePeople(tx, from, into, now);
   await tx.mergeRequest.updateMany({ where: { clubId: from.id, decidedAt: null }, data: { clubId: into.id } });
-  // B's Honours show in A from now on (#90).
+  // B's Honours show in A from now on (#90). Where a Player holds one in both,
+  // or both Clubs have a holder of a one-holder Honour, A's stays.
+  await takeBackClashes(tx, { clubId: from.id }, { clubId: into.id }, byUserId, now);
   await tx.givenBadge.updateMany({ where: { clubId: from.id }, data: { clubId: into.id } });
   const sameNames = await reviewSameNames(
     tx,
