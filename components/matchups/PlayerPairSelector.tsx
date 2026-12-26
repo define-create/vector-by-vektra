@@ -79,11 +79,11 @@ export default function PlayerPairSelector({
     if (!opp2?.id && !opp2?.name) { setOpp2(val); notify(player1, partner, opp1, val); return; }
   }
 
-  const anyFourIds = anyFour ? [player1?.id] : [];
+  const player1Ids = anyFour ? [player1?.id] : [];
   const excludePlayer1 = [partner?.id, opp1?.id, opp2?.id].filter(Boolean) as string[];
-  const excludePartner = [...anyFourIds, opp1?.id, opp2?.id].filter(Boolean) as string[];
-  const excludeOpp1 = [...anyFourIds, partner?.id, opp2?.id].filter(Boolean) as string[];
-  const excludeOpp2 = [...anyFourIds, partner?.id, opp1?.id].filter(Boolean) as string[];
+  const excludePartner = [...player1Ids, opp1?.id, opp2?.id].filter(Boolean) as string[];
+  const excludeOpp1 = [...player1Ids, partner?.id, opp2?.id].filter(Boolean) as string[];
+  const excludeOpp2 = [...player1Ids, partner?.id, opp1?.id].filter(Boolean) as string[];
 
   const selectedIds = new Set([player1?.id, partner?.id, opp1?.id, opp2?.id].filter(Boolean) as string[]);
   const availableChips = recentPlayers.filter((p) => !selectedIds.has(p.id));

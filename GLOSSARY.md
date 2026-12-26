@@ -76,8 +76,12 @@ The **Account** that recorded a given **Match**, whether or not its **Player** p
 _Avoid_: entered by, submitter, reporter
 
 **Pro**:
-A paid plan that lets an **Account** see **Projections** involving any **Players**, not only those its **Player** has faced.
+A planned paid plan. Its first feature is **Projections** between any **Players**, not only ones that include the **Account**'s **Player**. During early access every **Account** has it, labelled "Pro, free during early access".
 _Avoid_: premium, paid tier
+
+**Free forever**:
+What every **Account** will always have without **Pro**, such as recording, **Ratings** and **Projections** that include its **Player**.
+_Avoid_: free tier, basic plan
 
 ### Recognition
 

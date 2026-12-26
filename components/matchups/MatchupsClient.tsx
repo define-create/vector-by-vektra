@@ -125,7 +125,7 @@ export default function MatchupsClient({
   const { data, error } = (answer?.url === url && answer) || {};
   // A Projection you're not in is planned for Pro, and open to everyone during
   // early access (#88).
-  const isPro = anyFour && ![player1, partner, opp1, opp2].some((p) => p?.id === myPlayerId);
+  const leavesYouOut = anyFour && ![player1, partner, opp1, opp2].some((p) => p?.id === myPlayerId);
   const loading = url !== null && !data && !error;
 
   function toggleAnyFour() {
@@ -222,7 +222,7 @@ export default function MatchupsClient({
         {!isCollapsed && (
           <div className="px-5 pb-5">
             <PlayerPairSelector
-              key={anyFour ? "admin" : "normal"}
+              key={anyFour ? "anyFour" : "withYou"}
               recentPlayers={recentOpponents}
               anyFour={anyFour}
               initialPlayer1={player1}
@@ -255,7 +255,7 @@ export default function MatchupsClient({
       {/* Projection results */}
       {data && (
         <>
-          {isPro && <div><ProLabel /></div>}
+          {leavesYouOut && <div><ProLabel /></div>}
           <ProjectionCard
             probability={data.probability}
             moneyline={data.moneyline}

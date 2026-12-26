@@ -81,7 +81,7 @@ export function fakePrisma() {
     for (const key of Object.keys(include)) {
       const back = BACK_RELATIONS[`${name}.${key}`];
       if (back?.one) {
-        out[key] = db[back.table].find((r) => r[back.field] === row.id) ?? null;
+        out[key] = rowsPointingAt(back, row)[0] ?? null;
         continue;
       }
       const rel = RELATIONS[key];
@@ -102,6 +102,11 @@ export function fakePrisma() {
     "player.clubMemberships": { table: "clubMember", field: "playerId" },
   };
 
+  /** The rows of a back-relation that point at this row, and fit `where`. */
+  function rowsPointingAt(back: { table: Table; field: string }, row: Row, where?: Record<string, unknown>): Row[] {
+    return db[back.table].filter((r) => r[back.field] === row.id && fits(r, where));
+  }
+
   /** A row with the back-relations a `select` asks for. */
   function withSelect(name: Table, row: Row | null, select?: Record<string, unknown>): Row | null {
     if (!row || !select) return row;
@@ -110,9 +115,7 @@ export function fakePrisma() {
       const back = BACK_RELATIONS[`${name}.${key}`];
       if (!back) continue;
       const nested = (typeof spec === "object" ? spec : {}) as { where?: Record<string, unknown>; select?: Record<string, unknown> };
-      const found = db[back.table]
-        .filter((r) => r[back.field] === row.id && fits(r, nested.where))
-        .map((r) => withSelect(back.table, r, nested.select));
+      const found = rowsPointingAt(back, row, nested.where).map((r) => withSelect(back.table, r, nested.select));
       out[key] = back.one ? (found[0] ?? null) : found;
     }
     return out;

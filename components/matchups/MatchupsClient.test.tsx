@@ -1,5 +1,6 @@
 /**
- * Choosing Players for a projection (#50). Every name is made up.
+ * Choosing Players for a projection (#50), and the Pro label on one you're not
+ * in (#88). Every name is made up.
  * @jest-environment jsdom
  */
 
