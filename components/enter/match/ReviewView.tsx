@@ -44,6 +44,8 @@ export interface SavedBatch {
   clubStarted: StartedClub | null;
   /** The Players of the saved Matches other than the Recorder, for the Join link's line (#101). */
   others: string[];
+  /** The Recorder's Matches left to a Rating, these counted: while some are, Done opens the slides (#102). */
+  matchesToRating: number;
 }
 
 /** A Club started by recording a first Match (#83). */
@@ -59,6 +61,7 @@ interface SaveReply {
   eventMatchesToday?: number | null;
   newPlayers?: NewPlayer[];
   clubStarted?: StartedClub | null;
+  matchesToRating?: number;
   duplicates?: { index: number; sameAsIndex?: number; existing?: EarlierMatchSummary }[];
   problems?: BatchProblem[];
   /** With "not_your_match": the Matches this Account may not record. */
@@ -154,6 +157,7 @@ export default function ReviewView({
           newPlayers: data.newPlayers ?? [],
           clubStarted: data.clubStarted ?? null,
           others: othersIn(drafts),
+          matchesToRating: data.matchesToRating ?? 0,
         });
         return;
       }

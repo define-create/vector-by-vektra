@@ -670,6 +670,114 @@ describe("the first Match of an Account in no Club (#83)", () => {
   });
 });
 
+describe("the slides at a New Player's first Done (#102)", () => {
+  const slides = () => screen.queryByRole("region", { name: "What comes next" });
+  const done = () => fireEvent.click(screen.getByRole("link", { name: "Done" }));
+  const saveWith = (more: object) => {
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 1, matches: [{ id: "m1" }], ...more });
+  };
+  async function saveAMatch() {
+    await recordMatch();
+    await tap("Submit Match");
+    await screen.findByRole("heading", { name: "Saved" });
+  }
+
+  it("opens at the first Done: the result and the Club, the Matches left to a Rating, then the Event's Podium", async () => {
+    saveWith({ matchesToRating: 4, clubStarted: { id: "club-new", name: "Sam's games" } });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+
+    const region = within(slides()!);
+    expect(region.getByText("1 of 3")).toBeInTheDocument();
+    expect(region.getByRole("heading", { name: "Your first Match is in" })).toBeInTheDocument();
+    expect(region.getByText("Sam & Jordan beat Riley & Casey 11–7")).toBeInTheDocument();
+    expect(region.getByText("You started Sam's games. Every Match you record adds to it.")).toBeInTheDocument();
+
+    fireEvent.click(region.getByRole("button", { name: "Next" }));
+    expect(region.getByText("2 of 3")).toBeInTheDocument();
+    expect(region.getByRole("heading", { name: "Four more Matches to your Rating" })).toBeInTheDocument();
+    expect(region.getByText("After 5 Matches, Home shows your Rating, your Form, and what's driving them.")).toBeInTheDocument();
+    fireEvent.click(region.getByRole("button", { name: "Back" }));
+    expect(region.getByText("1 of 3")).toBeInTheDocument();
+    fireEvent.click(region.getByRole("button", { name: "Next" }));
+
+    fireEvent.click(region.getByRole("button", { name: "Next" }));
+    expect(region.getByRole("heading", { name: "Play an Event, earn a Podium" })).toBeInTheDocument();
+    expect(
+      region.getByText(`Today's Matches all go under one Event, ${autoEvent()}. See its Leaderboard and Podium in Stats › Events.`),
+    ).toBeInTheDocument();
+    expect(region.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/command");
+  });
+
+  it("counts the Matches left to the Rating from the save's answer", async () => {
+    saveWith({ matchesToRating: 1 });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    fireEvent.click(within(slides()!).getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("heading", { name: "One more Match to your Rating" })).toBeInTheDocument();
+  });
+
+  it("says nothing of a Club the Match didn't start", async () => {
+    saveWith({ matchesToRating: 3 });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    expect(within(slides()!).queryByText(/You started/)).not.toBeInTheDocument();
+  });
+
+  it("never opens from Record another: they wait for the first Done", async () => {
+    saveWith({ matchesToRating: 4 });
+    render(<EnterPage />);
+    await saveAMatch();
+    await tap("Record another");
+    expect(slides()).not.toBeInTheDocument();
+    expect(question()).toBe("Who's your partner?");
+
+    saveWith({ matchesToRating: 3 });
+    await saveAMatch();
+    done();
+    expect(slides()).toBeInTheDocument();
+  });
+
+  it("closes at any point to Home, and is seen once on this device: Done then goes to Home", async () => {
+    saveWith({ matchesToRating: 4 });
+    const { unmount } = render(<EnterPage />);
+    await saveAMatch();
+    done();
+    expect(within(slides()!).getByRole("link", { name: "Close" })).toHaveAttribute("href", "/command");
+    unmount();
+
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    expect(slides()).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Done" })).toHaveAttribute("href", "/command");
+  });
+
+  it("goes back to recording from the last slide", async () => {
+    saveWith({ matchesToRating: 4 });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    const region = within(slides()!);
+    fireEvent.click(region.getByRole("button", { name: "Next" }));
+    fireEvent.click(region.getByRole("button", { name: "Next" }));
+    fireEvent.click(region.getByRole("button", { name: "Record another Match" }));
+    expect(slides()).not.toBeInTheDocument();
+    expect(question()).toBe("Who's your partner?");
+  });
+
+  it("is never shown to a Player with 5 or more Matches", async () => {
+    saveWith({ matchesToRating: 0 });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    expect(slides()).not.toBeInTheDocument();
+  });
+});
+
 describe("the Saved screen of a first Match: the Join link (#101)", () => {
   const URL = "https://vector.example/join/abc123";
   const share = jest.fn();
@@ -1705,6 +1813,14 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(
       await screen.findByText(/^So Jordan, Riley, Casey and Morgan can join and see their stats/),
     ).toBeInTheDocument();
+  });
+
+  it("opens the slides at a New Player's first Done after a typed round too (#102)", async () => {
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m1" }], matchesToRating: 3 });
+    await reviewing([MINE, OTHERS]);
+    await tap("Submit 2 Matches");
+    fireEvent.click(await screen.findByRole("link", { name: "Done" }));
+    expect(screen.getByRole("region", { name: "What comes next" })).toBeInTheDocument();
   });
 
   it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {

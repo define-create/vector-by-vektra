@@ -21,6 +21,7 @@ const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
 const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
+const SLIDES_SEEN_KEY = "vector.enter.slidesSeen";
 const ADMIN_EMAIL_ASKED_KEY = { home: "vector.home.adminEmailAsked.", share: "vector.joinLink.adminEmailAsked." };
 
 function read(key: string): string | null {
@@ -111,6 +112,15 @@ export function wasAddEmailOffered(): boolean {
 
 export function noteAddEmailOffered() {
   write(ADD_EMAIL_OFFERED_KEY, "1");
+}
+
+/** Whether the slides at a New Player's first Done were shown on this phone (#102). */
+export function wereSlidesSeen(): boolean {
+  return read(SLIDES_SEEN_KEY) === "1";
+}
+
+export function noteSlidesSeen() {
+  write(SLIDES_SEEN_KEY, "1");
 }
 
 /** Where a Guest Admin is asked to add an email (#84): each asks once per Club on a phone. */

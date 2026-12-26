@@ -28,6 +28,8 @@ jest.mock("@/lib/rate-limit", () => ({
   matchEntryLimiterTrusted: { limit: jest.fn(), getRemaining: jest.fn() },
 }));
 jest.mock("@/lib/email", () => ({ sendFlagNotification: jest.fn() }));
+// The New Player rule has its own tests (lib/services/preview-mode.test.ts).
+jest.mock("@/lib/services/preview-mode", () => ({ getNewPlayerState: jest.fn() }));
 jest.mock("@/lib/db", () => ({
   prisma: {
     user: { findUnique: jest.fn(), findMany: jest.fn() },
@@ -49,6 +51,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { matchEntryLimiterTrusted, matchEntryLimiterUser, redis } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { fakeEvents } from "@/lib/services/fake-events";
 import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { POST } from "./route";
@@ -112,6 +115,14 @@ let sameName: object[] = [];
 beforeEach(() => {
   jest.clearAllMocks();
   at("2026-03-31T16:00:00.000Z");
+  jest.mocked(getNewPlayerState).mockResolvedValue({
+    isNew: false,
+    hasPlayer: true,
+    playerId: ME.id,
+    matchCount: 20,
+    matchesToRating: 0,
+    displayName: ME.displayName,
+  });
   openClubId = null;
   memberOf = ["founders-club"];
   clubLimit = null;
@@ -598,6 +609,34 @@ describe("new Unclaimed Players in the reply, for their Invites (#69)", () => {
 
     expect(res.status).toBe(201);
     expect((await res.json()).newPlayers).toEqual([]);
+  });
+});
+
+describe("the Recorder's Matches left to a Rating, for the slides (#102)", () => {
+  const state = (matchesToRating: number) => ({
+    isNew: matchesToRating > 0,
+    hasPlayer: true,
+    playerId: ME.id,
+    matchCount: 5 - matchesToRating,
+    matchesToRating,
+    displayName: ME.displayName,
+  });
+
+  it("answers how many Matches the Recorder has left, counted after the save", async () => {
+    jest.mocked(getNewPlayerState).mockImplementation(async () => {
+      // Read once the Matches are saved.
+      expect(tx.match.create).toHaveBeenCalled();
+      return state(4);
+    });
+    const body = await (await post({ matches: [myMatch()] })).json();
+    expect(getNewPlayerState).toHaveBeenCalledWith(ME_USER);
+    expect(body.matchesToRating).toBe(4);
+  });
+
+  it("answers 0 once the Recorder has a Rating", async () => {
+    jest.mocked(getNewPlayerState).mockResolvedValue(state(0));
+    const body = await (await post({ matches: [myMatch()] })).json();
+    expect(body.matchesToRating).toBe(0);
   });
 });
 

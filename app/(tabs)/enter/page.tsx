@@ -31,7 +31,9 @@ import {
   forgetEvent,
   loadEvent,
   noteAddEmailOffered,
+  noteSlidesSeen,
   wasAddEmailOffered,
+  wereSlidesSeen,
   loadLayout,
   loadRecordingFor,
   loadScheme,
@@ -59,6 +61,7 @@ import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
+import FirstSlides from "@/components/enter/match/FirstSlides";
 import {
   CameraIcon,
   CheckIcon,
@@ -162,6 +165,8 @@ export default function EnterPage() {
   const [saved, setSaved] = useState<Saved | null>(null);
   /** Settles once the session knows the Club this Match started, so its Join link can load (#101). */
   const [clubReady, setClubReady] = useState<Promise<unknown> | null>(null);
+  /** The slides opened from Saved's Done (#102). */
+  const [slidesOpen, setSlidesOpen] = useState(false);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
@@ -374,6 +379,7 @@ export default function EnterPage() {
         eventMatchesToday?: number | null;
         newPlayers?: NewPlayer[];
         clubStarted?: StartedClub | null;
+        matchesToRating?: number;
       };
 
       const existing = data.duplicates?.[0]?.existing;
@@ -397,6 +403,7 @@ export default function EnterPage() {
         newPlayers: data.newPlayers ?? [],
         clubStarted: data.clubStarted ?? null,
         others: othersIn([draft]),
+        matchesToRating: data.matchesToRating ?? 0,
         typed: false,
       });
     } catch {
@@ -495,6 +502,19 @@ export default function EnterPage() {
   let body: React.ReactNode;
   if (!prefsLoaded) {
     body = null;
+  } else if (view === "saved" && saved && slidesOpen) {
+    body = (
+      <FirstSlides
+        line={saved.line}
+        clubStarted={saved.clubStarted?.name ?? null}
+        event={saved.event}
+        matchesToRating={saved.matchesToRating}
+        onRecordAnother={() => {
+          setSlidesOpen(false);
+          (saved.typed ? recordMore : recordAnother)();
+        }}
+      />
+    );
   } else if (view === "saved" && saved) {
     body = (
       <>
@@ -539,7 +559,18 @@ export default function EnterPage() {
         <button type="button" className={primaryButton} onClick={saved.typed ? recordMore : recordAnother}>
           {saved.typed ? "Record more" : "Record another"}
         </button>
-        <Link href="/command" className={ghostButton}>
+        <Link
+          href="/command"
+          className={ghostButton}
+          onClick={(e) => {
+            // A New Player's first Done opens the slides, once on this phone (#102).
+            if (saved.matchesToRating > 0 && !wereSlidesSeen()) {
+              e.preventDefault();
+              noteSlidesSeen();
+              setSlidesOpen(true);
+            }
+          }}
+        >
           Done
         </Link>
       </>

@@ -25,6 +25,7 @@ import { sendFlagNotification } from "@/lib/email";
 import { adminEmails } from "@/lib/services/club-roles";
 import { NO_CLUB, clubNameFor } from "@/lib/clubs";
 import { clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches — records a batch of Matches (spec #15, "Recording a batch")
@@ -262,6 +263,9 @@ export async function POST(req: NextRequest) {
         // Whoever recorded the Match may give its new Players their Invites,
         // except a Guest, who can't create Invites.
         newPlayers: isGuest(account) ? [] : newPlayers,
+        // The Recorder's Matches left to a Rating, with these counted: while
+        // there are some, Done on the Saved screen opens the slides (#102).
+        matchesToRating: (await getNewPlayerState(userId)).matchesToRating,
         matches: created.map((m) => ({
           id: m.id,
           matchDate: m.matchDate,

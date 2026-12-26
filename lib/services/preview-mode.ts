@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/db";
+import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 
-/** A Player stops being a New Player, and their Rating shows, at this many Matches. */
-export const NEW_PLAYER_MATCHES = 5;
+export { NEW_PLAYER_MATCHES };
 
 export interface NewPlayerState {
   /** Fewer than NEW_PLAYER_MATCHES Matches that aren't Void, or no Player yet. */
