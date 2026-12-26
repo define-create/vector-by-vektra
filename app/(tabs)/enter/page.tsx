@@ -99,6 +99,8 @@ interface Recent {
   canRecordForOthers: boolean;
   /** For Recording for Others. */
   othersPlayers: RecentPlayer[];
+  /** They couldn't be loaded, so the Club may well have names. */
+  failed?: boolean;
 }
 
 interface Saved extends SavedBatch {
@@ -200,7 +202,9 @@ export default function EnterPage() {
           othersPlayers: data.othersPlayers ?? [],
         }),
       )
-      .catch(() => setRecent((old) => old ?? { players: [], canRecordForOthers: false, othersPlayers: [] }));
+      .catch(() =>
+        setRecent((old) => old ?? { players: [], canRecordForOthers: false, othersPlayers: [], failed: true }),
+      );
   }, []);
 
   const fetchDefaultEvent = useCallback(() => {
@@ -438,14 +442,18 @@ export default function EnterPage() {
   // Render
   // ---------------------------------------------------------------------------
 
-  // The Roster first, then recent Players. Nothing is shown until both are
-  // known, so the names never move under a finger.
-  const pool = useMemo(() => {
-    if (!recent || (event !== null && !roster)) return [];
+  // Who the Club has to pick from: the Roster first, then recent Players.
+  // Null until both are known, so the names never move under a finger.
+  const known = useMemo(() => {
+    if (!recent || (event !== null && !roster)) return null;
     const onRoster = (roster ?? []).filter((p) => recordingFor === "others" || !p.you);
     const list = recordingFor === "others" ? recent.othersPlayers : recent.players;
-    return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))].filter((p) => !isTaken(p.id));
-  }, [event, roster, recent, recordingFor, isTaken]);
+    return [...onRoster, ...list.filter((p) => !onRoster.some((r) => r.id === p.id))];
+  }, [event, roster, recent, recordingFor]);
+  /** The name grid: everyone known who isn't in the Match yet. */
+  const pool = useMemo(() => (known ?? []).filter((p) => !isTaken(p.id)), [known, isTaken]);
+  /** The Club has nobody to pick (#100); a failed load isn't taken for an empty Club. */
+  const nobodyToPick = known !== null && known.length === 0 && !recent?.failed;
 
   /** Who the review offers: the Roster, then everyone recent, the Recorder included. */
   const choices = useMemo((): Choices => {
@@ -466,10 +474,13 @@ export default function EnterPage() {
   const openRoster = roster ? () => setSheet("roster") : null;
 
   const slot = nextSlot(draft);
-  // With nobody to pick for this place, its name field is already open (#100).
-  const poolLoaded = !!recent && (event === null || !!roster);
+  // With nobody to pick, each place's name field is already open (#100). After
+  // the first name is in, the next field takes the focus, ready for typing.
+  const typedOne = draft.slots.some((p) => p !== null && p.kind !== "me");
   const nameField =
-    poolLoaded && pool.length === 0 && slot !== -1 ? <OpenNameField key={slot} isTaken={isTaken} onPick={pick} /> : null;
+    nobodyToPick && slot !== -1 ? (
+      <OpenNameField key={slot} autoFocus={typedOne} isTaken={isTaken} onPick={pick} />
+    ) : null;
   const scoreTeam = nextScoreTeam(draft);
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";

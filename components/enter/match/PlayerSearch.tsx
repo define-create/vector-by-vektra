@@ -8,10 +8,11 @@ import { usePlayerSearch, type FoundPlayer } from "./usePlayerSearch";
 import type { DraftPlayer } from "@/lib/enter/draft";
 import { normaliseName } from "@/lib/name-key";
 
-interface Props {
+interface SearchProps {
   /** Whether this Player is already in the Match (hidden from the results). */
   isTaken: (id: string) => boolean;
   onPick: (player: DraftPlayer) => void;
+  autoFocus?: boolean;
 }
 
 /**
@@ -19,7 +20,7 @@ interface Props {
  * name (#99), after the look-alike warning when Players with a similar name
  * exist. The body of Search or add, and of the open name field (#100).
  */
-export default function PlayerSearch({ isTaken, onPick, label, autoFocus = false }: Props & { label: string; autoFocus?: boolean }) {
+export default function PlayerSearch({ isTaken, onPick, label, autoFocus = false }: SearchProps & { label: string }) {
   const [query, setQuery] = useState("");
   const q = normaliseName(query);
   const { shown, canAddNew } = usePlayerSearch(q, isTaken);
@@ -52,7 +53,7 @@ export default function PlayerSearch({ isTaken, onPick, label, autoFocus = false
  * Match (#100): the name field, already open. Give it a key per place, so
  * each place starts with an empty field.
  */
-export function OpenNameField(props: Props) {
+export function OpenNameField(props: SearchProps) {
   return (
     <div className="grid gap-2">
       <PlayerSearch {...props} label="Type their name" />

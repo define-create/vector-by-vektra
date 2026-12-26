@@ -299,6 +299,32 @@ describe("a first Match with nobody to pick (#100)", () => {
     expect(summary()).toBe("Sam&Jordanvs?&?");
   });
 
+  it("with Recording for Others, opens the field in all four places", async () => {
+    recentReply = { players: [], canRecordForOthers: true, othersPlayers: [] };
+    render(<EnterPage />);
+    await tap("Others");
+    for (const name of ["Zed", "Quill", "Wren", "Kit"]) await typeName(name);
+    expect(summary()).toBe("Zed&QuillvsWren&Kit");
+  });
+
+  it("keeps Search or add, not the field, once a Club's few names are all in the Match", async () => {
+    recentReply = { players: players("Jordan"), canRecordForOthers: false, othersPlayers: [] };
+    render(<EnterPage />);
+    await tap("Jordan");
+    expect(await screen.findByRole("button", { name: "Search or add" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Type their name" })).not.toBeInTheDocument();
+  });
+
+  it("doesn't take a failed load for an empty Club", async () => {
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url === "/api/players/recent" ? Promise.reject(new Error("offline")) : inner(url, init),
+    ) as jest.Mock;
+    render(<EnterPage />);
+    expect(await screen.findByRole("button", { name: "Search or add" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Type their name" })).not.toBeInTheDocument();
+  });
+
   it("shows the tiles as today once the Club has names", async () => {
     render(<EnterPage />);
     await screen.findByRole("button", { name: "Jordan" });
