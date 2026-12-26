@@ -10,7 +10,7 @@ import StartTracking from "@/components/auth/StartTracking";
 export default function StartPage() {
   return (
     <div className="min-h-screen flex justify-center px-6">
-      <div className="w-full max-w-sm min-h-screen flex flex-col pt-16 pb-7">
+      <div className="w-full max-w-sm flex flex-col pt-12 pb-7">
         <p className="text-sm font-bold tracking-[0.12em] text-emerald-400">VECTOR</p>
         <h1 className="mt-7 text-3xl font-semibold leading-tight">Track your doubles games.</h1>
         <p className="mt-3 text-base text-zinc-400">
@@ -21,9 +21,7 @@ export default function StartPage() {
           <StartTracking />
         </div>
 
-        <div className="flex-1" />
-
-        <div className="mt-10 flex flex-col gap-3.5 border-t border-zinc-800 pt-5 text-sm text-zinc-400">
+        <div className="mt-8 flex flex-col gap-3.5 border-t border-zinc-800 pt-5 text-sm text-zinc-400">
           <p>Got a Club&apos;s link or QR code? Open it to join.</p>
           <p>
             Already have an Account?{" "}
