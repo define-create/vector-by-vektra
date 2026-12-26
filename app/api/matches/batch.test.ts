@@ -631,6 +631,15 @@ describe("the Recorder's Matches left to a Rating, for the slides (#102)", () =>
     const body = await (await post({ matches: [myMatch()] })).json();
     expect(getNewPlayerState).toHaveBeenCalledWith(ME_USER);
     expect(body.matchesToRating).toBe(4);
+    // Their one Match is this one.
+    expect(body.recorderFirstMatch).toBe(true);
+  });
+
+  it("says it isn't the Recorder's first Match when they had others", async () => {
+    jest.mocked(getNewPlayerState).mockResolvedValue(state(2));
+    const body = await (await post({ matches: [myMatch()] })).json();
+    expect(body.matchesToRating).toBe(2);
+    expect(body.recorderFirstMatch).toBe(false);
   });
 
   it("answers 0 when the Recorder didn't play in the Matches, without looking", async () => {

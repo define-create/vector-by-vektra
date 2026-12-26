@@ -61,7 +61,7 @@ import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
-import FirstSlides from "@/components/enter/match/FirstSlides";
+import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
 import {
   CameraIcon,
   CheckIcon,
@@ -380,6 +380,7 @@ export default function EnterPage() {
         newPlayers?: NewPlayer[];
         clubStarted?: StartedClub | null;
         matchesToRating?: number;
+        recorderFirstMatch?: boolean;
       };
 
       const existing = data.duplicates?.[0]?.existing;
@@ -404,6 +405,7 @@ export default function EnterPage() {
         clubStarted: data.clubStarted ?? null,
         others: othersIn([draft]),
         matchesToRating: data.matchesToRating ?? 0,
+        slidesTitle: slidesTitleFor(1, data.recorderFirstMatch === true),
         typed: false,
       });
     } catch {
@@ -509,6 +511,7 @@ export default function EnterPage() {
         clubName={saved.clubStarted?.name ?? null}
         event={saved.event}
         matchesToRating={saved.matchesToRating}
+        title={saved.slidesTitle}
         onRecordAnother={() => {
           setSlidesOpen(false);
           (saved.typed ? recordMore : recordAnother)();

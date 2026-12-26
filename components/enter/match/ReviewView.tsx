@@ -34,6 +34,7 @@ import {
 } from "@/lib/enter/review";
 import { problemText, type BatchProblem, type NewPlayer } from "@/lib/services/match-batch";
 import { deviceTimeZone } from "@/lib/time/club-day";
+import { slidesTitleFor } from "./FirstSlides";
 
 export interface SavedBatch {
   line: string;
@@ -46,7 +47,10 @@ export interface SavedBatch {
   others: string[];
   /** The Recorder's Matches left to a Rating, these counted: while some are, Done opens the slides (#102). */
   matchesToRating: number;
+  /** Slide 1's title: "Your first Match is in", "Your Match is in" or "Your Matches are in". */
+  slidesTitle: string;
 }
+
 
 /** A Club started by recording a first Match (#83). */
 export interface StartedClub {
@@ -62,6 +66,7 @@ interface SaveReply {
   newPlayers?: NewPlayer[];
   clubStarted?: StartedClub | null;
   matchesToRating?: number;
+  recorderFirstMatch?: boolean;
   duplicates?: { index: number; sameAsIndex?: number; existing?: EarlierMatchSummary }[];
   problems?: BatchProblem[];
   /** With "not_your_match": the Matches this Account may not record. */
@@ -158,6 +163,7 @@ export default function ReviewView({
           clubStarted: data.clubStarted ?? null,
           others: othersIn(drafts),
           matchesToRating: data.matchesToRating ?? 0,
+          slidesTitle: slidesTitleFor(drafts.length, data.recorderFirstMatch === true),
         });
         return;
       }

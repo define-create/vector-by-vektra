@@ -17,17 +17,26 @@ function matchesLeftText(left: number): string {
   return `${count} more ${left === 1 ? "Match" : "Matches"} to your Rating`;
 }
 
+/** Slide 1's title, for the Matches just saved (#102). */
+export function slidesTitleFor(saved: number, firstMatch: boolean): string {
+  if (saved > 1) return "Your Matches are in";
+  return firstMatch ? "Your first Match is in" : "Your Match is in";
+}
+
 const HOME = "/command";
 const LAST = 2;
 const STEPS = Array.from({ length: LAST + 1 }, (_, i) => i);
 
 export default function FirstSlides({
+  title: firstTitle,
   line,
   clubName,
   event,
   matchesToRating,
   onRecordAnother,
 }: {
+  /** Slide 1's title, "Your first Match is in" or as it fits the Matches saved. */
+  title: string;
   /** The result just saved, "Sam & Jordan beat Riley & Casey 11–7". */
   line: string;
   /** The name of the Club this Match started, or null. */
@@ -60,7 +69,7 @@ export default function FirstSlides({
             <CheckIcon />
           </div>
           <h2 ref={heading} tabIndex={-1} className={title}>
-            Your first Match is in
+            {firstTitle}
           </h2>
           <p className="text-lg font-semibold text-balance">{line}</p>
           {clubName && (

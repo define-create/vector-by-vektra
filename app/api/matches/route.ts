@@ -48,17 +48,27 @@ function duplicateResponse(duplicates: DuplicateEntry[]) {
   );
 }
 
+/** For the slides at a New Player's first Done (#102). */
+interface RecorderProgress {
+  /** The Recorder's Matches left to a Rating, with these counted: while there are some, Done opens the slides. */
+  matchesToRating: number;
+  /** This is the Recorder's first Match: slide 1 says "Your first Match is in". */
+  recorderFirstMatch: boolean;
+}
+
+const NO_SLIDES: RecorderProgress = { matchesToRating: 0, recorderFirstMatch: false };
+
 /**
- * The Recorder's Matches left to a Rating, with these counted: while there
- * are some, Done on the Saved screen opens the slides (#102). The Matches are
- * saved by now, so a failed lookup answers 0 rather than a failed save.
+ * Where the Recorder stands after the save. The Matches are saved by now, so
+ * a failed lookup answers no slides rather than a failed save.
  */
-async function recorderMatchesToRating(userId: string): Promise<number> {
+async function recorderProgress(userId: string): Promise<RecorderProgress> {
   try {
-    return (await getNewPlayerState(userId)).matchesToRating;
+    const state = await getNewPlayerState(userId);
+    return { matchesToRating: state.matchesToRating, recorderFirstMatch: state.matchCount === 1 };
   } catch (err) {
     console.error(`${LOG} New Player lookup failed:`, err);
-    return 0;
+    return NO_SLIDES;
   }
 }
 
@@ -278,7 +288,7 @@ export async function POST(req: NextRequest) {
         // Whoever recorded the Match may give its new Players their Invites,
         // except a Guest, who can't create Invites.
         newPlayers: isGuest(account) ? [] : newPlayers,
-        matchesToRating: recorderPlayed ? await recorderMatchesToRating(userId) : 0,
+        ...(recorderPlayed ? await recorderProgress(userId) : NO_SLIDES),
         matches: created.map((m) => ({
           id: m.id,
           matchDate: m.matchDate,

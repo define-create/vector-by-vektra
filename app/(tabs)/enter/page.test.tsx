@@ -683,7 +683,7 @@ describe("the slides at a New Player's first Done (#102)", () => {
   }
 
   it("opens at the first Done: the result and the Club, the Matches left to a Rating, then the Event's Podium", async () => {
-    saveWith({ matchesToRating: 4, clubStarted: { id: "club-new", name: "Sam's games" } });
+    saveWith({ matchesToRating: 4, recorderFirstMatch: true, clubStarted: { id: "club-new", name: "Sam's games" } });
     render(<EnterPage />);
     await saveAMatch();
     done();
@@ -717,6 +717,14 @@ describe("the slides at a New Player's first Done (#102)", () => {
     done();
     fireEvent.click(within(slides()!).getByRole("button", { name: "Next" }));
     expect(screen.getByRole("heading", { name: "One more Match to your Rating" })).toBeInTheDocument();
+  });
+
+  it("is titled 'Your Match is in' when it isn't the Player's first", async () => {
+    saveWith({ matchesToRating: 2, recorderFirstMatch: false });
+    render(<EnterPage />);
+    await saveAMatch();
+    done();
+    expect(within(slides()!).getByRole("heading", { name: "Your Match is in" })).toBeInTheDocument();
   });
 
   it("says nothing of a Club the Match didn't start", async () => {
@@ -1820,7 +1828,9 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     await reviewing([MINE, OTHERS]);
     await tap("Submit 2 Matches");
     fireEvent.click(await screen.findByRole("link", { name: "Done" }));
-    expect(screen.getByRole("region", { name: "What comes next" })).toBeInTheDocument();
+    const slides = within(screen.getByRole("region", { name: "What comes next" }));
+    expect(slides.getByRole("heading", { name: "Your Matches are in" })).toBeInTheDocument();
+    expect(slides.getByText("2 Matches saved")).toBeInTheDocument();
   });
 
   it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {
