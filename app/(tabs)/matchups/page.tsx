@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { actsAsAdminOf, openClubIdOf } from "@/lib/services/open-club";
+import { openClubIdOf } from "@/lib/services/open-club";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { recentOpponents } from "@/lib/services/pickers";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
@@ -21,7 +21,6 @@ export default async function MatchupsPage({
   if (!session?.user?.id) redirect("/sign-in");
   const clubId = await openClubIdOf(prisma, session.user.id);
   const databaseSource = databaseSourceFor(clubId);
-  const isAdmin = await actsAsAdminOf(prisma, session.user.id, clubId);
 
   const myPlayer = await databaseSource.playerOfAccount(session.user.id);
 
@@ -66,7 +65,6 @@ export default async function MatchupsPage({
       initialPartner={toSlot(p2Id)}
       initialOpp1={toSlot(p3Id)}
       initialOpp2={toSlot(p4Id)}
-      isAdmin={isAdmin}
       canInvite={session.user.guest !== true}
     />
   );

@@ -70,6 +70,15 @@ export default async function ProfilePage() {
           <ChangePasswordForm />
         </div>
       )}
+      {/* What will always be free (#89) */}
+      <Link
+        href="/free-forever"
+        className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex items-center justify-between text-sm text-zinc-200 hover:bg-zinc-800 transition-colors"
+      >
+        Free forever
+        <span aria-hidden="true" className="text-zinc-500">›</span>
+      </Link>
+
       {inClub && (
         <div className="mx-5 mb-3">
           <LeaveClubButton clubId={club.id} clubName={club.name} />

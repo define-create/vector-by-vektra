@@ -19,7 +19,7 @@ export interface SlotPlayer {
 
 interface PlayerPairSelectorProps {
   recentPlayers?: RecentPlayer[];
-  adminMode?: boolean;
+  anyFour?: boolean;
   initialPlayer1?: SlotPlayer | null;
   initialPartner?: SlotPlayer | null;
   initialOpp1?: SlotPlayer | null;
@@ -41,7 +41,7 @@ function toSlot(v: SlotValue): SlotPlayer | null {
 
 export default function PlayerPairSelector({
   recentPlayers = [],
-  adminMode = false,
+  anyFour = false,
   initialPlayer1 = null,
   initialPartner = null,
   initialOpp1 = null,
@@ -69,7 +69,7 @@ export default function PlayerPairSelector({
 
   function assignChip(p: RecentPlayer) {
     const val = { id: p.id, name: p.displayName, claimed: p.claimed };
-    if (adminMode) {
+    if (anyFour) {
       if (!player1?.id && !player1?.name) { setPlayer1(val); notify(val, partner, opp1, opp2); return; }
       if (!partner?.id && !partner?.name) { setPartner(val); notify(player1, val, opp1, opp2); return; }
     } else {
@@ -79,11 +79,11 @@ export default function PlayerPairSelector({
     if (!opp2?.id && !opp2?.name) { setOpp2(val); notify(player1, partner, opp1, val); return; }
   }
 
-  const adminIds = adminMode ? [player1?.id] : [];
+  const anyFourIds = anyFour ? [player1?.id] : [];
   const excludePlayer1 = [partner?.id, opp1?.id, opp2?.id].filter(Boolean) as string[];
-  const excludePartner = [...adminIds, opp1?.id, opp2?.id].filter(Boolean) as string[];
-  const excludeOpp1 = [...adminIds, partner?.id, opp2?.id].filter(Boolean) as string[];
-  const excludeOpp2 = [...adminIds, partner?.id, opp1?.id].filter(Boolean) as string[];
+  const excludePartner = [...anyFourIds, opp1?.id, opp2?.id].filter(Boolean) as string[];
+  const excludeOpp1 = [...anyFourIds, partner?.id, opp2?.id].filter(Boolean) as string[];
+  const excludeOpp2 = [...anyFourIds, partner?.id, opp1?.id].filter(Boolean) as string[];
 
   const selectedIds = new Set([player1?.id, partner?.id, opp1?.id, opp2?.id].filter(Boolean) as string[]);
   const availableChips = recentPlayers.filter((p) => !selectedIds.has(p.id));
@@ -106,10 +106,10 @@ export default function PlayerPairSelector({
         </div>
       )}
 
-      {adminMode && (
+      {anyFour && (
         <div className="max-w-xs">
           <PlayerSelector
-            key={`player1-${adminMode}`}
+            key={`player1-${anyFour}`}
             label="Player 1"
             value={player1}
             onChange={handlePlayer1}
@@ -120,8 +120,8 @@ export default function PlayerPairSelector({
 
       <div className="max-w-xs">
         <PlayerSelector
-          key={`partner-${adminMode}`}
-          label={adminMode ? "Player 2" : "Your Partner"}
+          key={`partner-${anyFour}`}
+          label={anyFour ? "Player 2" : "Your Partner"}
           value={partner}
           onChange={handlePartner}
           excludeIds={excludePartner}
@@ -136,7 +136,7 @@ export default function PlayerPairSelector({
 
       <div className="max-w-xs">
         <PlayerSelector
-          key={`opp1-${adminMode}`}
+          key={`opp1-${anyFour}`}
           label="Opponent 1"
           value={opp1}
           onChange={handleOpp1}
@@ -145,7 +145,7 @@ export default function PlayerPairSelector({
       </div>
       <div className="max-w-xs">
         <PlayerSelector
-          key={`opp2-${adminMode}`}
+          key={`opp2-${anyFour}`}
           label="Opponent 2"
           value={opp2}
           onChange={handleOpp2}

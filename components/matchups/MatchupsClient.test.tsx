@@ -36,7 +36,7 @@ beforeEach(() => {
   ) as never;
 });
 
-const show = (chosen: string[] = [], isAdmin = false, canInvite = true, unclaimed: string[] = []) => {
+const show = (chosen: string[] = [], canInvite = true, unclaimed: string[] = []) => {
   const [partner = null, opp1 = null, opp2 = null] = chosen.map((n) => ({ ...slot(n), claimed: !unclaimed.includes(n) }));
   return render(
     <MatchupsClient
@@ -45,7 +45,6 @@ const show = (chosen: string[] = [], isAdmin = false, canInvite = true, unclaime
       initialPartner={partner}
       initialOpp1={opp1}
       initialOpp2={opp2}
-      isAdmin={isAdmin}
       canInvite={canInvite}
     />,
   );
@@ -89,7 +88,7 @@ it("shows why a projection couldn't be loaded", async () => {
 });
 
 it("computes again when the same Players are chosen again", async () => {
-  show([], true);
+  show();
   const choose = () => ["Avery", "Blake", "Casey"].forEach(tap);
   choose();
   await asked["me avery blake casey"]!.fail("No data");
@@ -103,8 +102,8 @@ it("computes again when the same Players are chosen again", async () => {
   expect(screen.getByText("projection 0.6")).toBeInTheDocument();
 });
 
-it("clears everything when an Admin switches to any four Players", async () => {
-  show(["Avery", "Blake", "Casey"], true);
+it("clears everything when anyone switches to any four Players", async () => {
+  show(["Avery", "Blake", "Casey"]);
   await asked["me avery blake casey"]!.ok(0.6);
   fireEvent.click(screen.getByRole("switch"));
   expect(screen.queryByText("projection 0.6")).not.toBeInTheDocument();
@@ -119,7 +118,7 @@ it("clears everything when an Admin switches to any four Players", async () => {
 });
 
 it("doesn't stay on Computing when the Players are cleared before the answer", async () => {
-  show(["Avery", "Blake", "Casey"], true);
+  show(["Avery", "Blake", "Casey"]);
   expect(computing()).toBeInTheDocument();
   fireEvent.click(screen.getByRole("switch"));
   await asked["me avery blake casey"]!.ok(0.6);
@@ -129,17 +128,39 @@ it("doesn't stay on Computing when the Players are cleared before the answer", a
 
 describe("Players not on Vector yet (#66)", () => {
   it("offers an Invite for each", async () => {
-    show(["Avery", "Blake", "Casey"], false, true, ["Blake"]);
+    show(["Avery", "Blake", "Casey"], true, ["Blake"]);
     await asked["me avery blake casey"]!.ok(0.5);
 
     expect(screen.getByRole("button", { name: "✦ Invite Blake" })).toBeInTheDocument();
   });
 
   it("offers none to a Guest, who can't send Invites", async () => {
-    show(["Avery", "Blake", "Casey"], false, false, ["Blake"]);
+    show(["Avery", "Blake", "Casey"], false, ["Blake"]);
     await asked["me avery blake casey"]!.ok(0.5);
 
     expect(screen.queryByRole("button", { name: /Invite/ })).not.toBeInTheDocument();
     expect(screen.queryByText("Not on Vector yet")).not.toBeInTheDocument();
+  });
+});
+
+describe("Projections between any Players, Pro during early access (#88)", () => {
+  const PRO = "Pro, free during early access";
+
+  it("labels a Projection between four other Players", async () => {
+    show();
+    fireEvent.click(screen.getByRole("switch", { name: "Analyze any four players" }));
+    for (const name of ["Avery", "Blake", "Casey", "Drew"]) tap(name);
+    await asked["avery blake casey drew"]!.ok(0.4);
+
+    expect(screen.getByText("projection 0.4")).toBeInTheDocument();
+    expect(screen.getByText(PRO)).toBeInTheDocument();
+  });
+
+  it("doesn't label a Projection that includes you", async () => {
+    show(["Avery", "Blake", "Casey"]);
+    await asked["me avery blake casey"]!.ok(0.6);
+
+    expect(screen.getByText("projection 0.6")).toBeInTheDocument();
+    expect(screen.queryByText(PRO)).not.toBeInTheDocument();
   });
 });

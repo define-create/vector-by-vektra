@@ -74,11 +74,16 @@ export function fakePrisma() {
   };
 
   /** A row with the relations an `include` asks for. */
-  function withIncludes(row: Row | undefined, include?: Record<string, unknown>): Row | null {
+  function withIncludes(name: Table, row: Row | undefined, include?: Record<string, unknown>): Row | null {
     if (!row) return null;
     if (!include) return row;
     const out = { ...row };
     for (const key of Object.keys(include)) {
+      const back = BACK_RELATIONS[`${name}.${key}`];
+      if (back?.one) {
+        out[key] = db[back.table].find((r) => r[back.field] === row.id) ?? null;
+        continue;
+      }
       const rel = RELATIONS[key];
       if (!rel) throw new Error(`fakePrisma doesn't know the relation ${key}`);
       out[key] = db[rel.table].find((r) => r.id === row[rel.field]) ?? null;
@@ -126,13 +131,13 @@ export function fakePrisma() {
     const clash = () => Object.assign(new Error("Unique constraint failed on email"), { code: "P2002" });
     return {
       findUnique: jest.fn(async ({ where, include, select }) =>
-        withSelect(name, withIncludes(rows().find((r) => fits(r, where)), include), select)),
+        withSelect(name, withIncludes(name, rows().find((r) => fits(r, where)), include), select)),
       findFirst: jest.fn(async ({ where, orderBy, include, select } = {}) => {
         const found = rows().filter((r) => fits(r, where));
-        return withSelect(name, withIncludes(orderBy?.createdAt === "desc" ? found[found.length - 1] : found[0], include), select);
+        return withSelect(name, withIncludes(name, orderBy?.createdAt === "desc" ? found[found.length - 1] : found[0], include), select);
       }),
       findMany: jest.fn(async ({ where, include, select } = {}) =>
-        rows().filter((r) => fits(r, where)).map((r) => withSelect(name, withIncludes(r, include), select)),
+        rows().filter((r) => fits(r, where)).map((r) => withSelect(name, withIncludes(name, r, include), select)),
       ),
       count: jest.fn(async ({ where } = {}) => rows().filter((r) => fits(r, where)).length),
       // One field in `by`, counted with `_count: { id: true }`: all the app uses.

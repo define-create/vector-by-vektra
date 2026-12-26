@@ -74,7 +74,6 @@ export default async function StatsPage({
       initialOpp1={initialOpp1}
       initialOpp2={initialOpp2}
       initialTab={p2Id || p3Id || p4Id ? "matchup" : "stats"}
-      isAdmin={isAdmin}
       canInvite={session.user.guest !== true}
       eventTags={eventTagList}
       preview={preview}

@@ -21,7 +21,6 @@ interface StatsTabViewProps {
   initialOpp1: SlotPlayer | null;
   initialOpp2: SlotPlayer | null;
   initialTab?: "stats" | "matchup";
-  isAdmin: boolean;
   /** Whether this Account can send Invites: a Guest can't (#66). */
   canInvite: boolean;
   eventTags: string[];
@@ -36,7 +35,6 @@ export default function StatsTabView({
   initialOpp1,
   initialOpp2,
   initialTab = "stats",
-  isAdmin,
   canInvite,
   eventTags,
   preview,
@@ -99,7 +97,6 @@ export default function StatsTabView({
               initialPartner={initialPartner}
               initialOpp1={initialOpp1}
               initialOpp2={initialOpp2}
-              isAdmin={isAdmin}
               canInvite={canInvite}
             />
           ) : (

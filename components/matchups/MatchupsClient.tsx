@@ -6,6 +6,7 @@ import ProjectionCard from "@/components/matchups/ProjectionCard";
 import HistoryCard from "@/components/matchups/HistoryCard";
 import ShareButton from "@/components/matchups/ShareButton";
 import InviteButton from "@/components/players/InviteButton";
+import ProLabel from "@/components/ProLabel";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -53,7 +54,6 @@ interface MatchupsClientProps {
   initialPartner: SlotPlayer | null;
   initialOpp1: SlotPlayer | null;
   initialOpp2: SlotPlayer | null;
-  isAdmin: boolean;
   /** Whether this Account can send Invites: a Guest can't (#60, #66). */
   canInvite: boolean;
 }
@@ -91,10 +91,9 @@ export default function MatchupsClient({
   initialPartner,
   initialOpp1,
   initialOpp2,
-  isAdmin,
   canInvite,
 }: MatchupsClientProps) {
-  const [adminMode, setAdminMode] = useState(false);
+  const [anyFour, setAnyFour] = useState(false);
   const [player1, setPlayer1] = useState<SlotPlayer | null>(null);
   const [partner, setPartner] = useState<SlotPlayer | null>(initialPartner);
   const [opp1, setOpp1] = useState<SlotPlayer | null>(initialOpp1);
@@ -107,7 +106,7 @@ export default function MatchupsClient({
     initialPartner !== null && initialOpp1 !== null && initialOpp2 !== null,
   );
 
-  const allSelected = adminMode
+  const allSelected = anyFour
     ? player1 !== null && partner !== null && opp1 !== null && opp2 !== null
     : partner !== null && opp1 !== null && opp2 !== null;
 
@@ -121,13 +120,16 @@ export default function MatchupsClient({
 
   // The projection for the Players chosen. An answer for anyone else isn't shown.
   const url = allSelected
-    ? `/api/matchup?player1=${adminMode ? player1!.id : myPlayerId}&player2=${partner!.id}&player3=${opp1!.id}&player4=${opp2!.id}`
+    ? `/api/matchup?player1=${anyFour ? player1!.id : myPlayerId}&player2=${partner!.id}&player3=${opp1!.id}&player4=${opp2!.id}`
     : null;
   const { data, error } = (answer?.url === url && answer) || {};
+  // A Projection you're not in is planned for Pro, and open to everyone during
+  // early access (#88).
+  const isPro = anyFour && ![player1, partner, opp1, opp2].some((p) => p?.id === myPlayerId);
   const loading = url !== null && !data && !error;
 
-  function toggleAdminMode() {
-    setAdminMode((prev) => !prev);
+  function toggleAnyFour() {
+    setAnyFour((prev) => !prev);
     setPlayer1(null);
     setPartner(null);
     setOpp1(null);
@@ -137,7 +139,7 @@ export default function MatchupsClient({
 
   // Summary line shown in the collapsed header
   const selectionSummary = allSelected
-    ? adminMode
+    ? anyFour
       ? `${player1!.name} / ${partner!.name}  vs  ${opp1!.name} / ${opp2!.name}`
       : `You / ${partner!.name}  vs  ${opp1!.name} / ${opp2!.name}`
     : "Tap to select players";
@@ -174,29 +176,28 @@ export default function MatchupsClient({
         <p className="text-sm text-zinc-500">Pick four players to see the win probability and fair-line favorite.</p>
       </div>
 
-      {/* Admin "analyze any four players" toggle */}
-      {isAdmin && (
-        <div className="flex items-center gap-3 rounded-xl bg-zinc-800/60 px-4 py-3">
-          <span className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
-          <button
-            type="button"
-            onClick={toggleAdminMode}
+      {/* "Analyze any four players": for everyone since #88 */}
+      <div className="flex items-center gap-3 rounded-xl bg-zinc-800/60 px-4 py-3">
+        <span className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
+        <button
+          type="button"
+          onClick={toggleAnyFour}
+          className={[
+            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
+            anyFour ? "bg-emerald-500" : "bg-zinc-600",
+          ].join(" ")}
+          role="switch"
+          aria-checked={anyFour}
+          aria-label="Analyze any four players"
+        >
+          <span
             className={[
-              "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
-              adminMode ? "bg-emerald-500" : "bg-zinc-600",
+              "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200",
+              anyFour ? "translate-x-5" : "translate-x-0",
             ].join(" ")}
-            role="switch"
-            aria-checked={adminMode}
-          >
-            <span
-              className={[
-                "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200",
-                adminMode ? "translate-x-5" : "translate-x-0",
-              ].join(" ")}
-            />
-          </button>
-        </div>
-      )}
+          />
+        </button>
+      </div>
 
       {/* Collapsible player selector */}
       <div className="rounded-xl border border-[#374155]">
@@ -221,9 +222,9 @@ export default function MatchupsClient({
         {!isCollapsed && (
           <div className="px-5 pb-5">
             <PlayerPairSelector
-              key={adminMode ? "admin" : "normal"}
+              key={anyFour ? "admin" : "normal"}
               recentPlayers={recentOpponents}
-              adminMode={adminMode}
+              anyFour={anyFour}
               initialPlayer1={player1}
               initialPartner={partner}
               initialOpp1={opp1}
@@ -254,6 +255,7 @@ export default function MatchupsClient({
       {/* Projection results */}
       {data && (
         <>
+          {isPro && <div><ProLabel /></div>}
           <ProjectionCard
             probability={data.probability}
             moneyline={data.moneyline}
@@ -268,7 +270,7 @@ export default function MatchupsClient({
             myPlayerId={myPlayerId}
             footer={partner && opp1 && opp2 ? (
               <ShareButton
-                player1Id={adminMode ? (player1?.id ?? myPlayerId) : myPlayerId}
+                player1Id={anyFour ? (player1?.id ?? myPlayerId) : myPlayerId}
                 player2Id={partner.id}
                 player3Id={opp1.id}
                 player4Id={opp2.id}
@@ -276,7 +278,7 @@ export default function MatchupsClient({
             ) : undefined}
           />
           {(() => {
-            const candidates = adminMode
+            const candidates = anyFour
               ? [player1, partner, opp1, opp2]
               : [partner, opp1, opp2];
             const unclaimed = candidates.filter(

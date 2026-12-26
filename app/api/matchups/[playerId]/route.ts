@@ -10,7 +10,8 @@ import { computeVolatilityBand } from "@/lib/metrics/volatility-band";
 // GET /api/matchups/[playerId]
 //
 // Returns matchup data between the current user and another player.
-// Pro plan check: free users can only access data for direct opponents.
+// Open to everyone, faced or not (#88): the plan isn't checked. The plan
+// column stays (ADR 0002).
 // ---------------------------------------------------------------------------
 
 export async function GET(
@@ -45,35 +46,6 @@ export async function GET(
 
   if (!targetPlayer || targetPlayer.deletedAt) {
     return NextResponse.json({ error: "Player not found" }, { status: 404 });
-  }
-
-  // -------------------------------------------------------------------------
-  // Pro plan gate: free users can only view direct opponents
-  // -------------------------------------------------------------------------
-
-  const isPro = me.plan === "pro";
-
-  if (!isPro && myPlayer) {
-    // Check if this player has ever been an opponent
-    const hasPlayed = await prisma.matchParticipant.findFirst({
-      where: {
-        playerId: myPlayer.id,
-        match: {
-          clubId,
-          voidedAt: null,
-          participants: {
-            some: { playerId: targetPlayerId },
-          },
-        },
-      },
-    });
-
-    if (!hasPlayed) {
-      return NextResponse.json(
-        { error: "Pro plan required to view matchup data for players you haven't faced" },
-        { status: 403 },
-      );
-    }
   }
 
   // -------------------------------------------------------------------------

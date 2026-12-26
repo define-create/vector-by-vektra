@@ -21,7 +21,6 @@ const props = {
   initialPartner: null,
   initialOpp1: null,
   initialOpp2: null,
-  isAdmin: false,
   canInvite: true,
   eventTags: [],
 };
