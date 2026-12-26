@@ -3,16 +3,13 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { type CommandFilter } from "@/lib/services/command";
-import { getNewPlayerState } from "@/lib/services/preview-mode";
-import { getClubHome } from "@/lib/services/club-home";
+import { getNewPlayerState, type NewPlayerState } from "@/lib/services/preview-mode";
+import { getLastEvent } from "@/lib/services/club-home";
 import { prisma } from "@/lib/db";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { NO_CLUB } from "@/lib/clubs";
-import { buildDemoCommandData } from "@/lib/services/demo-command-data";
-import { PreviewBanner } from "@/components/PreviewBanner";
-import { ClubSnapshot } from "@/components/command/ClubSnapshot";
-import { FirstMatchPrompt } from "@/components/command/FirstMatchPrompt";
+import { NewPlayerHome } from "@/components/command/NewPlayerHome";
 import { GuestAdminEmailPrompt } from "@/components/command/GuestAdminEmailPrompt";
 import { guestAdminEmailAsk } from "@/lib/services/guest-admin-email";
 import { ClubMergeNotices } from "@/components/command/ClubMergeNotices";
@@ -50,14 +47,12 @@ export default async function CommandPage({
       : undefined;
 
   const userId = session.user.id;
-  // A new Player (fewer than 5 Matches, or no Player yet) sees their Club, a
-  // clear next step and labelled examples instead of empty cards (#71).
+  // A New Player (fewer than 5 Matches, or no Player yet) sees what comes
+  // next instead of a Rating and Drivers: before the first Match, what they'll
+  // get; after it, their progress and last Event (#95). All of it is real.
   const newPlayer = await getNewPlayerState(userId);
-  const showPreview = newPlayer.isNew;
-  let previewData: ReturnType<typeof buildDemoCommandData> | undefined;
-  if (showPreview) {
-    previewData = buildDemoCommandData(newPlayer.displayName ?? session.user.name ?? "You");
-  }
+  const lastEvent = newPlayer.isNew ? await newPlayerLastEvent(userId, newPlayer) : null;
+  const hasMatches = newPlayer.matchCount > 0;
 
   return (
     <div className="flex flex-col">
@@ -69,25 +64,25 @@ export default async function CommandPage({
           <GuestAdminEmailPromptLoader userId={userId} />
         </Suspense>
       )}
-      {showPreview && (
+      {newPlayer.isNew ? (
+        <NewPlayerHome
+          name={newPlayer.displayName ?? session.user.name ?? null}
+          state={newPlayer}
+          lastEvent={lastEvent}
+        />
+      ) : (
         <>
-          <FirstMatchPrompt matchCount={newPlayer.matchCount} hasPlayer={newPlayer.hasPlayer} />
-          <Suspense fallback={null}>
-            <NewPlayerClub userId={userId} />
+          <Suspense fallback={<RatingCardSkeleton />}>
+            <RatingCard userId={userId} filter={filter} />
           </Suspense>
-          <PreviewBanner />
+
+          <Suspense fallback={<DriversGridSkeleton />}>
+            <DriversGrid userId={userId} filter={filter} />
+          </Suspense>
+
+          <div className="border-t border-zinc-800/40" />
         </>
       )}
-
-      <Suspense fallback={<RatingCardSkeleton />}>
-        <RatingCard userId={userId} filter={filter} previewOverride={previewData} />
-      </Suspense>
-
-      <Suspense fallback={<DriversGridSkeleton />}>
-        <DriversGrid userId={userId} filter={filter} previewOverride={previewData} />
-      </Suspense>
-
-      <div className="border-t border-zinc-800/40" />
 
       {/* No skeletons: these two cards are there only when there's something in them. */}
       <Suspense fallback={null}>
@@ -98,29 +93,28 @@ export default async function CommandPage({
         <RecordedForYouSection userId={userId} />
       </Suspense>
 
-      <Suspense fallback={<MatchHistorySectionSkeleton />}>
-        <MatchHistorySection userId={userId} filter={filter} previewOverride={previewData} />
-      </Suspense>
+      {hasMatches && (
+        <>
+          <Suspense fallback={<MatchHistorySectionSkeleton />}>
+            <MatchHistorySection userId={userId} filter={filter} />
+          </Suspense>
 
-      {!showPreview && (
-        <Suspense fallback={<EditableMatchesSkeleton />}>
-          <EditableMatchesSection userId={userId} filter={filter} />
-        </Suspense>
+          <Suspense fallback={<EditableMatchesSkeleton />}>
+            <EditableMatchesSection userId={userId} filter={filter} />
+          </Suspense>
+        </>
       )}
     </div>
   );
 }
 
-/** The open Club, real, on a new Player's Home (#71, #79). */
-async function NewPlayerClub({ userId }: { userId: string }) {
+/** The last Event a New Player with Matches played in, in the open Club (#95). */
+async function newPlayerLastEvent(userId: string, newPlayer: NewPlayerState) {
+  if (!newPlayer.playerId || newPlayer.matchCount === 0) return null;
   const clubId = await openClubIdOf(prisma, userId);
   // No Club yet: the first Match starts it (#83).
   if (clubId === NO_CLUB) return null;
-  const [clubName, home] = await Promise.all([
-    databaseSourceFor(clubId).clubName(clubId),
-    getClubHome(clubId),
-  ]);
-  return <ClubSnapshot clubName={clubName ?? "Your Club"} home={home} />;
+  return getLastEvent(databaseSourceFor(clubId), newPlayer.playerId);
 }
 
 /** "<B> is now part of <A>", once, for someone who was in a Club that was merged (#86). */

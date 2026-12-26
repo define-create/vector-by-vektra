@@ -1,7 +1,7 @@
-// What a new Player's Home shows of their Club (#71), so it's never empty:
-// the Leaderboard of the Club's latest Event and its most recent Matches.
-// Everything here is real; the examples are elsewhere and labelled. It reads
-// through a ScreenSource (#73), so the demo can show its own Club the same way.
+// A Club at a glance, for the Demo's Home (#71, #74): the Leaderboard of the
+// Club's latest Event and its most recent Matches; and a New Player's last
+// Event, for their Home (#95). It reads through a ScreenSource (#73), so the
+// Demo can show its own Club the same way.
 
 import { buildEventData, computeTeam1Won, type EventPlayer } from "@/lib/services/events";
 import { databaseSourceFor } from "@/lib/screen-data/database";
@@ -54,4 +54,34 @@ export async function getClubHome(clubId: string, source: ScreenSource = databas
   }
 
   return { latestEvent, recentMatches };
+}
+
+export interface LastEvent {
+  name: string;
+  date: string; // ISO, of their latest Match in it
+  /** How many of the Event's Matches they played. */
+  matchesPlayed: number;
+  /** The top of its Leaderboard, and the Player's own row if it's below that. */
+  leaderboard: EventPlayer[];
+}
+
+/**
+ * The last Event a New Player played in, in this Club, for Home (#95): the
+ * Event of their latest Match that isn't Void, as Stats › Events opens on
+ * (#94). None when they've played in no Event here.
+ */
+export async function getLastEvent(source: ScreenSource, playerId: string): Promise<LastEvent | null> {
+  const tagged = await source.taggedMatches(playerId);
+  const latest = tagged[0];
+  if (!latest?.tag) return null;
+
+  const { leaderboard } = await buildEventData(source, latest.tag);
+  const top = leaderboard.slice(0, LEADERBOARD_TOP);
+  const mine = leaderboard.find((p) => p.id === playerId);
+  return {
+    name: latest.tag,
+    date: latest.matchDate.toISOString(),
+    matchesPlayed: tagged.filter((m) => m.tag === latest.tag).length,
+    leaderboard: mine && !top.includes(mine) ? [...top, mine] : top,
+  };
 }

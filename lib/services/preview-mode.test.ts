@@ -85,13 +85,13 @@ describe("getNewPlayerState: isNew", () => {
 describe("getNewPlayerState (#71)", () => {
   it("tells Home whether there's a Player and how many Matches count", async () => {
     mockFindFirst.mockResolvedValueOnce({ id: "player-1", displayName: "Riley", _count: { matchParticipants: 3 } });
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: true, matchCount: 3, displayName: "Riley" });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: true, playerId: "player-1", matchCount: 3, matchesToRating: 2, displayName: "Riley" });
 
     mockFindFirst.mockResolvedValueOnce(null);
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: false, matchCount: 0, displayName: null });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: true, hasPlayer: false, playerId: null, matchCount: 0, matchesToRating: 5, displayName: null });
 
     mockFindFirst.mockResolvedValueOnce({ id: "player-1", displayName: "Riley", _count: { matchParticipants: 5 } });
-    expect(await getNewPlayerState("user-1")).toEqual({ isNew: false, hasPlayer: true, matchCount: 5, displayName: "Riley" });
+    expect(await getNewPlayerState("user-1")).toEqual({ isNew: false, hasPlayer: true, playerId: "player-1", matchCount: 5, matchesToRating: 0, displayName: "Riley" });
   });
 
   it("counts only Matches that aren't Void", async () => {
@@ -100,5 +100,25 @@ describe("getNewPlayerState (#71)", () => {
     expect(mockFindFirst.mock.calls[0][0].select._count.select.matchParticipants).toEqual({
       where: { match: { voidedAt: null } },
     });
+  });
+});
+
+describe("Matches left to a Rating (#95)", () => {
+  it.each([
+    [0, 5],
+    [1, 4],
+    [4, 1],
+    [5, 0],
+    [12, 0],
+  ])("with %i Matches, %i are left", async (played, left) => {
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", displayName: "Riley", _count: { matchParticipants: played } });
+    expect((await getNewPlayerState("user-1")).matchesToRating).toBe(left);
+  });
+
+  it("counts the Player's Matches in every Club, not only the open one", async () => {
+    mockFindFirst.mockResolvedValueOnce({ id: "player-1", _count: { matchParticipants: 2 } });
+    await getNewPlayerState("user-1");
+    const where = mockFindFirst.mock.calls[0][0].select._count.select.matchParticipants.where;
+    expect(JSON.stringify(where)).not.toMatch(/clubId/);
   });
 });

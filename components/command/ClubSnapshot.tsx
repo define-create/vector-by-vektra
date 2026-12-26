@@ -6,8 +6,8 @@ import { clubShortDate } from "@/lib/time/club-day";
 const formatDate = (iso: string) => clubShortDate(new Date(iso));
 
 /**
- * The Club on a new Player's Home (#71), so it's never empty: the Leaderboard
- * of its latest Event and its most recent Matches. All of it is real.
+ * The Club at a glance, on the Demo's Home (#71, #74): the Leaderboard of its
+ * latest Event and its most recent Matches.
  */
 export function ClubSnapshot({ clubName, home }: { clubName: string; home: ClubHome }) {
   const { latestEvent, recentMatches } = home;
