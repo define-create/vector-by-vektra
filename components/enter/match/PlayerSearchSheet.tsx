@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import LookAlikeWarning, { lookAlikesOf } from "./LookAlikeWarning";
+import LookAlikeWarning, { useNewPlayer } from "./LookAlikeWarning";
 import SearchResults from "./SearchResults";
 import Sheet from "./Sheet";
 import { searchBox } from "./ui";
@@ -25,18 +25,17 @@ export default function PlayerSearchSheet({
   onClose: () => void;
 }) {
   const [query, setQuery] = useState("");
-  const [confirming, setConfirming] = useState<string | null>(null);
 
   const q = normaliseName(query);
   const { shown, canAddNew } = usePlayerSearch(q, isTaken);
   const pick = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
-  const lookAlikes = lookAlikesOf(shown);
   const addNew = (name: string) => onPick({ kind: "new", name });
+  const { warning, lookAlikes, offer } = useNewPlayer(q, shown, addNew);
 
-  if (confirming) {
+  if (warning) {
     return (
       <Sheet title="Find a Player" closeLabel="Cancel" onClose={onClose}>
-        <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={pick} onAdd={() => addNew(confirming)} />
+        <LookAlikeWarning name={warning} lookAlikes={lookAlikes} onPick={pick} onAdd={() => addNew(warning)} />
       </Sheet>
     );
   }
@@ -53,12 +52,7 @@ export default function PlayerSearchSheet({
         aria-label="Search or add a Player"
         className={searchBox}
       />
-      <SearchResults
-        shown={shown}
-        newName={canAddNew ? q : null}
-        onPick={pick}
-        onNew={(name) => (lookAlikes.length > 0 ? setConfirming(name) : addNew(name))}
-      />
+      <SearchResults shown={shown} newName={canAddNew ? q : null} onPick={pick} onNew={offer} />
     </Sheet>
   );
 }

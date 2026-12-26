@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import LookAlikeWarning, { lookAlikesOf } from "./LookAlikeWarning";
+import { useEffect, useRef, useState } from "react";
+import LookAlikeWarning, { AddNewPlayerButton, useNewPlayer } from "./LookAlikeWarning";
 import SearchResults from "./SearchResults";
 import Sheet from "./Sheet";
 import { searchBox, sheetRow, smallText, tile } from "./ui";
@@ -48,28 +48,46 @@ export default function PlayerPicker({
   const written = open ? properName(name.written) : "";
 
   const [query, setQuery] = useState("");
-  const [confirming, setConfirming] = useState<string | null>(startAtNew ? written : null);
 
   const typed = normaliseName(query);
   const q = typed || written; // the written name is looked up straight away
-  const { shown, searchedIt, canAddNew } = usePlayerSearch(q, (id) => isTaken({ kind: "player", id, name: "" }));
+  const { shown, searchedIt, searchFailed, canAddNew } = usePlayerSearch(q, (id) =>
+    isTaken({ kind: "player", id, name: "" }),
+  );
   const pickFound = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
-  const lookAlikes = lookAlikesOf(shown);
   const addNew = (newName: string) => onPick({ kind: "new", name: newName });
-  const noLookAlikes = searchedIt && lookAlikes.length === 0;
+  const { warning, lookAlikes, offer } = useNewPlayer(q, shown, addNew);
 
-  // "New Player" on a review card is the one tap: with nobody alike, the name is added.
+  // "New Player" on a review card is the one tap: once the search answers, the
+  // written name is added, just once, or warned about when anyone looks alike.
+  // A failed search can't look for anyone, so it waits for a tap instead.
+  const answeredOnOpen = startAtNew && searchedIt && !searchFailed;
+  const alikeCount = lookAlikes.length;
+  const addedOnOpen = useRef(false);
   useEffect(() => {
-    if (confirming && noLookAlikes) onPick({ kind: "new", name: confirming });
-  }, [confirming, noLookAlikes, onPick]);
+    if (!answeredOnOpen || alikeCount > 0 || addedOnOpen.current) return;
+    addedOnOpen.current = true;
+    onPick({ kind: "new", name: written });
+  }, [answeredOnOpen, alikeCount, onPick, written]);
+  const warnedName = warning ?? (answeredOnOpen && alikeCount > 0 ? written : null);
 
   const title = open ? `Who is “${name.written}”?` : name.player ? `Change ${name.player.name}` : "Choose a Player";
 
-  if (confirming) {
+  if (warnedName) {
     return (
       <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
-        {searchedIt && lookAlikes.length > 0 ? (
-          <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={pickFound} onAdd={() => addNew(confirming)} />
+        <LookAlikeWarning name={warnedName} lookAlikes={lookAlikes} onPick={pickFound} onAdd={() => addNew(warnedName)} />
+      </Sheet>
+    );
+  }
+  if (startAtNew) {
+    return (
+      <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
+        {searchFailed ? (
+          <>
+            <p className={smallText}>Couldn&rsquo;t look for Players with this name.</p>
+            <AddNewPlayerButton name={written} onAdd={addNew} />
+          </>
         ) : (
           <p className={smallText}>Looking for Players with this name…</p>
         )}
@@ -139,7 +157,7 @@ export default function PlayerPicker({
         shown={typed ? shown : []}
         newName={canAddNew ? q : null}
         onPick={pickFound}
-        onNew={(newName) => (lookAlikes.length > 0 ? setConfirming(newName) : addNew(newName))}
+        onNew={offer}
       />
     </Sheet>
   );

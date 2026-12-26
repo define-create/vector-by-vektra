@@ -1,17 +1,8 @@
 "use client";
 
-import { PlayerHint } from "./LookAlikeWarning";
-import { addRow, sheetRow } from "./ui";
+import { AddNewPlayerButton, PlayerHint } from "./LookAlikeWarning";
+import { sheetRow } from "./ui";
 import type { FoundPlayer } from "./usePlayerSearch";
-
-/** The one button, everywhere, that adds a typed name as a new Player (#99). */
-export function AddNewPlayerButton({ name, onAdd }: { name: string; onAdd: (name: string) => void }) {
-  return (
-    <button type="button" className={addRow} onClick={() => onAdd(name)}>
-      Add &ldquo;{name}&rdquo; as a new Player
-    </button>
-  );
-}
 
 /** The Players found in the Club, then "Add '…' as a new Player" when nobody has that name. */
 export default function SearchResults({

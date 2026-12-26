@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import LookAlikeWarning, { lookAlikesOf, matchesText } from "./LookAlikeWarning";
-import { AddNewPlayerButton } from "./SearchResults";
+import LookAlikeWarning, { AddNewPlayerButton, matchesText, useNewPlayer } from "./LookAlikeWarning";
 import Sheet from "./Sheet";
 import { addRow, chosen, errorBox, ghostButton, offButton, primaryButton, searchBox, sheetRow, smallText, textLink, tile } from "./ui";
 import { usePlayerSearch } from "./usePlayerSearch";
@@ -195,7 +194,6 @@ function AddPlayers({
   /** Chosen so far: existing Players by id, and confirmed new names. */
   const [picked, setPicked] = useState<Suggestion[]>([]);
   const [newNames, setNewNames] = useState<string[]>([]);
-  const [confirming, setConfirming] = useState<string | null>(null);
   const { busy, alert, run } = useChange(onChange);
 
   const onRoster = (id: string) => roster.some((p) => p.id === id);
@@ -208,21 +206,19 @@ function AddPlayers({
   }
   function choose(p: Suggestion) {
     if (!isPicked(p.id)) toggle(p);
-    setConfirming(null);
     setQuery("");
   }
   function addNew(name: string) {
     setNewNames((all) => (all.some((n) => nameKey(n) === nameKey(name)) ? all : [...all, name]));
-    setConfirming(null);
     setQuery("");
   }
 
-  const lookAlikes = lookAlikesOf(shown);
+  const { warning, lookAlikes, offer } = useNewPlayer(q, shown, addNew);
 
-  if (confirming) {
+  if (warning) {
     return (
       <Sheet title="Add Players" onClose={onClose}>
-        <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={choose} onAdd={() => addNew(confirming)} />
+        <LookAlikeWarning name={warning} lookAlikes={lookAlikes} onPick={choose} onAdd={() => addNew(warning)} />
       </Sheet>
     );
   }
@@ -281,7 +277,7 @@ function AddPlayers({
             ),
           )}
           {canAddNew && (
-            <AddNewPlayerButton name={q} onAdd={(name) => (lookAlikes.length > 0 ? setConfirming(name) : addNew(name))} />
+            <AddNewPlayerButton name={q} onAdd={offer} />
           )}
         </>
       ) : (

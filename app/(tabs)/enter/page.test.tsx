@@ -1597,6 +1597,20 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     expect(sentBatches()[0].matches[0].team1[1]).toEqual({ name: "Quill", confirmed: true });
   });
 
+  it("waits for a tap when the look-alike search fails, never adding the name by itself (#99)", async () => {
+    await reviewing([match([we, unknown("Quill"), ok("Riley"), ok("Casey")])]);
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url.startsWith("/api/players/search") ? Promise.reject(new Error("offline")) : inner(url, init),
+    ) as jest.Mock;
+    fireEvent.click(card(1).getByRole("button", { name: "New Player" }));
+
+    expect(await picker().findByText("Couldn’t look for Players with this name.")).toBeInTheDocument();
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Sam (you)&Quill?"); // still unsettled
+    await tap("Add “Quill” as a new Player");
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Sam (you)&Quillnew");
+  });
+
   it("adds a name typed in the review picker in one tap (#99)", async () => {
     await reviewing([match([we, unknown("zz"), ok("Riley"), ok("Casey")])]);
     fireEvent.click(card(1).getByRole("button", { name: "Who is zz?" }));

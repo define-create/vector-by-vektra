@@ -1,6 +1,7 @@
 "use client";
 
-import { ghostButton, sheetRow, warnBox, warnTag } from "./ui";
+import { useState } from "react";
+import { addRow, ghostButton, sheetRow, warnBox, warnTag } from "./ui";
 import type { FoundPlayer } from "./usePlayerSearch";
 import { lastPlayedText } from "@/lib/enter/review";
 import { nameKey } from "@/lib/name-key";
@@ -27,7 +28,34 @@ export function PlayerHint({ player, among }: { player: FoundPlayer; among: Foun
 }
 
 /** The Players found for a new name who could be the person meant (anyone opted out can't be chosen). */
-export const lookAlikesOf = (found: FoundPlayer[]) => found.filter((p) => !p.optOutPredictions);
+const lookAlikesOf = (found: FoundPlayer[]) => found.filter((p) => !p.optOutPredictions);
+
+/** The one button, everywhere, that adds a typed name as a new Player (#99). */
+export function AddNewPlayerButton({ name, onAdd }: { name: string; onAdd: (name: string) => void }) {
+  return (
+    <button type="button" className={addRow} onClick={() => onAdd(name)}>
+      Add &ldquo;{name}&rdquo; as a new Player
+    </button>
+  );
+}
+
+/**
+ * The rule for adding the name `q` as a new Player (#99): `offer` adds it at
+ * once, or first warns when Players with a similar name were `found`. The
+ * warning belongs to the name it was raised for, so it goes when the search
+ * box changes, and when nobody alike is left to show.
+ */
+export function useNewPlayer(q: string, found: FoundPlayer[], add: (name: string) => void) {
+  const [warnedFor, setWarnedFor] = useState<string | null>(null);
+  const lookAlikes = lookAlikesOf(found);
+  const warning = warnedFor !== null && nameKey(warnedFor) === nameKey(q) && lookAlikes.length > 0;
+  return {
+    lookAlikes,
+    /** The name being warned about, or null. */
+    warning: warning ? warnedFor : null,
+    offer: (name: string) => (lookAlikes.length > 0 ? setWarnedFor(name) : add(name)),
+  };
+}
 
 /**
  * Shown before a new name becomes a Player only when Players with a similar

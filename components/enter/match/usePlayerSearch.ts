@@ -16,6 +16,7 @@ export interface FoundPlayer {
 export function usePlayerSearch(q: string, isTaken: (id: string) => boolean) {
   const [results, setResults] = useState<FoundPlayer[]>([]);
   const [searched, setSearched] = useState("");
+  const [failed, setFailed] = useState(false);
   const searchGen = useRef(0);
 
   useEffect(() => {
@@ -27,11 +28,13 @@ export function usePlayerSearch(q: string, isTaken: (id: string) => boolean) {
         .then((data: { players?: FoundPlayer[] }) => {
           if (gen !== searchGen.current) return;
           setResults(data.players ?? []);
+          setFailed(false);
           setSearched(q);
         })
         .catch(() => {
           if (gen !== searchGen.current) return;
           setResults([]);
+          setFailed(true);
           setSearched(q);
         });
     }, 250);
@@ -45,6 +48,8 @@ export function usePlayerSearch(q: string, isTaken: (id: string) => boolean) {
     shown,
     /** The search for `q` answered. */
     searchedIt,
+    /** That answer was a failure, so nobody alike could be looked for. */
+    searchFailed: searchedIt && failed,
     /** It answered, and no Player has exactly that name. */
     canAddNew: searchedIt && !shown.some((p) => nameKey(p.displayName) === nameKey(q)),
   };
