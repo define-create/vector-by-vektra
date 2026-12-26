@@ -174,6 +174,8 @@ export interface ScreenSource {
 
   /** An Event's Matches that aren't Void, newest first. */
   eventMatches(tag: string): Promise<NamedMatchRow[]>;
+  /** The names of the Badges each Player shows in this Club, oldest first (#90). */
+  badgesShown(playerIds: string[]): Promise<Map<string, string[]>>;
   /** Players' current Ratings, merged or removed Players included. */
   playerRatings(ids: string[]): Promise<PlayerRating[]>;
   /** A Club's most recent Matches that aren't Void, newest first. */

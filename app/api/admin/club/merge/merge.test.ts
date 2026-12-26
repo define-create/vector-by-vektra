@@ -23,6 +23,7 @@ import { runRecompute } from "@/lib/services/recompute";
 import { sendClubMergedEmail, sendClubMergeRequestEmail } from "@/lib/email";
 import { fakePrisma, type Row } from "@/lib/testing/fake-prisma";
 import { clubsOf } from "@/lib/services/open-club";
+import { databaseSourceFor } from "@/lib/screen-data/database";
 import { clubForJoinToken, currentJoinLink, replaceJoinLink, tokenFromJoinLink } from "@/lib/services/join-link";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { CLOSED_CLUB_MESSAGE } from "@/lib/services/closed-club";
@@ -144,6 +145,15 @@ describe("merging directly", () => {
     expect(row("user", "u-drew").openClubId).toBe(A);
     expect(row("club", A)).toMatchObject({ name: "Harbour Paddlers", timeZone: "America/New_York" });
     expect(fake.db.auditEvent.map((a) => a.actionType)).toEqual(["merge_club"]);
+  });
+
+  it("shows B's Honours in A afterwards (#90)", async () => {
+    fake.db.badge.push({ id: "b1", name: "Most improved", description: null, kind: "honour" });
+    fake.db.givenBadge.push({ id: "g1", playerId: "p-ellis", badgeId: "b1", clubId: B, givenAt: new Date("2026-12-01"), takenBackAt: null });
+
+    await post({ clubId: A });
+
+    expect(await databaseSourceFor(A).badgesShown(["p-ellis"])).toEqual(new Map([["p-ellis", ["Most improved"]]]));
   });
 
   it("leaves Ratings as they were", async () => {

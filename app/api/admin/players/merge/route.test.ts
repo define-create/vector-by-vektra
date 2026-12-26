@@ -14,6 +14,7 @@ const tx = {
   matchParticipant: { findFirst: jest.fn(), updateMany: jest.fn() },
   ratingSnapshot: { updateMany: jest.fn() },
   disputePlayer: { updateMany: jest.fn() },
+  givenBadge: { updateMany: jest.fn() },
   rosterEntry: { findMany: jest.fn(), updateMany: jest.fn() },
   clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
   player: { updateMany: jest.fn() },
@@ -64,7 +65,7 @@ it("moves everything from the merged Player to the kept one and retires the merg
   const res = await merge({ keepId: "keep", mergeId: "dupe" });
 
   expect(res.status).toBe(200);
-  for (const model of [tx.matchParticipant, tx.ratingSnapshot, tx.disputePlayer]) {
+  for (const model of [tx.matchParticipant, tx.ratingSnapshot, tx.disputePlayer, tx.givenBadge]) {
     expect(model.updateMany).toHaveBeenCalledWith({ where: { playerId: "dupe" }, data: { playerId: "keep" } });
   }
   expect(tx.rosterEntry.updateMany).toHaveBeenCalledWith(

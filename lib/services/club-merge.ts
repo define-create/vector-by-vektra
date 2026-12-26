@@ -54,6 +54,7 @@ type Tx = Pick<
   | "clubMergeRequest"
   | "clubMergeNotice"
   | "recordedTwice"
+  | "givenBadge"
   | "auditEvent"
   | "$queryRaw"
 >;
@@ -381,6 +382,8 @@ export async function mergeClubs(
   const events = await moveEvents(tx, from, into, matchIds);
   const people = await movePeople(tx, from, into, now);
   await tx.mergeRequest.updateMany({ where: { clubId: from.id, decidedAt: null }, data: { clubId: into.id } });
+  // B's Honours show in A from now on (#90).
+  await tx.givenBadge.updateMany({ where: { clubId: from.id }, data: { clubId: into.id } });
   const sameNames = await reviewSameNames(
     tx,
     into.id,

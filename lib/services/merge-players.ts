@@ -55,6 +55,8 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
     await tx.ratingSnapshot.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place in the results proposed by Disputes
     await tx.disputePlayer.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
+    // Their Badges go with their Matches (#90).
+    await tx.givenBadge.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their place on Rosters
     await moveRosterEntries(tx, "playerId", mergeId, keepId);
     // Their Club memberships, where the kept Player isn't already a Member (#58)

@@ -17,6 +17,7 @@ const tx = {
   matchParticipant: { findFirst: jest.fn(), updateMany: jest.fn() },
   ratingSnapshot: { updateMany: jest.fn() },
   disputePlayer: { updateMany: jest.fn() },
+  givenBadge: { updateMany: jest.fn() },
   rosterEntry: { findMany: jest.fn(), updateMany: jest.fn() },
   clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
   player: { updateMany: jest.fn(), findUnique: jest.fn() },

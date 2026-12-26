@@ -7,6 +7,7 @@
 import { prisma } from "@/lib/db";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { disputedMatchIds } from "@/lib/services/disputes";
+import { badgesShownIn } from "@/lib/services/honours";
 import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
 import type { CommandFilter } from "@/lib/services/command";
 import type { PlayerSearch, PlayerSearchRow, ScreenSource } from "./source";
@@ -110,6 +111,7 @@ export function databaseSourceFor(clubId: string): ScreenSource {
         orderBy: { matchDate: "desc" },
       }),
 
+    badgesShown: (playerIds) => badgesShownIn(prisma, clubId, playerIds),
     playerRatings: (ids) =>
       prisma.player.findMany({
         where: { id: { in: ids } },

@@ -50,6 +50,7 @@ const everyRead: Record<keyof ScreenSource, () => Promise<unknown>> = {
   playedWithAccount: () => source.playedWithAccount("user-1", ["p-2"]),
   eventMatches: () => source.eventMatches("Harbour Ladder"),
   playerRatings: () => source.playerRatings(["p-2"]),
+  badgesShown: () => source.badgesShown(["p-2"]),
   recentClubMatches: () => source.recentClubMatches(CLUB, 5),
   latestClubEvent: () => source.latestClubEvent(CLUB),
   playerOfAccount: () => source.playerOfAccount("user-1"),

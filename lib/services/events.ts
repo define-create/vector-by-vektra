@@ -19,6 +19,8 @@ export interface EventPlayer {
   losses: number;
   rank: number;
   tied: boolean; // true when another player shares this rank
+  /** The names of the Badges they show in this Club (#90). */
+  badges?: string[];
 }
 
 export interface EventMatch {
@@ -267,7 +269,8 @@ export async function buildEventData(source: ScreenSource, tag: string): Promise
   }
 
   const playerEntries = [...playerMap.values()];
-  const leaderboard = rankPlayers(playerEntries, matches);
+  const badges = await source.badgesShown(playerEntries.map((p) => p.id));
+  const leaderboard = rankPlayers(playerEntries, matches).map((p) => ({ ...p, badges: badges.get(p.id) ?? [] }));
 
   // Build match list (already sorted desc by matchDate from DB query)
   const matchList: EventMatch[] = matches.map((match) => {

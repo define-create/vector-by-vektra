@@ -30,6 +30,7 @@ function source(more: Partial<ScreenSource> = {}): ScreenSource {
     recentClubMatches: jest.fn(async () => recent),
     latestClubEvent: jest.fn(async () => null),
     eventMatches: jest.fn(async () => recent),
+    badgesShown: jest.fn(async () => new Map()),
     playerRatings: jest.fn(async (ids: string[]) => ids.map((id) => ({ id, displayName: id, rating: 1000 }))),
     ...more,
   } as Partial<ScreenSource> as ScreenSource;

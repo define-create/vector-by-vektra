@@ -153,6 +153,16 @@ insert into refresh_coverage values
   ('RecordedTwice', 'secondMatchId', 'safe'),
   ('RecordedTwice', 'keptByUserId', 'safe'),
 
+  ('Badge', 'id', 'safe'),
+  ('Badge', 'name', 'safe'),               -- an Honour's title, like a Club's name
+  ('Badge', 'description', 'cleared'),     -- typed by an Admin
+  ('GivenBadge', 'id', 'safe'),
+  ('GivenBadge', 'playerId', 'safe'),
+  ('GivenBadge', 'badgeId', 'safe'),
+  ('GivenBadge', 'clubId', 'safe'),
+  ('GivenBadge', 'givenByUserId', 'safe'),
+  ('GivenBadge', 'takenBackByUserId', 'safe'),
+
   ('WaitlistEntry', 'id', 'deleted'),
   ('WaitlistEntry', 'email', 'deleted'),
 

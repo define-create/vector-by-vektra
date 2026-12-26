@@ -257,5 +257,6 @@ export function createDemoSource(data: DemoData = demoData(), now: Date = new Da
         .map((m): ProjectionMatch => ({ ...matchRow(m), participants: sides(m), games: games(m) })),
 
     disputedMatchIds: async () => new Set(),
+    badgesShown: async () => new Map(),
   };
 }

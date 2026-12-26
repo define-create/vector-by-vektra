@@ -23,6 +23,7 @@ function match(id: string, day: number, t1: [string, string], t2: [string, strin
 function sourceWith(matches: NamedMatchRow[], ratings: Record<string, number>): ScreenSource {
   return {
     eventMatches: async () => matches,
+    badgesShown: async () => new Map(),
     playerRatings: async (ids) => ids.map((id) => ({ id, displayName: id, rating: ratings[id] ?? 1000 })),
   } as Partial<ScreenSource> as ScreenSource;
 }

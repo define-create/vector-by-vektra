@@ -76,6 +76,8 @@ enum AuditActionType {
   close_club
   delete_club
   merge_club // a Club absorbed into another (#86)
+  give_honour // an Admin gives a Player an Honour in their Club (#90)
+  take_back_honour
 }
 
 enum DisputeStatus {
@@ -172,6 +174,8 @@ model User {
   clubMergesDecided    ClubMergeRequest[] @relation("ClubMergeDecidedBy")
   clubMergeNotices     ClubMergeNotice[]
   recordedTwiceKept    RecordedTwice[]    @relation("RecordedTwiceKeptBy")
+  badgesGiven          GivenBadge[]       @relation("BadgeGivenBy")
+  badgesTakenBack      GivenBadge[]       @relation("BadgeTakenBackBy")
 }
 
 // ---------------------------------------------------------------------------
@@ -203,6 +207,7 @@ model Player {
   clubMemberships      ClubMember[]
   mergeRequestsKeeping MergeRequest[]     @relation("MergeRequestKeepPlayer")
   mergeRequestsMerging MergeRequest[]     @relation("MergeRequestMergePlayer")
+  badges               GivenBadge[]
 
   @@index([displayName, deletedAt], map: "idx_player_display_deleted")
 }
@@ -568,6 +573,7 @@ model Club {
   mergeNoticesFrom   ClubMergeNotice[]  @relation("ClubMergeNoticeFrom")
   mergeNoticesInto   ClubMergeNotice[]  @relation("ClubMergeNoticeInto")
   recordedTwice      RecordedTwice[]
+  badgesGiven        GivenBadge[]
 }
 
 enum ClubMergeOutcome {
@@ -719,4 +725,49 @@ model WaitlistEntry {
   email     String    @unique // lower-cased
   createdAt DateTime  @default(now())
   emailedAt DateTime? // when its one "Vector is open" email went out (#92)
+}
+
+// Badges (#90): a mark shown with a Player's name. An Achievement is earned
+// by play, an Honour is given by an Admin, a Supporter badge comes with
+// support. Each Honour an Admin gives is its own Badge, with the name and
+// description they typed.
+enum BadgeKind {
+  achievement
+  honour
+  supporter
+}
+
+model Badge {
+  id          String    @id @default(cuid())
+  name        String
+  description String?
+  kind        BadgeKind
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  given GivenBadge[]
+}
+
+// A Badge given to a Player. It shows next to their name in its Club, or in
+// every Club when clubId is empty. Taken back, it shows nowhere, and is kept
+// for the record.
+model GivenBadge {
+  id                String    @id @default(cuid())
+  playerId          String
+  badgeId           String
+  clubId            String? // empty: shows in every Club
+  givenByUserId     String? // empty when Vector gave it, not a person
+  givenAt           DateTime  @default(now())
+  takenBackAt       DateTime?
+  takenBackByUserId String?
+
+  // Relations
+  player      Player @relation(fields: [playerId], references: [id])
+  badge       Badge  @relation(fields: [badgeId], references: [id])
+  club        Club?  @relation(fields: [clubId], references: [id])
+  givenBy     User?  @relation("BadgeGivenBy", fields: [givenByUserId], references: [id])
+  takenBackBy User?  @relation("BadgeTakenBackBy", fields: [takenBackByUserId], references: [id])
+
+  @@index([playerId, takenBackAt])
+  @@index([clubId, takenBackAt])
 }

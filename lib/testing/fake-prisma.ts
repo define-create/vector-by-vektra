@@ -12,7 +12,7 @@ export type Row = Record<string, unknown> & { id: string };
 const TABLES = [
   "user", "player", "match", "matchParticipant", "inviteToken", "mergeRequest", "auditEvent",
   "emailCode", "club", "clubMember", "clubRole", "rosterEntry", "ratingSnapshot", "disputePlayer", "dispute",
-  "event", "game", "clubMergeRequest", "clubMergeNotice", "recordedTwice",
+  "event", "game", "clubMergeRequest", "clubMergeNotice", "recordedTwice", "badge", "givenBadge",
 ] as const;
 export type Table = (typeof TABLES)[number];
 
@@ -23,6 +23,8 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   clubMergeRequest: { decidedAt: null, decidedByUserId: null, outcome: null },
   clubMergeNotice: { seenAt: null },
   recordedTwice: { keptAt: null, keptByUserId: null },
+  badge: { description: null },
+  givenBadge: { clubId: null, givenByUserId: null, takenBackAt: null, takenBackByUserId: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
   clubMember: { leftAt: null },
   clubRole: { grantedByUserId: null },
@@ -53,6 +55,12 @@ export function fakePrisma() {
       }
       if (v === null) return row[k] === null || row[k] === undefined;
       if (typeof v !== "object" || v instanceof Date) return row[k] === v;
+      // A related row's own fields, such as a Player's "deletedAt: null" (#90).
+      const rel = RELATIONS[k];
+      if (rel) {
+        const related = db[rel.table].find((r) => r.id === row[rel.field]);
+        return Boolean(related && fits(related, v as Record<string, unknown>));
+      }
       const c = v as Record<string, unknown>;
       if ("equals" in c) return String(row[k]).toLowerCase() === String(c.equals).toLowerCase();
       if ("not" in c) return c.not === null ? row[k] != null : row[k] !== c.not;
@@ -71,6 +79,7 @@ export function fakePrisma() {
     invitedBy: { table: "user", field: "invitedByUserId" },
     user: { table: "user", field: "userId" },
     grantedBy: { table: "user", field: "grantedByUserId" },
+    badge: { table: "badge", field: "badgeId" },
   };
 
   /** A row with the relations an `include` asks for. */

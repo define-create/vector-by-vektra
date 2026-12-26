@@ -1,4 +1,5 @@
 import { type EventPlayer } from "@/lib/services/events";
+import { PlayerBadges } from "@/components/players/PlayerBadges";
 
 interface LeaderboardTableProps {
   players: EventPlayer[];
@@ -22,10 +23,12 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
                 {player.tied ? `T${player.rank}` : player.rank}
               </span>
 
-              {/* Name */}
-              <span className="text-sm text-zinc-200 flex-1 truncate">
+              {/* Name, then their Badges (#90) */}
+              <span className="text-sm text-zinc-200 min-w-0 truncate">
                 {player.displayName}
               </span>
+              <PlayerBadges name={player.displayName} badges={player.badges} className="shrink-0" />
+              <span className="flex-1" />
 
               {/* W / L */}
               <span className="text-sm tabular-nums text-emerald-400 shrink-0">

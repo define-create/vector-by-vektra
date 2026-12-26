@@ -47,6 +47,11 @@ const LINKS = [
     description: "Remove a Member, make a Club merge, or close or delete the Club.",
   },
   {
+    href: "/admin/honours",
+    title: "Honours",
+    description: "Give a Member an Honour shown with their name in this Club, or take one back.",
+  },
+  {
     href: "/admin/roles",
     title: "Admins and Scorekeepers",
     description: "Choose who runs the Club, and who can record Matches they didn't play in.",

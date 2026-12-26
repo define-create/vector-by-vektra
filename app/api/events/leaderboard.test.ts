@@ -16,6 +16,7 @@ jest.mock("@/lib/db", () => ({
     match: { findMany: jest.fn() },
     player: { findMany: jest.fn() },
     dispute: { findMany: jest.fn() },
+    givenBadge: { findMany: jest.fn(async () => []) },
   },
 }));
 
