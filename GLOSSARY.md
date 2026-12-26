@@ -51,6 +51,10 @@ _Avoid_: link
 **Invite**:
 A link that lets its recipient **Claim** one specific **Unclaimed Player**.
 
+**Join link**:
+A **Club**'s link or QR code that lets anyone join it as a **Member** by typing their name. Unlike an **Invite**, it isn't for one **Player**.
+_Avoid_: invite link, share link
+
 **Merge**:
 To combine two **Players** found to be the same person into one, keeping all their **Matches**.
 _Avoid_: dedupe, combine
@@ -165,3 +169,13 @@ A **Projection** measure of which **Team**'s **Ratings** have been rising or fal
 
 **Expectation Gap**:
 A **Projection** measure of how far a **Team** has beaten or fallen short of its expected results in past **Head-to-Head** **Matches**.
+
+### Getting started
+
+**New Player**:
+A **Player** with fewer than 5 **Matches**, not counting **Void** ones, across all their **Clubs**. An **Account** with no **Player** counts as one too. A **New Player**'s Home shows what comes next instead of their **Rating**.
+_Avoid_: beginner, newbie, trial user
+
+**Demo**:
+Vector shown with an invented **Club**, for people deciding whether to try it. Nothing done there is saved. New **Players** learn Vector from their own first **Matches**, not from the **Demo**.
+_Avoid_: preview, sample, tour
