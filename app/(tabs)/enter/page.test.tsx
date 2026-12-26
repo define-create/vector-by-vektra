@@ -264,6 +264,49 @@ describe("Steps: names", () => {
   });
 });
 
+describe("a first Match with nobody to pick (#100)", () => {
+  const nameField = () => screen.findByRole("searchbox", { name: "Type their name" });
+  const typeName = async (name: string) => {
+    fireEvent.change(await nameField(), { target: { value: name } });
+    await tap(`Add “${name}” as a new Player`);
+  };
+
+  it.each(["Steps", "Tray"])("opens the name field in each empty place, and three new Players need no sheet (%s)", async (layout) => {
+    recentReply = { players: [], canRecordForOthers: false, othersPlayers: [] };
+    render(<EnterPage />);
+    if (layout === "Tray") await tap("Layout: Steps. Switch to Tray");
+
+    expect(await nameField()).toBeInTheDocument();
+    expect(screen.getByText(/Nobody in your Club yet, so type each name once/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Search or add" })).not.toBeInTheDocument();
+    await typeName("Zed");
+    await typeName("Quill");
+    await typeName("Wren");
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Type their name" })).not.toBeInTheDocument();
+    if (layout === "Steps") expect(summary()).toBe("Sam&ZedvsQuill&Wren");
+    else expect(screen.getByTestId("tray-card")).toHaveTextContent(/Zed.*Quill.*Wren/);
+  });
+
+  it("still warns about a look-alike Player first", async () => {
+    recentReply = { players: [], canRecordForOthers: false, othersPlayers: [] };
+    render(<EnterPage />);
+    fireEvent.change(await nameField(), { target: { value: "Jord" } });
+    await tap("Add “Jord” as a new Player");
+    expect(screen.getByText(/Players with this name already exist/)).toBeInTheDocument();
+    await tap(/^Jordan/);
+    expect(summary()).toBe("Sam&Jordanvs?&?");
+  });
+
+  it("shows the tiles as today once the Club has names", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    expect(screen.getByRole("button", { name: "Search or add" })).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox", { name: "Type their name" })).not.toBeInTheDocument();
+  });
+});
+
 describe("Search or add", () => {
   it("adds a Player from the Club", async () => {
     render(<EnterPage />);

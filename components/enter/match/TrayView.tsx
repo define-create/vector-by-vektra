@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { isFixed, nextSlot, slotLabel, teamNames, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
 import ScorePad from "./ScorePad";
 import { RosterLink, smallSearchTile, tile } from "./ui";
@@ -20,6 +21,7 @@ export default function TrayView({
   scoreTeam,
   onPick,
   onSearch,
+  nameField,
   onRoster,
   onClearSlot,
   onScoreBox,
@@ -31,6 +33,8 @@ export default function TrayView({
   scoreTeam: Team | null;
   onPick: (player: DraftPlayer) => void;
   onSearch: () => void;
+  /** Shown in place of the name grid when the Club has nobody to pick (#100). */
+  nameField?: ReactNode;
   /** Opens the Event's Roster; null when there's none to open. */
   onRoster: (() => void) | null;
   onClearSlot: (slot: number) => void;
@@ -116,21 +120,23 @@ export default function TrayView({
               <h2 className="text-[17px] font-bold">{slotLabel(draft, next)}</h2>
               {onRoster && <RosterLink onClick={onRoster} />}
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {pool.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className={tile}
-                  onClick={() => onPick({ kind: "player", id: p.id, name: p.displayName })}
-                >
-                  {p.displayName}
+            {nameField ?? (
+              <div className="grid grid-cols-3 gap-2">
+                {pool.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={tile}
+                    onClick={() => onPick({ kind: "player", id: p.id, name: p.displayName })}
+                  >
+                    {p.displayName}
+                  </button>
+                ))}
+                <button type="button" className={smallSearchTile} onClick={onSearch}>
+                  Search or add
                 </button>
-              ))}
-              <button type="button" className={smallSearchTile} onClick={onSearch}>
-                Search or add
-              </button>
-            </div>
+              </div>
+            )}
           </>
         ) : (
           scoreTeam !== null && (

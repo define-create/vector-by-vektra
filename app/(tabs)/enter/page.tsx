@@ -47,6 +47,7 @@ import { clubDayKey, deviceTimeZone } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import ScorePad from "@/components/enter/match/ScorePad";
 import FinishedMatch from "@/components/enter/match/FinishedMatch";
+import { OpenNameField } from "@/components/enter/match/PlayerSearch";
 import PlayerSearchSheet from "@/components/enter/match/PlayerSearchSheet";
 import EventSheet from "@/components/enter/match/EventSheet";
 import TypeView, { type Reading } from "@/components/enter/match/TypeView";
@@ -465,6 +466,10 @@ export default function EnterPage() {
   const openRoster = roster ? () => setSheet("roster") : null;
 
   const slot = nextSlot(draft);
+  // With nobody to pick for this place, its name field is already open (#100).
+  const poolLoaded = !!recent && (event === null || !!roster);
+  const nameField =
+    poolLoaded && pool.length === 0 && slot !== -1 ? <OpenNameField key={slot} isTaken={isTaken} onPick={pick} /> : null;
   const scoreTeam = nextScoreTeam(draft);
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
@@ -565,6 +570,7 @@ export default function EnterPage() {
             scoreTeam={scoreTeamFor(draft, scoreFocus)}
             onPick={pick}
             onSearch={() => setSheet("search")}
+            nameField={nameField}
             onRoster={openRoster}
             onClearSlot={(s) => change((d) => clearSlot(d, s))}
             onScoreBox={clearScoreOf}
@@ -583,21 +589,23 @@ export default function EnterPage() {
                   hint={nameQuestion(draft)!.hint}
                   action={openRoster && <RosterLink onClick={openRoster} />}
                 />
-                <div className="grid grid-cols-2 gap-[9px]">
-                  {pool.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      className={bigTile}
-                      onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
-                    >
-                      {p.displayName}
+                {nameField ?? (
+                  <div className="grid grid-cols-2 gap-[9px]">
+                    {pool.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={bigTile}
+                        onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
+                      >
+                        {p.displayName}
+                      </button>
+                    ))}
+                    <button type="button" className={searchTile} onClick={() => setSheet("search")}>
+                      Search or add
                     </button>
-                  ))}
-                  <button type="button" className={searchTile} onClick={() => setSheet("search")}>
-                    Search or add
-                  </button>
-                </div>
+                  </div>
+                )}
               </>
             ) : (
               scoreTeam !== null && (
