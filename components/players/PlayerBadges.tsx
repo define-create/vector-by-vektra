@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 
+import type { BadgeKind } from "@/app/generated/prisma/client";
 import type { ShownBadge } from "@/lib/services/honours";
 import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { BottomSheet } from "@/components/BottomSheet";
@@ -18,16 +19,20 @@ export const BADGES_BESIDE_A_NAME = 2;
  */
 export function PlayerBadges({ name, badges, className = "" }: { name: string; badges?: ShownBadge[]; className?: string }) {
   const [open, setOpen] = useState(false);
+  const describedBy = useId();
   if (!badges || badges.length === 0) return null;
   const shown = badges.slice(0, BADGES_BESIDE_A_NAME);
   const more = badges.length - shown.length;
   const title = `${name}'s Badges`;
+  const names = shown.map((badge) => badge.name).join(", ");
+  const spoken = more > 0 ? `${names} and ${more} more ${more === 1 ? "Badge" : "Badges"}` : names;
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
         aria-label={title}
+        aria-describedby={describedBy}
         aria-haspopup="dialog"
         className={`flex items-center gap-1 -my-1 py-1 cursor-pointer ${className}`}
       >
@@ -35,12 +40,15 @@ export function PlayerBadges({ name, badges, className = "" }: { name: string; b
           <span key={badge.id} className="relative flex">
             <BadgeIcon id={badge.id} kind={badge.kind} name={badge.name} description={badge.description} size={18} />
             {more > 0 && i === shown.length - 1 && (
-              <span className="absolute -top-1.5 -right-2.5 min-w-[15px] rounded-full bg-zinc-700 px-[3px] text-center text-[9px] leading-[15px] font-semibold text-zinc-200 ring-2 ring-zinc-900">
+              <span aria-hidden="true" className="absolute -top-1.5 -right-2.5 min-w-[15px] rounded-full bg-zinc-700 px-[3px] text-center text-[9px] leading-[15px] font-semibold text-zinc-200 ring-2 ring-zinc-900">
                 +{more}
               </span>
             )}
           </span>
         ))}
+        <span id={describedBy} className="sr-only">
+          {spoken}
+        </span>
       </button>
 
       {open && (
@@ -63,8 +71,10 @@ export function PlayerBadges({ name, badges, className = "" }: { name: string; b
   );
 }
 
-/** "Honour · <Club>" (or "Every Club"), "Achievement" or "Supporter". */
+/** How each kind of Badge is named in the sheet. */
+const KIND: Record<BadgeKind, string> = { honour: "Honour", achievement: "Achievement", supporter: "Supporter" };
+
+/** "Honour · <Club>" (or "Every Club"); other kinds by their name alone. */
 function kindAndClub(badge: ShownBadge): string {
-  if (badge.kind === "honour") return `Honour · ${badge.clubName ?? "Every Club"}`;
-  return badge.kind === "achievement" ? "Achievement" : "Supporter";
+  return badge.kind === "honour" ? `${KIND.honour} · ${badge.clubName ?? "Every Club"}` : KIND[badge.kind];
 }

@@ -4,9 +4,9 @@
  * Where Badges show (#90): an Honour given in a Club shows next to the
  * Player's name in that Club only; a Badge given with no Club shows in every
  * Club; one taken back shows nowhere. They show in the list's order, each
- * once, with what they mean and the Club they were given in. Read as every Leaderboard and Podium reads them,
- * through the screens' data source. The data is in memory. Every name is made
- * up.
+ * once, with what they mean and the Club they were given in (#109). Read as
+ * every Leaderboard and Podium reads them, through the screens' data source.
+ * The data is in memory. Every name is made up.
  */
 
 import { NextRequest } from "next/server";

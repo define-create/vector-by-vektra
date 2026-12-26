@@ -38,10 +38,12 @@ it("shows each Player's first two Badges as icons next to their name on the Lead
   expect(screen.queryByRole("button", { name: "Stone's Badges" })).not.toBeInTheDocument();
 });
 
-it("counts the Badges that don't fit, and shows no count when they all fit", () => {
+it("counts the Badges that don't fit, out loud too, and shows no count when they all fit", () => {
   render(<LeaderboardTable players={players} />);
 
   expect(badges("Joel").getByText("+2")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Joel's Badges" })).toHaveAccessibleDescription("Founders, Club Champion and 2 more Badges");
+  expect(screen.getByRole("button", { name: "Ava's Badges" })).toHaveAccessibleDescription("Good Sport, Ten Wins");
   expect(iconsOf("Ava")).toEqual(["Good Sport", "Ten Wins"]);
   expect(badges("Ava").queryByText(/^\+/)).not.toBeInTheDocument();
 });
