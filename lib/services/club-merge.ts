@@ -139,12 +139,6 @@ export async function mergesClubsDirectly(db: Pick<Db, "user" | "clubRole">, use
   return admin === 2;
 }
 
-/** Whether the Account has an email: Guests can't ask for, accept or make a Club merge. */
-export async function hasEmail(db: Pick<Db, "user">, userId: string) {
-  const account = await db.user.findUnique({ where: { id: userId }, select: { guestSince: true } });
-  return account !== null && !isGuest(account);
-}
-
 /** What would move from B into A. */
 export async function clubMergeMoves(db: Db, fromClubId: string): Promise<ClubMergeMoves> {
   const [matches, events, members, roles, reviews] = await Promise.all([

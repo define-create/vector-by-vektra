@@ -3,7 +3,7 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
-import { hasEmail } from "@/lib/services/club-merge";
+import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
 import { giveHonour, honoursIn, HONOUR_DESCRIPTION_MAX, HONOUR_NAME_MAX } from "@/lib/services/honours";
 
 // ---------------------------------------------------------------------------
@@ -19,9 +19,12 @@ import { giveHonour, honoursIn, HONOUR_DESCRIPTION_MAX, HONOUR_NAME_MAX } from "
 
 export const HONOURS_EMAIL_NEEDED = "Add your email on your Profile first: giving Honours needs one.";
 
-/** What a Guest Admin is told: Honours need an email. */
-export const honoursEmailNeededReply = () =>
-  NextResponse.json({ error: "email_needed", message: HONOURS_EMAIL_NEEDED }, { status: 403 });
+
+/** The Leaderboards and Home show Badges: they're read again after a change. */
+export function revalidateBadges() {
+  revalidateTag("event", "default");
+  revalidateTag("command-data", "default");
+}
 
 const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const invalid = (error: string) => NextResponse.json({ error }, { status: 400 });
@@ -43,7 +46,7 @@ export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) return forbidden();
   if (admin.closed) return closedClubReply();
-  if (!(await hasEmail(prisma, admin.userId))) return honoursEmailNeededReply();
+  if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply(HONOURS_EMAIL_NEEDED);
 
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (body?.kind !== undefined && body.kind !== "honour") return invalid("Admins can give Honours only: Achievements are earned by play.");
@@ -60,7 +63,6 @@ export async function POST(req: NextRequest) {
     giveHonour(tx, { clubId: admin.clubId, playerId: body.playerId as string, name, description, byUserId: admin.userId }, new Date()),
   );
   if (result === "not_member") return NextResponse.json({ error: "That Player isn't a Member of this Club." }, { status: 404 });
-  revalidateTag("event", "default");
-  revalidateTag("command-data", "default");
+  revalidateBadges();
   return NextResponse.json({ ok: true }, { status: 201 });
 }

@@ -1,11 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
-import { hasEmail } from "@/lib/services/club-merge";
+import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
 import { takeBackHonour } from "@/lib/services/honours";
-import { honoursEmailNeededReply } from "../route";
+import { HONOURS_EMAIL_NEEDED, revalidateBadges } from "../route";
 
 // ---------------------------------------------------------------------------
 // POST { action: "take_back" }: takes back an Honour given in the open Club
@@ -17,14 +16,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const admin = await signedInAdmin();
   if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   if (admin.closed) return closedClubReply();
-  if (!(await hasEmail(prisma, admin.userId))) return honoursEmailNeededReply();
+  if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply(HONOURS_EMAIL_NEEDED);
   const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
   if (body?.action !== "take_back") return NextResponse.json({ error: 'action must be "take_back"' }, { status: 400 });
 
   const { id } = await params;
-  const done = await prisma.$transaction((tx) => takeBackHonour(tx, id, admin.clubId, admin.userId, new Date()));
-  if (!done) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  revalidateTag("event", "default");
-  revalidateTag("command-data", "default");
+  const takenBack = await prisma.$transaction((tx) =>
+    takeBackHonour(tx, { id, clubId: admin.clubId, byUserId: admin.userId }, new Date()),
+  );
+  if (!takenBack) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  revalidateBadges();
   return NextResponse.json({ ok: true });
 }

@@ -40,8 +40,15 @@ export async function giveHonour(db: Db, gift: HonourGift, now: Date): Promise<"
   return "given";
 }
 
+export interface HonourTakeBack {
+  /** The given badge. */
+  id: string;
+  clubId: string;
+  byUserId: string;
+}
+
 /** Takes back an Honour given in the Club. False when there's none to take back there. */
-export async function takeBackHonour(db: Db, id: string, clubId: string, byUserId: string, now: Date): Promise<boolean> {
+export async function takeBackHonour(db: Db, { id, clubId, byUserId }: HonourTakeBack, now: Date): Promise<boolean> {
   const given = await db.givenBadge.findFirst({
     where: { id, clubId, takenBackAt: null, badge: { kind: "honour" } },
     include: { badge: true },
@@ -97,11 +104,11 @@ export async function badgesShownIn(
 ): Promise<Map<string, string[]>> {
   const shown = new Map<string, string[]>();
   if (playerIds.length === 0) return shown;
-  const where = { playerId: { in: playerIds }, takenBackAt: null };
-  const given = [
-    ...(await db.givenBadge.findMany({ where: { ...where, clubId: null }, include: { badge: true } })),
-    ...(await db.givenBadge.findMany({ where: { ...where, clubId }, include: { badge: true } })),
-  ].sort((a, b) => a.givenAt.getTime() - b.givenAt.getTime());
+  const given = await db.givenBadge.findMany({
+    where: { playerId: { in: playerIds }, takenBackAt: null, OR: [{ clubId: null }, { clubId }] },
+    include: { badge: true },
+    orderBy: { givenAt: "asc" },
+  });
   for (const g of given) shown.set(g.playerId, [...(shown.get(g.playerId) ?? []), g.badge.name]);
   return shown;
 }

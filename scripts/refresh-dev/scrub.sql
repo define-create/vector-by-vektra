@@ -185,6 +185,7 @@ where t.tag = e.name;
 update "RatingRun" set notes = null where notes is not null;
 update "Dispute" set note = null where note is not null;
 update "Badge" set description = null where description is not null; -- typed by an Admin (#90)
+update "Badge" set name = 'Honour' where kind = 'honour'; -- typed by an Admin, and can name someone (#90)
 update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
 delete from "InviteToken";

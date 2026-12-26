@@ -154,7 +154,7 @@ insert into refresh_coverage values
   ('RecordedTwice', 'keptByUserId', 'safe'),
 
   ('Badge', 'id', 'safe'),
-  ('Badge', 'name', 'safe'),               -- an Honour's title, like a Club's name
+  ('Badge', 'name', 'scrubbed'),           -- typed by an Admin, and can name someone
   ('Badge', 'description', 'cleared'),     -- typed by an Admin
   ('GivenBadge', 'id', 'safe'),
   ('GivenBadge', 'playerId', 'safe'),

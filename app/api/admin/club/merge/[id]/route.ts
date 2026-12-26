@@ -3,8 +3,9 @@ import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
-import { answerMergeRequest, emailMerged, hasEmail, CLUB_MERGE_REFUSALS } from "@/lib/services/club-merge";
-import { emailNeededReply } from "../route";
+import { answerMergeRequest, emailMerged, CLUB_MERGE_REFUSALS } from "@/lib/services/club-merge";
+import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
+import { EMAIL_NEEDED } from "../route";
 
 // ---------------------------------------------------------------------------
 // POST { action }: answers a waiting Club merge request (#86) from the open
@@ -28,7 +29,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   if (action === "accept") {
     if (admin.closed) return closedClubReply();
-    if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply();
+    if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply(EMAIL_NEEDED);
   }
 
   const result = await prisma.$transaction((tx) =>

@@ -48,7 +48,7 @@ export default function AdminHonoursPage() {
   }, [load]);
 
   /** Sends a change; on success says what happened and reloads the list. */
-  async function send(url: string, body: unknown, message: string): Promise<boolean> {
+  async function change(url: string, body: unknown, message: string): Promise<boolean> {
     setBusy(true);
     setError(null);
     setDone(null);
@@ -74,7 +74,7 @@ export default function AdminHonoursPage() {
     if (!member) return;
     const honour = name.trim();
     const body = { playerId, name: honour, ...(description.trim() ? { description: description.trim() } : {}) };
-    if (await send("/api/admin/honours", body, `${member.displayName} was given ${honour}.`)) {
+    if (await change("/api/admin/honours", body, `${member.displayName} was given ${honour}.`)) {
       setName("");
       setDescription("");
     }
@@ -159,7 +159,7 @@ export default function AdminHonoursPage() {
                 type="button"
                 disabled={busy}
                 aria-label={`Take back ${h.name} from ${h.playerName}`}
-                onClick={() => void send(`/api/admin/honours/${h.id}`, { action: "take_back" }, `${h.name} was taken back from ${h.playerName}.`)}
+                onClick={() => void change(`/api/admin/honours/${h.id}`, { action: "take_back" }, `${h.name} was taken back from ${h.playerName}.`)}
                 className={`${quietButton} shrink-0`}
               >
                 Take back

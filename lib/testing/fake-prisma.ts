@@ -41,6 +41,7 @@ export function fakePrisma() {
       if (k.includes("_") && v && typeof v === "object" && Object.keys(v).every((f) => k.split("_").includes(f))) {
         return fits(row, v as Record<string, unknown>);
       }
+      if (k === "OR" && Array.isArray(v)) return v.some((alt) => fits(row, alt as Record<string, unknown>));
       if (k === "participants" && v && typeof v === "object") {
         // A Match with "some participant is this Player".
         const some = (v as { some?: Record<string, unknown> }).some;

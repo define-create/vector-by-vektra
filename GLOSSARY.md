@@ -93,7 +93,7 @@ A **Badge** earned automatically by what a **Player** does in their **Matches**.
 _Avoid_: award (for this), trophy
 
 **Honour**:
-A **Badge** that an **Admin** gives to a **Player**, and can take away.
+A **Badge** that an **Admin** gives to a **Player**, and can take back.
 _Avoid_: title, achievement
 
 ### Play
