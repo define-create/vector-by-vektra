@@ -72,7 +72,7 @@ describe("the last Event on a New Player's Home (#95)", () => {
     { tag: "Tuesday Ladder", matchDate: new Date("2026-12-15T23:00:00Z") },
   ];
 
-  it("is the Event of their latest Match, with how many Matches they played in it and its Leaderboard", async () => {
+  it("is the Event of their latest Match, with how many of its Matches they played and its Leaderboard", async () => {
     const s = source({ taggedMatches: jest.fn(async () => tagged) });
 
     const last = await getLastEvent(s, "Riley-id");
@@ -81,7 +81,8 @@ describe("the last Event on a New Player's Home (#95)", () => {
     expect(s.eventMatches).toHaveBeenCalledWith("Holiday Cup");
     expect(last?.name).toBe("Holiday Cup");
     expect(last?.date).toBe("2026-12-20T23:00:00.000Z");
-    expect(last?.matchesPlayed).toBe(2);
+    expect(last?.matchesPlayed).toBe(1); // of the Event's Matches, Riley played in m2
+
     expect(last?.leaderboard.length).toBeGreaterThan(0);
   });
 

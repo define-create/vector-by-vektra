@@ -32,18 +32,18 @@ jest.mock("./DisputesSection", () => card("Disputes"));
 jest.mock("./RecordedForYouSection", () => card("Recorded for you"));
 
 import { getServerSession } from "next-auth";
-import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { getNewPlayerState, NEW_PLAYER_MATCHES } from "@/lib/services/preview-mode";
 import { getLastEvent } from "@/lib/services/club-home";
 import { openClubIdOf } from "@/lib/services/open-club";
 import CommandPage from "./page";
 
 const played = (matchCount: number) =>
   jest.mocked(getNewPlayerState).mockResolvedValue({
-    isNew: matchCount < 5,
+    isNew: matchCount < NEW_PLAYER_MATCHES,
     hasPlayer: true,
     playerId: "riley",
     matchCount,
-    matchesToRating: Math.max(0, 5 - matchCount),
+    matchesToRating: Math.max(0, NEW_PLAYER_MATCHES - matchCount),
     displayName: "Riley",
   });
 
@@ -98,7 +98,7 @@ it("with 1 to 4 Matches: progress, the last Event in the open Club, and their Ma
 });
 
 it("with 5 or more Matches: Home as before, with no New Player parts", async () => {
-  played(5);
+  played(NEW_PLAYER_MATCHES);
   await openHome();
 
   for (const name of ["Rating", "Drivers", "Match history", "Editable Matches"]) {

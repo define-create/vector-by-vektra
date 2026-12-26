@@ -11,7 +11,7 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { getNewPlayerState, DEMO_PREVIEW_MATCH_THRESHOLD } from "./preview-mode";
+import { getNewPlayerState, NEW_PLAYER_MATCHES } from "./preview-mode";
 
 const mockFindFirst = prisma.player.findFirst as jest.Mock;
 
@@ -28,7 +28,7 @@ describe("getNewPlayerState: isNew", () => {
 
   it("returns false when match count is at the threshold", async () => {
     mockFindFirst.mockResolvedValueOnce({
-      _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD },
+      _count: { matchParticipants: NEW_PLAYER_MATCHES },
     });
     const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(false);
@@ -36,7 +36,7 @@ describe("getNewPlayerState: isNew", () => {
 
   it("returns false when match count is above the threshold", async () => {
     mockFindFirst.mockResolvedValueOnce({
-      _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD + 10 },
+      _count: { matchParticipants: NEW_PLAYER_MATCHES + 10 },
     });
     const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(false);
@@ -52,7 +52,7 @@ describe("getNewPlayerState: isNew", () => {
 
   it("returns true for a player below the threshold (e.g. 4 matches)", async () => {
     mockFindFirst.mockResolvedValueOnce({
-      _count: { matchParticipants: DEMO_PREVIEW_MATCH_THRESHOLD - 1 },
+      _count: { matchParticipants: NEW_PLAYER_MATCHES - 1 },
     });
     const result = (await getNewPlayerState("user-1")).isNew;
     expect(result).toBe(true);

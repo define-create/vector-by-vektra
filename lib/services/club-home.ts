@@ -6,6 +6,7 @@
 import { buildEventData, computeTeam1Won, type EventPlayer } from "@/lib/services/events";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import type { ScreenSource } from "@/lib/screen-data/source";
+import { lastEventPlayed } from "@/lib/services/pickers";
 
 const RECENT_MATCHES = 5;
 const LEADERBOARD_TOP = 5;
@@ -58,7 +59,7 @@ export async function getClubHome(clubId: string, source: ScreenSource = databas
 
 export interface LastEvent {
   name: string;
-  date: string; // ISO, of their latest Match in it
+  date: string; // ISO, of the Event's latest Match
   /** How many of the Event's Matches they played. */
   matchesPlayed: number;
   /** The top of its Leaderboard, and the Player's own row if it's below that. */
@@ -67,21 +68,20 @@ export interface LastEvent {
 
 /**
  * The last Event a New Player played in, in this Club, for Home (#95): the
- * Event of their latest Match that isn't Void, as Stats › Events opens on
- * (#94). None when they've played in no Event here.
+ * Event of their latest Match that isn't Void, the same lookup Stats › Events
+ * opens on (#94). None when they've played in no Event here.
  */
 export async function getLastEvent(source: ScreenSource, playerId: string): Promise<LastEvent | null> {
-  const tagged = await source.taggedMatches(playerId);
-  const latest = tagged[0];
-  if (!latest?.tag) return null;
+  const tag = await lastEventPlayed(source, playerId);
+  if (!tag) return null;
 
-  const { leaderboard } = await buildEventData(source, latest.tag);
+  const { leaderboard, matches } = await buildEventData(source, tag);
   const top = leaderboard.slice(0, LEADERBOARD_TOP);
   const mine = leaderboard.find((p) => p.id === playerId);
   return {
-    name: latest.tag,
-    date: latest.matchDate.toISOString(),
-    matchesPlayed: tagged.filter((m) => m.tag === latest.tag).length,
+    name: tag,
+    date: matches[0]?.matchDate ?? "",
+    matchesPlayed: mine ? mine.wins + mine.losses : 0,
     leaderboard: mine && !top.includes(mine) ? [...top, mine] : top,
   };
 }

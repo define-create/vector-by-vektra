@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { type LastEvent } from "@/lib/services/club-home";
-import { type NewPlayerState, DEMO_PREVIEW_MATCH_THRESHOLD } from "@/lib/services/preview-mode";
+import { type NewPlayerState, NEW_PLAYER_MATCHES } from "@/lib/services/preview-mode";
 import { clubShortDate } from "@/lib/time/club-day";
 
 /** What the first Matches give a New Player, on Home before their first (#95). */
 const WHAT_YOU_GET = [
   { mark: "1", when: "Your first Match", what: "Starts your Match history and puts you on your Club's Leaderboard." },
-  { mark: String(DEMO_PREVIEW_MATCH_THRESHOLD), when: "Five Matches", what: "Unlocks your Rating, your Form, and what's driving them." },
+  { mark: String(NEW_PLAYER_MATCHES), when: `${NEW_PLAYER_MATCHES} Matches`, what: "Unlocks your Rating, your Form, and what's driving them." },
   { mark: "★", when: "A day of play", what: "Builds the Event's Leaderboard and Podium, for everyone to see." },
 ];
 
-const matches = (n: number) => `${n} ${n === 1 ? "Match" : "Matches"}`;
+const matchWord = (n: number) => (n === 1 ? "Match" : "Matches");
 
 /**
  * A New Player's Home (#95), from the New Player rule: before the first Match,
@@ -90,7 +90,7 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
 }
 
 function RatingProgress({ played, left }: { played: number; left: number }) {
-  const total = DEMO_PREVIEW_MATCH_THRESHOLD;
+  const total = NEW_PLAYER_MATCHES;
   return (
     <section aria-label="Your Rating" className="rounded-xl bg-zinc-800 px-4 py-4">
       <div className="flex items-baseline justify-between">
@@ -110,7 +110,7 @@ function RatingProgress({ played, left }: { played: number; left: number }) {
         <div className="h-2 rounded-full bg-emerald-500" style={{ width: `${(played / total) * 100}%` }} />
       </div>
       <p className="text-sm text-zinc-400 mt-2">
-        {left} more {left === 1 ? "Match" : "Matches"} to your Rating, your Form and what&apos;s driving them.
+        {left} more {matchWord(left)} to your Rating.
       </p>
     </section>
   );
@@ -122,7 +122,7 @@ function LastEventCard({ event }: { event: LastEvent }) {
       <p className="text-sm text-zinc-400 mb-2">
         {event.name} · {clubShortDate(new Date(event.date))}
       </p>
-      <p className="text-xs text-zinc-500 mb-2">Your last Event · {matches(event.matchesPlayed)}</p>
+      <p className="text-xs text-zinc-500 mb-2">Your last Event · {event.matchesPlayed} {matchWord(event.matchesPlayed)}</p>
       <LeaderboardTable players={event.leaderboard} />
     </section>
   );
