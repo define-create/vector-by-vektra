@@ -10,7 +10,7 @@ import { useDuplicateCheck } from "./useDuplicateCheck";
 import { useLeaveGuard } from "./useLeaveGuard";
 import { PinIcon, amberButton, errorBox, ghostButton, offButton, primaryButton, textLink } from "./ui";
 import type { EarlierMatchSummary } from "@/lib/duplicate-warning";
-import { resultLine, teamNames, toBatchMatch, type DraftPlayer, type Team } from "@/lib/enter/draft";
+import { othersIn, resultLine, teamNames, toBatchMatch, type DraftPlayer, type Team } from "@/lib/enter/draft";
 import {
   addMatch,
   asDraft,
@@ -42,6 +42,8 @@ export interface SavedBatch {
   newPlayers: NewPlayer[];
   /** The Club this first Match started (#83), or null. */
   clubStarted: StartedClub | null;
+  /** The Players of the saved Matches other than the Recorder, for the Join link's line (#101). */
+  others: string[];
 }
 
 /** A Club started by recording a first Match (#83). */
@@ -151,6 +153,7 @@ export default function ReviewView({
           matchesToday: data.eventMatchesToday ?? null,
           newPlayers: data.newPlayers ?? [],
           clubStarted: data.clubStarted ?? null,
+          others: othersIn(drafts),
         });
         return;
       }

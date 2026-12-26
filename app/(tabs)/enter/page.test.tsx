@@ -649,7 +649,8 @@ describe("the first Match of an Account in no Club (#83)", () => {
     await tap("Submit Match");
 
     expect(await screen.findByText("You started Sam's games.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Share its link" })).toHaveAttribute("href", "/admin/join-link");
+    // Its Join link, to share (#101).
+    expect(screen.getByText(/can join and see their stats/)).toBeInTheDocument();
     expect(mockRefresh).toHaveBeenCalled();
     // The new Admin can open the join link straight away.
     expect(mockUpdate).toHaveBeenCalledWith({ clubSwitched: true });
@@ -666,6 +667,114 @@ describe("the first Match of an Account in no Club (#83)", () => {
     await screen.findByRole("button", { name: "Jordan" });
     expect(screen.queryByRole("heading", { name: "Record your first Match" })).not.toBeInTheDocument();
     expect(screen.queryByText(LINE)).not.toBeInTheDocument();
+  });
+});
+
+describe("the Saved screen of a first Match: the Join link (#101)", () => {
+  const URL = "https://vector.example/join/abc123";
+  const share = jest.fn();
+  const writeText = jest.fn();
+  const sharedNotes = () =>
+    (global.fetch as jest.Mock).mock.calls.filter(([url]: [string]) => url === "/api/admin/club/join-link/shared");
+
+  beforeEach(() => {
+    defaultReply = () => reply(200, { event: autoEvent(), firstMatch: true });
+    matchesReply = () =>
+      reply(201, { ok: true, eventMatchesToday: 1, matches: [{ id: "m1" }], clubStarted: { id: "club-new", name: "Sam's games" } });
+    share.mockReset().mockResolvedValue(undefined);
+    writeText.mockReset().mockResolvedValue(undefined);
+    Object.assign(navigator, { share, clipboard: { writeText } });
+    const routes = global.fetch as jest.Mock;
+    const others = routes.getMockImplementation()!;
+    routes.mockImplementation((url: string, init?: RequestInit) => {
+      if (url === "/api/admin/club/join-link/shared") return reply(200, { first: true });
+      if (url === "/api/admin/club/join-link") return reply(200, { clubId: "club-new", clubName: "Sam's games", url: URL, shared: false });
+      return others(url, init);
+    });
+  });
+  afterEach(() => {
+    Object.assign(navigator, { share: undefined, clipboard: undefined });
+  });
+
+  async function saveFirstMatch() {
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+    await screen.findByText("You started Sam's games.");
+  }
+
+  it("says who the link is for, naming the Players from the Match", async () => {
+    await saveFirstMatch();
+    expect(
+      screen.getByText(
+        "So Jordan, Riley and Casey can join and see their stats: let them scan the code on your phone, or send the link to your group chat. They just type their name.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Share its link" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Join link's QR code in a panel", async () => {
+    await saveFirstMatch();
+    expect(screen.queryByRole("img", { name: "QR code for the join link" })).not.toBeInTheDocument();
+    await tap("Show the QR code");
+    const qr = await screen.findByRole("img", { name: "QR code for the join link" });
+    expect(decodeURIComponent(qr.getAttribute("src")!)).toContain(`data-url="${URL}"`);
+    // Showing it isn't a share.
+    expect(sharedNotes()).toHaveLength(0);
+  });
+
+  it("sends the link with the phone's share menu, noted once as the Club's share, with no email prompt for a Guest", async () => {
+    mockGuest = true;
+    await saveFirstMatch();
+    await tap("Send the link");
+    expect(share).toHaveBeenCalledWith({ title: "Join Sam's games on Vector", url: URL });
+    await waitFor(() => expect(sharedNotes()).toHaveLength(1));
+    expect(sharedNotes()[0][1]).toEqual({ method: "POST" });
+
+    await tap("Send the link");
+    await waitFor(() => expect(share).toHaveBeenCalledTimes(2));
+    expect(sharedNotes()).toHaveLength(1);
+    expect(screen.queryByText(/doesn.t depend on this phone/)).not.toBeInTheDocument();
+  });
+
+  it("isn't noted as a share when the share menu is closed", async () => {
+    share.mockRejectedValue(new DOMException("closed", "AbortError"));
+    await saveFirstMatch();
+    await tap("Send the link");
+    await waitFor(() => expect(share).toHaveBeenCalled());
+    expect(sharedNotes()).toHaveLength(0);
+  });
+
+  it("copies the link where there's no share menu, and says so", async () => {
+    Object.assign(navigator, { share: undefined });
+    await saveFirstMatch();
+    await tap("Send the link");
+    expect(writeText).toHaveBeenCalledWith(URL);
+    expect(await screen.findByText("Link copied. Paste it in your group chat.")).toBeInTheDocument();
+    await waitFor(() => expect(sharedNotes()).toHaveLength(1));
+  });
+
+  it("points to Admin when the Join link doesn't load", async () => {
+    const routes = global.fetch as jest.Mock;
+    const others = routes.getMockImplementation()!;
+    routes.mockImplementation((url: string, init?: RequestInit) =>
+      url === "/api/admin/club/join-link" ? reply(500, { error: "down" }) : others(url, init),
+    );
+    await saveFirstMatch();
+    expect(await screen.findByText(/Couldn.t load the Join link/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open it in Admin" })).toHaveAttribute("href", "/admin/join-link");
+    expect(screen.queryByRole("button", { name: "Send the link" })).not.toBeInTheDocument();
+  });
+
+  it("isn't there when the Match started no Club", async () => {
+    defaultReply = () => reply(200, { event: autoEvent() });
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 1, matches: [{ id: "m1" }] });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Submit Match");
+    await screen.findByText("Saved");
+    expect(screen.queryByRole("button", { name: "Send the link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show the QR code" })).not.toBeInTheDocument();
   });
 });
 
@@ -1576,6 +1685,17 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     await tap("Give Harper their Invite");
 
     expect(await screen.findByRole("img", { name: "QR code for Harper's Invite" })).toBeInTheDocument();
+  });
+
+  it("names every Player of a typed round that started a Club, once each (#101)", async () => {
+    matchesReply = () =>
+      reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m1" }], clubStarted: { id: "club-new", name: "Sam's games" } });
+    const AGAIN = match([we, ok("Riley"), ok("Jordan"), ok("Morgan")]);
+    await reviewing([MINE, AGAIN]);
+    await tap("Submit 2 Matches");
+    expect(
+      await screen.findByText(/^So Jordan, Riley, Casey and Morgan can join and see their stats/),
+    ).toBeInTheDocument();
   });
 
   it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {

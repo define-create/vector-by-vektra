@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { andList } from "@/lib/names";
 
 interface Moves {
   matches: number;
@@ -58,7 +59,7 @@ export function movesText(m: Moves): string {
     m.reviews && count(m.reviews, "merge review request", "merge review requests"),
   ].filter((p): p is string => Boolean(p));
   if (parts.length === 0) return "nothing yet";
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  return andList(parts);
 }
 
 /** Sends a change; answers the reply, or throws with the server's words. */

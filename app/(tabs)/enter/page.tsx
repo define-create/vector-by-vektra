@@ -14,6 +14,7 @@ import {
   nameQuestion,
   nextScoreTeam,
   nextSlot,
+  othersIn,
   resultLine,
   scoreTeamFor,
   setScore,
@@ -57,6 +58,7 @@ import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
+import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import {
   CameraIcon,
   CheckIcon,
@@ -158,6 +160,8 @@ export default function EnterPage() {
   const [limitHit, setLimitHit] = useState(false);
   const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
+  /** Settles once the session knows the Club this Match started, so its Join link can load (#101). */
+  const [clubReady, setClubReady] = useState<Promise<unknown> | null>(null);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
@@ -392,6 +396,7 @@ export default function EnterPage() {
         matchesToday,
         newPlayers: data.newPlayers ?? [],
         clubStarted: data.clubStarted ?? null,
+        others: othersIn([draft]),
         typed: false,
       });
     } catch {
@@ -411,7 +416,9 @@ export default function EnterPage() {
       // The Club is open now: the header shows it, the Admin link and the join
       // link work straight away, and this was the first Match.
       setFirstMatch(false);
-      void Promise.resolve(updateSession?.({ clubSwitched: true })).finally(() => router.refresh());
+      const switched = Promise.resolve(updateSession?.({ clubSwitched: true }));
+      setClubReady(switched);
+      void switched.finally(() => router.refresh());
     }
     keepEvent(next.event);
     setSaved(next);
@@ -504,9 +511,7 @@ export default function EnterPage() {
           {saved.clubStarted && (
             <>
               <p className="mt-3 text-lg font-semibold">You started {saved.clubStarted.name}.</p>
-              <Link href="/admin/join-link" className={textLink}>
-                Share its link
-              </Link>
+              {clubReady && <SavedJoinLink others={saved.others} ready={clubReady} />}
             </>
           )}
         </div>

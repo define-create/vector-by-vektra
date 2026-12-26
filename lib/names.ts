@@ -15,3 +15,8 @@ export function tidyName(raw: unknown, max = MAX_NAME_LENGTH): string | null {
   const name = raw.trim().replace(/\s+/g, " ");
   return name && name.length <= max ? name : null;
 }
+
+/** "Jo, Sam and Alex": a list read out in a sentence. */
+export function andList(parts: string[]): string {
+  return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+}

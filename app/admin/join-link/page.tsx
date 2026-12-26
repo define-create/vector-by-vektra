@@ -13,28 +13,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import QRCode from "qrcode";
 import { AdminEmailAsk } from "@/components/auth/AdminEmailAsk";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
 import { noteAdminEmailAsked, wasAdminEmailAsked } from "@/lib/enter/device-prefs";
-
-interface JoinLink {
-  clubId: string;
-  clubName: string;
-  url: string;
-  /** Copied or shared before (#84). */
-  shared: boolean;
-}
+import {
+  canShare as browserCanShare,
+  joinLinkQrCode,
+  loadJoinLink,
+  noteJoinLinkShared,
+  shareJoinLink,
+  type JoinLink,
+} from "@/components/join-link/client";
 
 const FAILED = "Something went wrong. Please try again.";
-const API = "/api/admin/club/join-link";
-
-async function load(init?: RequestInit): Promise<JoinLink> {
-  const res = await fetch(API, init);
-  const data = (await res.json().catch(() => ({}))) as Partial<JoinLink> & { error?: string };
-  if (!res.ok || !data.url || !data.clubName || !data.clubId) throw new Error(data.error ?? FAILED);
-  return { clubId: data.clubId, clubName: data.clubName, url: data.url, shared: data.shared === true };
-}
 
 const button =
   "rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50";
@@ -61,7 +52,7 @@ export default function AdminJoinLinkPage() {
   const [askEmail, setAskEmail] = useState(false);
 
   useEffect(() => {
-    load().then(
+    loadJoinLink().then(
       (l) => {
         setLink(l);
         setCanRename(!l.shared);
@@ -85,9 +76,7 @@ export default function AdminJoinLinkPage() {
     }
     if (shareNoted.current) return;
     shareNoted.current = true;
-    fetch(`${API}/shared`, { method: "POST" }).catch(() => {
-      /* not noted: sharing still worked */
-    });
+    noteJoinLinkShared();
   }
 
   async function saveName(e: React.FormEvent) {
@@ -119,8 +108,8 @@ export default function AdminJoinLinkPage() {
   useEffect(() => {
     if (!link) return;
     let current = true;
-    QRCode.toString(link.url, { type: "svg", margin: 1 }).then((svg) => {
-      if (current) setQr(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
+    joinLinkQrCode(link.url).then((src) => {
+      if (current) setQr(src);
     });
     return () => {
       current = false;
@@ -136,13 +125,7 @@ export default function AdminJoinLinkPage() {
   }
 
   async function share() {
-    if (!link) return;
-    try {
-      await navigator.share({ title: `Join ${link.clubName} on Vector`, url: link.url });
-    } catch {
-      return; // closed without sharing
-    }
-    noteShared(link.clubId);
+    if (link && (await shareJoinLink(link))) noteShared(link.clubId);
   }
 
   async function replace() {
@@ -150,7 +133,7 @@ export default function AdminJoinLinkPage() {
     setError(null);
     try {
       setQr(null);
-      setLink(await load({ method: "POST" }));
+      setLink(await loadJoinLink({ method: "POST" }));
       setConfirming(false);
     } catch (e) {
       setError((e as Error).message);
@@ -159,7 +142,7 @@ export default function AdminJoinLinkPage() {
     }
   }
 
-  const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
+  const canShare = browserCanShare();
 
   return (
     <div className="flex flex-col gap-6 max-w-md">

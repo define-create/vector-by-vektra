@@ -44,6 +44,12 @@ export const ghostButton = [
   focus,
 ].join(" ");
 
+/** A second action beside others: outlined in the action colour (#101). */
+export const outlineButton = [
+  "block w-full rounded-2xl border-2 border-(--em-act) py-3 text-center text-[17px] font-bold text-(--em-act-text)",
+  focus,
+].join(" ");
+
 export const offButton =
   "block w-full cursor-default rounded-2xl bg-(--em-soft) py-4 text-center text-[19px] font-bold text-(--em-sub)";
 
