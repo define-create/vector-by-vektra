@@ -46,17 +46,23 @@ it("counts the Badges that don't fit, and shows no count when they all fit", () 
   expect(badges("Ava").queryByText(/^\+/)).not.toBeInTheDocument();
 });
 
-it("names each icon when you point at it", () => {
+it("names each icon, and says what it means, when you point at it", () => {
   render(<LeaderboardTable players={players} />);
 
-  expect(badges("Joel").getByRole("img", { name: "Club Champion" }).closest("[title]")).toHaveAttribute("title", "Club Champion");
+  const pointedAt = (badge: string) => badges("Joel").getByRole("img", { name: badge }).closest("[title]");
+  expect(pointedAt("Club Champion")).toHaveAttribute("title", "Club Champion: Won the Club's own championship.");
+  render(<LeaderboardTable players={[{ ...players[1], badges: [sport] }]} />);
+  expect(badges("Paul").getByRole("img", { name: "Good Sport" }).closest("[title]")).toHaveAttribute("title", "Good Sport");
 });
 
-it("still shows a Badge that has no drawing yet", () => {
+it("draws a Badge that has no drawing yet as a star", () => {
   const mystery = { id: "honour_not_drawn_yet", kind: "honour", name: "Mystery", description: null } as const;
-  render(<LeaderboardTable players={[{ ...players[1], badges: [mystery] }]} />);
+  const star = "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z";
+  render(<LeaderboardTable players={[{ ...players[1], badges: [mystery, champion] }]} />);
 
-  expect(iconsOf("Paul")).toEqual(["Mystery"]);
+  const drawingOf = (badge: string) => badges("Paul").getByRole("img", { name: badge }).querySelector("path")?.getAttribute("d");
+  expect(drawingOf("Mystery")).toBe(star);
+  expect(drawingOf("Club Champion")).not.toBe(star);
 });
 
 it("shows them on the Podium too", () => {

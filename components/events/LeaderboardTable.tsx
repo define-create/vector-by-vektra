@@ -27,7 +27,7 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
               <span className="text-sm text-zinc-200 min-w-0 truncate">
                 {player.displayName}
               </span>
-              <PlayerBadges name={player.displayName} badges={player.badges} className="shrink-0" />
+              <PlayerBadges name={player.displayName} badges={player.badges} className="shrink-0 pr-2.5" />
               <span className="flex-1" />
 
               {/* W / L */}

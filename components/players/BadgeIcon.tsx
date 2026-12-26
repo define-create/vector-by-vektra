@@ -31,10 +31,25 @@ const INK: Record<BadgeKind, string> = {
   supporter: "text-zinc-300",
 };
 
-/** One Badge, drawn alone with no outline, named for screen readers and when you point at it. */
-export function BadgeIcon({ id, kind, name, size }: { id: string; kind: BadgeKind; name: string; size: number }) {
+/**
+ * One Badge, drawn alone with no outline, named for screen readers. Pointing
+ * at it shows its name, and what it means when there's a description.
+ */
+export function BadgeIcon({
+  id,
+  kind,
+  name,
+  description = null,
+  size,
+}: {
+  id: string;
+  kind: BadgeKind;
+  name: string;
+  description?: string | null;
+  size: number;
+}) {
   return (
-    <span title={name} className={`inline-flex shrink-0 ${INK[kind]}`}>
+    <span title={description ? `${name}: ${description}` : name} className={`inline-flex shrink-0 ${INK[kind]}`}>
       <svg
         role="img"
         aria-label={name}
