@@ -10,7 +10,7 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import AdminHonoursPage from "./page";
 
-type Given = { id: string; playerId: string; playerName: string; name: string; note: string | null; givenAt: string };
+type Given = { id: string; badgeId: string; playerId: string; playerName: string; name: string; note: string | null; givenAt: string };
 let honours: Given[];
 const members = [
   { id: "p-alex", displayName: "Alex" },
@@ -23,13 +23,13 @@ const list = [
 const fetchMock = jest.fn();
 
 beforeEach(() => {
-  honours = [{ id: "g-1", playerId: "p-alex", playerName: "Alex", name: "Club Champion", note: null, givenAt: "2026-12-20T15:00:00Z" }];
+  honours = [{ id: "g-1", badgeId: "honour_club_champion", playerId: "p-alex", playerName: "Alex", name: "Club Champion", note: null, givenAt: "2026-12-20T15:00:00Z" }];
   fetchMock.mockReset().mockImplementation(async (url: string, init?: RequestInit) => {
     if (!init) return { ok: true, json: async () => ({ members, list, honours }) };
     const body = JSON.parse(String(init.body)) as Record<string, string>;
     if (url === "/api/admin/honours") {
       const name = list.find((h) => h.id === body.badgeId)!.name;
-      honours = [{ id: "g-2", playerId: body.playerId!, playerName: "Blake", name, note: body.note ?? null, givenAt: "2026-12-25T15:00:00Z" }, ...honours];
+      honours = [{ id: "g-2", badgeId: body.badgeId!, playerId: body.playerId!, playerName: "Blake", name, note: body.note ?? null, givenAt: "2026-12-25T15:00:00Z" }, ...honours];
       return { ok: true, status: 201, json: async () => ({ ok: true }) };
     }
     honours = honours.filter((h) => !url.endsWith(h.id));
@@ -46,6 +46,7 @@ it("lists the Honours given in the Club", async () => {
 
   expect(await within(given()).findByText("Club Champion")).toBeInTheDocument();
   expect(within(given()).getByText("Alex")).toBeInTheDocument();
+  expect(within(given()).getByRole("img", { name: "Club Champion" })).toBeInTheDocument();
 });
 
 it("offers only Honours on the list", async () => {

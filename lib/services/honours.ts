@@ -8,7 +8,7 @@
 // it's given to someone new. A Badge given with no Club (the Founders Honour,
 // #91) shows in every Club. Admins can't give Achievements: they're earned.
 
-import type { Prisma } from "@/app/generated/prisma/client";
+import type { BadgeKind, Prisma } from "@/app/generated/prisma/client";
 
 type Db = Pick<Prisma.TransactionClient, "badge" | "givenBadge" | "clubMember" | "auditEvent">;
 type GivenDb = Pick<Prisma.TransactionClient, "givenBadge">;
@@ -138,6 +138,8 @@ export async function takeBackClashes(
 
 export interface GivenHonour {
   id: string;
+  /** The Honour on the list, which picks its drawing. */
+  badgeId: string;
   playerId: string;
   playerName: string;
   name: string;
@@ -155,6 +157,7 @@ export async function honoursIn(db: GivenDb, clubId: string): Promise<GivenHonou
     .sort((a, b) => b.givenAt.getTime() - a.givenAt.getTime())
     .map((g) => ({
       id: g.id,
+      badgeId: g.badgeId,
       playerId: g.playerId,
       playerName: g.player.displayName,
       name: g.badge.name,
@@ -163,8 +166,10 @@ export async function honoursIn(db: GivenDb, clubId: string): Promise<GivenHonou
     }));
 }
 
-/** A Badge as it's shown beside a name: its description shows when you point at it. */
+/** A Badge as it's shown beside a name: drawn by its id, in its kind's colour. */
 export interface ShownBadge {
+  id: string;
+  kind: BadgeKind;
   name: string;
   description: string | null;
 }
@@ -191,7 +196,9 @@ export async function badgesShownIn(
   });
   for (const g of inListOrder(given)) {
     const mine = shown.get(g.playerId) ?? [];
-    if (!mine.some((b) => b.name === g.badge.name)) mine.push({ name: g.badge.name, description: g.badge.description });
+    if (!mine.some((b) => b.id === g.badge.id)) {
+      mine.push({ id: g.badge.id, kind: g.badge.kind, name: g.badge.name, description: g.badge.description });
+    }
     shown.set(g.playerId, mine);
   }
   return shown;

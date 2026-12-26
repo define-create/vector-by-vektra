@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { clubDateLabel } from "@/lib/time/club-day";
+import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { HONOUR_NOTE_MAX, type GivenHonour, type Honour } from "@/lib/services/honours";
 
 interface Member {
@@ -163,7 +164,10 @@ export default function AdminHonoursPage() {
           {honours?.map((h) => (
             <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate text-zinc-100">{h.name}</p>
+                <p className="flex items-center gap-2 text-zinc-100">
+                  <BadgeIcon id={h.badgeId} kind="honour" name={h.name} size={20} />
+                  <span className="truncate">{h.name}</span>
+                </p>
                 <p className="truncate text-sm text-zinc-400">{h.playerName}</p>
                 {h.note && <p className="text-sm text-zinc-500">{h.note}</p>}
                 <p className="text-xs text-zinc-500">{clubDateLabel(new Date(h.givenAt), now)}</p>

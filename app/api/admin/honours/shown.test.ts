@@ -72,7 +72,7 @@ it("shows an Honour in its own Club only, with what it means", async () => {
   expect(await shownIn(HARBOUR)).toEqual({ "p-blake": ["Most Improved"] });
   expect(await shownIn(RIVER)).toEqual({});
   expect((await databaseSourceFor(HARBOUR).badgesShown(["p-blake"])).get("p-blake")).toEqual([
-    { name: "Most Improved", description: "The biggest step up, as the Club sees it." },
+    { id: "honour_most_improved", kind: "honour", name: "Most Improved", description: "The biggest step up, as the Club sees it." },
   ]);
   expect(revalidateTag).toHaveBeenCalledWith("event", "default");
 });
