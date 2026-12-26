@@ -90,7 +90,7 @@ _Avoid_: free tier, basic plan
 ### Recognition
 
 **Badge**:
-A mark shown with a **Player**'s name. Every **Badge** is an **Achievement**, an **Honour** or a Supporter badge.
+A mark shown with a **Player**'s name. Every **Badge** is an **Achievement**, an **Honour** or a Supporter badge. Each **Badge** has its own drawing. A **Player** shows at most two beside their name: the two they choose, or else the first two in Vector's list.
 
 **Achievement**:
 A **Badge** earned automatically by what a **Player** does in their **Matches**. It can't be given or bought.
