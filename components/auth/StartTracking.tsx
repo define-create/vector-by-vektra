@@ -51,7 +51,7 @@ export default function StartTracking() {
       <label className="text-sm text-zinc-300">
         What&apos;s your nickname (visible to others)?
         <input
-          placeholder="Your name"
+          placeholder="Your nickname"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
