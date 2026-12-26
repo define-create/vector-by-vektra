@@ -17,12 +17,14 @@ const codeBox =
 const SOMETHING_WRONG = "Something went wrong. Please try again.";
 
 interface Props {
+  /** The sheet's title; "Add your email" unless it's asked for something, as Feedback (#103). */
+  title?: string;
   onClose: () => void;
   /** Called once the email is added and the phone is signed in. */
   onAdded?: () => void;
 }
 
-export default function AddEmailSheet({ onClose, onAdded }: Props) {
+export default function AddEmailSheet({ title = "Add your email", onClose, onAdded }: Props) {
   const [email, setEmail] = useState("");
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [digits, setDigits] = useState<string[]>(emptyCode);
@@ -90,7 +92,7 @@ export default function AddEmailSheet({ onClose, onAdded }: Props) {
 
   if (done) {
     return (
-      <Sheet title="Add your email" closeLabel={null} onClose={onClose}>
+      <Sheet title={title} closeLabel={null} onClose={onClose}>
         <p className="text-[17px] font-semibold">{done}</p>
         <button type="button" className={primaryButton} onClick={onClose}>
           Done
@@ -100,7 +102,7 @@ export default function AddEmailSheet({ onClose, onAdded }: Props) {
   }
 
   return (
-    <Sheet title="Add your email" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       {codeSentTo ? (
         <>
           <p className={smallText}>

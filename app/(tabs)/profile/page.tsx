@@ -8,6 +8,7 @@ import { OptOutPredictionsToggle } from "./OptOutPredictionsToggle";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { SignOutButton } from "./SignOutButton";
 import { LeaveClubButton } from "./LeaveClubButton";
+import { AddEmailButton } from "./AddEmailButton";
 import { NO_CLUB } from "@/lib/clubs";
 import { openClubOf } from "@/lib/services/open-club";
 import { honoursHeldBy } from "@/lib/services/honours";
@@ -48,10 +49,14 @@ export default async function ProfilePage() {
       </div>
 
       {/* Email */}
-      <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex items-center justify-between">
-        <span className="text-sm text-zinc-400">Email</span>
-        {/* A Guest has none: its placeholder address is never shown (#60). */}
-        <span className="text-sm text-zinc-200">{session.user.guest ? "None yet (Guest)" : session.user.email}</span>
+      <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex flex-col gap-1">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-zinc-400">Email</span>
+          {/* A Guest has none: its placeholder address is never shown (#60). */}
+          <span className="text-sm text-zinc-200">{session.user.guest ? "None yet (Guest)" : session.user.email}</span>
+        </div>
+        {/* ...and can add one here (#103). */}
+        {session.user.guest && <AddEmailButton />}
       </div>
 
       {/* Display Name */}

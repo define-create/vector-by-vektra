@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { FeedbackSheet } from "@/components/nav/FeedbackSheet";
+import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import { ClubSwitcher } from "@/components/nav/ClubSwitcher";
 import type { ClubChoice } from "@/lib/services/open-club";
 
@@ -25,6 +26,9 @@ export default function TopHeader({
   const { data: session, update } = useSession();
   const isAdmin = session?.user?.role === "admin";
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  // A Guest has no email to be replied to: Feedback asks for one first (#103).
+  const [askingEmail, setAskingEmail] = useState(false);
+  const [emailAdded, setEmailAdded] = useState(false);
 
   return (
     <header className="pt-safe-top shrink-0 border-b border-zinc-800 bg-zinc-950">
@@ -58,7 +62,7 @@ export default function TopHeader({
           )}
           <button
             type="button"
-            onClick={() => setFeedbackOpen(true)}
+            onClick={() => (session?.user?.email ? setFeedbackOpen(true) : setAskingEmail(true))}
             aria-label="Send feedback"
             className="text-zinc-400 hover:text-zinc-200 transition-colors"
           >
@@ -78,6 +82,20 @@ export default function TopHeader({
         <p role="status" className="border-t border-zinc-800 bg-zinc-900 px-5 py-2 text-center text-sm text-zinc-400">
           {clubName ? `${clubName} is closed.` : "This Club is closed."} Its history stays, but nothing new can be recorded.
         </p>
+      )}
+      {askingEmail && (
+        // The sheet's colours come from the Enter Match palette.
+        <div className="enter-screen" data-scheme="dark">
+          <AddEmailSheet
+            title="Add your email to send Feedback"
+            onAdded={() => setEmailAdded(true)}
+            onClose={() => {
+              setAskingEmail(false);
+              // Once the email is added, on to the Feedback it was opened for.
+              if (emailAdded) setFeedbackOpen(true);
+            }}
+          />
+        </div>
       )}
       {session?.user?.email && (
         <FeedbackSheet
