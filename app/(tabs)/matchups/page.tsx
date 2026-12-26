@@ -7,6 +7,7 @@ import { databaseSourceFor } from "@/lib/screen-data/database";
 import { recentOpponents } from "@/lib/services/pickers";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
+import { GetYourHistoryLink, RecordMatchButton } from "@/components/new-player/links";
 
 // ---------------------------------------------------------------------------
 // Page — server component wrapper
@@ -26,11 +27,15 @@ export default async function MatchupsPage({
 
   if (!myPlayer) {
     return (
-      <div className="flex h-full flex-col p-5">
-        <h1 className="text-xl font-bold text-zinc-50 mb-2">Matchup Projection</h1>
-        <p className="text-sm text-zinc-500">
-          No player profile found. Enter a match first.
-        </p>
+      <div className="flex h-full flex-col gap-4 p-5">
+        <div>
+          <h1 className="text-xl font-bold text-zinc-50 mb-2">Matchup Projection</h1>
+          <p className="text-sm text-zinc-500">
+            No player profile found. Enter a match first.
+          </p>
+        </div>
+        <RecordMatchButton />
+        <GetYourHistoryLink />
       </div>
     );
   }

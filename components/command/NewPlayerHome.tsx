@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { type LastEvent } from "@/lib/services/club-home";
 import { type NewPlayerState } from "@/lib/services/preview-mode";
 import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 import { clubShortDate } from "@/lib/time/club-day";
+import { GetYourHistoryLink, RecordMatchButton } from "@/components/new-player/links";
 
 /** What the first Matches give a New Player, on Home before their first (#95). */
 const WHAT_YOU_GET = [
@@ -32,21 +32,10 @@ export function NewPlayerHome({
 
   return (
     <div className="px-5 pt-4 flex flex-col gap-4">
-      <RecordButton>Record a Match</RecordButton>
+      <RecordMatchButton />
       <RatingProgress played={state.matchCount} left={state.matchesToRating} />
       {lastEvent && <LastEventCard event={lastEvent} />}
     </div>
-  );
-}
-
-function RecordButton({ children }: { children: string }) {
-  return (
-    <Link
-      href="/enter"
-      className="w-full rounded-lg bg-zinc-100 px-4 py-3 text-center text-base font-medium text-zinc-900"
-    >
-      {children}
-    </Link>
   );
 }
 
@@ -56,7 +45,7 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold text-zinc-50">{name ? `Welcome, ${name}` : "Welcome"}</h1>
         <p className="text-sm text-zinc-400 mb-2">Record a Match you just played. Vector does the rest.</p>
-        <RecordButton>Record your first Match</RecordButton>
+        <RecordMatchButton>Record your first Match</RecordMatchButton>
       </div>
 
       <section aria-label="What you'll get">
@@ -81,11 +70,7 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
         </ol>
       </section>
 
-      {!hasPlayer && (
-        <Link href="/setup" className="text-center text-sm text-zinc-500 hover:text-zinc-300">
-          Already played here? Get your history
-        </Link>
-      )}
+      {!hasPlayer && <GetYourHistoryLink />}
     </div>
   );
 }
