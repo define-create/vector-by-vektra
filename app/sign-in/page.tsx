@@ -21,8 +21,8 @@ function SignInForm() {
     localStorage.setItem("pendingInviteToken", inviteTokenParam);
   }
 
-  // Sign in offers only the emailed code (#97). Password sign-in still works
-  // behind the scenes for anyone mid-change, until it is removed.
+  // Sign in offers only the emailed code (#97). The password method stays in
+  // next-auth, unused by any screen, until #98 removes it.
   async function signedIn() {
     await forgetGuestOnThisDevice();
     router.push(pathAfterSignIn(next));

@@ -73,7 +73,6 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      {/* No Change Password: passwords are hidden, sign in is by emailed code (#97) */}
       {/* What will always be free (#89) */}
       <Link
         href="/free-forever"

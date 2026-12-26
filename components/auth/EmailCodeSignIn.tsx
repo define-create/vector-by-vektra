@@ -13,14 +13,12 @@ interface Props {
   onSignedIn: () => void;
   /** Ask for a code for this email only, without asking for it. */
   fixedEmail?: string;
-  /** Shown under the email box, before a code is sent. */
-  children?: React.ReactNode;
 }
 
 const inputClass =
   "w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
 
-export default function EmailCodeSignIn({ onSignedIn, fixedEmail, children }: Props) {
+export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   const [email, setEmail] = useState(fixedEmail ?? "");
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [digits, setDigits] = useState<string[]>(emptyCode);
@@ -132,7 +130,6 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail, children }: Pr
       >
         {loading ? "Sending…" : "Email me a code"}
       </button>
-      {children}
     </form>
   );
 }
