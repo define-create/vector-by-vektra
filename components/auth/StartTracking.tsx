@@ -49,7 +49,7 @@ export default function StartTracking() {
   return (
     <form onSubmit={start} className="flex flex-col gap-3">
       <label className="text-sm text-zinc-300">
-        What&apos;s your name?
+        What&apos;s your nickname (visible to others)?
         <input
           placeholder="Your name"
           value={name}

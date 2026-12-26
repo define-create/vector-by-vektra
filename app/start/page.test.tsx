@@ -29,7 +29,7 @@ beforeEach(() => {
 
 it("shows the name field and Start tracking first, then the Join link line, Sign in and vektrahq.com", () => {
   render(<StartPage />);
-  const name = screen.getByLabelText("What's your name?");
+  const name = screen.getByLabelText("What's your nickname (visible to others)?");
   const start = screen.getByRole("button", { name: "Start tracking your games" });
   const join = screen.getByText("Got a Club's link or QR code? Open it to join.");
   const signInLink = screen.getByRole("link", { name: "Sign in" });
@@ -53,7 +53,7 @@ it("leads to neither the Demo nor registering with a password", () => {
 it("makes a Guest with the name, signs in, and opens the first Match", async () => {
   fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "guest" }) });
   render(<StartPage />);
-  fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "Sam Rivera" } });
+  fireEvent.change(screen.getByLabelText("What's your nickname (visible to others)?"), { target: { value: "Sam Rivera" } });
   fireEvent.click(screen.getByRole("button", { name: "Start tracking your games" }));
 
   await waitFor(() => expect(push).toHaveBeenCalledWith("/enter"));
@@ -67,7 +67,7 @@ it("makes a Guest with the name, signs in, and opens the first Match", async () 
 it("says what went wrong, and stays", async () => {
   fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter your name, up to 50 characters." }) });
   render(<StartPage />);
-  fireEvent.change(screen.getByLabelText("What's your name?"), { target: { value: "x" } });
+  fireEvent.change(screen.getByLabelText("What's your nickname (visible to others)?"), { target: { value: "x" } });
   fireEvent.click(screen.getByRole("button", { name: "Start tracking your games" }));
   expect(await screen.findByText("Enter your name, up to 50 characters.")).toBeInTheDocument();
   expect(push).not.toHaveBeenCalled();
