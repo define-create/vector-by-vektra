@@ -57,7 +57,7 @@ it("lists everything that will always be free", async () => {
 it("needs a session, like Profile", async () => {
   jest.mocked(getServerSession).mockResolvedValue(null);
 
-  await expect(FreeForeverPage()).rejects.toThrow("redirect:/sign-in");
+  await expect(FreeForeverPage()).rejects.toThrow("redirect:/start");
 });
 
 it("is linked from Profile", async () => {

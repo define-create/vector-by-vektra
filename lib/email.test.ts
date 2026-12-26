@@ -300,14 +300,14 @@ describe("the sign-in email", () => {
 });
 
 describe("the waitlist's one email (#92)", () => {
-  it("says Vector is open, links only to the signed-out screen, and says it's the only one", async () => {
+  it("says Vector is open, links only to the Start screen (#96), and says it's the only one", async () => {
     const { sendWaitlistOpenEmail } = loadEmail(PROD);
     expect(await sendWaitlistOpenEmail(PLAYER)).toBe(true);
     const { to, subject, html } = sent();
     expect(to).toBe(PLAYER);
     expect(subject).toBe("Vector is open: start tracking your games");
     expect(html.match(/href="/g)).toHaveLength(1);
-    expect(html).toContain('href="https://vector.example.com/sign-in"');
+    expect(html).toContain('href="https://vector.example.com/start"');
     expect(html).toMatch(/only email/i);
   });
 
@@ -315,7 +315,7 @@ describe("the waitlist's one email (#92)", () => {
     const { sendWaitlistOpenEmail } = loadEmail({ ...PREVIEW, TEST_EMAIL_TO: OWNER });
     expect(await sendWaitlistOpenEmail(PLAYER)).toBe(true);
     expect(sent().to).toBe(OWNER);
-    expect(sent().html).toContain('href="https://vector-git-feature-dev.vercel.app/sign-in"');
+    expect(sent().html).toContain('href="https://vector-git-feature-dev.vercel.app/start"');
   });
 
   it("says it wasn't sent when there's nowhere to send it", async () => {

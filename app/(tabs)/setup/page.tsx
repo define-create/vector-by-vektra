@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export default async function SetupPage() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   // Direct uncached check — cache cannot interfere with this redirect
   const playerExists = await prisma.player.findFirst({

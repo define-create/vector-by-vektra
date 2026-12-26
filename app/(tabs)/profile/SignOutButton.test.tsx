@@ -35,7 +35,7 @@ it("warns a Guest, then forgets it on this device and signs out", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
-  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/start" }));
+  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/start?guest=ended" }));
 });
 
 it("lets a Guest stay", () => {

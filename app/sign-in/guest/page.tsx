@@ -10,7 +10,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { forgetGuestOnThisDevice, safeNextPath } from "@/lib/after-sign-in";
+import { forgetGuestOnThisDevice, HOME, safeNextPath, START_AFTER_GUEST } from "@/lib/after-sign-in";
 
 /** Pages a newcomer can use signed out: an Invite (#67) or a Club's join link. */
 const OPEN_TO_NEWCOMERS = /^\/(invite|join)\//;
@@ -34,12 +34,12 @@ function GuestReturn() {
   const settle = useCallback(
     async (outcome: "in" | "refused" | "failed") => {
       if (outcome === "in") {
-        router.replace(safeNextPath(next) ?? "/command");
+        router.replace(safeNextPath(next) ?? HOME);
         router.refresh();
       } else if (outcome === "refused") {
         await forgetGuestOnThisDevice();
         const back = safeNextPath(next);
-        router.replace(back && OPEN_TO_NEWCOMERS.test(back) ? back : "/start");
+        router.replace(back && OPEN_TO_NEWCOMERS.test(back) ? back : START_AFTER_GUEST);
       } else {
         setFailed(true);
       }

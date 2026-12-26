@@ -16,7 +16,7 @@ import { HonoursHeld } from "@/components/players/HonoursHeld";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },

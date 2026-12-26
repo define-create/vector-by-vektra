@@ -18,7 +18,7 @@ const FREE_FOREVER = [
 
 export default async function FreeForeverPage() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">

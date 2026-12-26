@@ -3,10 +3,11 @@ import { type NextRequest, NextResponse } from "next/server";
 import { authMutationLimiter, signInLimiter } from "@/lib/rate-limit";
 import { environment } from "@/lib/environment";
 import { GUEST_COOKIE } from "@/lib/guests";
+import { HOME, START_SCREEN } from "@/lib/after-sign-in";
 
 // Paths that don't require authentication, each with everything under it
 const PUBLIC_PATHS = [
-  "/start", // the Start screen, where anyone signed out lands (#96)
+  START_SCREEN, // where anyone signed out lands (#96)
   "/sign-in",
   "/register",
   "/forgot-password",
@@ -50,8 +51,12 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
-/** Where anyone signed out lands (#96). */
-const START = "/start";
+/** A Guest whose session ended is signed back in silently, then goes to `next` (#60). */
+function guestReturn(req: NextRequest, next: string) {
+  const back = new URL("/sign-in/guest", req.url);
+  back.searchParams.set("next", next);
+  return NextResponse.redirect(back);
+}
 
 function rateLimitedResponse(reset: number) {
   return new NextResponse("Too many requests", {
@@ -93,10 +98,8 @@ export async function proxy(req: NextRequest) {
   // Club's roles at sign-in and every few minutes after (#77). The screens and
   // routes check the Club's roles themselves.
   if (pathname.startsWith("/admin")) {
-    if (!token) return NextResponse.redirect(new URL(START, req.url));
-    if (token.role !== "admin") {
-      return NextResponse.redirect(new URL("/sign-in", req.url));
-    }
+    if (!token) return NextResponse.redirect(new URL(START_SCREEN, req.url));
+    if (token.role !== "admin") return NextResponse.redirect(new URL(HOME, req.url));
     return NextResponse.next();
   }
 
@@ -115,13 +118,12 @@ export async function proxy(req: NextRequest) {
   }
 
   // The Start screen is only for someone signed out: anyone signed in goes
-  // Home, and a Guest whose session ended is signed back in, then goes Home.
-  if (pathname === START) {
-    if (token) return NextResponse.redirect(new URL("/command", req.url));
-    if (req.cookies.has(GUEST_COOKIE)) {
-      const back = new URL("/sign-in/guest", req.url);
-      back.searchParams.set("next", "/command");
-      return NextResponse.redirect(back);
+  // Home, and a Guest whose session ended is signed back in, then goes Home,
+  // unless its device has just forgotten it.
+  if (pathname === START_SCREEN) {
+    if (token) return NextResponse.redirect(new URL(HOME, req.url));
+    if (req.cookies.has(GUEST_COOKIE) && req.nextUrl.searchParams.get("guest") !== "ended") {
+      return guestReturn(req, HOME);
     }
     return NextResponse.next();
   }
@@ -137,11 +139,9 @@ export async function proxy(req: NextRequest) {
   // signed back in silently from its device's cookie, then returned (#60).
   if (!token) {
     if (isPage && req.cookies.has(GUEST_COOKIE)) {
-      const back = new URL("/sign-in/guest", req.url);
-      back.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
-      return NextResponse.redirect(back);
+      return guestReturn(req, `${pathname}${req.nextUrl.search}`);
     }
-    return NextResponse.redirect(new URL(START, req.url));
+    return NextResponse.redirect(new URL(START_SCREEN, req.url));
   }
 
   // An Account made by its first code sign-in is asked for its name once (#56).

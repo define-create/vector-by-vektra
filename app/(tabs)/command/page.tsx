@@ -33,7 +33,7 @@ export default async function CommandPage({
   searchParams: Promise<{ from?: string; to?: string; tag?: string }>;
 }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   const params = await searchParams;
 

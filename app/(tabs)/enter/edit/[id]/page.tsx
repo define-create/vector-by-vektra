@@ -13,7 +13,7 @@ export default async function EditMatchPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   const { id } = await params;
 

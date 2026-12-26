@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { signOut } from "next-auth/react";
-import { forgetGuestOnThisDevice } from "@/lib/after-sign-in";
+import { forgetGuestOnThisDevice, START_AFTER_GUEST, START_SCREEN } from "@/lib/after-sign-in";
 
 const outline =
   "flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-400 hover:border-zinc-500 hover:text-zinc-200 transition-colors";
@@ -16,7 +16,7 @@ export function SignOutButton({ guest }: { guest: boolean }) {
 
   async function signOutNow() {
     if (guest) await forgetGuestOnThisDevice();
-    await signOut({ callbackUrl: "/start" });
+    await signOut({ callbackUrl: guest ? START_AFTER_GUEST : START_SCREEN });
   }
 
   if (confirming) {

@@ -8,7 +8,7 @@ import { TrajectorySection, type TrajectoryData } from "@/components/trajectory/
 
 export default async function TrajectoryPage() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
 
   // A new Player, or an Account with no Player yet, sees labelled examples (#72).
   const newPlayer = await getNewPlayerState(session.user.id);

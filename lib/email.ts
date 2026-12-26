@@ -1,5 +1,6 @@
 import { environment } from "@/lib/environment";
 import { isUndeliverableEmail } from "@/lib/guests";
+import { START_SCREEN } from "@/lib/after-sign-in";
 
 type Message = {
   from: string;
@@ -540,11 +541,11 @@ export async function sendClubMergedEmail(params: { email: string; fromName: str
 
 /**
  * The waitlist's one email (#92): Vector is open, with one link, to the
- * signed-out screen. Answers whether it was sent, so an entry is marked only
+ * Start screen (#96). Answers whether it was sent, so an entry is marked only
  * once its email has gone.
  */
 export async function sendWaitlistOpenEmail(email: string): Promise<boolean> {
-  const startUrl = `${environment.baseUrl}/sign-in`;
+  const startUrl = `${environment.baseUrl}${START_SCREEN}`;
 
   if (!process.env.RESEND_API_KEY) {
     if (process.env.NODE_ENV === "production") {

@@ -50,7 +50,7 @@ it("forgets a Guest that can't sign in any more, and goes to the Start screen (#
   render(<GuestReturnPage />);
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
-  await waitFor(() => expect(replace).toHaveBeenCalledWith("/start"));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/start?guest=ended"));
 });
 
 it.each(["/invite/tok-1", "/join/tok-2"])(

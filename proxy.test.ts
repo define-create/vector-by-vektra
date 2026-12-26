@@ -84,6 +84,11 @@ it("opens the app's pages when signed in", async () => {
   for (const path of ["/stats", "/setup", "/enter"]) expect(await sentTo(path)).toBeNull();
 });
 
+it("sends someone signed in who isn't an Admin Home from Admin pages (#96)", async () => {
+  jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user" });
+  expect(await sentTo("/admin")).toBe("/command");
+});
+
 it.each([
   ["an Account", { sub: "user-1", id: "user-1", role: "user" }],
   ["a Guest", { sub: "u-guest", id: "u-guest", role: "user", guest: true }],
@@ -176,6 +181,10 @@ describe("a Guest whose session has ended (#60)", () => {
     const location = new URL((await withGuestCookie("/start")).headers.get("location")!);
     expect(location.pathname).toBe("/sign-in/guest");
     expect(location.searchParams.get("next")).toBe("/command");
+  });
+
+  it("isn't sent round again once its device has forgotten it, even if the cookie stayed (#96)", async () => {
+    expect((await withGuestCookie("/start?guest=ended")).headers.get("location")).toBeNull();
   });
 
   it("isn't redirected for API calls or public pages", async () => {

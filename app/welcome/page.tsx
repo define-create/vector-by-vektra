@@ -6,6 +6,6 @@ import WelcomeForm from "./WelcomeForm";
 // A new Account is asked for its name once (#56): see WelcomeForm.
 export default async function WelcomePage() {
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) redirect("/sign-in");
+  if (!session?.user?.id) redirect("/start");
   return <WelcomeForm initialName={session.user.name ?? ""} />;
 }
