@@ -25,7 +25,7 @@ interface StatsTabViewProps {
   canInvite: boolean;
   eventTags: string[];
   /** The last Event the Player played in, for the Events tab (#94). */
-  lastEvent?: string | null;
+  lastEvent: string | null;
   /** A new Player's labelled example numbers for Match Stats (#72). */
   preview?: TrajectoryData;
 }
@@ -39,7 +39,7 @@ export default function StatsTabView({
   initialTab = "stats",
   canInvite,
   eventTags,
-  lastEvent = null,
+  lastEvent,
   preview,
 }: StatsTabViewProps) {
   const [tab, setTab] = useState<"stats" | "matchup" | "events">(initialTab);

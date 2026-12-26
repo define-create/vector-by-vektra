@@ -10,10 +10,10 @@ import { type EventData } from "@/lib/services/events";
 interface EventsTabProps {
   initialTags: string[];
   /** The last Event the Player played in: the tab opens on it (#94). */
-  lastEvent?: string | null;
+  lastEvent: string | null;
 }
 
-export default function EventsTab({ initialTags, lastEvent = null }: EventsTabProps) {
+export default function EventsTab({ initialTags, lastEvent }: EventsTabProps) {
   const [selectedTag, setSelectedTag] = useState<string | null>(lastEvent);
   const [data, setData] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(false);

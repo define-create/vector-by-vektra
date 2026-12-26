@@ -32,8 +32,10 @@ export default async function StatsPage({
   const newPlayer = await getNewPlayerState(session.user.id);
   const preview = newPlayer.isNew ? buildDemoTrajectoryData(newPlayer.displayName ?? session.user.name ?? "You") : undefined;
 
-  const eventTagList = await eventTags(databaseSource, { isAdmin, playerId: myPlayer?.id ?? null });
-  const lastEvent = await lastEventPlayed(databaseSource, myPlayer?.id ?? null);
+  const [eventTagList, lastEvent] = await Promise.all([
+    eventTags(databaseSource, { isAdmin, playerId: myPlayer?.id ?? null }),
+    lastEventPlayed(databaseSource, myPlayer?.id ?? null),
+  ]);
 
   const params = await searchParams;
   const p2Id = typeof params.player2 === "string" ? params.player2 : undefined;

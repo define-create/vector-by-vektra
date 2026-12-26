@@ -23,6 +23,7 @@ const props = {
   initialOpp2: null,
   canInvite: true,
   eventTags: [],
+  lastEvent: null,
 };
 
 beforeEach(() => {
