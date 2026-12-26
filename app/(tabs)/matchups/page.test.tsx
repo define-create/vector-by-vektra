@@ -26,7 +26,7 @@ it("with no Player: a Record a Match button and the get-your-history link", asyn
   jest.mocked(getServerSession).mockResolvedValue({ user: { id: "user-1", name: "Quinn" } });
   render(await MatchupsPage({ searchParams: Promise.resolve({}) }));
 
-  expect(screen.getByText(/Enter a match first/)).toBeInTheDocument();
+  expect(screen.getByText("No Matches yet. Enter a Match first.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Record a Match" })).toHaveAttribute("href", "/enter");
   expect(screen.getByRole("link", { name: "Already played here? Get your history" })).toHaveAttribute("href", "/setup");
 });

@@ -10,7 +10,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 
 jest.mock("@/components/trajectory/RatingChart", () => ({ __esModule: true, default: () => <div>chart</div> }));
 jest.mock("@/components/matchups/MatchupsClient", () => ({ __esModule: true, default: () => <div>matchups</div> }));
-jest.mock("@/components/stats/EventsTab", () => ({ __esModule: true, default: () => <div>events</div> }));
+jest.mock("@/components/stats/EventsTab", () => ({
+  __esModule: true,
+  default: ({ hasPlayer }: { hasPlayer: boolean }) => <div>{hasPlayer ? "events" : "events, no Player"}</div>,
+}));
 
 import StatsTabView from "./StatsTabView";
 import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
@@ -53,26 +56,25 @@ describe("empty screens lead somewhere (#104)", () => {
     render(<StatsTabView {...props} />);
     openTab("Matchup");
 
-    expect(screen.getByText("No matches yet. Enter a match first.")).toBeInTheDocument();
+    expect(screen.getByText("No Matches yet. Enter a Match first.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a Match" })).toHaveAttribute("href", "/enter");
   });
 
-  it("an Account with no Player gets the get-your-history link on Matchup and Events", () => {
+  it("an Account with no Player gets the get-your-history link on Matchup, and Events knows", () => {
     render(<StatsTabView {...props} />);
 
     openTab("Matchup");
     expect(screen.getByRole("link", { name: "Already played here? Get your history" })).toHaveAttribute("href", "/setup");
 
     openTab("Events");
-    expect(screen.getByText("events")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Already played here? Get your history" })).toHaveAttribute("href", "/setup");
+    expect(screen.getByText("events, no Player")).toBeInTheDocument();
   });
 
-  it("a Player sees neither on Events", () => {
+  it("a Player's Events tab is told they have a Player", () => {
     render(<StatsTabView {...props} myPlayerId="player-1" />);
     openTab("Events");
 
-    expect(screen.queryByRole("link", { name: "Already played here? Get your history" })).not.toBeInTheDocument();
+    expect(screen.getByText("events")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Record a Match" })).not.toBeInTheDocument();
   });
 });

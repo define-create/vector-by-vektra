@@ -24,7 +24,7 @@ beforeEach(() => {
 const tags = ["Holiday Cup", "Winter League"];
 
 it("opens on the last Event played, marked as such", async () => {
-  render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" />);
+  render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer />);
 
   expect(await screen.findByText("leaderboard")).toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith("/api/events?tag=Holiday%20Cup");
@@ -34,7 +34,7 @@ it("opens on the last Event played, marked as such", async () => {
 });
 
 it("lets the picker change the Event, which is then not marked", async () => {
-  render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" />);
+  render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer />);
   await screen.findByText("leaderboard");
 
   // Every Event is listed, not just the one already chosen.
@@ -46,8 +46,32 @@ it("lets the picker change the Event, which is then not marked", async () => {
 });
 
 it("asks to pick an Event, as today, when the Player played in none", () => {
-  render(<EventsTab initialTags={tags} lastEvent={null} />);
+  render(<EventsTab initialTags={tags} lastEvent={null} hasPlayer />);
 
   expect(screen.getByText("Select an event to view results.")).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe("an Account with no Player (#104)", () => {
+  const history = { name: "Already played here? Get your history" };
+
+  it("gets Home's get-your-history link instead of a list with nothing to pick", () => {
+    render(<EventsTab initialTags={[]} lastEvent={null} hasPlayer={false} />);
+
+    expect(screen.getByRole("link", history)).toHaveAttribute("href", "/setup");
+    expect(screen.queryByText("Select an event to view results.")).not.toBeInTheDocument();
+  });
+
+  it("still asks to pick when there are Events to pick from", () => {
+    render(<EventsTab initialTags={tags} lastEvent={null} hasPlayer={false} />);
+
+    expect(screen.getByText("Select an event to view results.")).toBeInTheDocument();
+    expect(screen.getByRole("link", history)).toBeInTheDocument();
+  });
+
+  it("isn't shown to a Player", () => {
+    render(<EventsTab initialTags={[]} lastEvent={null} hasPlayer />);
+
+    expect(screen.queryByRole("link", history)).not.toBeInTheDocument();
+  });
 });

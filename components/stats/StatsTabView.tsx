@@ -5,7 +5,7 @@ import { TrajectorySection, type TrajectoryData } from "@/components/trajectory/
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import EventsTab from "@/components/stats/EventsTab";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
-import { GetYourHistoryLink, RecordMatchButton } from "@/components/new-player/links";
+import { NoMatchupYet } from "@/components/matchups/NoMatchupYet";
 
 interface RecentPlayer {
   id: string;
@@ -104,25 +104,11 @@ export default function StatsTabView({
               canInvite={canInvite}
             />
           ) : (
-            <div className="flex flex-col gap-4 p-5">
-              <div>
-                <h2 className="text-base font-semibold text-zinc-50 mb-2">Matchup Projection</h2>
-                <p className="text-sm text-zinc-500">No matches yet. Enter a match first.</p>
-              </div>
-              <RecordMatchButton />
-              <GetYourHistoryLink />
-            </div>
+            <NoMatchupYet on="tab" />
           )
         )}
         {tab === "events" && (
-          <>
-            <EventsTab initialTags={eventTags} lastEvent={lastEvent} />
-            {!myPlayerId && (
-              <div className="flex flex-col px-5 pb-5">
-                <GetYourHistoryLink />
-              </div>
-            )}
-          </>
+          <EventsTab initialTags={eventTags} lastEvent={lastEvent} hasPlayer={myPlayerId !== null} />
         )}
       </div>
     </div>

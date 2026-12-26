@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-/** The one button to Enter, for a Player with no Matches yet (#95, #104). */
+/** The one button to Enter, wherever there are no Matches to show yet (#95, #104). */
 export function RecordMatchButton({ children = "Record a Match" }: { children?: string }) {
   return (
     <Link

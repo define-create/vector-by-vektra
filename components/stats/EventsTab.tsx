@@ -6,14 +6,17 @@ import { Podium } from "@/components/events/Podium";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import { type EventData } from "@/lib/services/events";
+import { GetYourHistoryLink } from "@/components/new-player/links";
 
 interface EventsTabProps {
   initialTags: string[];
   /** The last Event the Player played in: the tab opens on it (#94). */
   lastEvent: string | null;
+  /** An Account with no Player gets Home's get-your-history link here (#104). */
+  hasPlayer: boolean;
 }
 
-export default function EventsTab({ initialTags, lastEvent }: EventsTabProps) {
+export default function EventsTab({ initialTags, lastEvent, hasPlayer }: EventsTabProps) {
   const [selectedTag, setSelectedTag] = useState<string | null>(lastEvent);
   const [data, setData] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -63,11 +66,14 @@ export default function EventsTab({ initialTags, lastEvent }: EventsTabProps) {
       </div>
 
       {/* Empty state */}
-      {!selectedTag && (
+      {!selectedTag && (hasPlayer || initialTags.length > 0) && (
         <p className="text-sm text-zinc-500 italic">
           Select an event to view results.
         </p>
       )}
+
+      {/* An Account with no Player: claim the Player they already are (#104) */}
+      {!selectedTag && !hasPlayer && <GetYourHistoryLink />}
 
       {/* Loading */}
       {selectedTag && loading && (
