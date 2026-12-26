@@ -68,7 +68,7 @@ it("shows the Club's join link and its QR code", async () => {
 
   expect(await screen.findByText(FIRST)).toBeInTheDocument();
   expect(screen.getByText("Founders Club")).toBeInTheDocument();
-  const qr = await screen.findByRole("img", { name: "QR code for the join link" });
+  const qr = await screen.findByRole("img", { name: "QR code for the Join link" });
   expect(decodeURIComponent(qr.getAttribute("src")!)).toContain(`data-text="${FIRST}"`);
 });
 

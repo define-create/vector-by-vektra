@@ -134,10 +134,14 @@ export function teamNames(draft: Draft, team: Team): string {
   return [draft.slots[team * 2], draft.slots[team * 2 + 1]].map((p) => p?.name ?? "?").join(" & ");
 }
 
-/** The Players of the Matches other than the Recorder, once each, in the order they come. */
+/**
+ * The names of the Matches' Players other than the Recorder, in the order
+ * they come. Each name is said once: it's for a sentence, so two Players
+ * with one name are read out once too.
+ */
 export function othersIn(drafts: Draft[]): string[] {
-  const names = drafts.flatMap((d) => d.slots.filter((p) => p !== null && p.kind !== "me").map((p) => p!.name));
-  return [...new Set(names)];
+  const others = drafts.flatMap((d) => d.slots.filter((p): p is DraftPlayer => p !== null && p.kind !== "me"));
+  return [...new Set(others.map((p) => p.name))];
 }
 
 /** "Sam & Jordan beat Riley & Casey 11–7", or null until there's a winner. */

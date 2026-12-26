@@ -715,9 +715,9 @@ describe("the Saved screen of a first Match: the Join link (#101)", () => {
 
   it("shows the Join link's QR code in a panel", async () => {
     await saveFirstMatch();
-    expect(screen.queryByRole("img", { name: "QR code for the join link" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img", { name: "QR code for the Join link" })).not.toBeInTheDocument();
     await tap("Show the QR code");
-    const qr = await screen.findByRole("img", { name: "QR code for the join link" });
+    const qr = await screen.findByRole("img", { name: "QR code for the Join link" });
     expect(decodeURIComponent(qr.getAttribute("src")!)).toContain(`data-url="${URL}"`);
     // Showing it isn't a share.
     expect(sharedNotes()).toHaveLength(0);
@@ -752,6 +752,15 @@ describe("the Saved screen of a first Match: the Join link (#101)", () => {
     expect(writeText).toHaveBeenCalledWith(URL);
     expect(await screen.findByText("Link copied. Paste it in your group chat.")).toBeInTheDocument();
     await waitFor(() => expect(sharedNotes()).toHaveLength(1));
+  });
+
+  it("says so when the link can't be copied, and notes no share", async () => {
+    Object.assign(navigator, { share: undefined });
+    writeText.mockRejectedValue(new Error("denied"));
+    await saveFirstMatch();
+    await tap("Send the link");
+    expect(await screen.findByText("Couldn’t copy the link. Show the QR code instead.")).toBeInTheDocument();
+    expect(sharedNotes()).toHaveLength(0);
   });
 
   it("points to Admin when the Join link doesn't load", async () => {

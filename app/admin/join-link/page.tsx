@@ -17,7 +17,7 @@ import { AdminEmailAsk } from "@/components/auth/AdminEmailAsk";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
 import { noteAdminEmailAsked, wasAdminEmailAsked } from "@/lib/enter/device-prefs";
 import {
-  canShare as browserCanShare,
+  canShare,
   joinLinkQrCode,
   loadJoinLink,
   noteJoinLinkShared,
@@ -142,7 +142,6 @@ export default function AdminJoinLinkPage() {
     }
   }
 
-  const canShare = browserCanShare();
 
   return (
     <div className="flex flex-col gap-6 max-w-md">
@@ -202,7 +201,7 @@ export default function AdminJoinLinkPage() {
           <div className="self-center rounded-lg bg-white p-3">
             {qr ? (
               // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
-              <img src={qr} alt="QR code for the join link" className="h-56 w-56" />
+              <img src={qr} alt="QR code for the Join link" className="h-56 w-56" />
             ) : (
               <div className="h-56 w-56" />
             )}
@@ -216,7 +215,7 @@ export default function AdminJoinLinkPage() {
             <button type="button" onClick={copy} className={button}>
               {copied ? "Copied" : "Copy"}
             </button>
-            {canShare && (
+            {canShare() && (
               <button type="button" onClick={share} className={button}>
                 Share
               </button>

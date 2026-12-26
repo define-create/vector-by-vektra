@@ -36,7 +36,8 @@ export default function SavedJoinLink({
   const [failed, setFailed] = useState(false);
   const [qr, setQr] = useState<string | null>(null);
   const [showQr, setShowQr] = useState(false);
-  const [copied, setCopied] = useState(false);
+  /** What a copy said, where there's no share menu. */
+  const [copied, setCopied] = useState<string | null>(null);
   const shareNoted = useRef(false);
 
   useEffect(() => {
@@ -70,8 +71,13 @@ export default function SavedJoinLink({
       if (await shareJoinLink(link)) noteShared();
       return;
     }
-    await navigator.clipboard.writeText(link.url);
-    setCopied(true);
+    try {
+      await navigator.clipboard.writeText(link.url);
+    } catch {
+      setCopied("Couldn’t copy the link. Show the QR code instead.");
+      return;
+    }
+    setCopied("Link copied. Paste it in your group chat.");
     noteShared();
   }
 
@@ -108,7 +114,7 @@ export default function SavedJoinLink({
         <div className="justify-self-center rounded-xl bg-white p-3">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
-            <img src={qr} alt="QR code for the join link" className="h-56 w-56" />
+            <img src={qr} alt="QR code for the Join link" className="h-56 w-56" />
           ) : (
             <div className="h-56 w-56" />
           )}
@@ -116,7 +122,7 @@ export default function SavedJoinLink({
       )}
       {copied && (
         <p role="status" className={smallText}>
-          Link copied. Paste it in your group chat.
+          {copied}
         </p>
       )}
     </div>
