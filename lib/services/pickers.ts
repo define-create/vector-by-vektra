@@ -64,6 +64,16 @@ export async function eventTags(
   return uniqueTags(rows);
 }
 
+/**
+ * The last Event the Player played in, in this Club (#94): the Event of their
+ * latest non-Void tagged Match. None for an Account with no Player.
+ */
+export async function lastEventPlayed(source: ScreenSource, playerId: string | null): Promise<string | null> {
+  if (!playerId) return null;
+  const [latest] = await source.taggedMatches(playerId);
+  return latest?.tag ?? null;
+}
+
 /** The Events of the Matches this Account recorded, for Home's filter. */
 export async function recordedEventTags(source: ScreenSource, userId: string): Promise<string[]> {
   return uniqueTags(await source.taggedMatchesRecordedBy(userId));

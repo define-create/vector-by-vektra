@@ -16,7 +16,7 @@ import { prisma } from "@/lib/db";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 
 const databaseSource = databaseSourceFor("founders-club");
-import { eventTags, recentOpponents } from "./pickers";
+import { eventTags, lastEventPlayed, recentOpponents } from "./pickers";
 
 const person = (id: string, displayName: string, more: object = {}) => ({
   id,
@@ -93,5 +93,33 @@ describe("eventTags", () => {
 
   it("shows no Events to an Account with no Player", async () => {
     expect(await eventTags(databaseSource, { isAdmin: false, playerId: null })).toEqual([]);
+  });
+});
+
+describe("lastEventPlayed (#94)", () => {
+  it("is the Event of the Player's latest tagged Match, not counting Void ones", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([
+      { tag: "Holiday Cup", matchDate: new Date("2026-12-20") },
+      { tag: "Winter League", matchDate: new Date("2026-12-13") },
+    ] as never);
+    expect(await lastEventPlayed(databaseSource, "me")).toBe("Holiday Cup");
+    const [args] = jest.mocked(prisma.match.findMany).mock.calls.at(-1)!;
+    expect((args as { where: object }).where).toEqual({
+      clubId: "founders-club",
+      voidedAt: null,
+      tag: { not: null },
+      participants: { some: { playerId: "me" } },
+    });
+  });
+
+  it("is none when the Player has played in no Event", async () => {
+    jest.mocked(prisma.match.findMany).mockResolvedValue([] as never);
+    expect(await lastEventPlayed(databaseSource, "me")).toBeNull();
+  });
+
+  it("is none for an Account with no Player, even an Admin", async () => {
+    jest.mocked(prisma.match.findMany).mockClear();
+    expect(await lastEventPlayed(databaseSource, null)).toBeNull();
+    expect(prisma.match.findMany).not.toHaveBeenCalled();
   });
 });

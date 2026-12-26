@@ -23,7 +23,9 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
   }, [propTags]);
 
   const tags = propTags ?? fetchedTags;
-  const filtered = query
+  // The Event already chosen doesn't filter the list: every Event shows until
+  // something new is typed (#94 opens the tab on one).
+  const filtered = query && query !== value
     ? tags.filter((t) => t.toLowerCase().includes(query.toLowerCase()))
     : tags;
 

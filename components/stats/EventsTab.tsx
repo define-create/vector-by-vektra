@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TagSelector } from "@/components/events/TagSelector";
 import { Podium } from "@/components/events/Podium";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
@@ -9,10 +9,12 @@ import { type EventData } from "@/lib/services/events";
 
 interface EventsTabProps {
   initialTags: string[];
+  /** The last Event the Player played in: the tab opens on it (#94). */
+  lastEvent?: string | null;
 }
 
-export default function EventsTab({ initialTags }: EventsTabProps) {
-  const [selectedTag, setSelectedTag] = useState<string | null>(null);
+export default function EventsTab({ initialTags, lastEvent = null }: EventsTabProps) {
+  const [selectedTag, setSelectedTag] = useState<string | null>(lastEvent);
   const [data, setData] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -44,10 +46,21 @@ export default function EventsTab({ initialTags }: EventsTabProps) {
     }
   }
 
+  // Open on the last Event played (#94); the picker changes it from there.
+  useEffect(() => {
+    if (lastEvent) void loadTag(lastEvent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on opening
+  }, []);
+
   return (
     <div className="flex flex-col gap-8 p-5 pb-24">
       {/* Tag selector — uses server-provided tags, no fetch */}
-      <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} />
+      <div>
+        <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} />
+        {lastEvent && selectedTag === lastEvent && (
+          <p className="mt-2 text-sm text-zinc-400">Your last Event</p>
+        )}
+      </div>
 
       {/* Empty state */}
       {!selectedTag && (

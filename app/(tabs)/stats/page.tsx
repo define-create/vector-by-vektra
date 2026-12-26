@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { actsAsAdminOf, openClubIdOf } from "@/lib/services/open-club";
 import { databaseSourceFor } from "@/lib/screen-data/database";
-import { eventTags, recentOpponents, type RecentPlayer } from "@/lib/services/pickers";
+import { eventTags, lastEventPlayed, recentOpponents, type RecentPlayer } from "@/lib/services/pickers";
 import StatsTabView from "@/components/stats/StatsTabView";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
@@ -33,6 +33,7 @@ export default async function StatsPage({
   const preview = newPlayer.isNew ? buildDemoTrajectoryData(newPlayer.displayName ?? session.user.name ?? "You") : undefined;
 
   const eventTagList = await eventTags(databaseSource, { isAdmin, playerId: myPlayer?.id ?? null });
+  const lastEvent = await lastEventPlayed(databaseSource, myPlayer?.id ?? null);
 
   const params = await searchParams;
   const p2Id = typeof params.player2 === "string" ? params.player2 : undefined;
@@ -76,6 +77,7 @@ export default async function StatsPage({
       initialTab={p2Id || p3Id || p4Id ? "matchup" : "stats"}
       canInvite={session.user.guest !== true}
       eventTags={eventTagList}
+      lastEvent={lastEvent}
       preview={preview}
     />
   );
