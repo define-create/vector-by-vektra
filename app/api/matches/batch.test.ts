@@ -633,6 +633,23 @@ describe("the Recorder's Matches left to a Rating, for the slides (#102)", () =>
     expect(body.matchesToRating).toBe(4);
   });
 
+  it("answers 0 when the Recorder didn't play in the Matches, without looking", async () => {
+    signIn("admin");
+    jest.mocked(getNewPlayerState).mockResolvedValue(state(5));
+    const res = await post({ matches: [myMatch({ team1: [id(OTHER1.id), id(PARTNER.id)] })] });
+    expect(res.status).toBe(201);
+    expect((await res.json()).matchesToRating).toBe(0);
+    expect(getNewPlayerState).not.toHaveBeenCalled();
+  });
+
+  it("answers 0, and the save stands, when the lookup fails", async () => {
+    jest.mocked(getNewPlayerState).mockRejectedValue(new Error("down"));
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post({ matches: [myMatch()] });
+    expect(res.status).toBe(201);
+    expect((await res.json()).matchesToRating).toBe(0);
+  });
+
   it("answers 0 once the Recorder has a Rating", async () => {
     jest.mocked(getNewPlayerState).mockResolvedValue(state(0));
     const body = await (await post({ matches: [myMatch()] })).json();

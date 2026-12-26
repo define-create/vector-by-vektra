@@ -11,7 +11,8 @@ import { render, screen, within } from "@testing-library/react";
 
 jest.mock("@/lib/db", () => ({ prisma: {} }));
 import { NewPlayerHome } from "./NewPlayerHome";
-import { NEW_PLAYER_MATCHES, type NewPlayerState } from "@/lib/services/preview-mode";
+import { type NewPlayerState } from "@/lib/services/preview-mode";
+import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 import type { LastEvent } from "@/lib/services/club-home";
 
 const state = (matchCount: number, hasPlayer = true): NewPlayerState => ({

@@ -3,7 +3,7 @@
  * come from the screen's palette in app/globals.css (.enter-screen).
  */
 
-const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--em-act)";
+export const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--em-act)";
 
 /** Shape shared by every grid button; each kind below adds its own size and colours. */
 const tileBase = [

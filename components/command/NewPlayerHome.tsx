@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { type LastEvent } from "@/lib/services/club-home";
-import { type NewPlayerState, NEW_PLAYER_MATCHES } from "@/lib/services/preview-mode";
+import { type NewPlayerState } from "@/lib/services/preview-mode";
+import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 import { clubShortDate } from "@/lib/time/club-day";
 
 /** What the first Matches give a New Player, on Home before their first (#95). */

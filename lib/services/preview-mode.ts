@@ -1,8 +1,6 @@
 import { prisma } from "@/lib/db";
 import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 
-export { NEW_PLAYER_MATCHES };
-
 export interface NewPlayerState {
   /** Fewer than NEW_PLAYER_MATCHES Matches that aren't Void, or no Player yet. */
   isNew: boolean;

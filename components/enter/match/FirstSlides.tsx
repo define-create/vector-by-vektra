@@ -4,12 +4,12 @@
 // what Vector becomes as they keep playing, told from their own Match. Shown
 // once on a phone; Close leaves for Home at any point.
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
-import { CheckIcon, ghostButton, primaryButton } from "./ui";
+import { CheckIcon, focus, ghostButton, primaryButton } from "./ui";
 
-const WORDS = ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+const WORDS = ["One", "Two", "Three", "Four", "Five"];
 
 /** "Four more Matches to your Rating". */
 function matchesLeftText(left: number): string {
@@ -19,23 +19,29 @@ function matchesLeftText(left: number): string {
 
 const HOME = "/command";
 const LAST = 2;
+const STEPS = Array.from({ length: LAST + 1 }, (_, i) => i);
 
 export default function FirstSlides({
   line,
-  clubStarted,
+  clubName,
   event,
   matchesToRating,
   onRecordAnother,
 }: {
   /** The result just saved, "Sam & Jordan beat Riley & Casey 11–7". */
   line: string;
-  /** The Club this Match started, or null. */
-  clubStarted: string | null;
+  /** The name of the Club this Match started, or null. */
+  clubName: string | null;
+  /** The Event the Match went under; null for No Event. */
   event: string | null;
   matchesToRating: number;
   onRecordAnother: () => void;
 }) {
   const [step, setStep] = useState(0);
+  /** Each slide's heading takes the focus, so a screen reader reads the new slide. */
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [step]);
+  const title = "text-[26px] leading-tight font-semibold outline-none";
 
   return (
     <section aria-label="What comes next" className="flex flex-1 flex-col pt-4">
@@ -43,7 +49,7 @@ export default function FirstSlides({
         <p className="text-sm text-(--em-sub)">
           {step + 1} of {LAST + 1}
         </p>
-        <Link href={HOME} className="px-2.5 py-2.5 text-[15px] text-(--em-sub)">
+        <Link href={HOME} className={`px-2.5 py-2.5 text-[15px] text-(--em-sub) ${focus}`}>
           Close
         </Link>
       </div>
@@ -53,11 +59,13 @@ export default function FirstSlides({
           <div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-(--em-won) text-(--em-won-ink)">
             <CheckIcon />
           </div>
-          <h2 className="text-[26px] font-semibold">Your first Match is in</h2>
+          <h2 ref={heading} tabIndex={-1} className={title}>
+            Your first Match is in
+          </h2>
           <p className="text-lg font-semibold text-balance">{line}</p>
-          {clubStarted && (
+          {clubName && (
             <p className="mt-2 text-base text-balance text-(--em-sub)">
-              You started {clubStarted}. Every Match you record adds to it.
+              You started {clubName}. Every Match you record adds to it.
             </p>
           )}
         </div>
@@ -72,7 +80,9 @@ export default function FirstSlides({
               <polyline points="0,60 60,52 120,56 180,38 240,30 300,22" fill="none" stroke="var(--em-act)" strokeWidth="3" />
             </svg>
           </div>
-          <h2 className="mt-3 text-[26px] leading-tight font-semibold">{matchesLeftText(matchesToRating)}</h2>
+          <h2 ref={heading} tabIndex={-1} className={`mt-3 ${title}`}>
+            {matchesLeftText(matchesToRating)}
+          </h2>
           <p className="text-base text-(--em-sub)">
             After {NEW_PLAYER_MATCHES} Matches, Home shows your Rating, your Form, and what&apos;s driving them.
           </p>
@@ -89,7 +99,9 @@ export default function FirstSlides({
             <div className="grid h-[110px] w-[90px] justify-items-center rounded-t-md bg-(--em-act) pt-1.5 font-bold text-(--em-act-ink)">1</div>
             <div className="grid h-[50px] w-[90px] justify-items-center rounded-t-md border-2 border-b-0 border-(--em-line) pt-1.5 font-semibold">3</div>
           </div>
-          <h2 className="mt-3 text-[26px] leading-tight font-semibold">Play an Event, earn a Podium</h2>
+          <h2 ref={heading} tabIndex={-1} className={`mt-3 ${title}`}>
+            Play an Event, earn a Podium
+          </h2>
           <p className="text-base text-(--em-sub)">
             {event
               ? `Today's Matches all go under one Event, ${event}. See its Leaderboard and Podium in Stats › Events.`
@@ -100,7 +112,7 @@ export default function FirstSlides({
 
       <div className="flex-1" />
       <div aria-hidden="true" className="mb-5 flex justify-center gap-2">
-        {[0, 1, 2].map((i) => (
+        {STEPS.map((i) => (
           <span key={i} className={`h-1.5 rounded-full ${i === step ? "w-5 bg-(--em-ink)" : "w-1.5 bg-(--em-line)"}`} />
         ))}
       </div>

@@ -506,7 +506,7 @@ export default function EnterPage() {
     body = (
       <FirstSlides
         line={saved.line}
-        clubStarted={saved.clubStarted?.name ?? null}
+        clubName={saved.clubStarted?.name ?? null}
         event={saved.event}
         matchesToRating={saved.matchesToRating}
         onRecordAnother={() => {

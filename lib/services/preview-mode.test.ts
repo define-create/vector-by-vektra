@@ -11,7 +11,8 @@ jest.mock("@/lib/db", () => ({
 }));
 
 import { prisma } from "@/lib/db";
-import { getNewPlayerState, NEW_PLAYER_MATCHES } from "./preview-mode";
+import { getNewPlayerState } from "./preview-mode";
+import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 
 const mockFindFirst = prisma.player.findFirst as jest.Mock;
 

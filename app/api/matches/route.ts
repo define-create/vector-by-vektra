@@ -48,6 +48,20 @@ function duplicateResponse(duplicates: DuplicateEntry[]) {
   );
 }
 
+/**
+ * The Recorder's Matches left to a Rating, with these counted: while there
+ * are some, Done on the Saved screen opens the slides (#102). The Matches are
+ * saved by now, so a failed lookup answers 0 rather than a failed save.
+ */
+async function recorderMatchesToRating(userId: string): Promise<number> {
+  try {
+    return (await getNewPlayerState(userId)).matchesToRating;
+  } catch (err) {
+    console.error(`${LOG} New Player lookup failed:`, err);
+    return 0;
+  }
+}
+
 export async function POST(req: NextRequest) {
   const receivedAt = new Date();
   try {
@@ -231,7 +245,8 @@ export async function POST(req: NextRequest) {
     // -------------------------------------------------------------------------
     const involvedUserIds = new Set<string>();
     for (const p of knownPlayers) if (p.userId) involvedUserIds.add(p.userId);
-    if (matches.flatMap(slotsOf).some((s) => s.kind === "me")) involvedUserIds.add(userId);
+    const recorderPlayed = matches.flatMap(slotsOf).some((s) => s.kind === "me");
+    if (recorderPlayed) involvedUserIds.add(userId);
     const refreshCachedScreens = () => {
       for (const id of involvedUserIds) revalidateTag(`command-data:${id}`, "default");
       revalidateTag("command-data", "default");
@@ -263,9 +278,7 @@ export async function POST(req: NextRequest) {
         // Whoever recorded the Match may give its new Players their Invites,
         // except a Guest, who can't create Invites.
         newPlayers: isGuest(account) ? [] : newPlayers,
-        // The Recorder's Matches left to a Rating, with these counted: while
-        // there are some, Done on the Saved screen opens the slides (#102).
-        matchesToRating: (await getNewPlayerState(userId)).matchesToRating,
+        matchesToRating: recorderPlayed ? await recorderMatchesToRating(userId) : 0,
         matches: created.map((m) => ({
           id: m.id,
           matchDate: m.matchDate,

@@ -32,7 +32,8 @@ jest.mock("./DisputesSection", () => card("Disputes"));
 jest.mock("./RecordedForYouSection", () => card("Recorded for you"));
 
 import { getServerSession } from "next-auth";
-import { getNewPlayerState, NEW_PLAYER_MATCHES } from "@/lib/services/preview-mode";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 import { getLastEvent } from "@/lib/services/club-home";
 import { openClubIdOf } from "@/lib/services/open-club";
 import CommandPage from "./page";
