@@ -43,10 +43,10 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <form onSubmit={save} className="w-full max-w-sm space-y-3">
-        <h1 className="text-2xl font-semibold">What&apos;s your name?</h1>
-        <p className="text-base text-zinc-500">It&apos;s how other Players will find you.</p>
+        <h1 className="text-2xl font-semibold">What&apos;s your nickname (visible to others)?</h1>
         <input
-          aria-label="Your name"
+          aria-label="Your nickname"
+          placeholder="Your nickname"
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"

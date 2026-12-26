@@ -28,13 +28,13 @@ beforeEach(() => {
 
 it("asks for a name, starting from the one made from the email", () => {
   render(<WelcomePage />);
-  expect(screen.getByRole("heading", { name: "What's your name?" })).toBeInTheDocument();
-  expect(screen.getByLabelText("Your name")).toHaveValue("jordan.lee");
+  expect(screen.getByRole("heading", { name: "What's your nickname (visible to others)?" })).toBeInTheDocument();
+  expect(screen.getByLabelText("Your nickname")).toHaveValue("jordan.lee");
 });
 
 it("saves the name, stops asking, and goes Home", async () => {
   render(<WelcomePage />);
-  fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Jordan Lee" } });
+  fireEvent.change(screen.getByLabelText("Your nickname"), { target: { value: "Jordan Lee" } });
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
   await waitFor(() =>
