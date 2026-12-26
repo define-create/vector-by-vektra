@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import ConfirmNewPlayer from "./ConfirmNewPlayer";
+import { useEffect, useState } from "react";
+import LookAlikeWarning, { lookAlikesOf } from "./LookAlikeWarning";
 import SearchResults from "./SearchResults";
 import Sheet from "./Sheet";
 import { searchBox, sheetRow, smallText, tile } from "./ui";
@@ -18,8 +18,9 @@ export interface Choices {
 
 /**
  * Choosing who a name on a review card is (#41), always in the same order:
- * best guesses, the Roster, recent Players, a search over the Club, then "+
- * '…' is a new Player", which is confirmed after the look-alike warning.
+ * best guesses, the Roster, recent Players, a search over the Club, then "Add
+ * '…' as a new Player": one tap (#99), after the look-alike warning when
+ * Players with a similar name exist.
  */
 export default function PlayerPicker({
   name,
@@ -35,7 +36,7 @@ export default function PlayerPicker({
   choices: Choices;
   /** Whether this Player is already in the Match (not offered again). */
   isTaken: (player: DraftPlayer) => boolean;
-  /** Opens at confirming the written name as a new Player. */
+  /** Opens at adding the written name as a new Player: at once, unless look-alikes exist. */
   startAtNew?: boolean;
   /** The other Team's Players, offered to change places with this one. */
   swap?: { slot: number; player: DraftPlayer }[];
@@ -53,20 +54,22 @@ export default function PlayerPicker({
   const q = typed || written; // the written name is looked up straight away
   const { shown, searchedIt, canAddNew } = usePlayerSearch(q, (id) => isTaken({ kind: "player", id, name: "" }));
   const pickFound = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
+  const lookAlikes = lookAlikesOf(shown);
+  const addNew = (newName: string) => onPick({ kind: "new", name: newName });
+  const noLookAlikes = searchedIt && lookAlikes.length === 0;
+
+  // "New Player" on a review card is the one tap: with nobody alike, the name is added.
+  useEffect(() => {
+    if (confirming && noLookAlikes) onPick({ kind: "new", name: confirming });
+  }, [confirming, noLookAlikes, onPick]);
 
   const title = open ? `Who is “${name.written}”?` : name.player ? `Change ${name.player.name}` : "Choose a Player";
 
   if (confirming) {
     return (
       <Sheet title={title} closeLabel="Cancel" onClose={onClose}>
-        {searchedIt ? (
-          <ConfirmNewPlayer
-            name={confirming}
-            similar={shown}
-            onPick={pickFound}
-            onAdd={() => onPick({ kind: "new", name: confirming })}
-            onBack={() => setConfirming(null)}
-          />
+        {searchedIt && lookAlikes.length > 0 ? (
+          <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={pickFound} onAdd={() => addNew(confirming)} />
         ) : (
           <p className={smallText}>Looking for Players with this name…</p>
         )}
@@ -136,7 +139,7 @@ export default function PlayerPicker({
         shown={typed ? shown : []}
         newName={canAddNew ? q : null}
         onPick={pickFound}
-        onNew={setConfirming}
+        onNew={(newName) => (lookAlikes.length > 0 ? setConfirming(newName) : addNew(newName))}
       />
     </Sheet>
   );

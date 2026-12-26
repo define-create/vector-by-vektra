@@ -274,15 +274,13 @@ describe("Search or add", () => {
     expect(summary()).toBe("Sam&Taylorvs?&?");
   });
 
-  it("adds a new Player only after an explicit confirmation", async () => {
+  it("adds a new Player in one tap, with no second confirmation (#99)", async () => {
     render(<EnterPage />);
     await tap("Search or add");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Zed" } });
-    await tap("+ “Zed” is a new Player");
+    await tap("Add “Zed” as a new Player");
 
-    expect(screen.getByText("Add “Zed” as a new Player?")).toBeInTheDocument();
-    expect(summary()).toBe("Sam&?vs?&?");
-    await tap("Add new Player");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(summary()).toBe("Sam&Zedvs?&?");
   });
 
@@ -290,7 +288,7 @@ describe("Search or add", () => {
     render(<EnterPage />);
     await tap("Search or add");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Jord" } });
-    await tap("+ “Jord” is a new Player");
+    await tap("Add “Jord” as a new Player");
 
     const sheet = screen.getByRole("dialog", { name: "Find a Player" });
     expect(within(sheet).getByText(/Players with this name already exist/)).toBeInTheDocument();
@@ -302,8 +300,7 @@ describe("Search or add", () => {
     render(<EnterPage />);
     await tap("Search or add");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Zed" } });
-    await tap("+ “Zed” is a new Player");
-    await tap("Add new Player");
+    await tap("Add “Zed” as a new Player");
     await tap("Riley");
     await tap("Casey");
     await tapScore("11");
@@ -1108,9 +1105,7 @@ describe("the Roster", () => {
     search("tay");
     await tap(/^Taylor/);
     search("Zed");
-    await tap("+ “Zed” is a new Player");
-    expect(screen.getByText("Add “Zed” as a new Player?")).toBeInTheDocument();
-    await tap("Add new Player");
+    await tap("Add “Zed” as a new Player"); // one tap, no second confirmation (#99)
 
     for (const name of ["Jordan", "Taylor", "Zed"]) {
       expect(within(dialog()).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
@@ -1128,7 +1123,7 @@ describe("the Roster", () => {
     await openRoster();
     await tap("+ Add Players");
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Jord" } });
-    await tap("+ “Jord” is a new Player");
+    await tap("Add “Jord” as a new Player");
     expect(screen.getByText(/Players with this name already exist/)).toBeInTheDocument();
 
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Jordan/ }));
@@ -1590,6 +1585,25 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     fireEvent.change(picker().getByRole("searchbox"), { target: { value: "tay" } });
     fireEvent.click(await picker().findByRole("button", { name: /Taylor/ }));
     expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Morgan&Taylor");
+  });
+
+  it("adds a written name as a new Player in one tap when nobody looks like it (#99)", async () => {
+    await reviewing([match([we, unknown("Quill"), ok("Riley"), ok("Casey")])]);
+    fireEvent.click(card(1).getByRole("button", { name: "New Player" }));
+
+    await waitFor(() => expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Sam (you)&Quillnew"));
+    expect(screen.queryByText("Add “Quill” as a new Player?")).not.toBeInTheDocument();
+    await tap("Submit 1 Match");
+    expect(sentBatches()[0].matches[0].team1[1]).toEqual({ name: "Quill", confirmed: true });
+  });
+
+  it("adds a name typed in the review picker in one tap (#99)", async () => {
+    await reviewing([match([we, unknown("zz"), ok("Riley"), ok("Casey")])]);
+    fireEvent.click(card(1).getByRole("button", { name: "Who is zz?" }));
+    fireEvent.change(picker().getByRole("searchbox"), { target: { value: "Quill" } });
+    await tap("Add “Quill” as a new Player");
+
+    expect(screen.getByTestId("match-1-team-1")).toHaveTextContent("Sam (you)&Quillnew");
   });
 
   it("confirms a new name once for every card, after the look-alike warning", async () => {

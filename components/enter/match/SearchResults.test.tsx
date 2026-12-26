@@ -10,7 +10,7 @@
 
 import { render, screen, fireEvent } from "@testing-library/react";
 import SearchResults from "./SearchResults";
-import ConfirmNewPlayer from "./ConfirmNewPlayer";
+import LookAlikeWarning from "./LookAlikeWarning";
 import type { FoundPlayer } from "./usePlayerSearch";
 
 const NOW = new Date("2026-12-24T17:00:00Z");
@@ -52,7 +52,7 @@ it("marks a Player waiting for an Admin's merge review, who can still be chosen"
 
 it("tells look-alikes apart the same way before a new name is added", () => {
   const similar = [casey("c1"), casey("c2", { lastPlayed: { at: "2026-11-03T23:00:00Z", event: null }, waitingMerge: true })];
-  render(<ConfirmNewPlayer name="Casey" similar={similar} onPick={jest.fn()} onAdd={jest.fn()} onBack={jest.fn()} />);
+  render(<LookAlikeWarning name="Casey" lookAlikes={similar} onPick={jest.fn()} onAdd={jest.fn()} />);
   expect(screen.getByText("12 matches · last played Dec 20 · Tuesday Ladder")).toBeTruthy();
   expect(screen.getByText("12 matches · last played Nov 3")).toBeTruthy();
   expect(screen.getByText("Possible duplicate, waiting for an Admin")).toBeTruthy();

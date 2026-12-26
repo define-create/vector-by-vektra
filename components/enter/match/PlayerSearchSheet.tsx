@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import ConfirmNewPlayer from "./ConfirmNewPlayer";
+import LookAlikeWarning, { lookAlikesOf } from "./LookAlikeWarning";
 import SearchResults from "./SearchResults";
 import Sheet from "./Sheet";
 import { searchBox } from "./ui";
@@ -10,9 +10,9 @@ import type { DraftPlayer } from "@/lib/enter/draft";
 import { normaliseName } from "@/lib/name-key";
 
 /**
- * "Search or add": a search over the Club, with "+ '…' is a new Player". A new
- * name is added only after an explicit confirmation, and when Players with a
- * similar name exist, today's look-alike warning comes first.
+ * "Search or add": a search over the Club, with "Add '…' as a new Player". One
+ * tap adds the name (#99); when Players with a similar name exist, the
+ * look-alike warning comes first.
  */
 export default function PlayerSearchSheet({
   isTaken,
@@ -30,17 +30,13 @@ export default function PlayerSearchSheet({
   const q = normaliseName(query);
   const { shown, canAddNew } = usePlayerSearch(q, isTaken);
   const pick = (p: FoundPlayer) => onPick({ kind: "player", id: p.id, name: p.displayName });
+  const lookAlikes = lookAlikesOf(shown);
+  const addNew = (name: string) => onPick({ kind: "new", name });
 
   if (confirming) {
     return (
       <Sheet title="Find a Player" closeLabel="Cancel" onClose={onClose}>
-        <ConfirmNewPlayer
-          name={confirming}
-          similar={shown}
-          onPick={pick}
-          onAdd={() => onPick({ kind: "new", name: confirming })}
-          onBack={() => setConfirming(null)}
-        />
+        <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={pick} onAdd={() => addNew(confirming)} />
       </Sheet>
     );
   }
@@ -57,7 +53,12 @@ export default function PlayerSearchSheet({
         aria-label="Search or add a Player"
         className={searchBox}
       />
-      <SearchResults shown={shown} newName={canAddNew ? q : null} onPick={pick} onNew={setConfirming} />
+      <SearchResults
+        shown={shown}
+        newName={canAddNew ? q : null}
+        onPick={pick}
+        onNew={(name) => (lookAlikes.length > 0 ? setConfirming(name) : addNew(name))}
+      />
     </Sheet>
   );
 }

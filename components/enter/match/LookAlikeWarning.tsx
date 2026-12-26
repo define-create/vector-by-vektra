@@ -1,6 +1,6 @@
 "use client";
 
-import { ghostButton, primaryButton, sheetRow, warnBox, warnTag } from "./ui";
+import { ghostButton, sheetRow, warnBox, warnTag } from "./ui";
 import type { FoundPlayer } from "./usePlayerSearch";
 import { lastPlayedText } from "@/lib/enter/review";
 import { nameKey } from "@/lib/name-key";
@@ -26,45 +26,36 @@ export function PlayerHint({ player, among }: { player: FoundPlayer; among: Foun
   );
 }
 
-/** The explicit step before a new name becomes a Player: Players with a similar name are offered first. */
-export default function ConfirmNewPlayer({
+/** The Players found for a new name who could be the person meant (anyone opted out can't be chosen). */
+export const lookAlikesOf = (found: FoundPlayer[]) => found.filter((p) => !p.optOutPredictions);
+
+/**
+ * Shown before a new name becomes a Player only when Players with a similar
+ * name exist: they're offered first (#38). With none, the name is added at
+ * once (#99).
+ */
+export default function LookAlikeWarning({
   name,
-  similar,
+  lookAlikes,
   onPick,
   onAdd,
-  onBack,
 }: {
   name: string;
-  similar: FoundPlayer[];
+  lookAlikes: FoundPlayer[];
   onPick: (player: FoundPlayer) => void;
   onAdd: () => void;
-  onBack: () => void;
 }) {
-  const lookAlikes = similar.filter((p) => !p.optOutPredictions);
-  if (lookAlikes.length > 0) {
-    return (
-      <>
-        <p className={warnBox}>Players with this name already exist — is one of them the person you mean?</p>
-        {lookAlikes.map((p) => (
-          <button key={p.id} type="button" className={sheetRow} onClick={() => onPick(p)}>
-            <span className="truncate">{p.displayName}</span>
-            <PlayerHint player={p} among={lookAlikes} />
-          </button>
-        ))}
-        <button type="button" className={ghostButton} onClick={onAdd}>
-          No, add &ldquo;{name}&rdquo; as a new Player
-        </button>
-      </>
-    );
-  }
   return (
     <>
-      <p className={warnBox}>Add &ldquo;{name}&rdquo; as a new Player?</p>
-      <button type="button" className={primaryButton} onClick={onAdd}>
-        Add new Player
-      </button>
-      <button type="button" className={ghostButton} onClick={onBack}>
-        Back
+      <p className={warnBox}>Players with this name already exist — is one of them the person you mean?</p>
+      {lookAlikes.map((p) => (
+        <button key={p.id} type="button" className={sheetRow} onClick={() => onPick(p)}>
+          <span className="truncate">{p.displayName}</span>
+          <PlayerHint player={p} among={lookAlikes} />
+        </button>
+      ))}
+      <button type="button" className={ghostButton} onClick={onAdd}>
+        No, add &ldquo;{name}&rdquo; as a new Player
       </button>
     </>
   );

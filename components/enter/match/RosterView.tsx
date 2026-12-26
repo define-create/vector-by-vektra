@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import ConfirmNewPlayer, { matchesText } from "./ConfirmNewPlayer";
+import LookAlikeWarning, { lookAlikesOf, matchesText } from "./LookAlikeWarning";
+import { AddNewPlayerButton } from "./SearchResults";
 import Sheet from "./Sheet";
 import { addRow, chosen, errorBox, ghostButton, offButton, primaryButton, searchBox, sheetRow, smallText, textLink, tile } from "./ui";
 import { usePlayerSearch } from "./usePlayerSearch";
@@ -216,16 +217,12 @@ function AddPlayers({
     setQuery("");
   }
 
+  const lookAlikes = lookAlikesOf(shown);
+
   if (confirming) {
     return (
       <Sheet title="Add Players" onClose={onClose}>
-        <ConfirmNewPlayer
-          name={confirming}
-          similar={shown}
-          onPick={choose}
-          onAdd={() => addNew(confirming)}
-          onBack={() => setConfirming(null)}
-        />
+        <LookAlikeWarning name={confirming} lookAlikes={lookAlikes} onPick={choose} onAdd={() => addNew(confirming)} />
       </Sheet>
     );
   }
@@ -284,9 +281,7 @@ function AddPlayers({
             ),
           )}
           {canAddNew && (
-            <button type="button" className={addRow} onClick={() => setConfirming(q)}>
-              + &ldquo;{q}&rdquo; is a new Player
-            </button>
+            <AddNewPlayerButton name={q} onAdd={(name) => (lookAlikes.length > 0 ? setConfirming(name) : addNew(name))} />
           )}
         </>
       ) : (
