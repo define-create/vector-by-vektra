@@ -121,6 +121,14 @@ describe("an emailed code", () => {
     expect(await checkEmailCode("riley@example.com", code)).toMatchObject({ id: riley.id, email: "riley@example.com" });
   });
 
+  it("signs in an Account that has a password, which still works too (#97)", async () => {
+    const casey = addUser("casey@example.com", { passwordHash: bcrypt.hashSync("correct horse", 4) });
+    const { code } = await issueEmailCode("casey@example.com", "sign_in");
+
+    expect(await checkEmailCode("casey@example.com", code)).toMatchObject({ id: casey.id });
+    expect(await checkPassword("casey@example.com", "correct horse")).toMatchObject({ id: casey.id });
+  });
+
   it("ignores case and spaces in the email", async () => {
     const riley = addUser("Riley@Example.com");
     const { code } = await issueEmailCode("  riley@example.COM ", "sign_in");

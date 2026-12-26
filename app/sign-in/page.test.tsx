@@ -1,6 +1,6 @@
 /**
  * Signing in with an emailed code (#54): the email step, six code boxes that
- * the phone can fill, pasting, a wrong code, and "Use a password instead".
+ * the phone can fill, pasting, a wrong code, and no password (#97).
  * Also what happens to a Guest (#60), and the way back to the Start screen
  * for newcomers (#96).
  * Every email is made up.
@@ -102,22 +102,13 @@ it("can send a new code", async () => {
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/email-code", expect.anything()));
 });
 
-it("still signs in with a password for those who prefer it", async () => {
+it("offers the emailed code only: no password, no \"Use a password instead\", no \"Forgot password\" (#97)", () => {
   render(<SignInPage />);
-
-  fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "casey@example.com" } });
-  fireEvent.change(screen.getByPlaceholderText("Password"), { target: { value: "correct horse" } });
-  fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
-
-  await waitFor(() =>
-    expect(signIn).toHaveBeenCalledWith("credentials", {
-      email: "casey@example.com",
-      password: "correct horse",
-      redirect: false,
-    }),
-  );
-  await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  expect(screen.getByText("We'll email you a 6-digit code. No password to remember.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Email me a code" })).toBeInTheDocument();
+  expect(screen.queryByPlaceholderText("Password")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Use a password instead" })).not.toBeInTheDocument();
+  expect(screen.queryByText(/forgot password/i)).not.toBeInTheDocument();
 });
 
 it("leads to neither the Demo nor registering with a password (#96)", () => {

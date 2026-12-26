@@ -56,6 +56,13 @@ it("doesn't offer it to an Account with an email", async () => {
   expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
 });
 
+it("offers no password to change (#97)", async () => {
+  await openProfile({ guest: false, email: "sam@example.com" });
+
+  expect(screen.queryByText("Change Password")).not.toBeInTheDocument();
+  expect(screen.queryByPlaceholderText(/password/i)).not.toBeInTheDocument();
+});
+
 it("says the email is added, and shows Profile with it once that's closed", async () => {
   global.fetch = jest.fn(async (url: string) =>
     url === "/api/account/email/code"

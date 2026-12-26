@@ -5,7 +5,6 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { DisplayNameEdit } from "@/components/command/DisplayNameEdit";
 import { OptOutPredictionsToggle } from "./OptOutPredictionsToggle";
-import { ChangePasswordForm } from "./ChangePasswordForm";
 import { SignOutButton } from "./SignOutButton";
 import { LeaveClubButton } from "./LeaveClubButton";
 import { AddEmailButton } from "./AddEmailButton";
@@ -74,13 +73,7 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      {/* Change Password: a Guest has none */}
-      {!session.user.guest && (
-        <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-4">
-          <p className="text-sm font-semibold text-zinc-200 mb-3">Change Password</p>
-          <ChangePasswordForm />
-        </div>
-      )}
+      {/* No Change Password: passwords are hidden, sign in is by emailed code (#97) */}
       {/* What will always be free (#89) */}
       <Link
         href="/free-forever"
