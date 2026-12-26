@@ -1,8 +1,8 @@
 /**
  * Signing in with an emailed code (#54): the email step, six code boxes that
  * the phone can fill, pasting, a wrong code, and "Use a password instead".
- * Also the hint for newcomers (#59), what happens to a Guest (#60), and
- * starting with only a name (#83).
+ * Also what happens to a Guest (#60), and the way back to the Start screen
+ * for newcomers (#96).
  * Every email is made up.
  * @jest-environment jsdom
  */
@@ -120,46 +120,18 @@ it("still signs in with a password for those who prefer it", async () => {
   await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
 });
 
-it("tells visitors without a link to ask a member for the Club's link or QR code (#59)", () => {
+it("leads to neither the Demo nor registering with a password (#96)", () => {
   render(<SignInPage />);
-  expect(screen.getByText("New to the Club? Ask a member for its link or QR code.")).toBeInTheDocument();
+  const hrefs = screen.getAllByRole("link").map((a) => a.getAttribute("href"));
+  expect(hrefs).not.toContain("/demo");
+  expect(hrefs).not.toContain("/register");
+  expect(screen.queryByRole("button", { name: "Start tracking your games" })).not.toBeInTheDocument();
 });
 
-it("offers visitors without a link a look around the demo (#74)", () => {
+it("sends newcomers back to the Start screen (#96)", () => {
   render(<SignInPage />);
-  expect(screen.getByRole("link", { name: "Look around the demo" })).toHaveAttribute("href", "/demo");
-});
-
-describe("Start tracking your games (#83)", () => {
-  it("takes a name, signs in as the new Guest, and opens the first Match", async () => {
-    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ status: "guest" }) });
-    render(<SignInPage />);
-    expect(screen.getByRole("heading", { name: "Start tracking your games" })).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "Sam Rivera" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/enter"));
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/start",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Sam Rivera" }) }),
-    );
-    expect(signIn).toHaveBeenCalledWith("guest", { redirect: false });
-  });
-
-  it("says what went wrong, and stays", async () => {
-    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter your name, up to 50 characters." }) });
-    render(<SignInPage />);
-    fireEvent.change(screen.getByLabelText("Your name"), { target: { value: "x" } });
-    fireEvent.click(screen.getByRole("button", { name: "Start" }));
-    expect(await screen.findByText("Enter your name, up to 50 characters.")).toBeInTheDocument();
-    expect(push).not.toHaveBeenCalled();
-  });
-
-  it("no longer offers the waitlist", () => {
-    render(<SignInPage />);
-    expect(screen.queryByText("Start your club, coming soon")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Email for the waitlist")).not.toBeInTheDocument();
-  });
+  expect(screen.getByRole("link", { name: "Start tracking" })).toHaveAttribute("href", "/start");
+  expect(screen.getByRole("link", { name: "‹ Back" })).toHaveAttribute("href", "/start");
 });
 
 it("offers no verification email to resend (#56)", () => {

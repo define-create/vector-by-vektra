@@ -6,6 +6,7 @@ import { GUEST_COOKIE } from "@/lib/guests";
 
 // Paths that don't require authentication, each with everything under it
 const PUBLIC_PATHS = [
+  "/start", // the Start screen, where anyone signed out lands (#96)
   "/sign-in",
   "/register",
   "/forgot-password",
@@ -49,6 +50,9 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/** Where anyone signed out lands (#96). */
+const START = "/start";
+
 function rateLimitedResponse(reset: number) {
   return new NextResponse("Too many requests", {
     status: 429,
@@ -89,7 +93,8 @@ export async function proxy(req: NextRequest) {
   // Club's roles at sign-in and every few minutes after (#77). The screens and
   // routes check the Club's roles themselves.
   if (pathname.startsWith("/admin")) {
-    if (!token || token.role !== "admin") {
+    if (!token) return NextResponse.redirect(new URL(START, req.url));
+    if (token.role !== "admin") {
       return NextResponse.redirect(new URL("/sign-in", req.url));
     }
     return NextResponse.next();
@@ -109,6 +114,18 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
+  // The Start screen is only for someone signed out: anyone signed in goes
+  // Home, and a Guest whose session ended is signed back in, then goes Home.
+  if (pathname === START) {
+    if (token) return NextResponse.redirect(new URL("/command", req.url));
+    if (req.cookies.has(GUEST_COOKIE)) {
+      const back = new URL("/sign-in/guest", req.url);
+      back.searchParams.set("next", "/command");
+      return NextResponse.redirect(back);
+    }
+    return NextResponse.next();
+  }
+
   // Allow public paths through without a session
   if (isPublic(pathname)) {
     return NextResponse.next();
@@ -124,7 +141,7 @@ export async function proxy(req: NextRequest) {
       back.searchParams.set("next", `${pathname}${req.nextUrl.search}`);
       return NextResponse.redirect(back);
     }
-    return NextResponse.redirect(new URL("/sign-in", req.url));
+    return NextResponse.redirect(new URL(START, req.url));
   }
 
   // An Account made by its first code sign-in is asked for its name once (#56).

@@ -5,7 +5,6 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
-import StartTracking from "@/components/auth/StartTracking";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 
 function SignInForm() {
@@ -72,7 +71,10 @@ function SignInForm() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <h1 className="text-2xl font-semibold mb-8">Sign in</h1>
+        <Link href="/start" className="text-sm text-zinc-400 hover:text-zinc-200">
+          ‹ Back
+        </Link>
+        <h1 className="mt-3 text-2xl font-semibold mb-8">Sign in</h1>
 
         {verified && (
           <div className="mb-4 bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-base text-green-400">
@@ -174,22 +176,6 @@ function SignInForm() {
           </>
         )}
 
-        <p className="mt-6 text-sm text-zinc-500 text-center">
-          New to the Club? Ask a member for its link or QR code.
-        </p>
-        <p className="mt-2 text-sm text-zinc-500 text-center">
-          New to Vector?{" "}
-          <Link href="/demo" className="text-zinc-300 hover:text-white">
-            Look around the demo
-          </Link>
-        </p>
-        <p className="mt-2 text-sm text-zinc-500 text-center">
-          Don&apos;t have an account?{" "}
-          <Link href="/register" className="text-zinc-300 hover:text-white">
-            Create one
-          </Link>
-        </p>
-
         {usePassword && (
           <p className="mt-3 text-sm text-zinc-600 text-center">
             <Link href="/forgot-password" className="text-zinc-500 hover:text-zinc-300">
@@ -198,7 +184,12 @@ function SignInForm() {
           </p>
         )}
 
-        <StartTracking />
+        <p className="mt-8 text-sm text-zinc-400 text-center">
+          New here?{" "}
+          <Link href="/start" className="font-medium text-zinc-300 hover:text-white">
+            Start tracking
+          </Link>
+        </p>
       </div>
     </div>
   );

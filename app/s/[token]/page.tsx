@@ -171,7 +171,7 @@ export default async function SharePage(
 
         {/* CTA */}
         <Link
-          href="/register"
+          href="/start"
           className="mt-1 block w-full text-center bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors"
         >
           See your own stats — join Vector

@@ -23,7 +23,7 @@ beforeEach(() => {
 it("signs an Account with an email out at once", async () => {
   render(<SignOutButton guest={false} />);
   fireEvent.click(screen.getByRole("button", { name: "Sign Out" }));
-  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/sign-in" }));
+  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/start" }));
 });
 
 it("warns a Guest, then forgets it on this device and signs out", async () => {
@@ -35,7 +35,7 @@ it("warns a Guest, then forgets it on this device and signs out", async () => {
 
   fireEvent.click(screen.getByRole("button", { name: "Sign out anyway" }));
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
-  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/sign-in" }));
+  await waitFor(() => expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/start" }));
 });
 
 it("lets a Guest stay", () => {

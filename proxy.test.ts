@@ -46,14 +46,15 @@ describe("signed out", () => {
     "/demo/stats", // the rest of the demo (#75)
     "/demo/matchup?partner=demo-p02&opp1=demo-p03&opp2=demo-p04",
     "/api/start", // "Start tracking your games" (#83)
+    "/start", // the Start screen (#96)
   ])("opens %s", async (path) => {
     expect(await sentTo(path)).toBeNull();
   });
 
   it.each(["/", "/command", "/enter", "/stats", "/setup", "/profile", "/api/players", "/admin"])(
-    "sends %s to sign-in",
+    "sends %s to the Start screen (#96)",
     async (path) => {
-      expect(await sentTo(path)).toBe("/sign-in");
+      expect(await sentTo(path)).toBe("/start");
     },
   );
 });
@@ -62,7 +63,7 @@ describe("a visitor from the demo, who is signed out (#74)", () => {
   beforeEach(() => jest.mocked(getToken).mockResolvedValue(null));
 
   it("isn't let into a path that only starts like the demo's", async () => {
-    expect(await sentTo("/demonstration")).toBe("/sign-in");
+    expect(await sentTo("/demonstration")).toBe("/start");
   });
 
   it.each([
@@ -74,13 +75,21 @@ describe("a visitor from the demo, who is signed out (#74)", () => {
     ["PATCH", "/api/account"],
   ])("can't write: %s %s is refused", async (method, path) => {
     const res = await proxy(new NextRequest(`http://localhost${path}`, { method }));
-    expect(new URL(res.headers.get("location")!).pathname).toBe("/sign-in");
+    expect(new URL(res.headers.get("location")!).pathname).toBe("/start");
   });
 });
 
 it("opens the app's pages when signed in", async () => {
   jest.mocked(getToken).mockResolvedValue({ sub: "user-1", id: "user-1", role: "user" });
   for (const path of ["/stats", "/setup", "/enter"]) expect(await sentTo(path)).toBeNull();
+});
+
+it.each([
+  ["an Account", { sub: "user-1", id: "user-1", role: "user" }],
+  ["a Guest", { sub: "u-guest", id: "u-guest", role: "user", guest: true }],
+])("sends %s that is signed in straight Home from the Start screen (#96)", async (_, token) => {
+  jest.mocked(getToken).mockResolvedValue(token);
+  expect(await sentTo("/start")).toBe("/command");
 });
 
 it("limits asking for sign-in codes per IP, like the other account actions (#54)", async () => {
@@ -163,12 +172,18 @@ describe("a Guest whose session has ended (#60)", () => {
     expect(location.toString()).not.toContain("the-secret");
   });
 
+  it("is signed back in silently from the Start screen too, then goes Home (#96)", async () => {
+    const location = new URL((await withGuestCookie("/start")).headers.get("location")!);
+    expect(location.pathname).toBe("/sign-in/guest");
+    expect(location.searchParams.get("next")).toBe("/command");
+  });
+
   it("isn't redirected for API calls or public pages", async () => {
     expect((await withGuestCookie("/api/players")).headers.get("location")).not.toContain("/sign-in/guest");
     expect((await withGuestCookie("/sign-in")).headers.get("location")).toBeNull();
   });
 
-  it("goes to sign-in as before without the cookie", async () => {
-    expect(await sentTo("/stats")).toBe("/sign-in");
+  it("lands on the Start screen without the cookie", async () => {
+    expect(await sentTo("/stats")).toBe("/start");
   });
 });

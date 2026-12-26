@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 
 /**
- * "Start tracking your games" on the signed-out screen (#83): someone who
+ * "Start tracking your games" on the Start screen (#83, #96): someone who
  * found Vector on their own types a name and is in as a Guest, kept on this
  * phone, with no Club yet. Their first Match starts their Club.
  */
@@ -47,31 +47,30 @@ export default function StartTracking() {
   }
 
   return (
-    <section aria-labelledby="start-heading" className="mt-8 border-t border-zinc-800 pt-6">
-      <h2 id="start-heading" className="text-base font-medium text-zinc-200">
-        Start tracking your games
-      </h2>
-      <p className="mt-1 text-sm text-zinc-500">Type your name and record your first Match.</p>
-      <form onSubmit={start} className="mt-3 flex gap-2">
+    <form onSubmit={start} className="flex flex-col gap-3">
+      <label className="text-sm text-zinc-300">
+        What&apos;s your name?
         <input
-          aria-label="Your name"
           placeholder="Your name"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
           maxLength={MAX_NAME_LENGTH}
           autoComplete="name"
-          className="min-w-0 flex-1 bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
+          className="mt-2 w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-zinc-50 outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
-        <button
-          type="submit"
-          disabled={busy}
-          className="shrink-0 rounded-lg border border-zinc-700 px-4 py-3 text-base font-medium text-zinc-200 disabled:opacity-50"
-        >
-          Start
-        </button>
-      </form>
-      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
-    </section>
+      </label>
+      <button
+        type="submit"
+        disabled={busy}
+        className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3.5 text-base font-semibold disabled:opacity-50"
+      >
+        Start tracking your games
+      </button>
+      {error && <p className="text-sm text-red-400">{error}</p>}
+      <p className="text-center text-sm text-zinc-400">
+        No email needed. Add one later to keep your Account on every phone.
+      </p>
+    </form>
   );
 }

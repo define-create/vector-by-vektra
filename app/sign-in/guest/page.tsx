@@ -39,7 +39,7 @@ function GuestReturn() {
       } else if (outcome === "refused") {
         await forgetGuestOnThisDevice();
         const back = safeNextPath(next);
-        router.replace(back && OPEN_TO_NEWCOMERS.test(back) ? back : "/sign-in");
+        router.replace(back && OPEN_TO_NEWCOMERS.test(back) ? back : "/start");
       } else {
         setFailed(true);
       }

@@ -45,12 +45,12 @@ it("never returns to another site", async () => {
   await waitFor(() => expect(replace).toHaveBeenCalledWith("/command"));
 });
 
-it("forgets a Guest that can't sign in any more, and goes to sign-in", async () => {
+it("forgets a Guest that can't sign in any more, and goes to the Start screen (#96)", async () => {
   signIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
   render(<GuestReturnPage />);
 
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/guest", { method: "DELETE" }));
-  await waitFor(() => expect(replace).toHaveBeenCalledWith("/sign-in"));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith("/start"));
 });
 
 it.each(["/invite/tok-1", "/join/tok-2"])(

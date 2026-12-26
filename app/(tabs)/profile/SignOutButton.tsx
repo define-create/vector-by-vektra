@@ -16,7 +16,7 @@ export function SignOutButton({ guest }: { guest: boolean }) {
 
   async function signOutNow() {
     if (guest) await forgetGuestOnThisDevice();
-    await signOut({ callbackUrl: "/sign-in" });
+    await signOut({ callbackUrl: "/start" });
   }
 
   if (confirming) {
