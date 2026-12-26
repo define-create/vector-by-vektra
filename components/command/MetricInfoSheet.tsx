@@ -1,25 +1,41 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-export interface MetricInfo {
-  label: string;
-  body: string;
-}
+import type { MetricInfo } from "@/lib/explanations";
 
 interface Props {
   metric: MetricInfo;
+  /** "enter" colours the ⓘ with the Enter Match palette, inside its sheets. */
+  tone?: "app" | "enter";
 }
+
+const BUTTON_TONE = {
+  app: "text-zinc-500 hover:text-zinc-300",
+  enter: "text-(--em-sub) hover:text-(--em-ink)",
+};
 
 /**
  * Renders an ⓘ icon button that slides up a bottom sheet with a plain-English
  * explanation of the metric. Self-contained client island — no state leak upward.
  * The sheet opens on the page's body, above everything, so it also works from
- * inside Enter's own sheets (#105).
+ * inside Enter's own sheets (#105). Escape closes it, and only it.
  */
-export function MetricInfoSheet({ metric }: Props) {
+export function MetricInfoSheet({ metric, tone = "app" }: Props) {
   const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    // Caught before Enter's sheet hears it, so the sheet under this one stays.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      setOpen(false);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
 
   return (
     <>
@@ -27,7 +43,7 @@ export function MetricInfoSheet({ metric }: Props) {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`About ${metric.label}`}
-        className="text-zinc-500 hover:text-zinc-300 transition-colors leading-none"
+        className={`${BUTTON_TONE[tone]} transition-colors leading-none`}
       >
         ⓘ
       </button>

@@ -21,6 +21,7 @@ import RosterView from "@/components/enter/match/RosterView";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import ProjectionCard from "@/components/matchups/ProjectionCard";
 import { HonoursHeld } from "@/components/players/HonoursHeld";
+import { NoMatchupYet } from "@/components/matchups/NoMatchupYet";
 
 beforeEach(() => {
   global.fetch = jest.fn(async () => ({ ok: true, status: 200, json: async () => ({ events: [] }) })) as never;
@@ -35,10 +36,11 @@ function explain(word: string) {
 it("Event, on Stats › Events", () => {
   render(<EventsTab initialTags={["Holiday Cup"]} lastEvent={null} hasPlayer />);
 
-  expect(explain("Event")).toHaveTextContent(/named day of play.*Leaderboard and Podium/);
+  expect(explain("Event")).toHaveTextContent(/named occasion of play.*Leaderboard and Podium/);
 });
 
 it("Event, on Enter's Event sheet", () => {
+  const onClose = jest.fn();
   render(
     <EventSheet
       current={null}
@@ -51,12 +53,18 @@ it("Event, on Enter's Event sheet", () => {
       onMoved={jest.fn()}
       onRosterChange={jest.fn()}
       onCurrentDeleted={jest.fn()}
-      onClose={jest.fn()}
+      onClose={onClose}
     />,
   );
 
+  // Escape closes only the explanation, not the Event sheet under it.
+  explain("Event");
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "About Event" })).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+
   const sheet = explain("Event");
-  expect(sheet).toHaveTextContent(/named day of play/);
+  expect(sheet).toHaveTextContent(/named occasion of play/);
   fireEvent.click(within(sheet).getByRole("button", { name: "Close" }));
   expect(screen.queryByRole("dialog", { name: "About Event" })).not.toBeInTheDocument();
   expect(screen.getByRole("dialog", { name: "Event" })).toBeInTheDocument(); // the Event sheet itself stays
@@ -94,6 +102,12 @@ it("Projection, on Matchup", () => {
   expect(explain("Projection")).toHaveTextContent(/expected outcome of a Match between two Teams/);
 });
 
+it("Projection, on Matchup before any Matches", () => {
+  render(<NoMatchupYet on="tab" />);
+
+  expect(explain("Projection")).toHaveTextContent(/expected outcome of a Match/);
+});
+
 it("Momentum and Expectation Gap, on the Projection card", () => {
   const p = (id: string) => ({ id, displayName: id });
   render(
@@ -111,12 +125,12 @@ it("Momentum and Expectation Gap, on the Projection card", () => {
     />,
   );
 
-  expect(explain("Momentum")).toHaveTextContent(/rating trajectory/);
-  expect(explain("Expectation Gap")).toHaveTextContent(/head-to-head/);
+  expect(explain("Momentum")).toHaveTextContent(/Which Team's Ratings have been rising or falling/);
+  expect(explain("Expectation Gap")).toHaveTextContent(/beaten, or fallen short of, its expected results/);
 });
 
 it("Honour, on Your Honours", () => {
   render(<HonoursHeld honours={[{ id: "g-1", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]} />);
 
-  expect(explain("Honour")).toHaveTextContent(/an Admin gives a Player.*can't measure/);
+  expect(explain("Honour")).toHaveTextContent(/A Badge an Admin gives a Player.*can't measure/);
 });

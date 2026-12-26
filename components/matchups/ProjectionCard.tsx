@@ -9,7 +9,8 @@
 // ---------------------------------------------------------------------------
 
 import type { ReactNode } from "react";
-import { MetricInfoSheet, type MetricInfo } from "@/components/command/MetricInfoSheet";
+import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { TERM_INFO, type MetricInfo } from "@/lib/explanations";
 
 // ---------------------------------------------------------------------------
 // Metric explanation copy
@@ -27,14 +28,6 @@ const METRIC_INFO = {
   volatility: {
     label: "Volatility",
     body: "The uncertainty band around the win probability, shown as ±N%. It ranges from ±3% (very predictable — ratings are stable and consistent) to ±20% (highly unpredictable — one or more players have few matches or erratic recent results). A ±5% band means the true probability likely sits within 5 points of the displayed figure.",
-  },
-  momentum: {
-    label: "Momentum",
-    body: "Compares your team's recent rating trajectory to the opponents'. ↑↑ Hot or ↑ Rising means your side has been gaining ground; → Steady means no meaningful trend; ↓ Fading or ↓↓ Cold means the opponents have been trending upward. The number in parentheses is the raw score (typically −30 to +30).",
-  },
-  expectationGap: {
-    label: "Expectation Gap",
-    body: "How much your team has over- or under-performed the model's expectations in recent head-to-head matches, typically ranging from −15 to +15. Positive means you've beaten expectations consistently; negative means you've fallen short. Shown dimmed when fewer than 3 qualifying matches are on record — the value is unreliable at that point.",
   },
 } as const;
 
@@ -213,8 +206,8 @@ export default function ProjectionCard({
             <MetricChip label="Volatility"  value={volatility}                          info={METRIC_INFO.volatility} />
           </div>
           <div className="flex gap-2">
-            <MetricChip label="Momentum"  value={formatMomentum(momentum)}          info={METRIC_INFO.momentum} />
-            <MetricChip label="Exp. Gap"  value={signedNum(expectationGap, 1)}      info={METRIC_INFO.expectationGap} dimmed={expectationGapLowSample} />
+            <MetricChip label="Momentum"  value={formatMomentum(momentum)}          info={TERM_INFO.momentum} />
+            <MetricChip label="Exp. Gap"  value={signedNum(expectationGap, 1)}      info={TERM_INFO.expectationGap} dimmed={expectationGapLowSample} />
             {/* Empty spacer keeps row aligned with row above */}
             <div className="flex-1" />
           </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { MetricInfoSheet, type MetricInfo } from "@/components/command/MetricInfoSheet";
+import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import type { MetricInfo } from "@/lib/explanations";
 
 /**
  * A bottom sheet in the Enter Match palette, placed like the app's other sheets
@@ -41,7 +42,7 @@ export default function Sheet({
         <div className="flex items-center justify-between text-[19px]">
           <span className="flex items-center gap-2">
             <b>{title}</b>
-            {info && <MetricInfoSheet metric={info} />}
+            {info && <MetricInfoSheet metric={info} tone="enter" />}
           </span>
           {closeLabel && (
             <button type="button" onClick={onClose} className="py-1.5 font-bold text-(--em-act-text)">
