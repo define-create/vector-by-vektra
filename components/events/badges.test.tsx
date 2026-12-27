@@ -1,9 +1,10 @@
 /**
- * Badges next to names (#90, #108): the Leaderboard and the Podium show each
+ * Badges next to names (#90, #108): the Leaderboard shows each
  * Player's first two Badges beside their name as icons, each named for its
  * Badge, with a count of the rest, and nothing for a Player with none.
  * Tapping them opens the Player's Badges sheet with every Badge they show
- * (#109). Every name is made up.
+ * (#109). The Podium shows none: the Leaderboard below it does. Every name
+ * is made up.
  * @jest-environment jsdom
  */
 
@@ -67,12 +68,12 @@ it("draws a Badge that has no drawing yet as a star", () => {
   expect(drawingOf("Club Champion")).not.toBe(star);
 });
 
-it("shows them on the Podium too", () => {
+it("leaves them off the Podium: the Leaderboard below shows them", () => {
   render(<Podium players={players} />);
 
-  expect(iconsOf("Joel")).toEqual(["Founders", "Club Champion"]);
-  expect(badges("Joel").getByText("+2")).toBeInTheDocument();
-  expect(screen.queryByRole("button", { name: "Paul's Badges" })).not.toBeInTheDocument();
+  expect(screen.getByText("Joel")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Badges$/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole("img")).not.toBeInTheDocument();
 });
 
 /** Each row of the open sheet, as text: name, kind and Club, meaning. */
@@ -117,12 +118,4 @@ it("closes the sheet with its close button", () => {
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Close" }));
 
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-});
-
-it("opens the sheet from the Podium too", () => {
-  render(<Podium players={players} />);
-
-  fireEvent.click(screen.getByRole("button", { name: "Joel's Badges" }));
-
-  expect(rowsOf(screen.getByRole("dialog", { name: "Joel's Badges" }))).toHaveLength(4);
 });

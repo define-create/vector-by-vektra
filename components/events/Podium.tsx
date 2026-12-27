@@ -1,5 +1,4 @@
 import { type EventPlayer } from "@/lib/services/events";
-import { PlayerBadges } from "@/components/players/PlayerBadges";
 
 interface PodiumProps {
   /** The full leaderboard; the podium picks out ranks 1–3 itself. */
@@ -39,7 +38,6 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
             <p className="text-sm font-semibold text-zinc-100 leading-tight text-center">
               {player.displayName}
             </p>
-            <PlayerBadges name={player.displayName} badges={player.badges} className="mx-auto my-0.5" />
             <p className="text-xs text-zinc-400">
               {player.wins}W – {player.losses}L
             </p>

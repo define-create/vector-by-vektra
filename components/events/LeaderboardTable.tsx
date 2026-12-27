@@ -23,11 +23,13 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
                 {player.tied ? `T${player.rank}` : player.rank}
               </span>
 
-              {/* Name, then their Badges (#90) */}
-              <span className="text-sm text-zinc-200 min-w-0 truncate">
-                {player.displayName}
+              {/* Name, then their Badges close beside it (#90) */}
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span className="text-sm text-zinc-200 min-w-0 truncate">
+                  {player.displayName}
+                </span>
+                <PlayerBadges name={player.displayName} badges={player.badges} className="shrink-0 pr-2.5" />
               </span>
-              <PlayerBadges name={player.displayName} badges={player.badges} className="shrink-0 pr-2.5" />
               <span className="flex-1" />
 
               {/* W / L */}
