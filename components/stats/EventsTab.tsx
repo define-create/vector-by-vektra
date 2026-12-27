@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { TagSelector } from "@/components/events/TagSelector";
 import { Podium } from "@/components/events/Podium";
+import { SharePodium } from "@/components/events/SharePodium";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import { type EventData } from "@/lib/services/events";
@@ -16,9 +17,11 @@ interface EventsTabProps {
   lastEvent: string | null;
   /** An Account with no Player gets Home's get-your-history link here (#104). */
   hasPlayer: boolean;
+  /** The Account's Player: one who played in the Event can share its Podium (#106). */
+  myPlayerId?: string | null;
 }
 
-export default function EventsTab({ initialTags, lastEvent, hasPlayer }: EventsTabProps) {
+export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerId = null }: EventsTabProps) {
   const [selectedTag, setSelectedTag] = useState<string | null>(lastEvent);
   const [data, setData] = useState<EventData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -95,7 +98,14 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer }: EventsT
       {data && !loading && (
         <div className="flex flex-col gap-8">
           {data.matches.length > 0 && (
-            <Podium players={data.leaderboard} />
+            <Podium
+              players={data.leaderboard}
+              action={
+                selectedTag && myPlayerId && data.leaderboard.some((p) => p.id === myPlayerId) ? (
+                  <SharePodium key={selectedTag} tag={selectedTag} />
+                ) : undefined
+              }
+            />
           )}
           <LeaderboardTable players={data.leaderboard} />
           <EventMatchList matches={data.matches} />

@@ -164,6 +164,7 @@ model User {
   rosterAdditions      RosterEntry[]
   auditEvents          AuditEvent[]
   matchupShares        MatchupShare[]
+  podiumShares         PodiumShare[]
   disputesRaised       Dispute[]          @relation("DisputesRaised")
   disputesSettled      Dispute[]          @relation("DisputesSettled")
   invitesSent          InviteToken[]      @relation("InvitesSent")
@@ -480,6 +481,23 @@ model MatchupShare {
   createdAt       DateTime  @default(now())
   expiresAt       DateTime?
   viewCount       Int       @default(0)
+
+  // Relations
+  createdBy User @relation(fields: [createdByUserId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// PodiumShare (#106): an Event's Podium, frozen when a Player who played in it
+// shares it. The link's page shows only the snapshot, to anyone.
+// ---------------------------------------------------------------------------
+
+model PodiumShare {
+  id              String   @id @default(cuid())
+  tokenHash       String   @unique
+  createdByUserId String
+  snapshotJson    Json
+  createdAt       DateTime @default(now())
+  viewCount       Int      @default(0)
 
   // Relations
   createdBy User @relation(fields: [createdByUserId], references: [id])

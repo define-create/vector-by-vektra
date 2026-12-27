@@ -108,7 +108,7 @@ export default function StatsTabView({
           )
         )}
         {tab === "events" && (
-          <EventsTab initialTags={eventTags} lastEvent={lastEvent} hasPlayer={myPlayerId !== null} />
+          <EventsTab initialTags={eventTags} lastEvent={lastEvent} hasPlayer={myPlayerId !== null} myPlayerId={myPlayerId} />
         )}
       </div>
     </div>

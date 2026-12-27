@@ -98,6 +98,10 @@ insert into refresh_coverage values
   ('MatchupShare', 'tokenHash', 'deleted'),
   ('MatchupShare', 'createdByUserId', 'deleted'),
   ('MatchupShare', 'snapshotJson', 'deleted'),
+  ('PodiumShare', 'id', 'deleted'),
+  ('PodiumShare', 'tokenHash', 'deleted'),
+  ('PodiumShare', 'createdByUserId', 'deleted'),
+  ('PodiumShare', 'snapshotJson', 'deleted'),
 
   ('InviteToken', 'id', 'deleted'),
   ('InviteToken', 'tokenHash', 'deleted'),

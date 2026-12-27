@@ -8,7 +8,9 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-jest.mock("@/components/events/Podium", () => ({ Podium: () => <div>podium</div> }));
+jest.mock("@/components/events/Podium", () => ({
+  Podium: ({ action }: { action?: React.ReactNode }) => <div>podium{action}</div>,
+}));
 jest.mock("@/components/events/LeaderboardTable", () => ({ LeaderboardTable: () => <div>leaderboard</div> }));
 jest.mock("@/components/events/EventMatchList", () => ({ EventMatchList: () => <div>matches</div> }));
 
@@ -73,5 +75,76 @@ describe("an Account with no Player (#104)", () => {
     render(<EventsTab initialTags={[]} lastEvent={null} hasPlayer />);
 
     expect(screen.queryByRole("link", history)).not.toBeInTheDocument();
+  });
+});
+
+describe("sharing the Podium (#106)", () => {
+  const riley = { id: "p-riley", displayName: "Riley Chen", rating: 1000, wins: 3, losses: 0, rank: 1, tied: false };
+  const share = { name: "Share" };
+
+  beforeEach(() => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/events/share"
+        ? { ok: true, json: async () => ({ token: "t0k3n", url: "/p/t0k3n" }) }
+        : { ok: true, json: async () => ({ leaderboard: [riley], matches: [{}] }) },
+    );
+  });
+
+  it("offers Share on the Podium to a Player who played in the Event", async () => {
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+
+    expect(await screen.findByRole("button", share)).toBeInTheDocument();
+  });
+
+  it("doesn't offer it to a Player who didn't play in the Event", async () => {
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-kit" />);
+
+    await screen.findByText("leaderboard");
+    expect(screen.queryByRole("button", share)).not.toBeInTheDocument();
+  });
+
+  it("doesn't offer it to an Account with no Player", async () => {
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer={false} myPlayerId={null} />);
+
+    await screen.findByText("leaderboard");
+    expect(screen.queryByRole("button", share)).not.toBeInTheDocument();
+  });
+
+  it("shares the Event shown and opens the sheet with the link's picture", async () => {
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+    fireEvent.click(await screen.findByRole("button", share));
+
+    expect(await screen.findByRole("dialog", { name: "Share the Podium" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith("/api/events/share", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ tag: "Holiday Cup" }),
+    }));
+    expect(screen.getByRole("img", { name: "The shared Podium" })).toHaveAttribute("src", "/api/og/podium/t0k3n");
+    expect(screen.getByText("Anyone with the link sees this Podium. Nothing else from your Club.")).toBeInTheDocument();
+  });
+
+  it("copies the whole link", async () => {
+    const writeText = jest.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+    fireEvent.click(await screen.findByRole("button", share));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy link" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/t0k3n`));
+  });
+
+  it("hands the link to the phone's share sheet where there is one", async () => {
+    const nativeShare = jest.fn(async () => {});
+    Object.assign(navigator, { share: nativeShare });
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+    fireEvent.click(await screen.findByRole("button", share));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Share…" }));
+
+    await waitFor(() =>
+      expect(nativeShare).toHaveBeenCalledWith({ title: "Holiday Cup Podium", url: `${window.location.origin}/p/t0k3n` }),
+    );
+    delete (navigator as { share?: unknown }).share;
   });
 });

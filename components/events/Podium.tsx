@@ -1,8 +1,11 @@
+import { type ReactNode } from "react";
 import { type EventPlayer } from "@/lib/services/events";
 
 interface PodiumProps {
   /** The full leaderboard; the podium picks out ranks 1–3 itself. */
   players: EventPlayer[];
+  /** Shown at the right of the heading, such as Share (#106). */
+  action?: ReactNode;
 }
 
 interface PodiumSlotProps {
@@ -61,12 +64,15 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
   );
 }
 
-export function Podium({ players }: PodiumProps) {
+export function Podium({ players, action }: PodiumProps) {
   const atRank = (rank: number) => players.filter((p) => p.rank === rank);
 
   return (
     <div>
-      <p className="text-sm uppercase tracking-widest text-zinc-500 mb-3">Podium</p>
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <p className="text-sm uppercase tracking-widest text-zinc-500">Podium</p>
+        {action}
+      </div>
       {/* Order: Silver (2nd) · Gold (1st) · Bronze (3rd) */}
       <div className="flex items-end gap-1">
         <PodiumSlot players={atRank(2)} position={2} />

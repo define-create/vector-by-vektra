@@ -210,6 +210,7 @@ update "Dispute" set note = null where note is not null;
 update "GivenBadge" set note = null where note is not null; -- typed by an Admin, and can name someone (#90)
 update "AuditEvent" set metadata = null where metadata is not null;
 delete from "MatchupShare";
+delete from "PodiumShare"; -- working links, and names as they were (#106)
 delete from "InviteToken";
 delete from "EmailCode";
 delete from "WaitlistEntry"; -- emails left under "Start your club" (#76)

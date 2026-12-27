@@ -67,6 +67,9 @@ values ('a1', 'Player', 'p_shadow1', 'merge_player', 'u_admin',
 insert into "MatchupShare" (id, "tokenHash", "createdByUserId", "snapshotJson")
 values ('ms1', 'share-hash', 'u_linked', '{"players": ["Robin T.", "Casey Example"]}');
 
+insert into "PodiumShare" (id, "tokenHash", "createdByUserId", "snapshotJson")
+values ('ps1', 'podium-hash', 'u_linked', '{"sharedBy": "Robin Test", "podium": [{"rank": 1, "name": "Casey Example"}]}');
+
 -- Clubs named after real people, as the app names them or by hand.
 insert into "Club" (id, name, "timeZone", "createdByUserId", "createdAt")
 values

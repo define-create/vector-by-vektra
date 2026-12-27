@@ -34,6 +34,8 @@ describe("signed out", () => {
     "/s/abc",
     "/api/share/abc",
     "/api/og/matchup?p1=A",
+    "/p/abc", // a shared Podium (#106)
+    "/api/og/podium/abc", // and its picture
     "/invite/abc", // an Invite, opened by a newcomer (#67)
     "/api/invite/abc",
     "/api/invite/abc/claim",

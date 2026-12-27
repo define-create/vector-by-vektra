@@ -15,6 +15,7 @@ const PUBLIC_PATHS = [
   "/resend-verification",
   "/api/auth",
   "/s", // shared Projections
+  "/p", // shared Podiums (#106)
   "/api/share",
   "/api/og", // their preview images, fetched by messaging apps
   "/invite",
