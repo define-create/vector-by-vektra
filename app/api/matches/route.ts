@@ -15,17 +15,18 @@ import {
 } from "@/lib/services/batch-check";
 import { countMatchesToday, type EventClub } from "@/lib/services/event-choice";
 import type { NewPlayer } from "@/lib/services/match-batch";
-import { ensureEvent, findEventName, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { ensureEvent, findEventName, TagTaken } from "@/lib/services/event-record";
 import { addToRoster } from "@/lib/services/roster";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { overLimit } from "@/lib/services/limit-reply";
 import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { sendFlagNotification } from "@/lib/email";
 import { adminEmails } from "@/lib/services/club-roles";
 import { NO_CLUB, clubNameFor } from "@/lib/clubs";
-import { ClubLimitReached, clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
+import { ClubLimitReached, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { clubLimitReply, tagTakenReply } from "@/lib/replies";
+import { overLimit } from "@/lib/limit-reply";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches — records a batch of Matches (spec #15, "Recording a batch")
@@ -85,8 +86,7 @@ export async function POST(req: NextRequest) {
     // so they may record a Match they didn't play in. It's created in the
     // transaction below, so a save that fails creates no Club.
     const startsClub = request.club.id === NO_CLUB;
-    const noClubLeft = () => NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
-    if (startsClub && (await clubsLeftToStart(prisma, account)) < 1) return noClubLeft();
+    if (startsClub && (await clubsLeftToStart(prisma, account)) < 1) return clubLimitReply(account);
     const club = startsClub
       ? { id: NO_CLUB, name: clubNameFor(account.displayName), timeZone: clubTimeZone(request.deviceTimeZone) }
       : request.club;
@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
       );
     } catch (err: unknown) {
       // Another Club was started at the same moment and used the last place.
-      if (err instanceof ClubLimitReached) return noClubLeft();
+      if (err instanceof ClubLimitReached) return clubLimitReply(account);
       const prismaErr = err as { code?: string; meta?: { target?: string[] } };
       if (prismaErr?.code === "P2002" && prismaErr?.meta?.target?.includes("fingerprint")) {
         // A simultaneous save of the same Match took the fingerprint first.

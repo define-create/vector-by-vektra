@@ -1,8 +1,8 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
-import { closedClubReply } from "@/lib/services/closed-club";
 import { keepBoth } from "@/lib/services/recorded-twice";
+import { closedClubReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST { action: "keep" }: keeps both Matches of a "Recorded twice?" pair
@@ -12,7 +12,7 @@ import { keepBoth } from "@/lib/services/recorded-twice";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await signedInAdmin();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
   if (body?.action !== "keep") return NextResponse.json({ error: 'action must be "keep"' }, { status: 400 });

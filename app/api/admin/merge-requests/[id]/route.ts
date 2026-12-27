@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { signedInAdmin } from "@/lib/admin-access";
 import { decideMergeRequest } from "@/lib/services/merge-requests";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/merge-requests/[id] { decision: "approve" | "decline" } —
@@ -17,7 +18,7 @@ import { decideMergeRequest } from "@/lib/services/merge-requests";
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
 
   const body = (await req.json().catch(() => null)) as { decision?: unknown } | null;

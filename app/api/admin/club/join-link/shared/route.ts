@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { noteJoinLinkShared } from "@/lib/services/join-link";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST: the open Club's join link was copied or shared (#84). Its Admins only.
@@ -11,7 +12,7 @@ import { noteJoinLinkShared } from "@/lib/services/join-link";
 
 export async function POST() {
   const admin = await signedInAdmin();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) return forbiddenReply();
   const first = await noteJoinLinkShared(prisma, admin.clubId, new Date());
   return NextResponse.json({ first });
 }

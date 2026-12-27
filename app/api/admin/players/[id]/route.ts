@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/admin/players/[id]
@@ -14,7 +15,7 @@ export async function PATCH(
 ) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const adminId = admin.userId;
 

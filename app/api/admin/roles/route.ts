@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { giveRole, listRoles, removeRole, type ClubRoleKind } from "@/lib/services/club-roles";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // Club roles (#77): an Admin of the open Club (#78), or the Vector Team, gives
@@ -15,20 +15,19 @@ import { closedClubReply } from "@/lib/services/closed-club";
 // ---------------------------------------------------------------------------
 
 const refuse = (status: number, error: string) => NextResponse.json({ error }, { status });
-const forbidden = () => refuse(403, "Forbidden");
 const listReply = async (clubId: string) => NextResponse.json(await listRoles(prisma, clubId, new Date()));
 
 const isRole = (v: unknown): v is ClubRoleKind => v === "admin" || v === "scorekeeper";
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   return listReply(admin.clubId);
 }
 
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   const { userId: byUserId, clubId } = admin;
 
@@ -47,7 +46,7 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   const { userId: byUserId, clubId } = admin;
 

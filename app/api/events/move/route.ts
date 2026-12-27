@@ -4,12 +4,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { openClubOf } from "@/lib/services/open-club";
-import { noClubReply } from "@/lib/services/no-club-reply";
 import { NO_CLUB } from "@/lib/clubs";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { countMatchesToday } from "@/lib/services/event-choice";
-import { findEventName, moveTodaysMatches, TagTaken, tagTakenReply } from "@/lib/services/event-record";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { findEventName, moveTodaysMatches, TagTaken } from "@/lib/services/event-record";
+import { closedClubReply, noClubReply, tagTakenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // Moving the Matches this Account recorded this Club Day to another Event (#39).

@@ -4,7 +4,6 @@
  * the Event's own spelling: these functions return it.
  */
 
-import { NextResponse } from "next/server";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { nameKey, normaliseName } from "@/lib/name-key";
 import { todaysMatches, type EventClub } from "@/lib/services/event-choice";
@@ -27,15 +26,9 @@ export class TagTaken extends Error {
   }
 }
 
-const takenMessage = (eventName: string, nextStep = "Choose another name.") =>
+/** What a Recorder is told about a TagTaken, then what to do next. */
+export const takenMessage = (eventName: string, nextStep = "Choose another name.") =>
   `Another Club already has an Event called “${eventName}”. ${nextStep}`;
-
-/**
- * What a route answers for TagTaken. On Enter Match the Event is the chip at
- * the top, far from the message, so that screen's reply says where to go.
- */
-export const tagTakenReply = (err: TagTaken, nextStep?: string) =>
-  NextResponse.json({ error: "tag_taken", message: takenMessage(err.eventName, nextStep) }, { status: 409 });
 
 /** The Event with this name key, and its Club. */
 const eventByKey = (db: EventDb, key: string) =>

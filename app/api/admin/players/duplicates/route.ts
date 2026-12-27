@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { playersOfClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/players/duplicates
@@ -11,7 +12,7 @@ import { prisma } from "@/lib/db";
 export async function GET() {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
 
   // Fetch all active shadow profiles with match counts

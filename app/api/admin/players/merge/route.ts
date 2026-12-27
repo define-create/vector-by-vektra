@@ -3,6 +3,7 @@ import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { mergePlayers } from "@/lib/services/merge-players";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/merge
@@ -13,7 +14,7 @@ import { mergePlayers } from "@/lib/services/merge-players";
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const adminId = admin.userId;
 

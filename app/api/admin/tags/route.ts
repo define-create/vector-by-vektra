@@ -3,9 +3,9 @@ import { revalidateTag } from "next/cache";
 import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { renameEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { renameEvent, TagTaken } from "@/lib/services/event-record";
 import { normaliseName } from "@/lib/name-key";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply, tagTakenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/tags
@@ -15,7 +15,7 @@ import { closedClubReply } from "@/lib/services/closed-club";
 export async function GET() {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
 
   const rows = await prisma.match.groupBy({
@@ -42,7 +42,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   if (admin.closed) return closedClubReply();
   const adminId = admin.userId;

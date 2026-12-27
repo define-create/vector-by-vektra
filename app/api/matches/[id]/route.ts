@@ -4,10 +4,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
-import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { closedClubReply, isClubClosed } from "@/lib/services/closed-club";
+import { isClubClosed } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply, tagTakenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/matches/[id]
@@ -79,7 +80,7 @@ export async function PATCH(
 
     // Verify the match belongs to the session user
     if (match.enteredByUserId !== session.user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return forbiddenReply();
     }
 
     // The correction window: until midnight (club time) on the day the Match was recorded

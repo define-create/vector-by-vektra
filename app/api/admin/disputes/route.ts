@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { signedInAdmin } from "@/lib/admin-access";
 import { listOpenDisputes } from "@/lib/services/disputes";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/disputes — the open Club's open Disputes, the oldest first
@@ -10,7 +11,7 @@ import { listOpenDisputes } from "@/lib/services/disputes";
 export async function GET() {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   return NextResponse.json({ disputes: await listOpenDisputes({}, admin.clubId) });
 }

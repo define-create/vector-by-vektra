@@ -4,12 +4,12 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { normaliseName } from "@/lib/name-key";
 import { openClubIdOf } from "@/lib/services/open-club";
-import { noClubReply } from "@/lib/services/no-club-reply";
 import { NO_CLUB } from "@/lib/clubs";
 import { databaseSourceFor } from "@/lib/screen-data/database";
-import { deleteUnusedEvent, ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { deleteUnusedEvent, ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { getEventData } from "@/lib/services/events";
-import { closedClubReply, isClubClosed } from "@/lib/services/closed-club";
+import { isClubClosed } from "@/lib/services/closed-club";
+import { closedClubReply, noClubReply, tagTakenReply } from "@/lib/replies";
 
 // Public (auth-required) event data endpoint — no admin role check.
 

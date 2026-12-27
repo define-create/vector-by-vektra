@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/recompute/runs
@@ -9,7 +10,7 @@ import { signedInAdmin } from "@/lib/admin-access";
 
 export async function GET() {
   if (!(await signedInAdmin())) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const runs = await prisma.ratingRun.findMany({
     orderBy: { startedAt: "desc" },

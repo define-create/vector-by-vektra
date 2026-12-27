@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { removeMember } from "@/lib/services/club-lifecycle";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // The open Club's Members (#85), for its Admins and the Vector Team.
@@ -13,11 +14,10 @@ import { removeMember } from "@/lib/services/club-lifecycle";
 
 export const LAST_ADMIN_REMOVED = "They're this Club's only Admin. Make someone else an Admin first.";
 
-const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   const rows = await prisma.clubMember.findMany({
     where: { clubId: admin.clubId, leftAt: null },
     include: { player: { select: { displayName: true, deletedAt: true } } },
@@ -31,7 +31,7 @@ export async function GET() {
 
 export async function DELETE(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   const playerId = req.nextUrl.searchParams.get("playerId");
   if (!playerId) return NextResponse.json({ error: "playerId is required" }, { status: 400 });
 

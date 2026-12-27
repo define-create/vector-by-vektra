@@ -1,11 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
-import { closedClubReply } from "@/lib/services/closed-club";
-import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
+import { hasEmail } from "@/lib/services/email-needed";
 import { takeBackHonour } from "@/lib/services/honours";
 import { revalidateBadges } from "@/lib/revalidate-badges";
 import { HONOURS_EMAIL_NEEDED } from "../route";
+import { closedClubReply, emailNeededReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST { action: "take_back" }: takes back an Honour given in the open Club
@@ -15,7 +15,7 @@ import { HONOURS_EMAIL_NEEDED } from "../route";
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await signedInAdmin();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply(HONOURS_EMAIL_NEEDED);
   const body = (await req.json().catch(() => null)) as { action?: unknown } | null;

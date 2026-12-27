@@ -28,7 +28,7 @@ const SAM = {
 let account: typeof SAM;
 let started: number;
 const tx = {
-  $queryRaw: jest.fn(async (..._query: unknown[]) => []),
+  $queryRaw: jest.fn<Promise<unknown[]>, unknown[]>(async () => []),
   club: { count: jest.fn(async () => started), create: jest.fn(async ({ data }) => ({ id: "club-new", name: data.name, timeZone: data.timeZone })) },
   clubRole: { create: jest.fn() },
   clubMember: { create: jest.fn() },

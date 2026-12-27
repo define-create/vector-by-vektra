@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { playersOfClub, signedInAdmin } from "@/lib/admin-access";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/players?q=&page=
@@ -12,7 +13,7 @@ const PAGE_SIZE = 20;
 export async function GET(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const { searchParams } = req.nextUrl;
   const q = searchParams.get("q")?.trim() ?? "";

@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
-import { closedClubReply } from "@/lib/services/closed-club";
-import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
+import { hasEmail } from "@/lib/services/email-needed";
 import { giveHonour, honoursIn, honoursList, HONOUR_NOTE_MAX } from "@/lib/services/honours";
 import { revalidateBadges } from "@/lib/revalidate-badges";
+import { closedClubReply, emailNeededReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // Honours in the open Club (#90).
@@ -20,12 +20,11 @@ import { revalidateBadges } from "@/lib/revalidate-badges";
 
 export const HONOURS_EMAIL_NEEDED = "Add your email on your Profile first: giving Honours needs one.";
 
-const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const invalid = (error: string) => NextResponse.json({ error }, { status: 400 });
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   const memberships = await prisma.clubMember.findMany({
     where: { clubId: admin.clubId, leftAt: null, player: { deletedAt: null } },
     include: { player: true },
@@ -39,7 +38,7 @@ export async function GET() {
 
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   if (!(await hasEmail(prisma, admin.userId))) return emailNeededReply(HONOURS_EMAIL_NEEDED);
 

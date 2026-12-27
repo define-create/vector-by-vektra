@@ -5,7 +5,7 @@ import { deleteClub, endingsAllowed } from "@/lib/services/club-lifecycle";
 import { runRecompute } from "@/lib/services/recompute";
 import { signedInAdmin } from "@/lib/admin-access";
 import { CLUB_NAME_RULE, MAX_CLUB_NAME_LENGTH, tidyName } from "@/lib/names";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // The open Club, for its Admins and the Vector Team.
@@ -27,11 +27,10 @@ export const ALREADY_SHARED = "Its link was already shared, so the Club keeps it
 
 export const HAS_MATCHES = "A Club with Matches can't be deleted. Close it instead: its history stays.";
 
-const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   const [club, matches] = await Promise.all([
     prisma.club.findUnique({ where: { id: admin.clubId }, select: { name: true } }),
     prisma.match.count({ where: { clubId: admin.clubId, voidedAt: null } }),
@@ -42,7 +41,7 @@ export async function GET() {
 
 export async function DELETE() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   const result = await prisma.$transaction((tx) =>
     deleteClub(tx, { clubId: admin.clubId, byUserId: admin.userId, vectorTeam: admin.vectorTeam }, new Date()),
   );
@@ -67,7 +66,7 @@ export async function DELETE() {
 
 export async function PATCH(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
 
   const body = (await req.json().catch(() => null)) as { name?: unknown } | null;

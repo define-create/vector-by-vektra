@@ -146,7 +146,7 @@ export function fakeTx(events = fakeEvents()) {
     rosterEntry: { createMany: jest.fn() },
     // A first Match starts a Club (#83), counting the limit again with the
     // Account's row locked.
-    $queryRaw: jest.fn(async (..._query: unknown[]) => []),
+    $queryRaw: jest.fn<Promise<unknown[]>, unknown[]>(async () => []),
     club: {
       count: jest.fn(async () => 0),
       create: jest.fn(async ({ data }: { data: { name: string; timeZone: string } }) => ({

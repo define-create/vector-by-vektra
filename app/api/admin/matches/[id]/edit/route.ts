@@ -3,11 +3,11 @@ import { revalidateTag } from "next/cache";
 import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { ensureEvent, TagTaken, tagTakenReply } from "@/lib/services/event-record";
+import { ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { settleWithMatch } from "@/lib/services/settle-dispute";
 import { runRecompute } from "@/lib/services/recompute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply, tagTakenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/matches/[id]/edit
@@ -28,7 +28,7 @@ export async function POST(
 ) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   if (admin.closed) return closedClubReply();
   const adminId = admin.userId;

@@ -3,6 +3,7 @@ import { signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { isGuest } from "@/lib/guests";
 import { heldRoles, type ClubRoleKind } from "@/lib/services/club-roles";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/users?q=<name, handle or email>
@@ -14,7 +15,7 @@ import { heldRoles, type ClubRoleKind } from "@/lib/services/club-roles";
 export async function GET(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
 
   const q = req.nextUrl.searchParams.get("q");

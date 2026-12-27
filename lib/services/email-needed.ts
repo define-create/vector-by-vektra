@@ -2,7 +2,6 @@
 // Profile first, without losing anything. Club merges (#86) and Honours (#90)
 // need one.
 
-import { NextResponse } from "next/server";
 import type { PrismaClient } from "@/app/generated/prisma/client";
 import { isGuest } from "@/lib/guests";
 
@@ -11,7 +10,3 @@ export async function hasEmail(db: Pick<PrismaClient, "user">, userId: string) {
   const account = await db.user.findUnique({ where: { id: userId }, select: { guestSince: true } });
   return account !== null && !isGuest(account);
 }
-
-/** What a Guest is told when what they tried needs an email. */
-export const emailNeededReply = (message: string) =>
-  NextResponse.json({ error: "email_needed", message }, { status: 403 });

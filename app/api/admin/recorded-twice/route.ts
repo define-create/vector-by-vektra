@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { listRecordedTwice } from "@/lib/services/recorded-twice";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // GET: { pairs } — the open Club's "Recorded twice?" Matches (#87): two live
@@ -12,6 +13,6 @@ import { listRecordedTwice } from "@/lib/services/recorded-twice";
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) return forbiddenReply();
   return NextResponse.json({ pairs: await listRecordedTwice(prisma, admin.clubId) });
 }

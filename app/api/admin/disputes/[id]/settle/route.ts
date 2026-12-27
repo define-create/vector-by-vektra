@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { signedInAdmin } from "@/lib/admin-access";
 import { parseBatch } from "@/lib/services/match-batch";
 import { acceptDispute, namesMe, rejectDispute } from "@/lib/services/settle-dispute";
-import { closedClubReply } from "@/lib/services/closed-club";
+import { closedClubReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/disputes/[id]/settle — an Admin settles a Dispute (#48).
@@ -22,7 +22,7 @@ const badRequest = (message: string) => NextResponse.json({ error: "invalid_requ
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   if (admin.closed) return closedClubReply();
   const { userId: adminId, clubId: inClub } = admin;

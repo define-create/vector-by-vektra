@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { playersOfClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/bulk-delete
@@ -11,7 +12,7 @@ import { writeAuditEvent } from "@/lib/services/audit";
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const adminId = admin.userId;
 

@@ -2,10 +2,10 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
-import { closedClubReply } from "@/lib/services/closed-club";
 import { answerMergeRequest, emailMerged, CLUB_MERGE_REFUSALS } from "@/lib/services/club-merge";
-import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
+import { hasEmail } from "@/lib/services/email-needed";
 import { EMAIL_NEEDED } from "../route";
+import { closedClubReply, emailNeededReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST { action }: answers a waiting Club merge request (#86) from the open
@@ -21,7 +21,7 @@ type Action = (typeof ACTIONS)[number];
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const admin = await signedInAdmin();
-  if (!admin) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!admin) return forbiddenReply();
   const { id } = await params;
   const body = (await req.json().catch(() => null)) as { action?: unknown } | null;
   const action = ACTIONS.find((a) => a === body?.action) as Action | undefined;

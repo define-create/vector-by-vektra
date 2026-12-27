@@ -2,8 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
-import { closedClubReply } from "@/lib/services/closed-club";
-import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
+import { hasEmail } from "@/lib/services/email-needed";
 import { clubForJoinToken, DEAD_LINK_MESSAGE, tokenFromJoinLink } from "@/lib/services/join-link";
 import {
   askToMerge,
@@ -15,6 +14,7 @@ import {
   mergesClubsDirectly,
   previewClubMerge,
 } from "@/lib/services/club-merge";
+import { closedClubReply, emailNeededReply, forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // Club merge (#86): the open Club (B) merged into another (A), for B's Admins
@@ -38,18 +38,17 @@ export const EMAIL_NEEDED = "Add your email on your Profile first: a Club merge 
 const clubMergeEmailNeeded = () => emailNeededReply(EMAIL_NEEDED);
 export const ALREADY_ASKED = "This Club is already waiting for an answer. Withdraw that request first.";
 
-const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const refused = (message: string, status = 409) => NextResponse.json({ error: message }, { status });
 
 export async function GET() {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   return NextResponse.json(await clubMergeState(prisma, admin.clubId, admin.userId));
 }
 
 export async function POST(req: NextRequest) {
   const admin = await signedInAdmin();
-  if (!admin) return forbidden();
+  if (!admin) return forbiddenReply();
   if (admin.closed) return closedClubReply();
   if (!(await hasEmail(prisma, admin.userId))) return clubMergeEmailNeeded();
 

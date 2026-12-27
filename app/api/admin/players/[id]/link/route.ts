@@ -3,6 +3,7 @@ import { revalidateTag } from "next/cache";
 import { playersInClub, signedInAdmin } from "@/lib/admin-access";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { forbiddenReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/admin/players/[id]/link
@@ -15,7 +16,7 @@ export async function POST(
 ) {
   const admin = await signedInAdmin();
   if (!admin) {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    return forbiddenReply();
   }
   const adminId = admin.userId;
 
