@@ -165,6 +165,12 @@ describe("merging directly", () => {
     expect(names).toEqual({ "p-ellis": ["Most Improved", "Good Sport"], "p-u-alex": ["Club Champion"] });
     expect(row("givenBadge", "g-a-improved").takenBackAt).toBeNull();
     expect(row("givenBadge", "g-b-improved").takenBackAt).toEqual(expect.any(Date));
+    // Each one taken back is in the Audit Log, in A, as a merge took it back.
+    const takenBack = fake.db.auditEvent.filter((a) => a.actionType === "take_back_honour");
+    expect(takenBack.map((a) => [a.entityId, a.clubId, a.metadata])).toEqual([
+      ["p-ellis", A, { name: "Most Improved", byMerge: true }],
+      ["p-u-casey", A, { name: "Club Champion", byMerge: true }],
+    ]);
   });
 
   it("moves B's unused Invites to A, so they still work, and leaves used ones", async () => {

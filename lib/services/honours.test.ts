@@ -52,6 +52,12 @@ it("keeps one of each Honour in a Club when two Players who both hold it are mer
   expect(await names(RIVER, "p-keep")).toEqual(["Founders", "Most Improved"]);
   const live = fake.db.givenBadge.filter((g) => g.takenBackAt === null).map((g) => g.id).sort();
   expect(live).toEqual(["g-dupe-river", "g-keep", "g-keep-founders"]);
+  // Each one the merge took back is in the Audit Log, against the kept Player.
+  const takenBack = fake.db.auditEvent.filter((a) => a.actionType === "take_back_honour");
+  expect(takenBack.map((a) => [a.entityId, a.clubId, a.adminUserId, a.metadata])).toEqual([
+    ["p-keep", HARBOUR, null, { name: "Most Improved", byMerge: true }],
+    ["p-keep", null, null, { name: "Founders", byMerge: true }],
+  ]);
 });
 
 it("lists the Badges a Player holds for their Profile, in the list's order, with their notes", async () => {

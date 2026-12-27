@@ -79,17 +79,23 @@ export async function giveHonour(db: Db, gift: HonourGift, now: Date): Promise<G
 }
 
 /** Takes back a given badge, with an Audit Log entry. */
+/**
+ * Takes back a given badge, in the Audit Log as well. A merge takes back the
+ * ones that would clash where they land: `byMerge`, logged in the Club they
+ * landed in, by the Admin who merged, if any.
+ */
 async function takeBack(
-  db: Db,
+  db: Pick<Db, "givenBadge" | "auditEvent">,
   given: { id: string; playerId: string; clubId: string | null; badge: { name: string } },
-  byUserId: string,
+  byUserId: string | null,
   now: Date,
+  byMerge = false,
 ) {
   await db.givenBadge.update({ where: { id: given.id }, data: { takenBackAt: now, takenBackByUserId: byUserId } });
   await db.auditEvent.create({
     data: {
       entityType: "Player", entityId: given.playerId, actionType: "take_back_honour", adminUserId: byUserId,
-      clubId: given.clubId, metadata: { name: given.badge.name },
+      clubId: given.clubId, metadata: byMerge ? { name: given.badge.name, byMerge } : { name: given.badge.name },
     },
   });
 }
@@ -119,7 +125,7 @@ export async function takeBackHonour(db: Db, { id, clubId, byUserId }: HonourTak
  * `into` is the kept Player (a Player merge) or the kept Club (a Club merge).
  */
 export async function takeBackClashes(
-  db: GivenDb,
+  db: Pick<Db, "givenBadge" | "auditEvent">,
   moving: Prisma.GivenBadgeWhereInput,
   into: { playerId: string } | { clubId: string },
   byUserId: string | null,
@@ -135,9 +141,7 @@ export async function takeBackClashes(
       (s) =>
         s.badgeId === m.badgeId && s.clubId === landed.clubId && (s.playerId === landed.playerId || m.badge.oneHolder),
     );
-    if (clash) {
-      await db.givenBadge.update({ where: { id: m.id }, data: { takenBackAt: now, takenBackByUserId: byUserId } });
-    }
+    if (clash) await takeBack(db, landed, byUserId, now, true);
   }
 }
 
