@@ -26,7 +26,7 @@ import { prisma } from "@/lib/db";
 import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { sendDisputeNotification } from "@/lib/email";
 import { runRecompute } from "@/lib/services/recompute";
-import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, PARTNER, at, id, type Slot } from "../../test-fixtures";
+import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, PARTNER, at, id, membersById, type PlayerLookup, type Slot } from "../../test-fixtures";
 import { POST } from "./route";
 
 const NOW = "2026-12-18T20:00:00.000Z"; // 3 pm on Friday, Dec 18 in New York
@@ -117,9 +117,10 @@ beforeEach(() => {
   Object.assign(prisma, { clubRole: clubRoleTable(roles) });
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   sameName = [];
-  // Players asked for by id, or the Club's Unclaimed Players with a typed name (#80).
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
-    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
+  // Players asked for by id, each a Member of the Match's Club, or the Club's
+  // Unclaimed Players with a typed name (#80).
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: PlayerLookup) =>
+    args.where.id ? membersById(args) : sameName) as never);
   jest.mocked(prisma.$transaction).mockImplementation((async (fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
   jest.mocked(prisma.dispute.create).mockImplementation((async ({ data }: { data: ReturnType<typeof created> }) => {
     const rows = (data.players!.createMany!.data as { team: number; playerId?: string; newName?: string }[]);

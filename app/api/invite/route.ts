@@ -7,8 +7,8 @@ import { environment } from "@/lib/environment";
 import { sendInviteEmail } from "@/lib/email";
 import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
 import { canRecordForOthers } from "@/lib/services/club-roles";
+import { openClubIdOf } from "@/lib/services/open-club";
 
 // ---------------------------------------------------------------------------
 // POST /api/invite { playerId, email? }
@@ -16,6 +16,8 @@ import { canRecordForOthers } from "@/lib/services/club-roles";
 // Whoever makes it vouches for the person it's for, so they must know the
 // Player: they played a Match with them, recorded a Match they're in, or are
 // an Admin or Scorekeeper. A Guest never can. The email is optional.
+// It's made in the inviter's open Club, for one of its Members, and all of
+// that is within the Club: claiming the Invite makes you a Member of it.
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
@@ -60,7 +62,8 @@ export async function POST(req: NextRequest) {
         { status: 403 },
       );
     }
-    if (!(await knowsPlayer(inviter, playerId))) {
+    const clubId = await openClubIdOf(prisma, inviter.id);
+    if (!(await knowsPlayer(inviter, playerId, clubId))) {
       return NextResponse.json(
         { error: "You can send an Invite for someone you played with or recorded in a Match." },
         { status: 403 },
@@ -78,6 +81,7 @@ export async function POST(req: NextRequest) {
         playerId,
         invitedByUserId: session.user.id,
         invitedEmail: email ?? null,
+        clubId,
         expiresAt,
       },
     });
@@ -124,14 +128,17 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * Whether this Account can vouch for the Player: an Admin or Scorekeeper, or
- * someone who recorded or played in a Match with them that isn't Void.
+ * Whether this Account can vouch for the Player in the Club: the Player is a
+ * Member of it, and the Account is its Admin or Scorekeeper, or recorded or
+ * played in a Match there with them that isn't Void.
  */
-async function knowsPlayer(inviter: { id: string }, playerId: string): Promise<boolean> {
-  if (await canRecordForOthers(prisma, inviter.id, FOUNDERS_CLUB_ID)) return true;
+async function knowsPlayer(inviter: { id: string }, playerId: string, clubId: string): Promise<boolean> {
+  const member = await prisma.clubMember.findFirst({ where: { clubId, playerId, leftAt: null }, select: { playerId: true } });
+  if (!member) return false;
+  if (await canRecordForOthers(prisma, inviter.id, clubId)) return true;
 
   const recorded = await prisma.match.findFirst({
-    where: { enteredByUserId: inviter.id, voidedAt: null, participants: { some: { playerId } } },
+    where: { enteredByUserId: inviter.id, clubId, voidedAt: null, participants: { some: { playerId } } },
     select: { id: true },
   });
   if (recorded) return true;
@@ -139,7 +146,7 @@ async function knowsPlayer(inviter: { id: string }, playerId: string): Promise<b
   const own = await prisma.player.findFirst({ where: { userId: inviter.id, deletedAt: null }, select: { id: true } });
   if (!own) return false;
   const played = await prisma.matchParticipant.findFirst({
-    where: { playerId: own.id, match: { voidedAt: null, participants: { some: { playerId } } } },
+    where: { playerId: own.id, match: { clubId, voidedAt: null, participants: { some: { playerId } } } },
     select: { id: true },
   });
   return Boolean(played);

@@ -19,13 +19,36 @@ export const ME = {
   deletedAt: null,
   clubMemberships: [{ clubId: "founders-club" }],
 };
-export const PARTNER = { id: "p2", displayName: "Blake", userId: null, claimed: false, deletedAt: null };
-export const OPP1 = { id: "p3", displayName: "Casey", userId: "user-3", claimed: true, deletedAt: null };
-export const OPP2 = { id: "p4", displayName: "Drew", userId: null, claimed: false, deletedAt: null };
-export const OTHER1 = { id: "p5", displayName: "Emery", userId: null, claimed: false, deletedAt: null };
-export const OTHER2 = { id: "p6", displayName: "Finn", userId: null, claimed: false, deletedAt: null };
+// Everyone else is a Member of the Founders Club too, except Glenn.
+const founder = { deletedAt: null, clubMemberships: [{ clubId: "founders-club" }] };
+export const PARTNER = { id: "p2", displayName: "Blake", userId: null, claimed: false, ...founder };
+export const OPP1 = { id: "p3", displayName: "Casey", userId: "user-3", claimed: true, ...founder };
+export const OPP2 = { id: "p4", displayName: "Drew", userId: null, claimed: false, ...founder };
+export const OTHER1 = { id: "p5", displayName: "Emery", userId: null, claimed: false, ...founder };
+export const OTHER2 = { id: "p6", displayName: "Finn", userId: null, claimed: false, ...founder };
+/** An Unclaimed Player of another Club, never in the Founders Club. */
+export const OUTSIDER = {
+  id: "p7",
+  displayName: "Glenn",
+  userId: null,
+  claimed: false,
+  deletedAt: null,
+  clubMemberships: [{ clubId: "club-harbour" }],
+};
 
-export const KNOWN_PLAYERS = [ME, PARTNER, OPP1, OPP2, OTHER1, OTHER2];
+export const KNOWN_PLAYERS = [ME, PARTNER, OPP1, OPP2, OTHER1, OTHER2, OUTSIDER];
+
+/** A lookup of Players by id, as the Match check makes it, with the Club whose memberships it reads. */
+export type PlayerLookup = { where: { id?: { in: string[] } }; include?: { clubMemberships: { where: { clubId: string } } } };
+
+/**
+ * The Players asked for by id, each a Member of the Club asked about: for a
+ * Correction or a Dispute, whose Players are already in the Match's Club.
+ */
+export function membersById(args: PlayerLookup) {
+  const clubId = args.include?.clubMemberships.where.clubId;
+  return KNOWN_PLAYERS.filter((p) => args.where.id?.in.includes(p.id)).map((p) => ({ ...p, clubMemberships: [{ clubId }] }));
+}
 
 export type Slot = { playerId: string } | { name: string; confirmed?: boolean } | { me: true };
 

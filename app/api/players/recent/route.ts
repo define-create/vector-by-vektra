@@ -9,7 +9,8 @@ import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
 // ---------------------------------------------------------------------------
 // GET /api/players/recent
 // Recent Players for the names on Enter Match, most recent first (up to 10,
-// ordered by lib/recent-players.ts):
+// ordered by lib/recent-players.ts), from the open Club's Matches only: a
+// Match is recorded there, and only its Members can be in it.
 //   players             — from Matches you played in
 //   canRecordForOthers  — whether you are an Admin or a Scorekeeper
 //   othersPlayers       — if so: from Matches you played in or recorded, for
@@ -70,16 +71,17 @@ export async function GET() {
     select: { player: { select: { id: true, deletedAt: true } } },
   });
   const myPlayerId = account?.player && !account.player.deletedAt ? account.player.id : null;
+  const clubId = await openClubIdOf(prisma, userId);
 
   const playedIn: Prisma.MatchWhereInput | null = myPlayerId
     ? { participants: { some: { playerId: myPlayerId } } }
     : null;
-  const players = playedIn ? orderRecentPlayers(await recentMatches(playedIn), myPlayerId) : [];
-  if (!(await mayRecordForOthers(prisma, userId, await openClubIdOf(prisma, userId)))) {
+  const players = playedIn ? orderRecentPlayers(await recentMatches({ clubId, ...playedIn }), myPlayerId) : [];
+  if (!(await mayRecordForOthers(prisma, userId, clubId))) {
     return NextResponse.json({ players, canRecordForOthers: false });
   }
 
-  const recordedOrPlayed = { OR: [...(playedIn ? [playedIn] : []), { enteredByUserId: userId }] };
+  const recordedOrPlayed = { clubId, OR: [...(playedIn ? [playedIn] : []), { enteredByUserId: userId }] };
   const othersPlayers = orderRecentPlayers(await recentMatches(recordedOrPlayed), myPlayerId);
   return NextResponse.json({ players, canRecordForOthers: true, othersPlayers });
 }

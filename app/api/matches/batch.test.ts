@@ -63,6 +63,7 @@ import {
   OPP2,
   OTHER1,
   OTHER2,
+  OUTSIDER,
   KNOWN_PLAYERS,
   at,
   batchRequest,
@@ -111,6 +112,8 @@ function signIn(
 }
 
 let sameName: object[] = [];
+/** Clubs every fixture Player but Glenn is also a Member of, beyond the Founders Club. */
+let everyoneAlsoIn: string[] = [];
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -128,9 +131,12 @@ beforeEach(() => {
   clubLimit = null;
   signIn("user");
   sameName = [];
-  // Players asked for by id, or the open Club's Unclaimed Players with a typed name.
+  everyoneAlsoIn = [];
+  // Players asked for by id, with their Clubs, or the open Club's Unclaimed Players with a typed name.
+  const withClubs = (p: (typeof KNOWN_PLAYERS)[number]) =>
+    p === OUTSIDER ? p : { ...p, clubMemberships: [...p.clubMemberships, ...everyoneAlsoIn.map((clubId) => ({ clubId }))] };
   jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
-    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
+    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)).map(withClubs) : sameName) as never);
   // The Recorder's own Player, for the open Club's lookup; no other Player has a typed name.
   jest.mocked(prisma.player.findFirst).mockImplementation((async (args: { where: { userId?: string } }) =>
     args.where.userId === ME_USER ? { id: ME.id } : null) as never);
@@ -475,6 +481,23 @@ describe("validation", () => {
     expect(await problemsFor([myMatch({ team2: [id(OPP1.id), id("no-such-player")] })])).toEqual([
       { index: 0, problem: "player_not_found" },
     ]);
+  });
+
+  it("refuses a Player of another Club sent by id, and makes them no Member", async () => {
+    expect(await problemsFor([myMatch({ team2: [id(OPP1.id), id(OUTSIDER.id)] })])).toEqual([
+      { index: 0, problem: "player_not_found" },
+    ]);
+    expect(tx.clubMember.createMany).not.toHaveBeenCalled();
+  });
+
+  it("takes a Player of this Club sent by id, though they're a Member of another Club too", async () => {
+    const both = { ...OUTSIDER, id: "p8", clubMemberships: [{ clubId: "club-harbour" }, { clubId: "founders-club" }] };
+    jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
+      args.where.id ? [...KNOWN_PLAYERS, both].filter((p) => args.where.id!.in.includes(p.id)) : []) as never);
+
+    const res = await post({ matches: [myMatch({ team2: [id(OPP1.id), id(both.id)] })] });
+
+    expect(res.status).toBe(201);
   });
 
   it("saves nothing when one Match of several is invalid, naming it", async () => {
@@ -865,9 +888,10 @@ describe("the Guest limit: 3 Matches per Club Day in each Club (#62)", () => {
 // ---------------------------------------------------------------------------
 
 describe("the open Club (#78)", () => {
-  /** Avery plays in Harbour Lane, a Club in Tokyo, and has it open. */
+  /** Avery plays in Harbour Lane, a Club in Tokyo, with the others, and has it open. */
   function openHarbour() {
     memberOf = ["founders-club", "club-harbour"];
+    everyoneAlsoIn = ["club-harbour"];
     openClubId = "club-harbour";
   }
 
@@ -918,6 +942,7 @@ describe("the open Club (#78)", () => {
     // A Scorekeeper there who doesn't play anywhere yet.
     openClubId = "club-harbour";
     memberOf = [];
+    everyoneAlsoIn = ["club-harbour"];
     signIn("user", null);
     Object.assign(prisma, { clubRole: clubRoleTable([{ userId: ME_USER, role: "scorekeeper", clubId: "club-harbour" }]) });
     await post({ matches: [myMatch({ team2: [{ name: "Harper", confirmed: true }, id(OPP2.id)] })] });

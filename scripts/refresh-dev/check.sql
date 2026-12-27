@@ -105,6 +105,7 @@ insert into refresh_coverage values
   ('InviteToken', 'invitedByUserId', 'deleted'),
   ('InviteToken', 'invitedEmail', 'deleted'),
   ('InviteToken', 'claimedByUserId', 'deleted'),
+  ('InviteToken', 'clubId', 'deleted'),
 
   ('Club', 'id', 'safe'),
   ('Club', 'name', 'safe'),

@@ -142,9 +142,19 @@ export async function checkBatch(
   // ---------------------------------------------------------------------------
   const allSlots = matches.flatMap(slotsOf);
   const requestedIds = [...new Set(allSlots.flatMap((s) => (s.kind === "player" ? [s.playerId] : [])))];
-  const knownPlayers = requestedIds.length
-    ? await db.player.findMany({ where: { id: { in: requestedIds }, deletedAt: null } })
+  // A Player sent by id must be, or have been, a Member of this Club, or be
+  // the Recorder's own. Anyone else is not found here: saving would make them
+  // a Member, and put them in reach of this Club's Admins. Someone new to the
+  // Club comes in by a typed name, a Join link or an Invite.
+  const found = requestedIds.length
+    ? await db.player.findMany({
+        where: { id: { in: requestedIds }, deletedAt: null },
+        include: { clubMemberships: { where: { clubId: club.id }, select: { clubId: true } } },
+      })
     : [];
+  const knownPlayers: Player[] = found.filter(
+    (p) => p.id === recorder.playerId || p.clubMemberships.some((m) => m.clubId === club.id),
+  );
   const knownIds = new Set(knownPlayers.map((p) => p.id));
 
   const newNames = new Map<string, string>();

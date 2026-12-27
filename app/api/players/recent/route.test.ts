@@ -1,6 +1,7 @@
 /**
  * GET /api/players/recent (#40): who is told they can record for Others, and
- * whose recent Players they get. Every name is made up.
+ * whose recent Players they get, from the open Club's Matches only. Every
+ * name is made up.
  */
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
@@ -60,6 +61,13 @@ it.each([
     others: ["Avery", "Quinn", "Drew", "Taylor"],
   });
   expect(jest.mocked(prisma.match.findMany).mock.calls[1]![0]!.where!.OR).toEqual([PLAYED, RECORDED]);
+});
+
+it("takes them only from the open Club's Matches, so a Match recorded with them is in the Club", async () => {
+  await recentFor("admin", {});
+
+  const clubs = jest.mocked(prisma.match.findMany).mock.calls.map(([args]) => args!.where!.clubId);
+  expect(clubs).toEqual(["founders-club", "founders-club"]);
 });
 
 it("works for a Scorekeeper with no Player of their own", async () => {

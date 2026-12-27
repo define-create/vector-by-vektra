@@ -493,11 +493,15 @@ model InviteToken {
   expiresAt       DateTime
   claimedAt       DateTime?
   claimedByUserId String?
+  // The Club it was made in, whose Member claiming it makes you; empty for an
+  // Invite made before Clubs (the Founders Club).
+  clubId          String?
   createdAt       DateTime  @default(now())
 
   // Relations
   // NoAction matches production's foreign keys.
   player    Player @relation(fields: [playerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  club      Club?  @relation(fields: [clubId], references: [id])
   invitedBy User   @relation("InvitesSent", fields: [invitedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   claimedBy User?  @relation("InvitesClaimed", fields: [claimedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
@@ -574,6 +578,7 @@ model Club {
   mergeNoticesInto   ClubMergeNotice[]  @relation("ClubMergeNoticeInto")
   recordedTwice      RecordedTwice[]
   badgesGiven        GivenBadge[]
+  invites            InviteToken[]
 }
 
 enum ClubMergeOutcome {

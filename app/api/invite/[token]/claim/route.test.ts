@@ -61,6 +61,7 @@ const invite = () => db.inviteToken[0]!;
 beforeEach(() => {
   jest.clearAllMocks();
   Object.assign(prisma, reset());
+  db.club.push({ id: "founders-club", name: "Founders Club", deletedAt: null, mergedIntoId: null });
   db.user.push(user("u-kit", "Kit"), user("u-jo", "Jo Lane"));
   db.player.push(player("p-kit", "u-kit", "Kit"), player("p-jo-shadow", null, "Jo"));
   db.inviteToken.push({
@@ -158,6 +159,53 @@ describe("an Account with a Player", () => {
 
     expect(answers.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(db.auditEvent).toHaveLength(1);
+  });
+});
+
+describe("an Invite made in another Club", () => {
+  /** The Invite was made in Harbour Lane, where Jo's Unclaimed Player plays. */
+  beforeEach(() => {
+    db.club.push({ id: "club-harbour", name: "Harbour Lane", deletedAt: null, mergedIntoId: null });
+    db.clubMember.push({ id: "cm-harbour-jo", clubId: "club-harbour", playerId: "p-jo-shadow", leftAt: null });
+    invite().clubId = "club-harbour";
+  });
+  const clubsOf = (playerId: string) => db.clubMember.filter((m) => m.playerId === playerId && !m.leftAt).map((m) => m.clubId);
+  const account = (id: string) => db.user.find((u) => u.id === id)!;
+
+  it("makes the claimed Player a Member of that Club, not the Founders Club, and opens it", async () => {
+    await open();
+
+    expect(clubsOf("p-jo-shadow")).toEqual(["club-harbour"]);
+    expect(account("u-jo").openClubId).toBe("club-harbour");
+  });
+
+  it("makes an Account's own Player a Member of that Club after the merge, and opens it", async () => {
+    db.player.push(player("p-jo", "u-jo", "Jo Lane"));
+
+    await open();
+
+    expect(clubsOf("p-jo")).toEqual(["club-harbour"]);
+    expect(account("u-jo").openClubId).toBe("club-harbour");
+  });
+
+  it("makes the Guest a Member of that Club", async () => {
+    signInAs(null);
+
+    await open();
+
+    const guest = db.user.find((u) => u.guestSince)!;
+    expect(clubsOf("p-jo-shadow")).toEqual(["club-harbour"]);
+    expect(guest.openClubId).toBe("club-harbour");
+  });
+
+  it("refuses when that Club was deleted, and the Invite stays unused", async () => {
+    db.club.find((c) => c.id === "club-harbour")!.deletedAt = new Date("2026-12-20");
+
+    const res = await open();
+
+    expect(res.status).toBe(404);
+    expect(findPlayer("p-jo-shadow").userId).toBeNull();
+    expect(invite().claimedAt).toBeNull();
   });
 });
 

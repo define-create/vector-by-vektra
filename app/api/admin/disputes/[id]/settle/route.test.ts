@@ -30,7 +30,6 @@ import { disputeBar } from "@/lib/dispute";
 import { computeMatchFingerprint } from "@/lib/services/matchFingerprint";
 import { runRecompute } from "@/lib/services/recompute";
 import {
-  KNOWN_PLAYERS,
   ME,
   OPP1,
   OPP2,
@@ -38,6 +37,8 @@ import {
   OTHER2,
   PARTNER,
   at,
+  membersById,
+  type PlayerLookup,
   earlierMatch,
   id,
 } from "@/app/api/matches/test-fixtures";
@@ -126,8 +127,8 @@ beforeEach(() => {
   jest.mocked(prisma.player.findFirst).mockResolvedValue(null);
   sameName = [];
   // Players asked for by id, or the Match's Club's Unclaimed Players with a name (#80).
-  jest.mocked(prisma.player.findMany).mockImplementation((async (args: { where: { id?: { in: string[] } } }) =>
-    args.where.id ? KNOWN_PLAYERS.filter((p) => args.where.id!.in.includes(p.id)) : sameName) as never);
+  jest.mocked(prisma.player.findMany).mockImplementation((async (args: PlayerLookup) =>
+    args.where.id ? membersById(args) : sameName) as never);
   jest.mocked(prisma.player.create).mockResolvedValue({ id: "new-0" } as never);
   jest.mocked(prisma.match.findMany).mockResolvedValue([]);
   jest.mocked(prisma.match.updateMany).mockResolvedValue({ count: 1 });

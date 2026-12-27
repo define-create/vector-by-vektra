@@ -4,7 +4,7 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID } from "@/lib/clubs";
+import { FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
 import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { sendInviteClaimedEmail } from "@/lib/email";
@@ -26,8 +26,9 @@ import { mergePlayers } from "@/lib/services/merge-players";
 //                  service, or a merge review request is made when the two
 //                  played in the same Match (#68), which leaves the Invite
 //                  unused.
-// A claimed Player becomes a Member of the Invite's Club (#66); until Club
-// mode, that's the Founders Club. Nobody claims with an Invite they made.
+// A claimed Player becomes a Member of the Invite's Club (#66), the one it was
+// made in, which opens; an Invite made before Clubs is the Founders Club's.
+// One whose Club is gone no longer works. Nobody claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
 export async function POST(
@@ -54,9 +55,13 @@ export async function POST(
   if (isTaken(invite.player)) {
     return NextResponse.json({ error: INVITE_REFUSALS.claimed }, { status: 409 });
   }
+  const clubId = invite.clubId ?? FOUNDERS_CLUB_ID;
+  if (isClubGone(await prisma.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }))) {
+    return NextResponse.json({ error: INVITE_REFUSALS.unknown }, { status: 404 });
+  }
 
   const session = await getServerSession(authOptions);
-  if (!session?.user?.id) return openAsNewcomer(req, invite);
+  if (!session?.user?.id) return openAsNewcomer(req, invite, clubId);
   const userId = session.user.id;
 
   if (invite.invitedByUserId === userId) {
@@ -85,7 +90,9 @@ export async function POST(
 
   try {
     const own = await prisma.player.findFirst({ where: { userId, deletedAt: null } });
-    const answer = own ? await mergeInto(own, invited.id, invite.id, userId) : await claim(invited.id, invite.id, userId);
+    const answer = own
+      ? await mergeInto(own, invited.id, invite.id, userId, clubId)
+      : await claim(invited.id, invite.id, userId, clubId);
     if (!answer.ok) {
       await handBack();
       return NextResponse.json({ error: answer.error }, { status: 409 });
@@ -126,7 +133,7 @@ function tellInviter(invite: InviteWithPeople, playerName: string) {
  * Nobody signed in (#67): a Guest is made that owns the Invite's Player, and
  * the phone gets the Guest's secret.
  */
-async function openAsNewcomer(req: NextRequest, invite: InviteWithPeople): Promise<NextResponse> {
+async function openAsNewcomer(req: NextRequest, invite: InviteWithPeople, clubId: string): Promise<NextResponse> {
   // This phone's Guest still works: it signs back in, not a second Guest (#60).
   const deviceSecret = req.cookies.get(GUEST_COOKIE)?.value;
   if (deviceSecret && (await checkGuestSecret(deviceSecret))) {
@@ -135,7 +142,7 @@ async function openAsNewcomer(req: NextRequest, invite: InviteWithPeople): Promi
 
   const { player } = invite;
   try {
-    const made = await createGuestForInvite(invite, FOUNDERS_CLUB_ID, new Date());
+    const made = await createGuestForInvite(invite, clubId, new Date());
     if (!made.ok) {
       const error = made.refusal === "used" ? INVITE_REFUSALS.used(invite.invitedBy.displayName) : INVITE_REFUSALS.claimed;
       return NextResponse.json({ error }, { status: 409 });
@@ -157,8 +164,8 @@ type Answer =
   | { ok: true; outcome: "claimed" | "merged" | "review"; message?: string }
   | { ok: false; error: string };
 
-/** An Account without a Player: the Invite's Player becomes its Player. */
-async function claim(playerId: string, inviteId: string, userId: string): Promise<Answer> {
+/** An Account without a Player: the Invite's Player becomes its Player, a Member of the Invite's Club. */
+async function claim(playerId: string, inviteId: string, userId: string, clubId: string): Promise<Answer> {
   // The Claim and the Player's membership in the Invite's Club (#66) happen together or not at all.
   const claimed = await prisma.$transaction(async (tx) => {
     const { count } = await tx.player.updateMany({
@@ -167,7 +174,8 @@ async function claim(playerId: string, inviteId: string, userId: string): Promis
     });
     if (count === 0) return false;
 
-    await makeMember(tx, FOUNDERS_CLUB_ID, playerId);
+    await makeMember(tx, clubId, playerId);
+    await tx.user.update({ where: { id: userId }, data: { openClubId: clubId } });
     await writeAuditEvent(
       {
         entityType: "Player",
@@ -193,14 +201,16 @@ async function mergeInto(
   invitedId: string,
   inviteId: string,
   userId: string,
+  clubId: string,
 ): Promise<Answer> {
   const merged = await mergePlayers(own.id, invitedId);
   if (merged.ok) {
-    // The merge carries the Invite's Player's memberships over. The merge is
-    // done either way, so a failure here is only logged, never handed back.
-    await makeMember(prisma, FOUNDERS_CLUB_ID, own.id).catch((err) =>
-      console.error("[claim invite] Failed to make the Player a Member:", err),
-    );
+    // The merge carries the Invite's Player's memberships over, and the
+    // Invite's Club opens. The merge is done either way, so a failure here is
+    // only logged, never handed back.
+    await makeMember(prisma, clubId, own.id)
+      .then(() => prisma.user.update({ where: { id: userId }, data: { openClubId: clubId } }))
+      .catch((err) => console.error("[claim invite] Failed to make the Player a Member:", err));
     await writeAuditEvent(
       {
         entityType: "Player",

@@ -47,6 +47,7 @@ type Tx = Pick<
   | "club"
   | "clubMember"
   | "clubRole"
+  | "inviteToken"
   | "match"
   | "matchParticipant"
   | "game"
@@ -377,6 +378,8 @@ export async function mergeClubs(
   const events = await moveEvents(tx, from, into, matchIds);
   const people = await movePeople(tx, from, into, now);
   await tx.mergeRequest.updateMany({ where: { clubId: from.id, decidedAt: null }, data: { clubId: into.id } });
+  // B's unused Invites join A from now on: B is gone, so they'd stop working.
+  await tx.inviteToken.updateMany({ where: { clubId: from.id, claimedAt: null }, data: { clubId: into.id } });
   // B's Honours show in A from now on (#90). Where a Player holds one in both,
   // or both Clubs have a holder of a one-holder Honour, A's stays.
   await takeBackClashes(tx, { clubId: from.id }, { clubId: into.id }, byUserId, now);

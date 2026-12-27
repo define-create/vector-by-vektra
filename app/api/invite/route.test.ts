@@ -2,8 +2,9 @@
  * Creating an Invite (#66). Whoever vouches must know the Player: someone who
  * played a Match with them, the Account that recorded a Match they're in, or
  * an Admin or Scorekeeper. A Guest never can (#60), and the Player must still
- * be Unclaimed. The database is a small in-memory stand-in. Every name is
- * made up.
+ * be Unclaimed. All of it within the inviter's open Club: the Invite is made
+ * there, for one of its Members, and claiming it joins that Club. The
+ * database is a small in-memory stand-in. Every name is made up.
  */
 
 import { NextRequest } from "next/server";
@@ -37,18 +38,20 @@ function signInAs(id: string) {
 const user = (id: string, displayName: string, extra: Partial<Row> = {}): Row => ({
   id, email: `${id}@example.com`, displayName, role: "user", scorekeeperSince: null, guestSince: null, retiredAt: null, ...extra,
 });
-const player = (id: string, userId: string | null, displayName: string): Row => ({
-  id, userId, displayName, claimed: userId !== null, deletedAt: null,
-});
+/** A Player, a Member of the Founders Club unless other Clubs are given. */
+function player(id: string, userId: string | null, displayName: string, clubs = ["founders-club"]): Row {
+  for (const clubId of clubs) db.clubMember.push({ id: `${clubId}-${id}`, clubId, playerId: id, leftAt: null });
+  return { id, userId, displayName, claimed: userId !== null, deletedAt: null };
+}
 
 /** A role in a Club (#77): the Founders Club unless another is given. */
 function role(userId: string, kind: "admin" | "scorekeeper", clubId = "founders-club") {
   db.clubRole.push({ id: `${clubId}-${userId}-${kind}`, clubId, userId, role: kind });
 }
 
-/** A Match recorded by `by`, with these four Players. */
-function match(id: string, by: string, players: string[], voidedAt: Date | null = null) {
-  db.match.push({ id, enteredByUserId: by, voidedAt });
+/** A Match recorded by `by`, with these four Players, in the Founders Club unless another is given. */
+function match(id: string, by: string, players: string[], voidedAt: Date | null = null, clubId = "founders-club") {
+  db.match.push({ id, enteredByUserId: by, voidedAt, clubId });
   players.forEach((playerId, i) => db.matchParticipant.push({ id: `${id}-${playerId}`, matchId: id, playerId, team: i < 2 ? 1 : 2 }));
 }
 
@@ -72,8 +75,9 @@ describe("who can create an Invite", () => {
     expect(db.inviteToken).toEqual([expect.objectContaining({ playerId: "p-drew", invitedByUserId: "u-riley" })]);
   });
 
-  it("the Account that recorded a Match the Player is in, even without playing or having a Player", async () => {
+  it("the Account that recorded a Match the Player is in, without playing in it", async () => {
     db.user.push(user("u-rec", "Rec"));
+    db.player.push(player("p-rec", "u-rec", "Rec"));
     match("m1", "u-rec", ["p-a", "p-b", "p-drew", "p-c"]);
     signInAs("u-rec");
 
@@ -99,6 +103,51 @@ describe("who can create an Invite", () => {
 
     expect((await invite()).status).toBe(200);
     expect(db.inviteToken).toHaveLength(1);
+  });
+});
+
+describe("in the inviter's open Club", () => {
+  it("is made in the Club the inviter has open", async () => {
+    db.user.push(user("u-ada", "Ada", { openClubId: "club-harbour" }));
+    db.player.push(player("p-ada", "u-ada", "Ada", ["founders-club", "club-harbour"]), player("p-gil", null, "Gil", ["club-harbour"]));
+    role("u-ada", "admin", "club-harbour");
+    signInAs("u-ada");
+
+    expect((await invite({ playerId: "p-gil" })).status).toBe(200);
+    expect(db.inviteToken).toEqual([expect.objectContaining({ playerId: "p-gil", clubId: "club-harbour" })]);
+  });
+
+  it("refuses a Player who isn't a Member there, even for its Admin or Scorekeeper", async () => {
+    db.user.push(user("u-admin", "Ada"), user("u-keeper", "Kee"));
+    db.player.push(player("p-gil", null, "Gil", ["club-harbour"]));
+    role("u-admin", "admin");
+    role("u-keeper", "scorekeeper");
+
+    for (const id of ["u-admin", "u-keeper"]) {
+      signInAs(id);
+      expect((await invite({ playerId: "p-gil" })).status).toBe(403);
+    }
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
+  it("refuses a Player who has left it", async () => {
+    db.user.push(user("u-admin", "Ada"));
+    role("u-admin", "admin");
+    db.clubMember.find((m) => m.playerId === "p-drew")!.leftAt = new Date("2026-12-20");
+    signInAs("u-admin");
+
+    expect((await invite()).status).toBe(403);
+    expect(db.inviteToken).toHaveLength(0);
+  });
+
+  it("doesn't count a Match played together in another Club", async () => {
+    db.user.push(user("u-riley", "Riley"));
+    db.player.push(player("p-riley", "u-riley", "Riley"));
+    match("m1", "u-riley", ["p-riley", "p-a", "p-drew", "p-b"], null, "club-harbour");
+    signInAs("u-riley");
+
+    expect((await invite()).status).toBe(403);
+    expect(db.inviteToken).toHaveLength(0);
   });
 });
 
@@ -170,6 +219,7 @@ describe("who can't", () => {
 
 it("sends the optional email with the Player's Match count and the Invite's link", async () => {
   db.user.push(user("u-rec", "Rec"));
+  db.player.push(player("p-rec", "u-rec", "Rec"));
   match("m1", "u-rec", ["p-a", "p-b", "p-drew", "p-c"]);
   match("m2", "u-other", ["p-a", "p-drew", "p-b", "p-c"]);
   signInAs("u-rec");

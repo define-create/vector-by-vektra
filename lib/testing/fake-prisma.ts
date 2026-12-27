@@ -48,9 +48,7 @@ export function fakePrisma() {
         return Boolean(some) && db.matchParticipant.some((p) => p.matchId === row.id && fits(p, some));
       }
       if (k === "match" && v && typeof v === "object") {
-        // A participant's Match: "some participant is this Player", or the Match's own fields.
-        const some = (v as { participants?: { some?: Record<string, unknown> } }).participants?.some;
-        if (some) return db.matchParticipant.some((p) => p.matchId === row.matchId && fits(p, some));
+        // A participant's Match, by its own fields and "some participant is this Player".
         const match = db.match.find((m) => m.id === row.matchId);
         return Boolean(match && fits(match, v as Record<string, unknown>));
       }

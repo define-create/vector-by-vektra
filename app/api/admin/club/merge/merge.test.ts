@@ -167,6 +167,16 @@ describe("merging directly", () => {
     expect(row("givenBadge", "g-b-improved").takenBackAt).toEqual(expect.any(Date));
   });
 
+  it("moves B's unused Invites to A, so they still work, and leaves used ones", async () => {
+    fake.db.inviteToken.push({ id: "inv-open", clubId: B, claimedAt: null });
+    fake.db.inviteToken.push({ id: "inv-used", clubId: B, claimedAt: new Date("2026-12-01") });
+
+    expect((await post({ clubId: A })).status).toBe(200);
+
+    expect(row("inviteToken", "inv-open").clubId).toBe(A);
+    expect(row("inviteToken", "inv-used").clubId).toBe(B);
+  });
+
   it("leaves Ratings as they were", async () => {
     match("m1", B, ["p-u-blake", "p-u-casey", "p-u-drew", "p-ellis"], "2026-12-05T18:00:00Z");
     fake.db.ratingSnapshot.push({ id: "rs1", matchId: "m1", playerId: "p-ellis", ratingAfter: 1012 });
