@@ -107,4 +107,31 @@ values ('u_late2', 'late2@example.com', 'late2', 'Morgan', 'x', '2027-03-05 12:0
 insert into "Player" (id, "userId", "displayName", claimed) values ('p_late2', 'u_late2', 'Morgan', true);
 select pg_temp.expect_founders('a new Player for an Account made after the cutoff', 'p_last,p_later,p_listed,p_listguest,p_unclaimed');
 
+-- An eligible Account's first Player, made at sign-up or when joining a Club.
+insert into "User" (id, email, handle, "displayName", "passwordHash", "createdAt")
+values ('u_signup', 'signup@example.com', 'signup', 'Noor', 'x', '2027-01-31 23:00');
+insert into "Player" (id, "userId", "displayName", claimed) values ('p_signup', 'u_signup', 'Noor', true);
+select pg_temp.expect_founders('an eligible Account''s first Player, made at sign-up', 'p_last,p_later,p_listed,p_listguest,p_signup,p_unclaimed');
+
+-- On the list first, with no Player yet: it comes with the Player.
+insert into "User" (id, email, handle, "displayName", "passwordHash", "createdAt")
+values ('u_listfirst', 'listfirst@example.com', 'listfirst', 'Oak', 'x', '2027-03-06 12:00');
+insert into "FoundersInclude" ("userId") values ('u_listfirst');
+select pg_temp.expect_founders('on the list with no Player yet', 'p_last,p_later,p_listed,p_listguest,p_signup,p_unclaimed');
+insert into "Player" (id, "userId", "displayName", claimed) values ('p_listfirst', 'u_listfirst', 'Oak', true);
+select pg_temp.expect_founders('on the list, then a Player', 'p_last,p_later,p_listed,p_listfirst,p_listguest,p_signup,p_unclaimed');
+
+-- A Guest made before the cutoff stops being one by any path, even one that
+-- forgets guestUntil: the database fills it in, and it's no Founder.
+insert into "User" (id, email, handle, "displayName", "passwordHash", "createdAt", "guestSince")
+values ('u_guest3', 'g3@guest.invalid', 'guest3', 'Pat', 'x', '2026-06-01 12:00', '2026-06-01 12:00');
+insert into "Player" (id, "userId", "displayName", claimed) values ('p_guest3', 'u_guest3', 'Pat', true);
+update "User" set "guestSince" = null, email = 'pat@example.com' where id = 'u_guest3';
+do $$ begin
+  if (select "guestUntil" from "User" where id = 'u_guest3') is null then
+    raise exception 'Founders: clearing guestSince should fill in guestUntil';
+  end if;
+end $$;
+select pg_temp.expect_founders('a Guest who stops being one without guestUntil set', 'p_last,p_later,p_listed,p_listfirst,p_listguest,p_signup,p_unclaimed');
+
 rollback;

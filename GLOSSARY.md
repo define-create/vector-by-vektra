@@ -97,8 +97,12 @@ A **Badge** earned automatically by what a **Player** does in their **Matches**.
 _Avoid_: award (for this), trophy
 
 **Honour**:
-A **Badge** that an **Admin** gives to a **Player**, chosen from Vector's list, and can take back. Honours recognise what Vector can't measure; what it can measure is an **Achievement**. Some Honours have one holder in a **Club** at a time.
+A **Badge** that recognises what Vector can't measure; what it can measure is an **Achievement**. Most Honours are given to a **Player** by an **Admin**, chosen from Vector's list, and can be taken back; **Founders** is given by Vector. Some Honours have one holder in a **Club** at a time.
 _Avoid_: title, achievement
+
+**Founders**:
+The **Honour** Vector gives to the **Player** of every **Account** made by the end of January 31, 2027, and of every **Account** on the Founders include list. It shows in every **Club**, and no **Admin** can give it or take it back. Not the **Founders Club**.
+_Avoid_: founder badge, early adopter
 
 ### Play
 
