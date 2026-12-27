@@ -9,6 +9,7 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
+jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh: jest.fn() }) }));
 jest.mock("@/components/events/Podium", () => ({ Podium: () => null }));
 jest.mock("@/components/events/LeaderboardTable", () => ({ LeaderboardTable: () => null }));
 jest.mock("@/components/events/EventMatchList", () => ({ EventMatchList: () => null }));
@@ -132,7 +133,7 @@ it("Momentum and Expectation Gap, on the Projection card", () => {
 it("Badge, on Your Badges", () => {
   render(
     <BadgesHeld
-      badges={[{ givenId: "g-1", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]}
+      badges={[{ givenId: "g-1", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "River Smashers", note: null, chosen: false }]}
     />,
   );
 
@@ -140,5 +141,5 @@ it("Badge, on Your Badges", () => {
   expect(explain("Badge")).toHaveTextContent(/An Honour is one an Admin gives.*can't measure/);
   expect(explain("Badge")).toHaveTextContent(/Some Honours have one holder in a Club at a time/);
   expect(explain("Badge")).toHaveTextContent(/Achievements.*coming later/);
-  expect(explain("Badge")).toHaveTextContent(/at most two/);
+  expect(explain("Badge")).toHaveTextContent(/at most two.*the two you choose/);
 });

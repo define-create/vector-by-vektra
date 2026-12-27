@@ -1,10 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/db";
 import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
 import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
 import { giveHonour, honoursIn, honoursList, HONOUR_NOTE_MAX } from "@/lib/services/honours";
+import { revalidateBadges } from "@/lib/revalidate-badges";
 
 // ---------------------------------------------------------------------------
 // Honours in the open Club (#90).
@@ -20,11 +20,6 @@ import { giveHonour, honoursIn, honoursList, HONOUR_NOTE_MAX } from "@/lib/servi
 
 export const HONOURS_EMAIL_NEEDED = "Add your email on your Profile first: giving Honours needs one.";
 
-/** The Leaderboards and Home show Badges: they're read again after a change. */
-export function revalidateBadges() {
-  revalidateTag("event", "default");
-  revalidateTag("command-data", "default");
-}
 
 const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const invalid = (error: string) => NextResponse.json({ error }, { status: 400 });

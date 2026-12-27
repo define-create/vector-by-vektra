@@ -3,13 +3,10 @@
 import { useId, useState } from "react";
 
 import type { BadgeKind } from "@/app/generated/prisma/client";
-import type { ShownBadge } from "@/lib/services/honours";
+import { BADGES_BESIDE_A_NAME, type ShownBadge } from "@/lib/services/honours";
 import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { BottomSheet } from "@/components/BottomSheet";
 import { BadgeRow } from "@/components/players/BadgeRow";
-
-/** At most this many Badges beside a name, so long names keep their room. */
-export const BADGES_BESIDE_A_NAME = 2;
 
 /**
  * A Player's Badges, shown beside their name (#90, #108): Honours given in

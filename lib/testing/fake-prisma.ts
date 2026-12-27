@@ -24,7 +24,7 @@ const DEFAULTS: Partial<Record<Table, Record<string, unknown>>> = {
   clubMergeNotice: { seenAt: null },
   recordedTwice: { keptAt: null, keptByUserId: null },
   badge: { description: null, position: 0, oneHolder: false, adminsCanGive: false },
-  givenBadge: { clubId: null, givenByUserId: null, takenBackAt: null, takenBackByUserId: null, note: null },
+  givenBadge: { clubId: null, givenByUserId: null, takenBackAt: null, takenBackByUserId: null, note: null, chosenAt: null },
   inviteToken: { claimedAt: null, claimedByUserId: null },
   clubMember: { leftAt: null },
   clubRole: { grantedByUserId: null },

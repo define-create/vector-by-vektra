@@ -7,6 +7,10 @@
 // once in a Club, and a one-holder Honour (such as Club Champion) moves when
 // it's given to someone new. A Badge given with no Club (the Founders Honour,
 // #91) shows in every Club. Admins can't give Achievements: they're earned.
+//
+// A Player chooses which 2 of their Badges show beside their name (#111). In
+// each Club the chosen ones that show there come first, and list order fills
+// any slot left. A taken-back Badge no longer counts as chosen.
 
 import type { BadgeKind, Prisma } from "@/app/generated/prisma/client";
 
@@ -14,6 +18,9 @@ type Db = Pick<Prisma.TransactionClient, "badge" | "givenBadge" | "clubMember" |
 type GivenDb = Pick<Prisma.TransactionClient, "givenBadge">;
 
 export const HONOUR_NOTE_MAX = 140;
+
+/** At most this many Badges beside a name, so long names keep their room: also how many a Player can choose. */
+export const BADGES_BESIDE_A_NAME = 2;
 
 /** An Honour on Vector's list, that an Admin can give. */
 export interface Honour {
@@ -176,14 +183,20 @@ export interface ShownBadge {
   clubName: string | null;
 }
 
-/** Given badges in the order Badges show: the list's order, then oldest first. */
+/** Given badges in the list's order, then oldest first. */
 function inListOrder<T extends { givenAt: Date; badge: { position: number } }>(given: T[]): T[] {
   return [...given].sort((a, b) => a.badge.position - b.badge.position || a.givenAt.getTime() - b.givenAt.getTime());
 }
 
+/** Given badges in the order Badges show: the chosen ones first, oldest choice first, then list order. */
+function inShowingOrder<T extends { givenAt: Date; chosenAt: Date | null; badge: { position: number } }>(given: T[]): T[] {
+  const chosen = given.filter((g) => g.chosenAt).sort((a, b) => a.chosenAt!.getTime() - b.chosenAt!.getTime());
+  return [...chosen, ...inListOrder(given.filter((g) => !g.chosenAt))];
+}
+
 /**
  * The Badges each Player shows in the Club: given there, or with no Club, and
- * not taken back. In the list's order, each once.
+ * not taken back. The ones they chose first, then the list's order, each once.
  */
 export async function badgesShownIn(
   db: GivenDb,
@@ -196,7 +209,7 @@ export async function badgesShownIn(
     where: { playerId: { in: playerIds }, takenBackAt: null, OR: [{ clubId: null }, { clubId }] },
     include: { badge: true, club: true },
   });
-  for (const g of inListOrder(given)) {
+  for (const g of inShowingOrder(given)) {
     const mine = shown.get(g.playerId) ?? [];
     if (!mine.some((b) => b.id === g.badge.id)) {
       mine.push({ id: g.badge.id, kind: g.badge.kind, name: g.badge.name, description: g.badge.description, clubName: g.club?.name ?? null });
@@ -211,6 +224,8 @@ export interface HeldBadge extends ShownBadge {
   /** The given badge's own id: this Player's holding of the Badge. */
   givenId: string;
   note: string | null;
+  /** They chose to show it beside their name. */
+  chosen: boolean;
 }
 
 /** The Badges a Player holds in every Club, with the notes that came with them, in the list's order. */
@@ -227,5 +242,49 @@ export async function badgesHeldBy(db: GivenDb, playerId: string): Promise<HeldB
     description: g.badge.description,
     clubName: g.club?.name ?? null,
     note: g.note,
+    chosen: Boolean(g.chosenAt),
   }));
+}
+
+export interface BadgeChoice {
+  /** The signed-in Player, who must hold the given badge. */
+  playerId: string;
+  givenId: string;
+  /** Show it beside their name, or stop showing it. */
+  show: boolean;
+  /** The chosen given badge to stop showing in its place, when both places are taken. */
+  swapOutGivenId: string | null;
+}
+
+export type ChooseBadgeResult = "chosen" | "stopped" | "not_found" | "swap_needed" | "swap_not_chosen";
+
+type ChooseDb = GivenDb & Pick<Prisma.TransactionClient, "$queryRaw">;
+
+/**
+ * Chooses a Badge the Player holds to show beside their name, or stops
+ * showing it. Not found for one they don't hold or that's taken back. With
+ * both places taken, a choice needs one of the two to swap out, and the swap
+ * is one step. Run it in a transaction: the Player's row is locked, so two
+ * choices at once can't take three places.
+ */
+export async function chooseBadge(db: ChooseDb, choice: BadgeChoice, now: Date): Promise<ChooseBadgeResult> {
+  const { playerId, givenId, show, swapOutGivenId } = choice;
+  await db.$queryRaw`SELECT id FROM "Player" WHERE id = ${playerId} FOR UPDATE`;
+  const given = await db.givenBadge.findFirst({ where: { id: givenId, playerId, takenBackAt: null } });
+  if (!given) return "not_found";
+  if (!show) {
+    await db.givenBadge.update({ where: { id: givenId }, data: { chosenAt: null } });
+    return "stopped";
+  }
+  if (given.chosenAt) return "chosen";
+
+  const chosen = await db.givenBadge.findMany({ where: { playerId, takenBackAt: null, chosenAt: { not: null } } });
+  if (swapOutGivenId !== null) {
+    if (!chosen.some((c) => c.id === swapOutGivenId)) return "swap_not_chosen";
+    await db.givenBadge.update({ where: { id: swapOutGivenId }, data: { chosenAt: null } });
+  } else if (chosen.length >= BADGES_BESIDE_A_NAME) {
+    return "swap_needed";
+  }
+  await db.givenBadge.update({ where: { id: givenId }, data: { chosenAt: now } });
+  return "chosen";
 }

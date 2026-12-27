@@ -4,7 +4,8 @@ import { signedInAdmin } from "@/lib/admin-access";
 import { closedClubReply } from "@/lib/services/closed-club";
 import { emailNeededReply, hasEmail } from "@/lib/services/email-needed";
 import { takeBackHonour } from "@/lib/services/honours";
-import { HONOURS_EMAIL_NEEDED, revalidateBadges } from "../route";
+import { revalidateBadges } from "@/lib/revalidate-badges";
+import { HONOURS_EMAIL_NEEDED } from "../route";
 
 // ---------------------------------------------------------------------------
 // POST { action: "take_back" }: takes back an Honour given in the open Club

@@ -764,6 +764,7 @@ model GivenBadge {
   takenBackAt       DateTime?
   takenBackByUserId String?
   note              String? // the giver's personal note, shown to the holder
+  chosenAt          DateTime? // when its holder chose to show it beside their name (#111); empty: not chosen
 
   // Relations
   player      Player @relation(fields: [playerId], references: [id])
