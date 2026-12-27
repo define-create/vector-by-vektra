@@ -24,7 +24,7 @@ import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } fr
 import { sendFlagNotification } from "@/lib/email";
 import { adminEmails } from "@/lib/services/club-roles";
 import { NO_CLUB, clubNameFor } from "@/lib/clubs";
-import { clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
+import { ClubLimitReached, clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 
 // ---------------------------------------------------------------------------
@@ -85,9 +85,8 @@ export async function POST(req: NextRequest) {
     // so they may record a Match they didn't play in. It's created in the
     // transaction below, so a save that fails creates no Club.
     const startsClub = request.club.id === NO_CLUB;
-    if (startsClub && (await clubsLeftToStart(prisma, account)) < 1) {
-      return NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
-    }
+    const noClubLeft = () => NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
+    if (startsClub && (await clubsLeftToStart(prisma, account)) < 1) return noClubLeft();
     const club = startsClub
       ? { id: NO_CLUB, name: clubNameFor(account.displayName), timeZone: clubTimeZone(request.deviceTimeZone) }
       : request.club;
@@ -221,6 +220,8 @@ export async function POST(req: NextRequest) {
         { maxWait: 10_000, timeout: 30_000 },
       );
     } catch (err: unknown) {
+      // Another Club was started at the same moment and used the last place.
+      if (err instanceof ClubLimitReached) return noClubLeft();
       const prismaErr = err as { code?: string; meta?: { target?: string[] } };
       if (prismaErr?.code === "P2002" && prismaErr?.meta?.target?.includes("fingerprint")) {
         // A simultaneous save of the same Match took the fingerprint first.

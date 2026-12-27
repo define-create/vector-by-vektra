@@ -4,7 +4,7 @@
 // person ("Ed's games"), set to their phone's time zone, and they're its
 // Admin. Its join link is made the first time an Admin opens it.
 
-import type { Prisma, PrismaClient } from "@/app/generated/prisma/client";
+import type { Prisma } from "@/app/generated/prisma/client";
 import { CLUB_NOT_GONE } from "@/lib/clubs";
 import { isGuest } from "@/lib/guests";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
@@ -33,7 +33,7 @@ export function clubTimeZone(value: unknown): string {
 }
 
 /** How many more Clubs the Account may start. Every Club it started counts, closed ones too. */
-export async function clubsLeftToStart(db: Pick<PrismaClient, "club">, account: Starter): Promise<number> {
+export async function clubsLeftToStart(db: Pick<Prisma.TransactionClient, "club">, account: Starter): Promise<number> {
   const limit = account.clubLimit ?? (isGuest(account) ? GUEST_CLUB_LIMIT : CLUB_LIMIT);
   // Closed Clubs count; deleted ones (#85) and those merged into another (#86) don't.
   const started = await db.club.count({ where: { createdByUserId: account.id, ...CLUB_NOT_GONE } });
@@ -47,17 +47,30 @@ export function clubLimitMessage(account: Starter): string {
     : "You've started as many Clubs as you can. Ask the Vector Team if you need more.";
 }
 
+/** Thrown by startClub when the Account has no Club left to start, so its transaction makes nothing. */
+export class ClubLimitReached extends Error {
+  constructor() {
+    super("club_limit");
+  }
+}
+
 /**
  * Creates the Club with the Account as its Admin, and opens it. Its Player,
  * if given, becomes a Member. Run it in the transaction that uses the Club,
- * so a save that fails creates no Club.
+ * so a save that fails creates no Club. Over the Club limit, it throws
+ * ClubLimitReached.
  */
 export async function startClub(
-  tx: Pick<Prisma.TransactionClient, "club" | "clubRole" | "clubMember" | "user">,
-  account: Pick<Starter, "id">,
+  tx: Pick<Prisma.TransactionClient, "club" | "clubRole" | "clubMember" | "user" | "$queryRaw">,
+  account: Starter,
   club: { name: string; timeZone: string },
   playerId: string | null = null,
 ): Promise<{ id: string; name: string; timeZone: string }> {
+  // The limit is counted again here, with the Account's row locked: of two
+  // saves at once, the second counts after the first has started its Club.
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${account.id} FOR UPDATE`;
+  if ((await clubsLeftToStart(tx, account)) < 1) throw new ClubLimitReached();
+
   const created = await tx.club.create({
     data: { name: club.name, timeZone: club.timeZone, createdByUserId: account.id },
     select: { id: true, name: true, timeZone: true },

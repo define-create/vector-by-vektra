@@ -1057,6 +1057,20 @@ describe("the first Match of an Account in no Club", () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
+  it("refuses, saving nothing, when another save started a Club at the same moment and used the last place", async () => {
+    jest.mocked(prisma.club.count).mockResolvedValue(2);
+    tx.club.count.mockResolvedValue(3);
+
+    const res = await post({ matches: [FIRST] });
+
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("club_limit");
+    const lock = tx.$queryRaw.mock.calls[0]![0] as unknown as string[];
+    expect(lock.join("?")).toBe('SELECT id FROM "User" WHERE id = ? FOR UPDATE');
+    expect(tx.club.create).not.toHaveBeenCalled();
+    expect(tx.match.create).not.toHaveBeenCalled();
+  });
+
   it("lets the Vector Team raise an Account's limit", async () => {
     withClubLimit(5);
     jest.mocked(prisma.club.count).mockResolvedValue(3);

@@ -13,7 +13,7 @@ import { isGuest } from "@/lib/guests";
 import { CLUB_NAME_RULE, MAX_CLUB_NAME_LENGTH, tidyName } from "@/lib/names";
 import { openClubIdOf } from "@/lib/services/open-club";
 import { noClubReply } from "@/lib/services/no-club-reply";
-import { clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
+import { ClubLimitReached, clubLimitMessage, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
@@ -39,13 +39,19 @@ export async function POST(req: NextRequest) {
   if (isGuest(account)) {
     return NextResponse.json({ error: "guest", message: "Add your email to start another Club." }, { status: 403 });
   }
-  if ((await clubsLeftToStart(prisma, account)) < 1) {
-    return NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
-  }
+  const noClubLeft = () => NextResponse.json({ error: "club_limit", message: clubLimitMessage(account) }, { status: 403 });
+  if ((await clubsLeftToStart(prisma, account)) < 1) return noClubLeft();
 
   const player = account.player && !account.player.deletedAt ? account.player.id : null;
-  const club = await prisma.$transaction((tx) =>
-    startClub(tx, account, { name, timeZone: clubTimeZone(body?.timeZone) }, player),
-  );
+  let club;
+  try {
+    club = await prisma.$transaction((tx) =>
+      startClub(tx, account, { name, timeZone: clubTimeZone(body?.timeZone) }, player),
+    );
+  } catch (err) {
+    // Another Club was started at the same moment and used the last place.
+    if (err instanceof ClubLimitReached) return noClubLeft();
+    throw err;
+  }
   return NextResponse.json({ club: { id: club.id, name: club.name } }, { status: 201 });
 }

@@ -28,7 +28,8 @@ const SAM = {
 let account: typeof SAM;
 let started: number;
 const tx = {
-  club: { create: jest.fn(async ({ data }) => ({ id: "club-new", name: data.name, timeZone: data.timeZone })) },
+  $queryRaw: jest.fn(async (..._query: unknown[]) => []),
+  club: { count: jest.fn(async () => started), create: jest.fn(async ({ data }) => ({ id: "club-new", name: data.name, timeZone: data.timeZone })) },
   clubRole: { create: jest.fn() },
   clubMember: { create: jest.fn() },
   user: { update: jest.fn() },
@@ -86,6 +87,19 @@ it.each([
   expect(res.status).toBe(403);
   expect(await res.json()).toMatchObject({ error: "club_limit", message: expect.any(String) });
   expect(prisma.$transaction).not.toHaveBeenCalled();
+});
+
+it("refuses, starting nothing, when another Club was started at the same moment and used the last place", async () => {
+  started = 2;
+  tx.club.count.mockResolvedValueOnce(3);
+
+  const res = await startClub({ name: "One more" });
+
+  expect(res.status).toBe(403);
+  expect(await res.json()).toMatchObject({ error: "club_limit" });
+  const lock = tx.$queryRaw.mock.calls[0]![0] as unknown as string[];
+  expect(lock.join("?")).toBe('SELECT id FROM "User" WHERE id = ? FOR UPDATE');
+  expect(tx.club.create).not.toHaveBeenCalled();
 });
 
 it("lets the Vector Team's raised limit through", async () => {

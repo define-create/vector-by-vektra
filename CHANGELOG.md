@@ -85,6 +85,7 @@ Work for the next update happens on `feature/dev` and is listed here until it sh
 ### Fixed
 - An Invite now belongs to the Club it was made in. Opening it makes you a Member of that Club, and opens it, instead of always joining the Founders Club. Only an Admin or Scorekeeper of that Club, or someone who played or recorded a Match there with the Player, can make one, and only for a Player who is a Member there. Invites made before Clubs still join the Founders Club, and a Club merge carries a Club's unused Invites over.
 - The recent Players offered on Enter Match now come only from the open Club's Matches, so a Match is never recorded with someone from another Club.
+- The Club limit now holds when two Clubs are started at the same moment, by two first Matches or the switcher. The second is refused with the usual Club limit message, and nothing in it is saved.
 - An Event's Roster can now be given only the open Club's current Members, or your own Player. Anyone else is added by name.
 - An Invite whose Club was deleted, or whose Player was removed from the Club since, now says the link doesn't work, instead of offering to open it. Someone removed comes back only with the Club's Join link.
 - A Guest's Feedback button now opens "Add your email to send Feedback" with the email form, instead of doing nothing. Once the email is added, Feedback opens ([#103](https://github.com/define-create/vector-by-vektra/issues/103)).
