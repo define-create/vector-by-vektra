@@ -14,18 +14,15 @@ import {
   type DuplicateEntry,
 } from "@/lib/services/batch-check";
 import { countMatchesToday, type EventClub } from "@/lib/services/event-choice";
-import type { NewPlayer } from "@/lib/services/match-batch";
-import { ensureEvent, findEventName, TagTaken } from "@/lib/services/event-record";
-import { addToRoster } from "@/lib/services/roster";
+import { findEventName, TagTaken } from "@/lib/services/event-record";
 import { runRecompute } from "@/lib/services/recompute";
 import { correctionWindowEnd } from "@/lib/correction-window";
-import { redis, counterKey, matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
-import { sendFlagNotification } from "@/lib/email";
-import { adminEmails } from "@/lib/services/club-roles";
+import { matchEntryLimiterTrusted, matchEntryLimiterUser } from "@/lib/rate-limit";
 import { NO_CLUB, clubNameFor } from "@/lib/clubs";
-import { ClubLimitReached, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
+import { ClubLimitReached, clubTimeZone, clubsLeftToStart } from "@/lib/services/start-club";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
-import { ownPlayerData, unclaimedPlayerData } from "@/lib/services/players";
+import { saveBatch, type SavedBatch } from "@/lib/services/save-batch";
+import { flagHighVolume } from "@/lib/services/high-volume";
 import { clubLimitReply, refusalReply, tagTakenReply } from "@/lib/replies";
 import { overLimit } from "@/lib/limit-reply";
 
@@ -116,12 +113,12 @@ export async function POST(req: NextRequest) {
     if (limited) return limited;
 
     // An existing Event's own spelling, so one occasion never becomes two Events.
-    let tag = batch.event ? await findEventName(prisma, batch.event, club.id) : null;
+    const typedTag = batch.event ? await findEventName(prisma, batch.event, club.id) : null;
 
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
-    const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club);
+    const checked = await checkBatch(prisma, matches, typedTag, recorder, receivedAt, club);
     if (checked.refusal) return refusalReply(checked.refusal);
-    const { knownPlayers, newNames, teamKeys, games, matchDates, duplicates } = checked;
+    const { knownPlayers, teamKeys, games, matchDates, duplicates } = checked;
     const left = await refuseLeftPlayers(prisma, club.id, knownPlayers);
     if (left) return refusalReply(left.refusal);
     if (duplicates.length > 0) return duplicateResponse(duplicates);
@@ -138,78 +135,18 @@ export async function POST(req: NextRequest) {
     // -------------------------------------------------------------------------
     // Save everything in one transaction.
     // -------------------------------------------------------------------------
-    let created: { id: string; matchDate: Date; createdAt: Date }[];
-    /** The Unclaimed Players this batch created, for the Saved screen's Invites (#69). */
-    const newPlayers: NewPlayer[] = [];
-    /** The Club these Matches are in: the open one, or the one they start. */
-    let clubId = club.id;
+    let saved: SavedBatch;
     try {
-      created = await prisma.$transaction(
-        async (tx) => {
-          if (startsClub) clubId = (await startClub(tx, account, club)).id;
-          // A new Player is created as a Member of the Club.
-          const newIds = new Map<string, string>();
-          if (teamKeys.some((t) => [...t.team1, ...t.team2].includes("me"))) {
-            const mine = await tx.player.create({
-              data: ownPlayerData(
-                { userId, displayName: account.displayName, emailVerified: account.emailVerifiedAt != null },
-                clubId,
-              ),
-            });
-            newIds.set("me", mine.id);
-          }
-          for (const [key, name] of newNames) {
-            const player = await tx.player.create({ data: unclaimedPlayerData(name, clubId) });
-            newIds.set(`new:${key}`, player.id);
-            newPlayers.push({ id: player.id, displayName: player.displayName });
-          }
-          const idOf = (key: string) => newIds.get(key) ?? key;
-
-          // Everyone else in the Matches who isn't a Member of the Club becomes one.
-          const existing = [...new Set(teamKeys.flatMap((t) => [...t.team1, ...t.team2]).filter(isExistingPlayer))];
-          if (existing.length > 0) {
-            await tx.clubMember.createMany({
-              data: existing.map((playerId) => ({ clubId, playerId })),
-              skipDuplicates: true,
-            });
-          }
-
-          // The Event is created when a Match first uses it.
-          if (tag) tag = await ensureEvent(tx, tag, userId, clubId);
-
-          const saved = [];
-          for (const [i, keys] of teamKeys.entries()) {
-            const team1 = keys.team1.map(idOf) as [string, string];
-            const team2 = keys.team2.map(idOf) as [string, string];
-            const match = await tx.match.create({
-              data: {
-                enteredByUserId: userId,
-                matchDate: matchDates[i],
-                clubId,
-                tag,
-                dataSource: "manual",
-                fingerprint: knownFingerprints[i] ?? fingerprintFor(i, team1, team2),
-              },
-            });
-            await tx.matchParticipant.createMany({
-              data: [
-                { matchId: match.id, playerId: team1[0], team: 1 },
-                { matchId: match.id, playerId: team1[1], team: 1 },
-                { matchId: match.id, playerId: team2[0], team: 2 },
-                { matchId: match.id, playerId: team2[1], team: 2 },
-              ],
-            });
-            await tx.game.createMany({
-              data: [{ matchId: match.id, gameOrder: 1, ...games[i][0] }],
-            });
-            saved.push(match);
-          }
-          if (tag) {
-            const played = teamKeys.flatMap((t) => [...t.team1, ...t.team2].map(idOf));
-            await addToRoster(tx, tag, played, userId, "recorded", clubId);
-          }
-          return saved;
-        },
+      saved = await prisma.$transaction(
+        (tx) =>
+          saveBatch(tx, {
+            account,
+            club,
+            startsClub,
+            tag: typedTag,
+            checked,
+            fingerprintFor: (i, { team1, team2 }) => fingerprintFor(i, team1, team2),
+          }),
         { maxWait: 10_000, timeout: 30_000 },
       );
     } catch (err: unknown) {
@@ -236,6 +173,7 @@ export async function POST(req: NextRequest) {
       }
       throw err;
     }
+    const { matches: created, newPlayers, clubId, tag } = saved;
 
     // -------------------------------------------------------------------------
     // The high-volume flag, per Match, for everyone but Admins and
@@ -309,48 +247,5 @@ async function countEventMatchesToday(tag: string, now: Date, club: EventClub): 
   } catch (err) {
     console.error(`${LOG} Counting today's Matches for the Event failed (non-fatal):`, err);
     return null;
-  }
-}
-
-/**
- * Flags each Match past the tenth one an Account records in an hour, and emails
- * the open Club's Admins once an hour per Account. Failures here never block the save.
- */
-async function flagHighVolume(userId: string, clubId: string, created: { id: string; matchDate: Date }[]) {
-  try {
-    const anomalyKey = counterKey(`match-anomaly:${userId}`);
-    const notifKey = counterKey(`flag-notif:${userId}`);
-    let notified = false;
-    for (const match of created) {
-      const count = await redis.incr(anomalyKey);
-      if (count === 1) await redis.expire(anomalyKey, 3600);
-      if (count <= 10) continue;
-
-      await prisma.match.update({
-        where: { id: match.id },
-        data: { flaggedAt: new Date(), flagReason: "anomaly:high_volume" },
-      });
-
-      if (notified || (await redis.exists(notifKey))) {
-        notified = true;
-        continue;
-      }
-      const admins = await adminEmails(prisma, clubId);
-      const user = await prisma.user.findUnique({ where: { id: userId }, select: { handle: true, displayName: true } });
-      if (admins.length > 0 && user) {
-        await sendFlagNotification({
-          flaggedUserHandle: user.handle,
-          flaggedUserDisplayName: user.displayName,
-          matchId: match.id,
-          matchDate: match.matchDate,
-          matchCountInWindow: count,
-          adminEmails: admins,
-        });
-      }
-      await redis.set(notifKey, "1", { ex: 3600 });
-      notified = true;
-    }
-  } catch (err) {
-    console.error(`${LOG} Anomaly detection error (non-fatal):`, err);
   }
 }
