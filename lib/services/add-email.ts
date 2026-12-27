@@ -73,7 +73,8 @@ export async function addEmailToGuest(guestId: string, rawEmail: string): Promis
     try {
       const { count } = await prisma.user.updateMany({
         where: { id: guestId, guestSince: { not: null }, retiredAt: null },
-        data: { email, emailVerifiedAt: new Date(), guestSince: null, deviceSecretHash: null },
+        // guestUntil keeps it out of the Founders Honour's date rule (#91).
+        data: { email, emailVerifiedAt: new Date(), guestSince: null, guestUntil: new Date(), deviceSecretHash: null },
       });
       if (count === 0) return NO_LONGER_A_GUEST;
       return {

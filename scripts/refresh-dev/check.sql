@@ -164,6 +164,7 @@ insert into refresh_coverage values
   ('GivenBadge', 'givenByUserId', 'safe'),
   ('GivenBadge', 'takenBackByUserId', 'safe'),
   ('GivenBadge', 'note', 'cleared'),       -- typed by an Admin, and can name someone
+  ('FoundersInclude', 'userId', 'safe'),
 
   ('WaitlistEntry', 'id', 'deleted'),
   ('WaitlistEntry', 'email', 'deleted'),

@@ -148,6 +148,12 @@ describe("an email no Account has", () => {
     expect(findPlayer("p-guest").userId).toBe(GUEST_ID);
   });
 
+  it("keeps when it stopped being a Guest, so it never counts as a Founder by its date (#91)", async () => {
+    await addWithCode("riley@example.com");
+
+    expect(findUser(GUEST_ID).guestUntil).toEqual(expect.any(Date));
+  });
+
   it("signs the phone in again as the ordinary Account, and forgets the Guest's device secret", async () => {
     const res = await addWithCode("riley@example.com");
     const { signInToken } = await res.json();

@@ -109,6 +109,19 @@ it("refuses a Player who is only in another Club, and one who left", async () =>
   expect((await list()).honours).toEqual([]);
 });
 
+it("won't take back the Founders Honour, not even for the Vector Team (#91)", async () => {
+  fake.db.givenBadge.push({
+    id: "g-founders", playerId: "p-blake", badgeId: "honour_founders", clubId: null, note: null,
+    givenByUserId: null, givenAt: new Date("2026-12-27"), takenBackAt: null, takenBackByUserId: null,
+  });
+  expect((await takeBack("g-founders")).status).toBe(404);
+
+  account("u-team", "Tatum", HARBOUR, { vectorTeamSince: new Date("2026-12-01") });
+  signIn("u-team");
+  expect((await takeBack("g-founders")).status).toBe(404);
+  expect(fake.db.givenBadge.find((g) => g.id === "g-founders")!.takenBackAt).toBeNull();
+});
+
 it("won't take back an Honour given in another Club", async () => {
   account("u-river", "Rowan", RIVER);
   role("u-river", RIVER, "admin");

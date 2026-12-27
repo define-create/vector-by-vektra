@@ -146,6 +146,10 @@ model User {
   // kept. guestSince is null for every other Account.
   guestSince       DateTime?
   deviceSecretHash String?   @unique
+  // When a Guest added an email and became an ordinary Account; null for an
+  // Account that was never a Guest. It keeps a Guest out of the Founders
+  // Honour's date rule (#91).
+  guestUntil       DateTime?
   // When a Guest's work moved into another Account and the Guest stopped
   // being used (#63, #65). A retired Account can't sign in.
   retiredAt        DateTime?
@@ -176,6 +180,7 @@ model User {
   recordedTwiceKept    RecordedTwice[]    @relation("RecordedTwiceKeptBy")
   badgesGiven          GivenBadge[]       @relation("BadgeGivenBy")
   badgesTakenBack      GivenBadge[]       @relation("BadgeTakenBackBy")
+  foundersInclude      FoundersInclude?
 }
 
 // ---------------------------------------------------------------------------
@@ -754,6 +759,17 @@ model Badge {
 
   // Relations
   given GivenBadge[]
+}
+
+// The Founders include list (#91): Accounts that get the Founders Honour
+// whatever their creation date. Rows are added in the database dashboard; a
+// database trigger gives the Honour at once, or when the Account next has a
+// Player. Removing a row takes nothing back.
+model FoundersInclude {
+  userId  String   @id
+  addedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
 }
 
 // A Badge given to a Player. It shows next to their name in its Club, or in
