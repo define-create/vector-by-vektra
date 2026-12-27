@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { type NextRequest } from "next/server";
 import { findPodiumShare } from "@/lib/services/podium-share";
-import { eventSize, formatClubDay } from "@/lib/podium-words";
+import { eventDayAndClub, eventSize } from "@/lib/podium-words";
 
 // GET /api/og/podium/<token>: a shared Podium's preview picture (#106), as
 // steps like the app's Podium. Node, not Edge: it reads the snapshot itself,
@@ -47,8 +47,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
     return (
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "flex-end" }}>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8, marginBottom: 12 }}>
-          {shown.map((p) => (
-            <div key={p.displayName} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {shown.map((p, i) => (
+            <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
               <span style={{ fontSize: 28, color: T1 }}>{p.displayName}</span>
               <span style={{ fontSize: 20, color: T2 }}>{`${p.wins}W – ${p.losses}L`}</span>
             </div>
@@ -74,7 +74,6 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
     );
   };
 
-  const subtitle = [formatClubDay(snapshot.date), snapshot.club].filter(Boolean).join(" · ");
 
   return new ImageResponse(
     (
@@ -93,7 +92,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <span style={{ fontSize: 52, color: T1 }}>{snapshot.event}</span>
-            <span style={{ fontSize: 24, color: T2, marginTop: 6 }}>{subtitle}</span>
+            <span style={{ fontSize: 24, color: T2, marginTop: 6 }}>{eventDayAndClub(snapshot)}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <div style={{ width: 14, height: 14, borderRadius: 7, background: EM }} />

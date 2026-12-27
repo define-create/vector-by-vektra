@@ -2,17 +2,11 @@ import Link from "next/link";
 import { Podium } from "@/components/events/Podium";
 import { type EventPlayer } from "@/lib/services/events";
 import { type PodiumSnapshot } from "@/lib/services/podium-share";
-import { eventSize, formatClubDay } from "@/lib/podium-words";
+import { eventDayAndClub, eventSize, formatClubDay } from "@/lib/podium-words";
 
 /** The Event's date, Club and size, as one line. */
 export function podiumSubtitle(snapshot: PodiumSnapshot): string {
-  return [
-    formatClubDay(snapshot.date),
-    snapshot.club,
-    eventSize(snapshot.players, snapshot.matches),
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  return `${eventDayAndClub(snapshot)} · ${eventSize(snapshot.players, snapshot.matches)}`;
 }
 
 /**

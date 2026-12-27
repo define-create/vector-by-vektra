@@ -8,11 +8,16 @@ export function formatClubDay(day: string): string {
   return `${MONTHS[month! - 1]} ${date}, ${year}`;
 }
 
-function count(n: number, one: string, many: string): string {
+function plural(n: number, one: string, many: string): string {
   return `${n} ${n === 1 ? one : many}`;
 }
 
 /** "6 Players, 12 Matches". */
 export function eventSize(players: number, matches: number, joiner = ", "): string {
-  return `${count(players, "Player", "Players")}${joiner}${count(matches, "Match", "Matches")}`;
+  return `${plural(players, "Player", "Players")}${joiner}${plural(matches, "Match", "Matches")}`;
+}
+
+/** "Dec 21, 2026 · Harbour Picklers": the Event's Club Day and its Club, if named. */
+export function eventDayAndClub(snapshot: { date: string; club: string | null }): string {
+  return [formatClubDay(snapshot.date), snapshot.club].filter(Boolean).join(" · ");
 }

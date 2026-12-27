@@ -147,4 +147,16 @@ describe("sharing the Podium (#106)", () => {
     );
     delete (navigator as { share?: unknown }).share;
   });
+
+  it("copies the link from Share… where the phone has no share sheet", async () => {
+    const writeText = jest.fn(async () => {});
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+    fireEvent.click(await screen.findByRole("button", share));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Share…" }));
+
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/t0k3n`));
+    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  });
 });

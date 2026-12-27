@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { buildEventData } from "@/lib/services/events";
 import { databaseSourceFor } from "@/lib/screen-data/database";
 import { clubDayKey, CLUB_TIME_ZONE } from "@/lib/time/club-day";
+import { sha256Hex } from "@/lib/hash";
 
 /** A Player on the Podium, as they were when it was shared. */
 export interface PodiumPlace {
@@ -35,11 +36,6 @@ export interface PodiumSnapshot {
 export type ShareResult =
   | { ok: true; token: string }
   | { ok: false; reason: "no_matches" | "not_in_event" };
-
-/** Hashes a share's token: only the hash is stored. */
-export function podiumTokenHash(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
 
 /**
  * Shares an Event's Podium in a Club for an Account. Only a Player who played
@@ -71,20 +67,20 @@ export async function sharePodium(userId: string, clubId: string, tag: string): 
 
   const token = crypto.randomBytes(32).toString("hex");
   await prisma.podiumShare.create({
-    data: { tokenHash: podiumTokenHash(token), createdByUserId: userId, snapshotJson: snapshot as unknown as Prisma.InputJsonValue },
+    data: { tokenHash: sha256Hex(token), createdByUserId: userId, snapshotJson: snapshot as unknown as Prisma.InputJsonValue },
   });
   return { ok: true, token };
 }
 
 /** A shared Podium by its link's token, or null if there's none. */
 export async function findPodiumShare(token: string): Promise<PodiumSnapshot | null> {
-  const share = await prisma.podiumShare.findUnique({ where: { tokenHash: podiumTokenHash(token) } });
+  const share = await prisma.podiumShare.findUnique({ where: { tokenHash: sha256Hex(token) } });
   return share ? (share.snapshotJson as unknown as PodiumSnapshot) : null;
 }
 
 /** Counts a visit to a shared Podium's page. Never holds up the page. */
 export function countPodiumView(token: string): void {
   prisma.podiumShare
-    .update({ where: { tokenHash: podiumTokenHash(token) }, data: { viewCount: { increment: 1 } } })
+    .update({ where: { tokenHash: sha256Hex(token) }, data: { viewCount: { increment: 1 } } })
     .catch(() => {});
 }
