@@ -10,9 +10,10 @@
 //   5. Otherwise the Guest's Player is merged into the Account's, or an Admin
 //      decides if the two played in the same Match.
 //
-// In every case but the first the Guest is retired, its recorded Matches get
-// the Account as their Recorder, and the phone signs into the Account. After
-// a Player with Matches joins the Account, its email is told.
+// In every case but the first the Guest is retired and the phone signs into
+// the Account. Its recorded Matches get the Account as their Recorder, or,
+// when an Admin decides, once they approve. After a Player with Matches joins
+// the Account, its email is told.
 
 import { prisma } from "@/lib/db";
 import { isUndeliverableEmail } from "@/lib/guests";
@@ -119,10 +120,13 @@ async function joinAccount(guestId: string, account: AccountRow): Promise<AddEma
     return result;
   }
 
-  // The Matches the Guest recorded get the Account as their Recorder, and
-  // the Guest's phone can't sign back in to it.
+  // The Guest's phone can't sign back in to it. The Matches it recorded get
+  // the Account as their Recorder, unless an Admin is still to decide: then
+  // Approve gives them.
   await prisma.$transaction([
-    prisma.match.updateMany({ where: { enteredByUserId: guestId }, data: { enteredByUserId: account.id } }),
+    ...(result.outcome === "review"
+      ? []
+      : [prisma.match.updateMany({ where: { enteredByUserId: guestId }, data: { enteredByUserId: account.id } })]),
     prisma.user.update({ where: { id: guestId }, data: { deviceSecretHash: null } }),
   ]);
   return result;

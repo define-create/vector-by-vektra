@@ -212,6 +212,7 @@ async function approve(request: StoredRequest, adminUserId: string): Promise<Dec
     return { ok: false, reason: "merge_refused", message: merged.message };
   }
 
+  await giveRetiredGuestsMatches(request);
   await lookForRecordedTwice(request.keepPlayerId);
   const keep = await prisma.player.findUnique({ where: { id: request.keepPlayerId }, select: { displayName: true } });
   await writeAuditEvent(
@@ -230,6 +231,25 @@ async function approve(request: StoredRequest, adminUserId: string): Promise<Dec
     prisma,
   );
   return { ok: true, message: `Merged ${merged.mergedName} into ${keep?.displayName ?? "their Player"}.` };
+}
+
+/**
+ * A Guest retired when it added this Account's email (#65) kept the Matches it
+ * recorded while the request waited: now they get the Account as Recorder.
+ * A failure is only logged: the merge stands.
+ */
+async function giveRetiredGuestsMatches(request: StoredRequest) {
+  const { mergeUserId, keepUserId } = request;
+  if (!mergeUserId || !keepUserId) return;
+  try {
+    await prisma.$transaction(async (tx) => {
+      const guest = await tx.user.findUnique({ where: { id: mergeUserId }, select: { guestSince: true, retiredAt: true } });
+      if (!guest?.guestSince || !guest.retiredAt) return;
+      await tx.match.updateMany({ where: { enteredByUserId: mergeUserId }, data: { enteredByUserId: keepUserId } });
+    });
+  } catch (err) {
+    console.error("[merge review] Moving the Guest's recorded Matches failed:", err instanceof Error ? err.message : err);
+  }
 }
 
 /**

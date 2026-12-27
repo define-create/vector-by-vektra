@@ -14,6 +14,8 @@ interface Recorded {
   clubId: string;
   createdAt: Date;
   voidedAt: Date | null;
+  /** Set on a correction: the Match it replaces. */
+  replacesMatchId: string | null;
 }
 
 let recorded: Recorded[];
@@ -33,6 +35,7 @@ beforeEach(() => {
             m.enteredByUserId === where.enteredByUserId &&
             m.clubId === where.clubId &&
             (where.voidedAt === null ? m.voidedAt === null : true) &&
+            (where.replacesMatchId === null ? m.replacesMatchId === null : true) &&
             m.createdAt >= where.createdAt.gte,
         ).length,
       ),
@@ -41,7 +44,7 @@ beforeEach(() => {
 });
 
 const record = (at: string, extra: Partial<Recorded> = {}) =>
-  recorded.push({ enteredByUserId: "u-guest", clubId: "west-club", createdAt: new Date(at), voidedAt: null, ...extra });
+  recorded.push({ enteredByUserId: "u-guest", clubId: "west-club", createdAt: new Date(at), voidedAt: null, replacesMatchId: null, ...extra });
 
 it("allows 3 a Club Day", () => {
   expect(GUEST_MATCHES_PER_CLUB_DAY).toBe(3);
@@ -69,12 +72,25 @@ it("uses the Club's own time zone, not New York's", async () => {
   expect(await guestMatchesLeftToday("u-guest", "west-club", justAfterMidnightInLosAngeles)).toBe(3);
 });
 
-it("counts only this Guest's Matches in this Club, and not Void ones", async () => {
+it("counts only this Guest's Matches in this Club", async () => {
   const today = "2026-12-15T09:00:00-08:00";
   record(today, { enteredByUserId: "u-someone-else" });
   record(today, { clubId: "founders-club" });
+  record(today);
+  expect(await guestMatchesLeftToday("u-guest", "west-club", new Date("2026-12-15T12:00:00-08:00"))).toBe(2);
+});
+
+it("counts a Match the Guest recorded and then Voided, so Voiding never frees a place", async () => {
+  const today = "2026-12-15T09:00:00-08:00";
   record(today, { voidedAt: new Date(today) });
   record(today);
+  expect(await guestMatchesLeftToday("u-guest", "west-club", new Date("2026-12-15T12:00:00-08:00"))).toBe(1);
+});
+
+it("doesn't count a correction, so correcting a Match never uses up another", async () => {
+  const today = "2026-12-15T09:00:00-08:00";
+  record(today, { voidedAt: new Date(today) });
+  record(today, { replacesMatchId: "m-first" });
   expect(await guestMatchesLeftToday("u-guest", "west-club", new Date("2026-12-15T12:00:00-08:00"))).toBe(2);
 });
 

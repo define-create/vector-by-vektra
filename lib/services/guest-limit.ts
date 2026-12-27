@@ -10,7 +10,8 @@ export const GUEST_MATCHES_PER_CLUB_DAY = 3;
 /**
  * How many more Matches this Guest can record in this Club today: those they
  * recorded there since the Club Day began, in the Club's time zone, count.
- * A Void Match doesn't, so correcting one never uses up another.
+ * A Void Match still counts, so Voiding one never frees a place; a correction
+ * doesn't, as it only replaces a Match, so correcting never uses up another.
  */
 export async function guestMatchesLeftToday(guestUserId: string, clubId: string, now: Date): Promise<number> {
   const club = await prisma.club.findUnique({ where: { id: clubId }, select: { timeZone: true } });
@@ -18,7 +19,7 @@ export async function guestMatchesLeftToday(guestUserId: string, clubId: string,
     where: {
       enteredByUserId: guestUserId,
       clubId,
-      voidedAt: null,
+      replacesMatchId: null,
       createdAt: { gte: startOfClubDay(now, club?.timeZone) },
     },
   });

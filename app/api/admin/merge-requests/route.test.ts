@@ -22,6 +22,7 @@ const tx = {
   clubMember: { findMany: jest.fn(), updateMany: jest.fn() },
   player: { updateMany: jest.fn(), findUnique: jest.fn() },
   user: { findUnique: jest.fn() },
+  match: { updateMany: jest.fn() },
 };
 
 jest.mock("@/lib/db", () => ({ prisma: {} }));
@@ -138,7 +139,7 @@ beforeEach(() => {
   tx.player.findUnique.mockImplementation(async ({ where }) => players[where.id] ?? null);
   mergeUserRetiredAt = null;
   tx.user.findUnique.mockImplementation(async ({ where }) =>
-    where.id === "u-guest" ? { id: "u-guest", retiredAt: mergeUserRetiredAt } : null,
+    where.id === "u-guest" ? { id: "u-guest", guestSince: new Date("2026-12-18"), retiredAt: mergeUserRetiredAt } : null,
   );
 
   Object.assign(prisma, {
@@ -293,6 +294,20 @@ describe("Approve", () => {
     );
   });
 
+  it("gives the Account the Matches its retired Guest recorded (#65)", async () => {
+    mergeUserRetiredAt = new Date("2026-12-24");
+
+    await decide("req-1", { decision: "approve" });
+
+    expect(tx.match.updateMany).toHaveBeenCalledWith({ where: { enteredByUserId: "u-guest" }, data: { enteredByUserId: "u-sam" } });
+  });
+
+  it("leaves the Recorder alone when the merge side's Account is still in use", async () => {
+    await decide("req-1", { decision: "approve" });
+
+    expect(tx.match.updateMany).not.toHaveBeenCalled();
+  });
+
   it("still refuses two Players in the same Match, says so, and leaves the request waiting", async () => {
     tx.matchParticipant.findFirst.mockResolvedValue({ matchId: "m-shared" });
 
@@ -305,6 +320,7 @@ describe("Approve", () => {
     expect(players["p-sam-invite"].deletedAt).toBeNull();
     expect(requests[0]).toMatchObject({ decidedAt: null, decidedByUserId: null, approved: null });
     expect(writeAuditEvent).not.toHaveBeenCalled();
+    expect(tx.match.updateMany).not.toHaveBeenCalled();
   });
   it("leaves the request waiting when the merge fails part-way, so it can be tried again", async () => {
     tx.matchParticipant.findFirst.mockRejectedValue(new Error("connection lost"));

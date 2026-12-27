@@ -831,7 +831,7 @@ describe("the Guest limit: 3 Matches per Club Day in each Club (#62)", () => {
       where: {
         enteredByUserId: ME_USER,
         clubId: "founders-club",
-        voidedAt: null,
+        replacesMatchId: null,
         // 4 am UTC is midnight in New York in March.
         createdAt: { gte: new Date("2026-03-31T04:00:00.000Z") },
       },
@@ -969,7 +969,7 @@ describe("the open Club (#78)", () => {
       where: {
         enteredByUserId: ME_USER,
         clubId: "club-harbour",
-        voidedAt: null,
+        replacesMatchId: null,
         // Midnight in Tokyo is 3 pm UTC the day before.
         createdAt: { gte: new Date("2026-03-31T15:00:00.000Z") },
       },

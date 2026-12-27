@@ -287,6 +287,15 @@ describe("an email whose Account has a Player", () => {
     expect(await checkEmailLink(body.signInToken)).toMatchObject({ id: "u-riley" });
   });
 
+  it("keeps the Guest as Recorder of its Matches while an Admin decides, and forgets its device secret", async () => {
+    match("m1", GUEST_ID, "p-guest", "p-riley");
+    db.clubMember.push({ id: "cm-riley", clubId: "founders-club", playerId: "p-riley" });
+
+    expect(await (await addWithCode("riley@example.com")).json()).toMatchObject({ outcome: "review" });
+    expect(db.match.find((m) => m.id === "m1")!.enteredByUserId).toBe(GUEST_ID);
+    expect(findUser(GUEST_ID)).toMatchObject({ retiredAt: expect.any(Date), deviceSecretHash: null });
+  });
+
   it("asks the Vector Team when the two Players aren't Members of the same Club (#82)", async () => {
     match("m1", GUEST_ID, "p-guest", "p-riley");
     db.clubMember.push({ id: "cm-riley", clubId: "club-harbour", playerId: "p-riley" });
@@ -302,6 +311,7 @@ describe("an email whose Account has a Player", () => {
     });
 
     it("asks an Admin whether they're the same person when the Account's Player has history, and joins nothing", async () => {
+      match("m-guest-recorded", GUEST_ID, "p-guest", "p-lou");
       const res = await addWithCode("riley@example.com");
       const body = await res.json();
 
@@ -311,6 +321,7 @@ describe("an email whose Account has a Player", () => {
       ]);
       expect(findPlayer("p-guest")).toMatchObject({ deletedAt: null, userId: GUEST_ID });
       expect(sendMergeNoticeEmail).not.toHaveBeenCalled();
+      expect(db.match.find((m) => m.id === "m-guest-recorded")!.enteredByUserId).toBe(GUEST_ID);
       expect(await checkEmailLink(body.signInToken)).toMatchObject({ id: "u-riley" });
     });
 
