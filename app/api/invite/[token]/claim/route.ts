@@ -88,9 +88,8 @@ export async function POST(
 
   try {
     const own = await prisma.player.findFirst({ where: { userId, deletedAt: null } });
-    const answer = own
-      ? await mergeInto(own, invited.id, invite.id, userId, clubId)
-      : await claim(invited.id, invite.id, userId, clubId);
+    const using: InviteUse = { playerId: invited.id, inviteId: invite.id, userId, clubId };
+    const answer = own ? await mergeInto(own, using) : await claim(using);
     if (!answer.ok) {
       await handBack();
       return NextResponse.json({ error: answer.error }, { status: 409 });
@@ -158,12 +157,20 @@ async function openAsNewcomer(req: NextRequest, invite: InviteWithPeople, clubId
   }
 }
 
+/** An Invite being used: its Player, the Invite, the Account using it and the Invite's Club. */
+interface InviteUse {
+  playerId: string;
+  inviteId: string;
+  userId: string;
+  clubId: string;
+}
+
 type Answer =
   | { ok: true; outcome: "claimed" | "merged" | "review"; message?: string }
   | { ok: false; error: string };
 
 /** An Account without a Player: the Invite's Player becomes its Player, a Member of the Invite's Club. */
-async function claim(playerId: string, inviteId: string, userId: string, clubId: string): Promise<Answer> {
+async function claim({ playerId, inviteId, userId, clubId }: InviteUse): Promise<Answer> {
   // The Claim and the Player's membership in the Invite's Club (#66) happen together or not at all.
   const claimed = await prisma.$transaction(async (tx) => {
     const { count } = await tx.player.updateMany({
@@ -194,13 +201,7 @@ async function claim(playerId: string, inviteId: string, userId: string, clubId:
  * a history that exists twice ends up in one place. Two Players in the same
  * Match can't be one, so an Admin decides those.
  */
-async function mergeInto(
-  own: { id: string },
-  invitedId: string,
-  inviteId: string,
-  userId: string,
-  clubId: string,
-): Promise<Answer> {
+async function mergeInto(own: { id: string }, { playerId: invitedId, inviteId, userId, clubId }: InviteUse): Promise<Answer> {
   const merged = await mergePlayers(own.id, invitedId);
   if (merged.ok) {
     // The merge carries the Invite's Player's memberships over, and the
