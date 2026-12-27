@@ -67,5 +67,12 @@ values ('a1', 'Player', 'p_shadow1', 'merge_player', 'u_admin',
 insert into "MatchupShare" (id, "tokenHash", "createdByUserId", "snapshotJson")
 values ('ms1', 'share-hash', 'u_linked', '{"players": ["Robin T.", "Casey Example"]}');
 
+-- Clubs named after real people, as the app names them or by hand.
+insert into "Club" (id, name, "timeZone", "createdByUserId", "createdAt")
+values
+  ('c_robin', 'Robin Test''s games', 'America/New_York', 'u_linked', '2026-02-01'),
+  ('c_robin2', 'Robin and Casey Thursdays', 'America/New_York', 'u_linked', '2026-02-05'),
+  ('c_nobody', 'Morgan''s old crew', 'Europe/London', null, '2026-02-07');
+
 insert into "InviteToken" (id, "tokenHash", "playerId", "invitedByUserId", "invitedEmail", "expiresAt")
 values ('i1', 'invite-hash', 'p_shadow2', 'u_linked', 'jordan@example.com', '2027-01-01');

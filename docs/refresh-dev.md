@@ -27,6 +27,7 @@ The workflow is `.github/workflows/refresh-dev.yml`.
    - An Account takes its Player's made-up name, with a handle and an `@dev.invalid` email made from it.
    - Passwords all become the shared dev password, and reset and verification tokens are cleared.
    - Each distinct Tag becomes a made-up Event name, such as "Harbor Open". The same Tag always gets the same name.
+   - Each Club except the Founders Club is named after whoever started it, by their made-up name, such as "Swift Otter's games", numbered if they started more than one.
    - Rating run notes and audit event details are cleared.
    - Invite tokens, Matchup shares and sign-in codes are deleted. Club join links and Guests' device secrets are cleared, so a Guest copied from production can't sign in on dev.
    - Results, Games, dates, Ratings, Rating snapshots, roles and ids are kept.

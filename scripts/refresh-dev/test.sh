@@ -75,6 +75,17 @@ pass "Accounts match their Players, share the dev password and keep their roles"
   || fail "a Dispute was lost or kept its note"
 pass "Disputes are kept, with made-up names and no notes"
 
+robin=$(val "select \"displayName\" from \"User\" where id = 'u_linked'")
+[ "$(val "select name from \"Club\" where id = 'c_robin'")" = "$robin's games" ] \
+  || fail "a Club isn't named after its starter's made-up name"
+[ "$(val "select name from \"Club\" where id = 'c_robin2'")" = "$robin's games 2" ] \
+  || fail "a second Club by the same Account isn't numbered"
+[ "$(val "select name from \"Club\" where id = 'c_nobody'")" = "Club 1" ] \
+  || fail "a Club with no starter kept its name"
+[ "$(val "select name from \"Club\" where id = 'founders-club'")" = "Founders Club" ] \
+  || fail "the Founders Club was renamed"
+pass "Clubs get made-up names; the Founders Club keeps its"
+
 expect_check_fails "isn't in the coverage list" \
   'alter table "Player" add column nickname text'
 expect_check_fails "should be empty" \
@@ -83,6 +94,8 @@ expect_check_fails "real-looking email" \
   "update \"Match\" set \"flagReason\" = 'ask someone@example.com' where id = 'm1'"
 expect_check_fails "original name, email, handle or Tag" \
   "update \"Match\" set tag = 'Thursday League' where id = 'm1'"
+expect_check_fails "original name, email, handle or Tag" \
+  "update \"Club\" set name = 'Robin and Casey Thursdays' where id = 'c_robin2'"
 (
   export REFRESH_FORCE_FAIL=1
   expect_check_fails "Failed on purpose" "select 1"

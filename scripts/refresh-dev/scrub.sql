@@ -46,6 +46,7 @@ from (
   union all select "nameKey" from "Event"
   union all select "newName" from "DisputePlayer"
   union all select "invitedEmail" from "InviteToken"
+  union all select name from "Club" where id <> 'founders-club'
 ) s
 where v is not null and btrim(v) <> '';
 
@@ -134,6 +135,28 @@ set "displayName" = n.name,
     "passwordResetTokenExpiresAt" = null
 from refresh.user_names n
 where n.id = u.id;
+
+-- ---------------------------------------------------------------------------
+-- Clubs: named as the app names them, after whoever started them ("Bold
+-- Badger's games"), numbered when one Account started more; "Club 1" and on
+-- with no one. A Club's name is often a person's. The Founders Club keeps its.
+-- ---------------------------------------------------------------------------
+update "Club" c
+set name = n.name
+from (
+  select c.id,
+         case
+           when u.id is null then 'Club ' || row_number() over (partition by u.id is null order by c."createdAt", c.id)
+           else u."displayName" || '''s games'
+                || case when row_number() over (partition by u.id order by c."createdAt", c.id) > 1
+                        then ' ' || row_number() over (partition by u.id order by c."createdAt", c.id)
+                        else '' end
+         end as name
+  from "Club" c
+  left join "User" u on u.id = c."createdByUserId"
+  where c.id <> 'founders-club'
+) n
+where n.id = c.id;
 
 -- ---------------------------------------------------------------------------
 -- New names proposed in Disputes: made-up ones, after the Accounts' names.

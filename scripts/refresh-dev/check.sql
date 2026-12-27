@@ -108,7 +108,7 @@ insert into refresh_coverage values
   ('InviteToken', 'clubId', 'deleted'),
 
   ('Club', 'id', 'safe'),
-  ('Club', 'name', 'safe'),
+  ('Club', 'name', 'scrubbed'),
   ('Club', 'timeZone', 'safe'),
   ('Club', 'joinTokenHash', 'cleared'),
   ('Club', 'createdByUserId', 'safe'),
