@@ -65,9 +65,11 @@ it("moves everything from the merged Player to the kept one and retires the merg
   const res = await merge({ keepId: "keep", mergeId: "dupe" });
 
   expect(res.status).toBe(200);
-  for (const model of [tx.matchParticipant, tx.ratingSnapshot, tx.disputePlayer, tx.givenBadge]) {
+  for (const model of [tx.matchParticipant, tx.ratingSnapshot, tx.disputePlayer]) {
     expect(model.updateMany).toHaveBeenCalledWith({ where: { playerId: "dupe" }, data: { playerId: "keep" } });
   }
+  // Their Badges come unchosen, so the kept Player's choices stay (#111).
+  expect(tx.givenBadge.updateMany).toHaveBeenCalledWith({ where: { playerId: "dupe" }, data: { playerId: "keep", chosenAt: null } });
   expect(tx.rosterEntry.updateMany).toHaveBeenCalledWith(
     expect.objectContaining({ data: { playerId: "keep" } }),
   );

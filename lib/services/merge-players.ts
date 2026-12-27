@@ -57,9 +57,10 @@ export async function mergePlayers(keepId: string, mergeId: string): Promise<Mer
     // Their place in the results proposed by Disputes
     await tx.disputePlayer.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
     // Their Badges go with their Matches (#90), each once in a Club: where both
-    // hold one, the kept Player's stays.
+    // hold one, the kept Player's stays. The kept Player's choice of which show
+    // beside their name stays too, so the moved ones come unchosen (#111).
     await takeBackClashes(tx, { playerId: mergeId }, { playerId: keepId }, null, new Date());
-    await tx.givenBadge.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId } });
+    await tx.givenBadge.updateMany({ where: { playerId: mergeId }, data: { playerId: keepId, chosenAt: null } });
     // Their place on Rosters
     await moveRosterEntries(tx, "playerId", mergeId, keepId);
     // Their Club memberships, where the kept Player isn't already a Member (#58)

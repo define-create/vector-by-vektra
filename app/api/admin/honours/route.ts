@@ -20,7 +20,6 @@ import { revalidateBadges } from "@/lib/revalidate-badges";
 
 export const HONOURS_EMAIL_NEEDED = "Add your email on your Profile first: giving Honours needs one.";
 
-
 const forbidden = () => NextResponse.json({ error: "Forbidden" }, { status: 403 });
 const invalid = (error: string) => NextResponse.json({ error }, { status: 400 });
 

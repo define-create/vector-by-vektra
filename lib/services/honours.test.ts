@@ -68,10 +68,16 @@ it("lists the Badges a Player holds for their Profile, in the list's order, with
   ]);
 });
 
-/** Marks a given badge as chosen by its holder at the time given. */
-const chose = (id: string, at: string) => {
+/** Marks a given badge, in the data, as chosen by its holder at the time given. */
+const markChosen = (id: string, at: string) => {
   fake.db.givenBadge.find((g) => g.id === id)!.chosenAt = new Date(at);
 };
+/** Takes a given badge back, in the data. */
+const markTakenBack = (id: string) => {
+  fake.db.givenBadge.find((g) => g.id === id)!.takenBackAt = new Date("2026-12-22");
+};
+/** The given badges the Player has chosen, as their Profile sees them. */
+const chosenBy = async (playerId: string) => (await badgesHeldBy(prisma, playerId)).filter((b) => b.chosen).map((b) => b.givenId);
 const NOW = new Date("2026-12-27T10:00:00Z");
 const choose = (givenId: string, show: boolean, swapOutGivenId: string | null = null, playerId = "p-keep") =>
   chooseBadge(prisma, { playerId, givenId, show, swapOutGivenId }, NOW);
@@ -83,8 +89,8 @@ it("shows the chosen Badges first, oldest choice first, then the rest in list or
   given("g-4", "p-keep", "honour_good_sport", HARBOUR);
   expect(await names(HARBOUR, "p-keep")).toEqual(["Founders", "Club Champion", "Most Improved", "Good Sport"]);
 
-  chose("g-4", "2026-12-20");
-  chose("g-3", "2026-12-21");
+  markChosen("g-4", "2026-12-20");
+  markChosen("g-3", "2026-12-21");
 
   expect(await names(HARBOUR, "p-keep")).toEqual(["Good Sport", "Most Improved", "Founders", "Club Champion"]);
 });
@@ -93,7 +99,7 @@ it("leaves a choice that doesn't show in this Club to list order", async () => {
   given("g-1", "p-keep", "honour_founders", null);
   given("g-2", "p-keep", "honour_club_champion", HARBOUR);
   given("g-3", "p-keep", "honour_good_sport", RIVER);
-  chose("g-3", "2026-12-20");
+  markChosen("g-3", "2026-12-20");
 
   expect(await names(HARBOUR, "p-keep")).toEqual(["Founders", "Club Champion"]);
   expect(await names(RIVER, "p-keep")).toEqual(["Good Sport", "Founders"]);
@@ -104,12 +110,12 @@ it("falls back to list order when a chosen Badge is taken back, and keeps the ot
   given("g-2", "p-keep", "honour_club_champion", HARBOUR);
   given("g-3", "p-keep", "honour_most_improved", HARBOUR);
   given("g-4", "p-keep", "honour_good_sport", HARBOUR);
-  chose("g-3", "2026-12-20");
-  chose("g-4", "2026-12-21");
-  fake.db.givenBadge.find((g) => g.id === "g-3")!.takenBackAt = new Date("2026-12-22");
+  markChosen("g-3", "2026-12-20");
+  markChosen("g-4", "2026-12-21");
+  markTakenBack("g-3");
 
   expect(await names(HARBOUR, "p-keep")).toEqual(["Good Sport", "Founders", "Club Champion"]);
-  expect((await badgesHeldBy(prisma, "p-keep")).filter((b) => b.chosen).map((b) => b.name)).toEqual(["Good Sport"]);
+  expect(await chosenBy("p-keep")).toEqual(["g-4"]);
 });
 
 it("lets a Player choose a Badge to show beside their name, and stop showing it", async () => {
@@ -133,19 +139,47 @@ it("needs a swap for a third choice, and swaps in one step", async () => {
 
   expect(await choose("g-2", true)).toBe("swap_needed");
   expect(await choose("g-2", true, "g-2")).toBe("swap_not_chosen");
-  expect((await badgesHeldBy(prisma, "p-keep")).filter((b) => b.chosen).map((b) => b.givenId)).toEqual(["g-1", "g-3"]);
+  expect(await chosenBy("p-keep")).toEqual(["g-1", "g-3"]);
 
   expect(await choose("g-2", true, "g-1")).toBe("chosen");
-  expect((await badgesHeldBy(prisma, "p-keep")).filter((b) => b.chosen).map((b) => b.givenId)).toEqual(["g-2", "g-3"]);
+  expect(await chosenBy("p-keep")).toEqual(["g-2", "g-3"]);
 });
 
 it("refuses another Player's Badge and a taken-back one", async () => {
   given("g-1", "p-dupe", "honour_founders", null);
   given("g-2", "p-keep", "honour_good_sport", HARBOUR);
-  fake.db.givenBadge.find((g) => g.id === "g-2")!.takenBackAt = new Date("2026-12-22");
+  markTakenBack("g-2");
 
   expect(await choose("g-1", true)).toBe("not_found");
   expect(await choose("g-2", true)).toBe("not_found");
   expect(await choose("g-missing", false)).toBe("not_found");
   expect(fake.db.givenBadge.every((g) => !g.chosenAt)).toBe(true);
+});
+
+it("frees a place when a chosen Badge is taken back, so the next choice needs no swap", async () => {
+  given("g-1", "p-keep", "honour_founders", null);
+  given("g-2", "p-keep", "honour_club_champion", HARBOUR);
+  given("g-3", "p-keep", "honour_good_sport", HARBOUR);
+  markChosen("g-1", "2026-12-20");
+  markChosen("g-2", "2026-12-21");
+  markTakenBack("g-2");
+
+  expect(await choose("g-3", true)).toBe("chosen");
+  expect(await chosenBy("p-keep")).toEqual(["g-1", "g-3"]);
+});
+
+it("keeps the kept Player's choices through a merge, and clears the merged Player's", async () => {
+  given("g-keep-1", "p-keep", "honour_founders", null);
+  given("g-keep-2", "p-keep", "honour_club_champion", HARBOUR);
+  given("g-dupe-1", "p-dupe", "honour_good_sport", HARBOUR);
+  given("g-dupe-2", "p-dupe", "honour_most_improved", RIVER);
+  markChosen("g-keep-1", "2026-12-20");
+  markChosen("g-keep-2", "2026-12-21");
+  markChosen("g-dupe-1", "2026-12-19");
+  markChosen("g-dupe-2", "2026-12-18");
+
+  expect(await mergePlayers("p-keep", "p-dupe")).toMatchObject({ ok: true });
+
+  expect(await chosenBy("p-keep")).toEqual(["g-keep-1", "g-keep-2"]);
+  expect(await names(HARBOUR, "p-keep")).toEqual(["Founders", "Club Champion", "Good Sport"]);
 });

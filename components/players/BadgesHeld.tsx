@@ -26,7 +26,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   /** The Badge waiting for a place, while the swap prompt is open. */
-  const [waiting, setWaiting] = useState<HeldBadge | null>(null);
+  const [toSwapIn, setToSwapIn] = useState<HeldBadge | null>(null);
 
   if (badges.length === 0) return null;
   const chosen = badges.filter((b) => b.chosen);
@@ -34,7 +34,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
   async function save(badge: HeldBadge, show: boolean, swapOut?: HeldBadge) {
     setBusy(true);
     setError(null);
-    setWaiting(null);
+    setToSwapIn(null);
     const res = await fetch(`/api/account/badges/${badge.givenId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -48,7 +48,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
 
   function toggle(badge: HeldBadge) {
     if (badge.chosen) return save(badge, false);
-    if (chosen.length >= BADGES_BESIDE_A_NAME) return setWaiting(badge);
+    if (chosen.length >= BADGES_BESIDE_A_NAME) return setToSwapIn(badge);
     return save(badge, true);
   }
 
@@ -83,10 +83,10 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
         ))}
       </ul>
 
-      {waiting && (
-        <BottomSheet title="Swap out which?" onClose={() => setWaiting(null)}>
+      {toSwapIn && (
+        <BottomSheet title="Swap out which?" onClose={() => setToSwapIn(null)}>
           <p className="mb-4 text-sm text-zinc-400 leading-relaxed">
-            Two Badges already show beside your name. Choose one to stop showing: {waiting.name} will take its place.
+            Two Badges already show beside your name. Choose one to stop showing: {toSwapIn.name} will take its place.
           </p>
           <div className="flex flex-col gap-2">
             {chosen.map((c) => (
@@ -94,7 +94,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
                 key={c.givenId}
                 type="button"
                 aria-label={`Swap out ${c.name}`}
-                onClick={() => save(waiting, true, c)}
+                onClick={() => save(toSwapIn, true, c)}
                 className="flex items-center gap-3 rounded-xl border border-zinc-700 px-4 py-3 text-left text-sm text-zinc-100 hover:bg-zinc-800"
               >
                 <BadgeIcon id={c.id} kind={c.kind} name={c.name} size={24} />
