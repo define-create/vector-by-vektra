@@ -7,6 +7,7 @@ import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { GUEST_COOKIE } from "@/lib/guests";
 import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
+import { inviteClubOf } from "@/lib/services/joining";
 import InviteClaimButton from "./InviteClaimButton";
 
 // ---------------------------------------------------------------------------
@@ -71,7 +72,8 @@ export default async function InvitePage(
     },
   });
 
-  if (!invite) return <UnusableInvite message={INVITE_REFUSALS.unknown} />;
+  // One whose Club is gone, or whose Player was removed from it, doesn't work.
+  if (!invite || !(await inviteClubOf(prisma, invite))) return <UnusableInvite message={INVITE_REFUSALS.unknown} />;
 
   const now = new Date();
   let status: InviteData["status"];

@@ -1,6 +1,8 @@
 import crypto from "crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { INVITE_REFUSALS } from "@/lib/invites";
+import { inviteClubOf } from "@/lib/services/joining";
 
 // ---------------------------------------------------------------------------
 // GET /api/invite/[token]
@@ -22,8 +24,9 @@ export async function GET(
     },
   });
 
-  if (!invite) {
-    return NextResponse.json({ error: "Invalid invite link." }, { status: 404 });
+  // One whose Club is gone, or whose Player was removed from it, doesn't work.
+  if (!invite || !(await inviteClubOf(prisma, invite))) {
+    return NextResponse.json({ error: INVITE_REFUSALS.unknown }, { status: 404 });
   }
 
   const now = new Date();

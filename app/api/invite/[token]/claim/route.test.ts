@@ -207,6 +207,25 @@ describe("an Invite made in another Club", () => {
     expect(findPlayer("p-jo-shadow").userId).toBeNull();
     expect(invite().claimedAt).toBeNull();
   });
+
+  it("refuses when its Player was removed from that Club since, as a Guest, a claim or a merge, and keeps them out", async () => {
+    db.clubMember.find((m) => m.id === "cm-harbour-jo")!.leftAt = new Date("2026-12-20");
+    db.player.push(player("p-ash", "u-ash", "Ash"));
+    db.user.push(user("u-ash", "Ash"));
+
+    for (const who of [null, "u-jo", "u-ash"]) {
+      signInAs(who);
+      const res = await open();
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask whoever sent it for a new one." });
+    }
+
+    expect(clubsOf("p-jo-shadow")).toEqual([]);
+    expect(clubsOf("p-ash")).toEqual([]);
+    expect(findPlayer("p-jo-shadow").userId).toBeNull();
+    expect(db.user.some((u) => u.guestSince)).toBe(false);
+    expect(invite().claimedAt).toBeNull();
+  });
 });
 
 describe("refusals", () => {

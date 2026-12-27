@@ -64,15 +64,23 @@ export async function POST(req: NextRequest) {
     names.push(name);
   }
 
-  if (playerIds.length > 0) {
-    const known = await prisma.player.count({ where: { id: { in: playerIds }, deletedAt: null } });
-    if (known !== playerIds.length) return refuse(422, "One of these Players doesn't exist any more");
-  }
-
   // A new name is looked up, or made, among the open Club's Players (#80).
   const clubId = await openClubIdOf(prisma, userId);
   if (clubId === NO_CLUB) return refuse(409, NO_CLUB_YET);
   if (await isClubClosed(prisma, clubId)) return closedClubReply();
+
+  // A Player added by id is one of the open Club's current Members, or your
+  // own Player: anyone else comes in by name, a Join link or an Invite.
+  if (playerIds.length > 0) {
+    const known = await prisma.player.count({
+      where: {
+        id: { in: playerIds },
+        deletedAt: null,
+        OR: [{ userId }, { clubMemberships: { some: { clubId, leftAt: null } } }],
+      },
+    });
+    if (known !== playerIds.length) return refuse(422, "One of these Players isn't a Member of this Club");
+  }
   try {
     const event = await prisma.$transaction(async (tx) => {
       const name = await ensureEvent(tx, typedEvent, userId, clubId);

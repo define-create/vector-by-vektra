@@ -63,6 +63,10 @@ export async function POST(req: NextRequest) {
       );
     }
     const clubId = await openClubIdOf(prisma, inviter.id);
+    const member = await prisma.clubMember.findFirst({ where: { clubId, playerId, leftAt: null }, select: { playerId: true } });
+    if (!member) {
+      return NextResponse.json({ error: "You can send an Invite only for a Member of this Club." }, { status: 403 });
+    }
     if (!(await knowsPlayer(inviter, playerId, clubId))) {
       return NextResponse.json(
         { error: "You can send an Invite for someone you played with or recorded in a Match." },
@@ -128,13 +132,11 @@ export async function POST(req: NextRequest) {
 }
 
 /**
- * Whether this Account can vouch for the Player in the Club: the Player is a
- * Member of it, and the Account is its Admin or Scorekeeper, or recorded or
- * played in a Match there with them that isn't Void.
+ * Whether this Account can vouch for a Member of the Club: it is the Club's
+ * Admin or Scorekeeper, or recorded or played in a Match there with them that
+ * isn't Void.
  */
 async function knowsPlayer(inviter: { id: string }, playerId: string, clubId: string): Promise<boolean> {
-  const member = await prisma.clubMember.findFirst({ where: { clubId, playerId, leftAt: null }, select: { playerId: true } });
-  if (!member) return false;
   if (await canRecordForOthers(prisma, inviter.id, clubId)) return true;
 
   const recorded = await prisma.match.findFirst({

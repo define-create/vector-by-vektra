@@ -24,6 +24,8 @@ interface Player {
   deletedAt: Date | null;
   /** The Club they're a Member of. */
   club: string;
+  /** Removed from that Club. */
+  left?: boolean;
 }
 interface Entry {
   eventId: string;
@@ -70,7 +72,17 @@ beforeEach(() => {
   Object.assign(prisma, {
     event: events.table,
     player: {
-      count: jest.fn(async ({ where }) => players.filter((p) => where.id.in.includes(p.id) && !p.deletedAt).length),
+      // Your own Player, or a current Member of the open Club.
+      count: jest.fn(
+        async ({ where }) =>
+          players.filter(
+            (p) =>
+              where.id.in.includes(p.id) &&
+              !p.deletedAt &&
+              (p.userId === where.OR[0].userId ||
+                (p.club === where.OR[1].clubMemberships.some.clubId && !p.left)),
+          ).length,
+      ),
       // The open Club's Unclaimed Players with a name.
       findMany: jest.fn(async ({ where, take }) =>
         players
@@ -160,6 +172,21 @@ describe("adding", () => {
       source: "added",
     });
     expect(entries.find((e) => e.playerId === "p-riley")!.source).toBe("recorded");
+  });
+
+  it("refuses a Player of another Club, or one removed from this one, and adds nobody", async () => {
+    players.push(player("p-glenn", "Glenn", { club: "club-harbour" }), player("p-dale", "Dale", { left: true }));
+    for (const id of ["p-glenn", "p-dale"]) {
+      const res = await add({ event: "Sat Social", playerIds: ["p-casey", id] });
+      expect(res.status).toBe(422);
+      expect(await res.json()).toEqual({ error: "One of these Players isn't a Member of this Club" });
+    }
+    expect(entries).toHaveLength(3);
+  });
+
+  it("lets you add your own Player", async () => {
+    players[0].club = "club-harbour";
+    expect(await namesIn(await add({ event: "Sat Social", playerIds: ["p-sam"] }))).toContain("Sam");
   });
 
   it("creates the Event when its Roster is the first thing set up", async () => {

@@ -27,6 +27,8 @@ jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({
   prisma: {
     inviteToken: { findUnique: jest.fn() },
+    club: { findUnique: jest.fn() },
+    clubMember: { findUnique: jest.fn() },
     user: { findUnique: jest.fn() },
     matchParticipant: { count: jest.fn(), findMany: jest.fn() },
   },
@@ -60,6 +62,8 @@ beforeEach(() => {
   cookieNames = [];
   jest.mocked(getServerSession).mockResolvedValue(null);
   jest.mocked(prisma.inviteToken.findUnique).mockResolvedValue(anInvite() as never);
+  jest.mocked(prisma.club.findUnique).mockResolvedValue({ deletedAt: null, mergedIntoId: null } as never);
+  jest.mocked(prisma.clubMember.findUnique).mockResolvedValue({ leftAt: null } as never);
   jest.mocked(prisma.user.findUnique).mockResolvedValue(null);
   jest.mocked(prisma.matchParticipant.count).mockResolvedValue(4 as never);
   jest.mocked(prisma.matchParticipant.findMany).mockResolvedValue([]);
@@ -89,6 +93,17 @@ describe("an Invite that can't be used", () => {
     await open();
 
     expect(screen.getByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says one doesn't work when its Club was deleted, or its Player removed from the Club", async () => {
+    jest.mocked(prisma.club.findUnique).mockResolvedValueOnce({ deletedAt: new Date(), mergedIntoId: null } as never);
+    await open();
+    expect(screen.getByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
+
+    jest.mocked(prisma.clubMember.findUnique).mockResolvedValueOnce({ leftAt: new Date() } as never);
+    await open();
+    expect(screen.getAllByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toHaveLength(2);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

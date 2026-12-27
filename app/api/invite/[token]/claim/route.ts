@@ -4,12 +4,11 @@ import { revalidateTag } from "next/cache";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
 import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { sendInviteClaimedEmail } from "@/lib/email";
 import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
-import { createGuestForInvite, makeMember } from "@/lib/services/joining";
+import { createGuestForInvite, inviteClubOf, makeMember } from "@/lib/services/joining";
 import { checkGuestSecret } from "@/lib/services/sign-in";
 import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
 import { mergePlayers } from "@/lib/services/merge-players";
@@ -28,7 +27,8 @@ import { mergePlayers } from "@/lib/services/merge-players";
 //                  unused.
 // A claimed Player becomes a Member of the Invite's Club (#66), the one it was
 // made in, which opens; an Invite made before Clubs is the Founders Club's.
-// One whose Club is gone no longer works. Nobody claims with an Invite they made.
+// One whose Club is gone, or whose Player was removed from it, no longer works.
+// Nobody claims with an Invite they made.
 // ---------------------------------------------------------------------------
 
 export async function POST(
@@ -55,10 +55,8 @@ export async function POST(
   if (isTaken(invite.player)) {
     return NextResponse.json({ error: INVITE_REFUSALS.claimed }, { status: 409 });
   }
-  const clubId = invite.clubId ?? FOUNDERS_CLUB_ID;
-  if (isClubGone(await prisma.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }))) {
-    return NextResponse.json({ error: INVITE_REFUSALS.unknown }, { status: 404 });
-  }
+  const clubId = await inviteClubOf(prisma, invite);
+  if (!clubId) return NextResponse.json({ error: INVITE_REFUSALS.unknown }, { status: 404 });
 
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return openAsNewcomer(req, invite, clubId);
@@ -210,7 +208,7 @@ async function mergeInto(
     // only logged, never handed back.
     await makeMember(prisma, clubId, own.id)
       .then(() => prisma.user.update({ where: { id: userId }, data: { openClubId: clubId } }))
-      .catch((err) => console.error("[claim invite] Failed to make the Player a Member:", err));
+      .catch((err) => console.error("[claim invite] Failed to make the Player a Member and open the Club:", err));
     await writeAuditEvent(
       {
         entityType: "Player",

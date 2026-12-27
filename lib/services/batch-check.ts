@@ -77,8 +77,8 @@ export async function readBatchRequest(req: NextRequest) {
 
 /**
  * A Player who left the Club, or was removed, isn't recorded in it again
- * (#85): they come back only with the join link. Players from elsewhere, who
- * were never Members, join it as they're recorded.
+ * (#85): they come back only with the join link. Someone new to the Club
+ * joins it when recorded under a typed name.
  */
 export async function refuseLeftPlayers(
   db: Pick<PrismaClient, "clubMember">,
@@ -143,8 +143,7 @@ export async function checkBatch(
   const allSlots = matches.flatMap(slotsOf);
   const requestedIds = [...new Set(allSlots.flatMap((s) => (s.kind === "player" ? [s.playerId] : [])))];
   // A Player sent by id must be, or have been, a Member of this Club, or be
-  // the Recorder's own. Anyone else is not found here: saving would make them
-  // a Member, and put them in reach of this Club's Admins. Someone new to the
+  // the Recorder's own; anyone else is not found here. Someone new to the
   // Club comes in by a typed name, a Join link or an Invite.
   const found = requestedIds.length
     ? await db.player.findMany({

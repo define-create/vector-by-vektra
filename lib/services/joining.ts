@@ -1,6 +1,7 @@
 // Joining a Club with its link (#59, #60), or as a Guest with an Invite (#67).
 
 import type { Prisma } from "@/app/generated/prisma/client";
+import { FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
 import { prisma } from "@/lib/db";
 import { guestPlaceholderEmail, newDeviceSecret } from "@/lib/guests";
 import { nameKey } from "@/lib/name-key";
@@ -77,6 +78,27 @@ export async function makeMember(
     create: { clubId, playerId },
     update: { leftAt: null },
   });
+}
+
+/**
+ * The Club an Invite joins, or null when it no longer can: its Club is gone,
+ * or its Player was removed from the Club, and comes back only with the Join
+ * link. An Invite made before Clubs is the Founders Club's.
+ */
+export async function inviteClubOf(
+  db: Pick<Prisma.TransactionClient, "club" | "clubMember">,
+  invite: { clubId: string | null; playerId: string },
+): Promise<string | null> {
+  const clubId = invite.clubId ?? FOUNDERS_CLUB_ID;
+  const [club, membership] = await Promise.all([
+    db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }),
+    db.clubMember.findUnique({
+      where: { clubId_playerId: { clubId, playerId: invite.playerId } },
+      select: { leftAt: true },
+    }),
+  ]);
+  if (isClubGone(club) || membership?.leftAt) return null;
+  return clubId;
 }
 
 /** Which kinds of current Member of the Club already have a name (#61). */
