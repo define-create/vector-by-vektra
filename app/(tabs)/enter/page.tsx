@@ -10,7 +10,6 @@ import {
   clearSlot,
   fillNext,
   isFinished,
-  isFixed,
   nameQuestion,
   nextScoreTeam,
   nextSlot,
@@ -45,7 +44,6 @@ import {
   type Scheme,
 } from "@/lib/enter/device-prefs";
 import { autoEventName } from "@/lib/auto-event-name";
-import type { RosterPlayer } from "@/lib/services/roster";
 import { clubDayKey, deviceTimeZone } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 import ScorePad from "@/components/enter/match/ScorePad";
@@ -62,16 +60,11 @@ import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
+import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
+import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
-  CameraIcon,
   CheckIcon,
-  MoonIcon,
-  PencilIcon,
-  PinIcon,
   RosterLink,
-  StepsIcon,
-  SunIcon,
-  TrayIcon,
   bigTile,
   ghostButton,
   offButton,
@@ -93,20 +86,6 @@ import {
 // Or Type (#41): a whole round typed, one Match per line, read into Match cards
 // that are checked and submitted together.
 // ---------------------------------------------------------------------------
-
-interface RecentPlayer {
-  id: string;
-  displayName: string;
-}
-
-interface Recent {
-  players: RecentPlayer[];
-  canRecordForOthers: boolean;
-  /** For Recording for Others. */
-  othersPlayers: RecentPlayer[];
-  /** They couldn't be loaded, so the Club may well have names. */
-  failed?: boolean;
-}
 
 interface Saved extends SavedBatch {
   /** Typed and reviewed, so "Record more" goes back to typing. */
@@ -140,12 +119,10 @@ export default function EnterPage() {
   /** The server's automatic Event name, numbered when another Club has it; built here until it answers. */
   const [serverAutomatic, setServerAutomatic] = useState<string | null>(null);
   /** Recent Players, and whether this Account may record for Others; null until loaded. */
-  const [recent, setRecent] = useState<Recent | null>(null);
+  const { recent, fetchRecentPlayers } = useRecentPlayers();
   const canRecordForOthers = recent?.canRecordForOthers ?? false;
   /** The Roster last loaded, and the Event it belongs to. */
-  const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
   /** How many Matches you recorded today under an Event, or No Event: offered to move when switching. */
-  const [yourToday, setYourToday] = useState<{ event: string | null; count: number } | null>(null);
 
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
@@ -169,6 +146,7 @@ export default function EnterPage() {
   const [slidesOpen, setSlidesOpen] = useState(false);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
+  const { loadedRoster, replaceRoster, yourToday, fetchForEvent } = useEventLists();
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
 
@@ -201,21 +179,6 @@ export default function EnterPage() {
     });
   }, [myName]);
 
-  const fetchRecentPlayers = useCallback(() => {
-    fetch("/api/players/recent")
-      .then((r) => r.json())
-      .then((data: Partial<Recent>) =>
-        setRecent({
-          players: data.players ?? [],
-          canRecordForOthers: data.canRecordForOthers ?? false,
-          othersPlayers: data.othersPlayers ?? [],
-        }),
-      )
-      .catch(() =>
-        setRecent((old) => old ?? { players: [], canRecordForOthers: false, othersPlayers: [], failed: true }),
-      );
-  }, []);
-
   const fetchDefaultEvent = useCallback(() => {
     fetch("/api/events/default")
       .then((r) => r.json())
@@ -228,42 +191,6 @@ export default function EnterPage() {
       })
       .catch(() => setDefaultEvent(sessionName ? autoEventName(new Date(), sessionName) : null));
   }, [sessionName]);
-
-  const rosterGen = useRef(0);
-  const fetchRoster = useCallback((forEvent: string) => {
-    const gen = ++rosterGen.current; // the latest request wins
-    fetch(`/api/events/roster?event=${encodeURIComponent(forEvent)}`)
-      .then((r) => r.json())
-      .then((data: { players?: RosterPlayer[] }) => {
-        if (!data.players) throw new Error("no Roster");
-        if (gen === rosterGen.current) setLoadedRoster({ event: forEvent, players: data.players });
-      })
-      .catch(() => {
-        if (gen !== rosterGen.current) return;
-        // Keep what was loaded before, or show recent Players only.
-        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [] }));
-      });
-  }, []);
-
-  const yourTodayGen = useRef(0);
-  const fetchYourToday = useCallback((forEvent: string | null) => {
-    const gen = ++yourTodayGen.current;
-    fetch(`/api/events/move${forEvent === null ? "" : `?from=${encodeURIComponent(forEvent)}`}`)
-      .then((r) => r.json())
-      .then((data: { count?: number }) => {
-        if (gen === yourTodayGen.current) setYourToday({ event: forEvent, count: data.count ?? 0 });
-      })
-      .catch(() => {}); // then nothing is offered
-  }, []);
-
-  /** Reads what belongs to the Event in use: on choosing it, and once Matches are saved or moved to it. */
-  const fetchForEvent = useCallback(
-    (forEvent: string | null) => {
-      if (forEvent) fetchRoster(forEvent);
-      fetchYourToday(forEvent);
-    },
-    [fetchRoster, fetchYourToday],
-  );
 
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
   useEffect(() => {
@@ -774,9 +701,7 @@ export default function EnterPage() {
             fetchForEvent(to); // their Players have joined its Roster
           }}
           onRosterChange={(players) => {
-            if (!event) return;
-            rosterGen.current++; // newer than anything still loading
-            setLoadedRoster({ event, players });
+            if (event) replaceRoster(event, players);
           }}
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}
@@ -800,130 +725,5 @@ export default function EnterPage() {
         />
       )}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Parts
-// ---------------------------------------------------------------------------
-
-/** One row that never wraps: the Event, the Steps/Tray pill, Type-or-photo, and light/dark. */
-function TopLine({
-  event,
-  scheme,
-  layout,
-  onEvent,
-  onLayout,
-  onType,
-  onScheme,
-}: {
-  /** Null for No Event, undefined while the default is loading. */
-  event: string | null | undefined;
-  scheme: Scheme;
-  layout: Layout;
-  onEvent: () => void;
-  onLayout: () => void;
-  onType: () => void;
-  onScheme: () => void;
-}) {
-  const eventText = event === undefined ? "…" : (event ?? "No Event");
-  return (
-    <div className="flex min-h-10 items-center gap-2">
-      <button
-        type="button"
-        onClick={onEvent}
-        aria-label={`Event: ${eventText}. Change Event`}
-        className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[15px] font-semibold whitespace-nowrap"
-      >
-        <PinIcon />
-        <span className="truncate">{eventText}</span>
-        <span aria-hidden="true">▾</span>
-      </button>
-      <button
-        type="button"
-        onClick={onLayout}
-        aria-label={layout === "steps" ? "Layout: Steps. Switch to Tray" : "Layout: Tray. Switch to Steps"}
-        className="inline-flex flex-none items-center gap-[5px] rounded-full border-2 border-(--em-line) px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap"
-      >
-        {layout === "steps" ? <StepsIcon /> : <TrayIcon />}
-        {layout === "steps" ? "Steps" : "Tray"}
-      </button>
-      <button
-        type="button"
-        onClick={onType}
-        aria-label="Type or photo a round"
-        className="inline-flex flex-none items-center gap-1.5 rounded-full border-2 border-(--em-line) px-2.5 py-1.5"
-      >
-        <PencilIcon />
-        <CameraIcon />
-      </button>
-      <button
-        type="button"
-        onClick={onScheme}
-        aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"}
-        className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full border-2 border-(--em-line)"
-      >
-        {scheme === "dark" ? <SunIcon /> : <MoonIcon />}
-      </button>
-    </div>
-  );
-}
-
-function RecordingForLine({ value, onChange }: { value: RecordingFor; onChange: (v: RecordingFor) => void }) {
-  const option = (v: RecordingFor, label: string) => (
-    <button
-      type="button"
-      aria-pressed={value === v}
-      onClick={() => value !== v && onChange(v)}
-      className={["px-4 py-1.5 font-bold", value === v ? "bg-(--em-ink) text-(--em-bg)" : ""].join(" ")}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div className="flex items-center justify-between gap-2 text-[15px] font-semibold">
-      <span>Recording for</span>
-      <div role="group" aria-label="Recording for" className="inline-flex overflow-hidden rounded-xl border-2 border-(--em-line)">
-        {option("me", "Me")}
-        {option("others", "Others")}
-      </div>
-    </div>
-  );
-}
-
-/** "Sam & ? vs ? & ?": the Match so far. Tapping a filled name clears it. */
-function SummaryLine({ draft, onClear }: { draft: Draft; onClear: (slot: number) => void }) {
-  const name = (slot: number) => {
-    const p = draft.slots[slot];
-    if (!p) return <i className="text-(--em-act-text) not-italic">?</i>;
-    if (isFixed(draft, slot)) return <span>{p.name}</span>;
-    return (
-      <button type="button" className="underline underline-offset-3" aria-label={`Clear ${p.name}`} onClick={() => onClear(slot)}>
-        {p.name}
-      </button>
-    );
-  };
-  return (
-    <div
-      data-testid="match-summary"
-      className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-[18px] border-2 border-(--em-line) px-3 py-1.5 text-[15px] font-semibold"
-    >
-      {name(0)}&amp;{name(1)}
-      <span className="font-medium text-(--em-sub)">vs</span>
-      {name(2)}&amp;{name(3)}
-    </div>
-  );
-}
-
-/** Slightly smaller on a narrow phone, so "Who's your partner?" fits on one line beside its action. */
-function Question({ text, hint, action }: { text: string; hint: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <>
-      <div className="mt-1 flex items-baseline justify-between gap-2">
-        <h2 className="text-[26px] min-[390px]:text-[28px] leading-[1.1] font-extrabold tracking-tight">{text}</h2>
-        {action}
-      </div>
-      {hint && <p className="-mt-1 text-[15px] text-(--em-sub)">{hint}</p>}
-    </>
   );
 }

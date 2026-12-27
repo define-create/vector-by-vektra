@@ -1,0 +1,90 @@
+// What Enter Match loads for its pickers: the recent Players, and the Event's
+// Roster and how many of your Matches it has today. The latest request wins.
+
+import { useCallback, useRef, useState } from "react";
+import type { RosterPlayer } from "@/lib/services/roster";
+
+export interface RecentPlayer {
+  id: string;
+  displayName: string;
+}
+
+export interface Recent {
+  players: RecentPlayer[];
+  canRecordForOthers: boolean;
+  /** For Recording for Others. */
+  othersPlayers: RecentPlayer[];
+  /** They couldn't be loaded, so the Club may well have names. */
+  failed?: boolean;
+}
+
+/** The recent Players, and Recording for Others: null until loaded. */
+export function useRecentPlayers() {
+  const [recent, setRecent] = useState<Recent | null>(null);
+  const fetchRecentPlayers = useCallback(() => {
+    fetch("/api/players/recent")
+      .then((r) => r.json())
+      .then((data: Partial<Recent>) =>
+        setRecent({
+          players: data.players ?? [],
+          canRecordForOthers: data.canRecordForOthers ?? false,
+          othersPlayers: data.othersPlayers ?? [],
+        }),
+      )
+      .catch(() =>
+        setRecent((old) => old ?? { players: [], canRecordForOthers: false, othersPlayers: [], failed: true }),
+      );
+  }, []);
+
+  return { recent, fetchRecentPlayers };
+}
+
+/** The Event's Roster, and your Matches in it today, for the Event in use. */
+export function useEventLists() {
+  const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
+  const [yourToday, setYourToday] = useState<{ event: string | null; count: number } | null>(null);
+
+  const rosterGen = useRef(0);
+  const fetchRoster = useCallback((forEvent: string) => {
+    const gen = ++rosterGen.current; // the latest request wins
+    fetch(`/api/events/roster?event=${encodeURIComponent(forEvent)}`)
+      .then((r) => r.json())
+      .then((data: { players?: RosterPlayer[] }) => {
+        if (!data.players) throw new Error("no Roster");
+        if (gen === rosterGen.current) setLoadedRoster({ event: forEvent, players: data.players });
+      })
+      .catch(() => {
+        if (gen !== rosterGen.current) return;
+        // Keep what was loaded before, or show recent Players only.
+        setLoadedRoster((old) => (old?.event === forEvent ? old : { event: forEvent, players: [] }));
+      });
+  }, []);
+
+  const yourTodayGen = useRef(0);
+  const fetchYourToday = useCallback((forEvent: string | null) => {
+    const gen = ++yourTodayGen.current;
+    fetch(`/api/events/move${forEvent === null ? "" : `?from=${encodeURIComponent(forEvent)}`}`)
+      .then((r) => r.json())
+      .then((data: { count?: number }) => {
+        if (gen === yourTodayGen.current) setYourToday({ event: forEvent, count: data.count ?? 0 });
+      })
+      .catch(() => {}); // then nothing is offered
+  }, []);
+
+  /** Reads what belongs to the Event in use: on choosing it, and once Matches are saved or moved to it. */
+  const fetchForEvent = useCallback(
+    (forEvent: string | null) => {
+      if (forEvent) fetchRoster(forEvent);
+      fetchYourToday(forEvent);
+    },
+    [fetchRoster, fetchYourToday],
+  );
+
+  /** The Roster as changed on the Event sheet: newer than anything still loading. */
+  const replaceRoster = useCallback((forEvent: string, players: RosterPlayer[]) => {
+    rosterGen.current++;
+    setLoadedRoster({ event: forEvent, players });
+  }, []);
+
+  return { loadedRoster, replaceRoster, yourToday, fetchForEvent };
+}
