@@ -26,6 +26,7 @@ import {
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { mayRecordForOthers, openClubOf } from "@/lib/services/open-club";
 import { closedClubReply } from "@/lib/replies";
+import { currentMemberOf } from "@/lib/clubs";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
 export interface DuplicateEntry {
@@ -169,7 +170,7 @@ export async function checkBatch(
         userId: null,
         claimed: false,
         deletedAt: null,
-        clubMemberships: { some: { clubId: club.id, leftAt: null } },
+        ...currentMemberOf(club.id),
       },
       orderBy: { createdAt: "asc" },
       take: 2,

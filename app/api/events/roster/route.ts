@@ -6,7 +6,7 @@ import { nameKey, normaliseName } from "@/lib/name-key";
 import { ensureEvent, TagTaken } from "@/lib/services/event-record";
 import { findOrCreateShadowPlayer, WhichPlayer } from "@/lib/services/players";
 import { openClubIdOf } from "@/lib/services/open-club";
-import { NO_CLUB, NO_CLUB_YET } from "@/lib/clubs";
+import { NO_CLUB, NO_CLUB_YET, currentMemberOf } from "@/lib/clubs";
 import { addToRoster, readRoster, rosterPlayerIds } from "@/lib/services/roster";
 import { isClubClosed } from "@/lib/services/closed-club";
 import { closedClubReply } from "@/lib/replies";
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       where: {
         id: { in: playerIds },
         deletedAt: null,
-        OR: [{ userId }, { clubMemberships: { some: { clubId, leftAt: null } } }],
+        OR: [{ userId }, currentMemberOf(clubId)],
       },
     });
     if (known !== playerIds.length) return refuse(422, "One of these Players isn't a Member of this Club");

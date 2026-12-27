@@ -13,6 +13,7 @@
 // any slot left. A taken-back Badge no longer counts as chosen.
 
 import type { BadgeKind, Prisma } from "@/app/generated/prisma/client";
+import { isCurrentMember } from "@/lib/services/members";
 
 type Db = Pick<Prisma.TransactionClient, "badge" | "givenBadge" | "clubMember" | "auditEvent">;
 type GivenDb = Pick<Prisma.TransactionClient, "givenBadge">;
@@ -57,10 +58,7 @@ export type GiveHonourResult = "given" | "not_member" | "not_on_list" | "already
  */
 export async function giveHonour(db: Db, gift: HonourGift, now: Date): Promise<GiveHonourResult> {
   const { clubId, playerId, badgeId, note, byUserId } = gift;
-  const member = await db.clubMember.findFirst({
-    where: { clubId, playerId, leftAt: null, player: { deletedAt: null } },
-  });
-  if (!member) return "not_member";
+  if (!(await isCurrentMember(db, clubId, playerId))) return "not_member";
   const badge = await db.badge.findFirst({ where: { id: badgeId, kind: "honour", adminsCanGive: true } });
   if (!badge) return "not_on_list";
   const held = await db.givenBadge.findFirst({ where: { playerId, badgeId, clubId, takenBackAt: null } });

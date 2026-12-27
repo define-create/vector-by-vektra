@@ -9,6 +9,7 @@ import { isMe, readRound, whoIs, type OutsidePlayer, type TypedMatch } from "@/l
 import { MAX_BATCH_SIZE } from "@/lib/services/match-batch";
 import { peopleToRead } from "@/lib/services/people-to-read";
 import { mayRecordForOthers, openClubIdOf } from "@/lib/services/open-club";
+import { currentMemberOf } from "@/lib/clubs";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/read — reads typed results into draft Matches for the
@@ -87,7 +88,7 @@ async function withPlayers(
       : await prisma.player.findMany({
           where: {
             deletedAt: null,
-            clubMemberships: { some: { clubId, leftAt: null } },
+            ...currentMemberOf(clubId),
             OR: others.map((name) => ({ displayName: { equals: name, mode: "insensitive" as const } })),
           },
           select: {

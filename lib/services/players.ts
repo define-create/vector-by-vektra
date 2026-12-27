@@ -4,6 +4,7 @@
 
 import { type PrismaClient } from "@/app/generated/prisma/client";
 import { INITIAL_RATING } from "@/lib/rating-engine/replay";
+import { currentMemberOf } from "@/lib/clubs";
 
 /** A new Unclaimed Player's data, as a Member of the Club. */
 export const unclaimedPlayerData = (displayName: string, clubId: string) => ({
@@ -93,7 +94,7 @@ export async function findOrCreateShadowPlayer(
       userId: null,
       claimed: false,
       deletedAt: null,
-      clubMemberships: { some: { clubId, leftAt: null } },
+      ...currentMemberOf(clubId),
     },
     orderBy: { createdAt: "asc" },
     take: 2,

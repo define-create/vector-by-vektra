@@ -1,7 +1,7 @@
 // Joining a Club with its link (#59, #60), or as a Guest with an Invite (#67).
 
 import type { Prisma } from "@/app/generated/prisma/client";
-import { FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
+import { CLUB_GONE_SELECT, FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
 import { prisma } from "@/lib/db";
 import { guestPlaceholderEmail, newDeviceSecret } from "@/lib/guests";
 import { nameKey } from "@/lib/name-key";
@@ -91,7 +91,7 @@ export async function inviteClubOf(
 ): Promise<string | null> {
   const clubId = invite.clubId ?? FOUNDERS_CLUB_ID;
   const [club, membership] = await Promise.all([
-    db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }),
+    db.club.findUnique({ where: { id: clubId }, select: CLUB_GONE_SELECT }),
     db.clubMember.findUnique({
       where: { clubId_playerId: { clubId, playerId: invite.playerId } },
       select: { leftAt: true },

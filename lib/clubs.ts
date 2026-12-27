@@ -17,6 +17,12 @@ export const CLUB_NOT_GONE = { deletedAt: null, mergedIntoId: null };
 export const isClubGone = (club: { deletedAt?: Date | null; mergedIntoId?: string | null } | null): boolean =>
   !club || club.deletedAt != null || club.mergedIntoId != null;
 
+/** What isClubGone reads, to select. */
+export const CLUB_GONE_SELECT = { deletedAt: true, mergedIntoId: true } as const;
+
+/** As a Player filter: a current Member of the Club, who hasn't left or been removed. */
+export const currentMemberOf = (clubId: string) => ({ clubMemberships: { some: { clubId, leftAt: null } } });
+
 /** A started Club's name (#83): "Ed's games" for a first Club; "Ed's games 2" for the next. */
 export function clubNameFor(displayName: string, nth = 1): string {
   return nth > 1 ? `${displayName}'s games ${nth}` : `${displayName}'s games`;

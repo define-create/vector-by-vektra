@@ -9,6 +9,7 @@ import { isGuest } from "@/lib/guests";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { canRecordForOthers } from "@/lib/services/club-roles";
 import { openClubIdOf } from "@/lib/services/open-club";
+import { isCurrentMember } from "@/lib/services/members";
 
 // ---------------------------------------------------------------------------
 // POST /api/invite { playerId, email? }
@@ -63,8 +64,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const clubId = await openClubIdOf(prisma, inviter.id);
-    const member = await prisma.clubMember.findFirst({ where: { clubId, playerId, leftAt: null }, select: { playerId: true } });
-    if (!member) {
+    if (!(await isCurrentMember(prisma, clubId, playerId))) {
       return NextResponse.json({ error: "You can send an Invite only for a Player in this Club. To bring someone new in, share the Club's Join link." }, { status: 403 });
     }
     if (!(await knowsPlayer(inviter, playerId, clubId))) {

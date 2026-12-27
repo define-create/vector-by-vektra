@@ -11,6 +11,7 @@ import { badgesShownIn } from "@/lib/services/honours";
 import { EDITABLE_MATCH_INCLUDE } from "@/lib/services/editable-matches";
 import type { CommandFilter } from "@/lib/services/command";
 import type { PlayerSearch, PlayerSearchRow, ScreenSource } from "./source";
+import { currentMemberOf } from "@/lib/clubs";
 
 // Home's filter: a date range on the Match, and an Event.
 const dateRange = (filter?: CommandFilter) =>
@@ -31,7 +32,7 @@ const NAMED_MATCH_INCLUDE = {
 
 // The Player picker: names containing the query, ignoring case.
 /** The Club's current Members who haven't been removed: its stats and its search. */
-const membersOf = (clubId: string) => ({ deletedAt: null, clubMemberships: { some: { clubId, leftAt: null } } });
+const membersOf = (clubId: string) => ({ deletedAt: null, ...currentMemberOf(clubId) });
 
 const searchWhere = (clubId: string, { query, unclaimedOnly }: PlayerSearch) => ({
   displayName: { contains: query, mode: "insensitive" as const },

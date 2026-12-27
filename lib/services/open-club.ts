@@ -6,9 +6,10 @@
 // first Match starts one (#83): it never sees the Founders Club.
 
 import type { PrismaClient } from "@/app/generated/prisma/client";
-import { CLUB_NOT_GONE, FOUNDERS_CLUB_ID, isClubGone, NO_CLUB } from "@/lib/clubs";
+import { CLUB_NOT_GONE, FOUNDERS_CLUB_ID, NO_CLUB } from "@/lib/clubs";
 import { canRecordForOthers } from "@/lib/services/club-roles";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
+import { clubIsGone } from "@/lib/services/members";
 
 type Db = Pick<PrismaClient, "user" | "player" | "club" | "clubMember" | "clubRole">;
 
@@ -99,7 +100,7 @@ export async function seesClub(db: Db, userId: string, clubId: string): Promise<
   if (!mayOpen(account, clubId)) return false;
   // A deleted or merged Club's memberships and roles have ended; the Vector Team doesn't see it either (#85, #86).
   if (!isVectorTeam(account)) return true;
-  return !isClubGone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }));
+  return !(await clubIsGone(db, clubId));
 }
 
 /** Opens a Club for the Account, if it may open it. */
@@ -108,9 +109,7 @@ export async function openClub(db: Db, userId: string, clubId: string): Promise<
   if (!mayOpen(account, clubId)) return "not_yours";
   // The Vector Team may open any Club, but not a deleted or merged one (#85, #86).
   if (isVectorTeam(account)) {
-    if (isClubGone(await db.club.findUnique({ where: { id: clubId }, select: { deletedAt: true, mergedIntoId: true } }))) {
-      return "not_yours";
-    }
+    if (await clubIsGone(db, clubId)) return "not_yours";
   }
   await db.user.update({ where: { id: userId }, data: { openClubId: clubId } });
   return "opened";
