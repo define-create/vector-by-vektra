@@ -7,7 +7,6 @@
  * answers with the duplicates, for the review's cards. Nothing here writes.
  */
 
-import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { type Player, type PrismaClient } from "@/app/generated/prisma/client";
 import { authOptions } from "@/lib/auth";
@@ -25,7 +24,8 @@ import {
 } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { mayRecordForOthers, openClubOf } from "@/lib/services/open-club";
-import { closedClubReply } from "@/lib/replies";
+import { refusal, type Refusal } from "@/lib/refusal";
+import { CLOSED_CLUB_REFUSAL } from "@/lib/services/closed-club";
 import { currentMemberOf } from "@/lib/clubs";
 
 /** A Match that looks like one recorded earlier, like another in the batch, or both. */
@@ -35,9 +35,9 @@ export interface DuplicateEntry {
   existing?: ProbableDuplicate;
 }
 
-type Refused = { refusal: NextResponse };
+type Refused = { refusal: Refusal };
 
-const refused = (status: number, body: object): Refused => ({ refusal: NextResponse.json(body, { status }) });
+const refused = (status: number, body: Refusal["body"]): Refused => ({ refusal: refusal(status, body) });
 
 export const slotsOf = (m: BatchMatch): Slot[] => [...m.team1, ...m.team2];
 
@@ -45,7 +45,7 @@ export const slotsOf = (m: BatchMatch): Slot[] => [...m.team1, ...m.team2];
 export const isExistingPlayer = (key: string) => key !== "me" && !key.startsWith("new:");
 
 /** Who is asking, their open Club (#78), and the batch they sent. */
-export async function readBatchRequest(req: NextRequest) {
+export async function readBatchRequest(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) return refused(401, { error: "Unauthorized" });
 
@@ -63,7 +63,7 @@ export async function readBatchRequest(req: NextRequest) {
   const userId = session.user.id;
   const club = await openClubOf(prisma, userId);
   // A closed Club is read-only (#85).
-  if (club.closed) return { refusal: closedClubReply() } satisfies Refused;
+  if (club.closed) return { refusal: CLOSED_CLUB_REFUSAL } satisfies Refused;
   return {
     refusal: null,
     userId,

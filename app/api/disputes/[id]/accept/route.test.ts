@@ -10,7 +10,7 @@ jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({ prisma: { dispute: { findUnique: jest.fn() } } }));
 jest.mock("@/lib/services/settle-dispute", () => ({ acceptDispute: jest.fn(), rejectDispute: jest.fn() }));
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
 import { clubRoleTable, withAccountReads } from "@/lib/testing/club-role-table";
@@ -46,7 +46,7 @@ beforeEach(() => {
   jest.mocked(prisma.dispute.findUnique).mockResolvedValue({
     match: { enteredByUserId: RECORDER, createdAt: new Date("2026-12-18T18:00:00Z") },
   } as never);
-  jest.mocked(acceptDispute).mockImplementation(async () => NextResponse.json({ ok: true, outcome: "accepted" }));
+  jest.mocked(acceptDispute).mockImplementation(async () => ({ ok: true, outcome: "accepted" }));
 });
 afterEach(() => jest.useRealTimers());
 

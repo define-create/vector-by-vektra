@@ -5,11 +5,12 @@
  * Match. Who may settle, and when, is for the caller to check.
  */
 
-import { NextResponse, after } from "next/server";
+import { after } from "next/server";
 import { revalidateTag } from "next/cache";
 import type { DisputeStatus, Prisma } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
 import { nameKey } from "@/lib/name-key";
+import { refusal, type Refusal } from "@/lib/refusal";
 import { writeAuditEvent } from "@/lib/services/audit";
 import { checkBatch, slotsOf } from "@/lib/services/batch-check";
 import type { BatchMatch, Slot } from "@/lib/services/match-batch";
@@ -32,14 +33,21 @@ const REFUSALS = {
   duplicate_match: { status: 409, message: "This Match looks like one already recorded." },
 } as const;
 
-type Refusal = keyof typeof REFUSALS;
+type SettleRefusal = keyof typeof REFUSALS;
 
-const refuse = (error: Refusal, more: object = {}) =>
-  NextResponse.json({ error, message: REFUSALS[error].message, ...more }, { status: REFUSALS[error].status });
+/** A Dispute settled, with its Correction when one was recorded, or why it wasn't. */
+export type Settled =
+  | { ok: true; outcome: Outcome; correctionId?: string | null }
+  | { ok: false; refusal: Refusal };
+
+const refuse = (error: SettleRefusal, more: object = {}): Settled => ({
+  ok: false,
+  refusal: refusal(REFUSALS[error].status, { error, message: REFUSALS[error].message, ...more }),
+});
 
 /** Thrown inside the transaction, so nothing of it is saved. */
 class Refused extends Error {
-  constructor(readonly reason: Refusal) {
+  constructor(readonly reason: SettleRefusal) {
     super(reason);
   }
 }
@@ -96,7 +104,7 @@ export interface SettleIn {
   inClub?: string;
 }
 
-export async function rejectDispute(disputeId: string, settledBy: string, { inClub }: SettleIn = {}): Promise<NextResponse> {
+export async function rejectDispute(disputeId: string, settledBy: string, { inClub }: SettleIn = {}): Promise<Settled> {
   const found = await prisma.dispute.findUnique({
     where: { id: disputeId },
     select: { id: true, matchId: true, match: { select: { clubId: true } } },
@@ -104,7 +112,7 @@ export async function rejectDispute(disputeId: string, settledBy: string, { inCl
   if (!found || (inClub && found.match.clubId !== inClub)) return refuse("not_found");
   const dispute = { id: found.id, matchId: found.matchId, clubId: found.match.clubId };
   const settled = await prisma.$transaction((tx) => markSettled(tx, dispute, settledBy, "rejected", null));
-  return settled ? NextResponse.json({ ok: true, outcome: "rejected" }) : refuse("already_settled");
+  return settled ? { ok: true, outcome: "rejected" } : refuse("already_settled");
 }
 
 /** A result's Teams and score before names are looked up, to compare two proposals. */
@@ -126,7 +134,7 @@ export async function acceptDispute(
   disputeId: string,
   settledBy: string,
   { adjusted = null, keep = false, inClub }: { adjusted?: BatchMatch | null; keep?: boolean } & SettleIn = {},
-): Promise<NextResponse> {
+): Promise<Settled> {
   const found = await prisma.dispute.findUnique({
     where: { id: disputeId },
     select: {
@@ -175,7 +183,7 @@ export async function acceptDispute(
   // The same checks as recording a Match, on the day it was played.
   const recorder = { userId: settledBy, playerId: null, trusted: true };
   const checked = await checkBatch(prisma, [result], match.tag, recorder, match.matchDate, club);
-  if (checked.refusal) return adjusted ? checked.refusal : refuse("needs_adjusting");
+  if (checked.refusal) return adjusted ? { ok: false, refusal: checked.refusal } : refuse("needs_adjusting");
   const teams = checked.teamKeys[0]!;
   const games = checked.games[0]!;
   const outcome: Outcome = adjusted && asWritten(adjusted) !== asWritten(proposal) ? "adjusted" : "accepted";
@@ -188,7 +196,7 @@ export async function acceptDispute(
     if (outcome === "adjusted") return refuse("unchanged");
     // The Recorder fixed it in the meantime: there's nothing left to correct.
     const settled = await prisma.$transaction((tx) => markSettled(tx, dispute, settledBy, outcome, null));
-    return settled ? NextResponse.json({ ok: true, outcome, correctionId: null }) : refuse("already_settled");
+    return settled ? { ok: true, outcome, correctionId: null } : refuse("already_settled");
   }
   if (checked.duplicates.length > 0) return refuse("duplicate_match", { duplicates: checked.duplicates });
 
@@ -258,7 +266,7 @@ export async function acceptDispute(
     }
     refreshCachedScreens();
   });
-  return NextResponse.json({ ok: true, outcome, correctionId });
+  return { ok: true, outcome, correctionId };
 }
 
 /** Whether a result names "me", which means nobody when settling someone else's Dispute. */

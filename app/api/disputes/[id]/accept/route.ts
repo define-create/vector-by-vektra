@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { prisma } from "@/lib/db";
 import { acceptDispute } from "@/lib/services/settle-dispute";
-import { closedClubReply } from "@/lib/replies";
+import { closedClubReply, settledReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/disputes/[id]/accept — the Recorder of a disputed Match accepts the
@@ -44,7 +44,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!isCorrectionWindowOpen(dispute.match.createdAt, receivedAt)) {
       return refuse(403, "window_closed", "You could accept this until midnight on the day you recorded the Match. An Admin will settle it.");
     }
-    return await acceptDispute(id, userId, { keep: body?.keep === true });
+    return settledReply(await acceptDispute(id, userId, { keep: body?.keep === true }));
   } catch (error) {
     console.error(`${LOG} Error:`, error);
     return refuse(500, "failed", "The Dispute wasn’t accepted. Try again.");

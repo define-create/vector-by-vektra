@@ -26,7 +26,7 @@ import { NO_CLUB, clubNameFor } from "@/lib/clubs";
 import { ClubLimitReached, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { ownPlayerData, unclaimedPlayerData } from "@/lib/services/players";
-import { clubLimitReply, tagTakenReply } from "@/lib/replies";
+import { clubLimitReply, refusalReply, tagTakenReply } from "@/lib/replies";
 import { overLimit } from "@/lib/limit-reply";
 
 // ---------------------------------------------------------------------------
@@ -78,7 +78,7 @@ export async function POST(req: NextRequest) {
   const receivedAt = new Date();
   try {
     const request = await readBatchRequest(req);
-    if (request.refusal) return request.refusal;
+    if (request.refusal) return refusalReply(request.refusal);
     const { userId, account, batch } = request;
     const { matches } = batch;
 
@@ -120,10 +120,10 @@ export async function POST(req: NextRequest) {
 
     const recorder = { userId, playerId: account.player?.id ?? null, trusted };
     const checked = await checkBatch(prisma, matches, tag, recorder, receivedAt, club);
-    if (checked.refusal) return checked.refusal;
+    if (checked.refusal) return refusalReply(checked.refusal);
     const { knownPlayers, newNames, teamKeys, games, matchDates, duplicates } = checked;
     const left = await refuseLeftPlayers(prisma, club.id, knownPlayers);
-    if (left) return left.refusal;
+    if (left) return refusalReply(left.refusal);
     if (duplicates.length > 0) return duplicateResponse(duplicates);
 
     // The stored fingerprint guards against two simultaneous saves of one Match.

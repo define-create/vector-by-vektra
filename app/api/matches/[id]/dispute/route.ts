@@ -9,7 +9,7 @@ import { BARRING_DISPUTES, raiseDispute, type OpenDispute, type ProposedPlayer }
 import { parseBatch } from "@/lib/services/match-batch";
 import { canonicalTeamsAndScore } from "@/lib/services/matchFingerprint";
 import { adminEmails } from "@/lib/services/club-roles";
-import { closedClubReply } from "@/lib/replies";
+import { closedClubReply, refusalReply } from "@/lib/replies";
 
 // ---------------------------------------------------------------------------
 // POST /api/matches/[id]/dispute — a Player proposes the right result (#47).
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // the Player didn't play. `keep`: it's expected to look like the Match.
     const proposed = { ...parsed.batch.matches[0]!, keep: true };
     const checked = await checkBatch(prisma, [proposed], null, { userId, playerId, trusted: true }, receivedAt, { id: match.clubId });
-    if (checked.refusal) return checked.refusal;
+    if (checked.refusal) return refusalReply(checked.refusal);
     const [teams] = checked.teamKeys;
     const [games] = checked.games;
 
