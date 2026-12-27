@@ -42,12 +42,16 @@ export const KNOWN_PLAYERS = [ME, PARTNER, OPP1, OPP2, OTHER1, OTHER2, OUTSIDER]
 export type PlayerLookup = { where: { id?: { in: string[] } }; include?: { clubMemberships: { where: { clubId: string } } } };
 
 /**
- * The Players asked for by id, each a Member of the Club asked about: for a
- * Correction or a Dispute, whose Players are already in the Match's Club.
+ * The Players asked for by id, for a Correction or a Dispute: each is a
+ * Member of the Club asked about, whichever it is, except Glenn, who is only
+ * ever in his own Club.
  */
 export function membersById(args: PlayerLookup) {
   const clubId = args.include?.clubMemberships.where.clubId;
-  return KNOWN_PLAYERS.filter((p) => args.where.id?.in.includes(p.id)).map((p) => ({ ...p, clubMemberships: [{ clubId }] }));
+  return KNOWN_PLAYERS.filter((p) => args.where.id?.in.includes(p.id)).map((p) => ({
+    ...p,
+    clubMemberships: p === OUTSIDER ? p.clubMemberships.filter((m) => m.clubId === clubId) : [{ clubId }],
+  }));
 }
 
 export type Slot = { playerId: string } | { name: string; confirmed?: boolean } | { me: true };

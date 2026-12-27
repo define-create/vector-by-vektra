@@ -26,7 +26,7 @@ import { prisma } from "@/lib/db";
 import { clubRoleTable, type HeldRole } from "@/lib/testing/club-role-table";
 import { sendDisputeNotification } from "@/lib/email";
 import { runRecompute } from "@/lib/services/recompute";
-import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, PARTNER, at, id, membersById, type PlayerLookup, type Slot } from "../../test-fixtures";
+import { KNOWN_PLAYERS, ME, ME_USER, OPP1, OPP2, OTHER1, OTHER2, OUTSIDER, PARTNER, at, id, membersById, type PlayerLookup, type Slot } from "../../test-fixtures";
 import { POST } from "./route";
 
 const NOW = "2026-12-18T20:00:00.000Z"; // 3 pm on Friday, Dec 18 in New York
@@ -259,6 +259,7 @@ describe("the proposed result", () => {
   it.each<[string, Body]>([
     ["a new name that isn't confirmed", { team2: [id(OPP1.id), { name: "Harper" }] }],
     ["a Player who doesn't exist", { team2: [id(OPP1.id), id("gone")] }],
+    ["a Player of another Club", { team2: [id(OPP1.id), id(OUTSIDER.id)] }],
     ["the same Player twice", { team2: [id(OPP1.id), id(OPP1.id)] }],
     ["a tied score", { score: { team1: 9, team2: 9 } }],
     ["a score that isn't a whole number", { score: { team1: 9, team2: "11" } }],

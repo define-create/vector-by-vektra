@@ -35,6 +35,7 @@ import {
   OPP2,
   OTHER1,
   OTHER2,
+  OUTSIDER,
   PARTNER,
   at,
   membersById,
@@ -266,6 +267,11 @@ describe("accepting", () => {
     await settle({ action: "accept" });
     expect(prisma.player.create).not.toHaveBeenCalled();
     expect(correction().participants.create).toContainEqual({ playerId: OTHER2.id, team: 2 });
+  });
+
+  it("asks to adjust a proposal with a Player of another Club", async () => {
+    disputed({ players: [...FOUR.slice(0, 3), seat(2, OUTSIDER.id)] });
+    await expectRefused(await settle({ action: "accept" }), 422, "needs_adjusting");
   });
 
   it.each(["gone", null])("asks to adjust a proposal whose Player was deleted (%s)", async (gone) => {
