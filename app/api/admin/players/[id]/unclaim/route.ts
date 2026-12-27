@@ -63,6 +63,6 @@ export async function POST(
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[POST /api/admin/players/[id]/unclaim] Error:", error);
-    return NextResponse.json({ error: "Failed to unclaim profile" }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't make the Player Unclaimed" }, { status: 500 });
   }
 }

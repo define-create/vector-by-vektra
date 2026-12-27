@@ -358,7 +358,7 @@ function IdentityEditPanel() {
       if (!res.ok) {
         setError(data.error ?? "Unclaim failed");
       } else {
-        setSuccess(`Profile unclaimed successfully`);
+        setSuccess(`The Player is Unclaimed again`);
         setSelected(null);
         setQ("");
         setNewName("");
@@ -538,7 +538,7 @@ function IdentityEditPanel() {
               ) : (
                 <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3">
                   <p className="text-sm text-amber-300">
-                    Soft-delete <strong>{selected.displayName}</strong>? This profile has no match history.
+                    Soft-delete <strong>{selected.displayName}</strong>? This Player has no Match history.
                     This cannot be undone from the UI.
                   </p>
                   <div className="flex gap-3">
@@ -598,8 +598,8 @@ function IdentityEditPanel() {
                     <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3 max-w-sm">
                       <p className="text-sm text-amber-300">
                         Link <strong>{selected.displayName}</strong> to{" "}
-                        <strong>{selectedUser.email ?? selectedUser.displayName}</strong>? The profile will be marked as claimed
-                        and the user will gain access to this match history.
+                        <strong>{selectedUser.email ?? selectedUser.displayName}</strong>? The Player will be Claimed
+                        and the Account will get this Match history.
                       </p>
                       <div className="flex gap-3">
                         <button
@@ -653,7 +653,7 @@ function IdentityEditPanel() {
                               <p className="text-xs text-zinc-500">@{u.handle}</p>
                             </div>
                             {u.hasActivePlayer && (
-                              <span className="text-xs text-zinc-500 ml-2 shrink-0">(has profile)</span>
+                              <span className="text-xs text-zinc-500 ml-2 shrink-0">(has a Player)</span>
                             )}
                           </button>
                         </li>

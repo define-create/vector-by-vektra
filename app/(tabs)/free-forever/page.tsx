@@ -13,7 +13,7 @@ const FREE_FOREVER = [
   "Sharing",
   "Exporting your history",
   "Achievements you earn",
-  "The standings of any Season your Club runs",
+  "The Leaderboard of any Season your Club runs",
 ];
 
 export default async function FreeForeverPage() {

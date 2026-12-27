@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
     }
     if (targetPlayer.userId !== null || targetPlayer.claimed) {
       return NextResponse.json(
-        { error: "This player has already claimed their profile." },
+        { error: "This Player has already been claimed." },
         { status: 400 },
       );
     }

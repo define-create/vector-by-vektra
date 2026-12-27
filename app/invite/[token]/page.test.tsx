@@ -92,18 +92,18 @@ describe("an Invite that can't be used", () => {
 
     await open();
 
-    expect(screen.getByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
+    expect(screen.getByText("This Invite doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("says one doesn't work when its Club was deleted, or its Player removed from the Club", async () => {
     jest.mocked(prisma.club.findUnique).mockResolvedValueOnce({ deletedAt: new Date(), mergedIntoId: null } as never);
     await open();
-    expect(screen.getByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
+    expect(screen.getByText("This Invite doesn't work. Ask whoever sent it for a new one.")).toBeInTheDocument();
 
     jest.mocked(prisma.clubMember.findUnique).mockResolvedValueOnce({ leftAt: new Date() } as never);
     await open();
-    expect(screen.getAllByText("This Invite link doesn't work. Ask whoever sent it for a new one.")).toHaveLength(2);
+    expect(screen.getAllByText("This Invite doesn't work. Ask whoever sent it for a new one.")).toHaveLength(2);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

@@ -72,7 +72,7 @@ describe("claiming needs an Invite (#70)", () => {
     expect(screen.queryByRole("button", { name: "This is me" })).not.toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/claim"))).toBe(false);
 
-    fireEvent.click(screen.getByRole("button", { name: "None of these are me — create fresh profile" }));
-    expect(screen.getByRole("button", { name: "Create Profile" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "None of these are me — start as a new Player" }));
+    expect(screen.getByRole("button", { name: "Create my Player" })).toBeInTheDocument();
   });
 });

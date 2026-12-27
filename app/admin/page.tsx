@@ -29,7 +29,7 @@ const LINKS = [
   {
     href: "/admin/players",
     title: "Merge / Edit Players",
-    description: "Merge duplicate profiles or edit player display names.",
+    description: "Merge duplicate Players or edit Player names.",
   },
   {
     href: "/admin/tags",

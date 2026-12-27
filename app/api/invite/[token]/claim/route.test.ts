@@ -217,7 +217,7 @@ describe("an Invite made in another Club", () => {
       signInAs(who);
       const res = await open();
       expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask whoever sent it for a new one." });
+      expect(await res.json()).toEqual({ error: "This Invite doesn't work. Ask whoever sent it for a new one." });
     }
 
     expect(clubsOf("p-jo-shadow")).toEqual([]);
@@ -322,7 +322,7 @@ describe("signed out (#67)", () => {
     const res = await open("no-such-token");
 
     expect(res.status).toBe(404);
-    expect(await res.json()).toEqual({ error: "This Invite link doesn't work. Ask whoever sent it for a new one." });
+    expect(await res.json()).toEqual({ error: "This Invite doesn't work. Ask whoever sent it for a new one." });
     expect(guests()).toHaveLength(0);
   });
 

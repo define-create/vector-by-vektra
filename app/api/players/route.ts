@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
     // Email must be verified
     if (!user.emailVerifiedAt) {
       return NextResponse.json(
-        { error: "Email verification required to create a profile" },
+        { error: "Confirm your email to create your Player" },
         { status: 403 },
       );
     }
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     // User must not already have a player profile
     if (user.player) {
       return NextResponse.json(
-        { error: "You already have a player profile" },
+        { error: "You already have a Player" },
         { status: 409 },
       );
     }
@@ -80,6 +80,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, player }, { status: 201 });
   } catch (error) {
     console.error("[POST /api/players] Error:", error);
-    return NextResponse.json({ error: "Failed to create profile" }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't create your Player" }, { status: 500 });
   }
 }

@@ -149,7 +149,7 @@ describe("POST /api/admin/players/[id]/link — validation", () => {
     expect(body.error).toMatch(/user not found/i);
   });
 
-  it("returns 409 when user already has an active player profile", async () => {
+  it("returns 409 when the Account already has a Player", async () => {
     mockPlayerFindUnique.mockResolvedValue(unclaimedPlayer);
     mockUserFindUnique.mockResolvedValue({
       ...targetUser,
@@ -158,7 +158,7 @@ describe("POST /api/admin/players/[id]/link — validation", () => {
     const res = await POST(makeRequest({ userId: "user-42" }), makeParams());
     expect(res.status).toBe(409);
     const body = await res.json() as { error: string };
-    expect(body.error).toMatch(/already has an active player/i);
+    expect(body.error).toBe("This Account already has a Player");
   });
 });
 
@@ -215,7 +215,7 @@ describe("POST /api/admin/players/[id]/link — success", () => {
     );
   });
 
-  it("allows linking when user has only a deleted player profile", async () => {
+  it("allows linking when the Account has only a deleted Player", async () => {
     mockUserFindUnique.mockResolvedValue({
       ...targetUser,
       player: { id: "old-player", deletedAt: new Date() },

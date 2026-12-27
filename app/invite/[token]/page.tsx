@@ -284,7 +284,7 @@ export default async function InvitePage(
           />
           <div className="flex flex-col gap-3 pb-2">
             <p className="font-mono text-xs text-zinc-400 text-center">
-              Is <span className="text-zinc-200">{player.displayName}</span>&apos;s profile yours?
+              Is <span className="text-zinc-200">{player.displayName}</span> you?
             </p>
             <InviteClaimButton token={token} label={`Claim ${player.displayName} →`} />
             <Link
@@ -428,7 +428,7 @@ function HeroBlock({
           <span className="text-emerald-400">already here</span>.
         </h1>
         <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
-          {inviterName} thinks this profile is yours. {matchCount} match{matchCount === 1 ? "" : "es"}. Real ratings. All tracked.
+          {inviterName} thinks this Player is you. {matchCount} match{matchCount === 1 ? "" : "es"}. Real ratings. All tracked.
         </p>
       </div>
     </div>

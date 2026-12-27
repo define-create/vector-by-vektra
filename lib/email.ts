@@ -282,7 +282,7 @@ export async function sendInviteClaimedEmail(
     if (process.env.NODE_ENV === "production") {
       throw new Error("RESEND_API_KEY is not configured.");
     }
-    console.log(`[email] Invite claimed notification for ${inviterEmail}: ${claimedPlayerName} claimed their profile.`);
+    console.log(`[email] Invite claimed notification for ${inviterEmail}: ${claimedPlayerName} claimed their Player.`);
     return;
   }
 
@@ -293,8 +293,8 @@ export async function sendInviteClaimedEmail(
     to: inviterEmail,
     subject: `Good news — ${claimedPlayerName} joined Vector!`,
     html: `
-      <p>${claimedPlayerName} claimed their profile.</p>
-      <p>${claimedPlayerName} joined Vector and linked the shadow profile you shared. Thank you!</p>
+      <p>${claimedPlayerName} used your Invite.</p>
+      <p>${claimedPlayerName} joined Vector, and the Matches you recorded with them are now theirs. Thank you!</p>
       <p><a href="${baseUrl}/command">View stats →</a></p>
     `,
   });

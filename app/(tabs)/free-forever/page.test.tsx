@@ -46,7 +46,7 @@ it("lists everything that will always be free", async () => {
     "Sharing",
     "Exporting your history",
     "Achievements you earn",
-    "The standings of any Season your Club runs",
+    "The Leaderboard of any Season your Club runs",
   ]) {
     expect(screen.getByText(item)).toBeInTheDocument();
   }

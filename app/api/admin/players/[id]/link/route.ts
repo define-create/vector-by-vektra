@@ -53,7 +53,7 @@ export async function POST(
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
     if (targetUser.player && targetUser.player.deletedAt === null) {
-      return NextResponse.json({ error: "User already has an active player profile" }, { status: 409 });
+      return NextResponse.json({ error: "This Account already has a Player" }, { status: 409 });
     }
 
     await prisma.player.update({
@@ -82,6 +82,6 @@ export async function POST(
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("[POST /api/admin/players/[id]/link] Error:", error);
-    return NextResponse.json({ error: "Failed to link profile" }, { status: 500 });
+    return NextResponse.json({ error: "Couldn't Claim the Player for this Account" }, { status: 500 });
   }
 }

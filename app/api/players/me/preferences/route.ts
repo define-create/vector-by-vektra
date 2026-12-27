@@ -25,7 +25,7 @@ export async function PATCH(req: NextRequest) {
   });
 
   if (updated.count === 0) {
-    return NextResponse.json({ error: "No player profile found" }, { status: 404 });
+    return NextResponse.json({ error: "No Player found" }, { status: 404 });
   }
 
   return NextResponse.json({ ok: true });

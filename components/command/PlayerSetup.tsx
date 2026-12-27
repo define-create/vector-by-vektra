@@ -50,7 +50,7 @@ function UnverifiedState({ userEmail }: { userEmail?: string }) {
     <div className="flex flex-col gap-5 pt-12">
       <div className={card}>
         <p className="text-sm text-zinc-300 leading-relaxed">
-          Your stats will appear here once your profile is set up.
+          Your stats will appear here once your Player is set up.
           First, verify your email.
         </p>
       </div>
@@ -116,7 +116,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
       });
       if (res.ok) { router.push("/command"); return; }
       const data = await res.json().catch(() => ({})) as { error?: string };
-      setCreateError(data.error ?? "Unable to create profile — please try again.");
+      setCreateError(data.error ?? "Couldn't create your Player. Please try again.");
     } catch {
       setCreateError("Network error. Please try again.");
     } finally {
@@ -130,9 +130,9 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
     <div className="flex flex-col gap-4 pt-10">
       {/* Page header — outside any card */}
       <div className="pb-1">
-        <h2 className="text-lg font-semibold text-zinc-100">Set up your profile</h2>
+        <h2 className="text-lg font-semibold text-zinc-100">Set up your Player</h2>
         <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
-          If you&apos;ve played in any tracked matches, your stats are already recorded.
+          If you&apos;ve played in any recorded Matches, your stats are already here.
         </p>
       </div>
 
@@ -173,7 +173,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
           </div>
           <div>
             <h3 className="text-sm font-semibold text-zinc-100 leading-snug">New here</h3>
-            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Haven&apos;t played in any tracked matches yet? Create a fresh profile.</p>
+            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Haven&apos;t played in any recorded Matches yet? Start as a new Player.</p>
           </div>
         </div>
 
@@ -217,7 +217,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
                 onClick={() => setWarningDismissed(true)}
                 className="self-start text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-200"
               >
-                None of these are me — create fresh profile
+                None of these are me — start as a new Player
               </button>
             </div>
           )}
@@ -230,7 +230,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
               disabled={creating || !displayName.trim()}
               className="w-full rounded-lg bg-zinc-700 px-4 py-3 text-sm font-medium text-zinc-100 hover:bg-zinc-600 active:bg-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
-              {creating ? "Creating…" : "Create Profile"}
+              {creating ? "Creating…" : "Create my Player"}
             </button>
           )}
           {createError && <p className="text-sm text-amber-400">{createError}</p>}
