@@ -99,6 +99,14 @@ Run `gh secret set DEV_SHARED_PASSWORD` and update your password manager. It app
 
 Vercel → **Settings → Deployment Protection → Vercel Authentication**, on for Previews. It's off on purpose, so that you can share staging, and nothing on it is personal.
 
+### Founders
+
+The Founders Honour goes to every Account made by the end of January 31, 2027 (New York time), and to every Account on the include list (#91).
+
+- **Adding a Founder:** in the Supabase dashboard, add a row to `FoundersInclude` with their Account's id (`User.id`). It takes effect at once. A Guest on the list gets it once they add an email.
+- **Removing one:** deleting a row takes nothing back. To remove the Honour, set `takenBackAt` on their Founders row in `GivenBadge`. Once taken back, it's never given to them again, even if they still qualify.
+- **Changing the cutoff** needs a new migration.
+
 ### The read-only login
 
 **The decision:** your machine has a read-only production login instead of no production login at all.
