@@ -1,5 +1,5 @@
 import type { HeldBadge } from "@/lib/services/honours";
-import { BadgeIcon } from "@/components/players/BadgeIcon";
+import { BadgeRow } from "@/components/players/BadgeRow";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
 
@@ -18,17 +18,9 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
       </div>
       <ul aria-label="Your Badges" className="flex flex-col gap-4">
         {badges.map((b) => (
-          <li key={b.id} className="flex items-start gap-3">
-            <BadgeIcon id={b.badgeId} kind={b.kind} name={b.name} size={32} />
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-sm font-medium text-zinc-100">{b.name}</span>
-                <span className="text-xs text-zinc-500">{b.clubName ?? "Every Club"}</span>
-              </span>
-              {b.description && <span className="text-sm text-zinc-400">{b.description}</span>}
-              {b.note && <span className="text-sm text-zinc-200">“{b.note}”</span>}
-            </div>
-          </li>
+          <BadgeRow key={b.givenId} badge={b} from={b.clubName ?? "Every Club"}>
+            {b.note && <p className="text-sm text-zinc-200">“{b.note}”</p>}
+          </BadgeRow>
         ))}
       </ul>
     </div>

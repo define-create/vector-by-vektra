@@ -132,12 +132,13 @@ it("Momentum and Expectation Gap, on the Projection card", () => {
 it("Badge, on Your Badges", () => {
   render(
     <BadgesHeld
-      badges={[{ id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]}
+      badges={[{ givenId: "g-1", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]}
     />,
   );
 
   expect(explain("Badge")).toHaveTextContent(/A Badge is a mark shown with a Player's name/);
   expect(explain("Badge")).toHaveTextContent(/An Honour is one an Admin gives.*can't measure/);
+  expect(explain("Badge")).toHaveTextContent(/Some Honours have one holder in a Club at a time/);
   expect(explain("Badge")).toHaveTextContent(/Achievements.*coming later/);
   expect(explain("Badge")).toHaveTextContent(/at most two/);
 });

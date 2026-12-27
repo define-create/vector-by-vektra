@@ -31,6 +31,6 @@ export const TERM_INFO = {
   },
   badge: {
     label: "Badge",
-    body: "A Badge is a mark shown with a Player's name, each with its own drawing. An Honour is one an Admin gives, for something Vector can't measure from scores, like being a good sport; Admins choose it from Vector's list and can take it back. Achievements, earned by what you do in your Matches, are coming later. Beside your name, at most two of your Badges show; tap them to see them all.",
+    body: "A Badge is a mark shown with a Player's name, each with its own drawing. An Honour is one an Admin gives, for something Vector can't measure from scores, like being a good sport; Admins choose it from Vector's list and can take it back. Some Honours have one holder in a Club at a time. Achievements, earned by what you do in your Matches, are coming later. Beside your name, at most two of your Badges show; tap them to see them all.",
   },
 } as const satisfies Record<string, MetricInfo>;

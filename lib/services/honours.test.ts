@@ -61,8 +61,8 @@ it("lists the Badges a Player holds for their Profile, in the list's order, with
   fake.db.givenBadge.find((g) => g.id === "g-4")!.takenBackAt = new Date("2026-12-20");
 
   expect(await badgesHeldBy(prisma, "p-keep")).toEqual([
-    { id: "g-3", badgeId: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null, note: null },
-    { id: "g-2", badgeId: "honour_club_champion", kind: "honour", name: "Club Champion", description: "Won the Club's own championship.", clubName: "Harbour Paddlers", note: null },
-    { id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
+    { givenId: "g-3", id: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null, note: null },
+    { givenId: "g-2", id: "honour_club_champion", kind: "honour", name: "Club Champion", description: "Won the Club's own championship.", clubName: "Harbour Paddlers", note: null },
+    { givenId: "g-1", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
   ]);
 });

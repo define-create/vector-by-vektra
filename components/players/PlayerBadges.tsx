@@ -6,6 +6,7 @@ import type { BadgeKind } from "@/app/generated/prisma/client";
 import type { ShownBadge } from "@/lib/services/honours";
 import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { BottomSheet } from "@/components/BottomSheet";
+import { BadgeRow } from "@/components/players/BadgeRow";
 
 /** At most this many Badges beside a name, so long names keep their room. */
 export const BADGES_BESIDE_A_NAME = 2;
@@ -55,14 +56,7 @@ export function PlayerBadges({ name, badges, className = "" }: { name: string; b
         <BottomSheet title={title} onClose={() => setOpen(false)}>
           <ul className="flex flex-col gap-4">
             {badges.map((badge) => (
-              <li key={badge.id} className="flex items-start gap-3">
-                <BadgeIcon id={badge.id} kind={badge.kind} name={badge.name} size={32} />
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-zinc-100">{badge.name}</p>
-                  <p className="text-xs text-zinc-500">{kindAndClub(badge)}</p>
-                  {badge.description && <p className="mt-1 text-sm text-zinc-400 leading-relaxed">{badge.description}</p>}
-                </div>
-              </li>
+              <BadgeRow key={badge.id} badge={badge} from={kindAndClub(badge)} />
             ))}
           </ul>
         </BottomSheet>

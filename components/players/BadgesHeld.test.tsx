@@ -14,8 +14,8 @@ it("shows each Badge with its drawing, Club, what it means and its note", () => 
   render(
     <BadgesHeld
       badges={[
-        { id: "g-1", badgeId: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null, note: null },
-        { id: "g-2", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
+        { givenId: "g-1", id: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null, note: null },
+        { givenId: "g-2", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
       ]}
     />,
   );

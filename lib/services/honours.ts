@@ -207,16 +207,9 @@ export async function badgesShownIn(
 }
 
 /** A Badge a Player holds, as they see it on their Profile. */
-export interface HeldBadge {
-  /** The given badge's own id. */
-  id: string;
-  /** The Badge's id, which picks its drawing. */
-  badgeId: string;
-  kind: BadgeKind;
-  name: string;
-  description: string | null;
-  /** The Club it was given in; null when it shows in every Club. */
-  clubName: string | null;
+export interface HeldBadge extends ShownBadge {
+  /** The given badge's own id: this Player's holding of the Badge. */
+  givenId: string;
   note: string | null;
 }
 
@@ -227,8 +220,8 @@ export async function badgesHeldBy(db: GivenDb, playerId: string): Promise<HeldB
     include: { badge: true, club: true },
   });
   return inListOrder(given).map((g) => ({
-    id: g.id,
-    badgeId: g.badge.id,
+    givenId: g.id,
+    id: g.badge.id,
     kind: g.badge.kind,
     name: g.badge.name,
     description: g.badge.description,

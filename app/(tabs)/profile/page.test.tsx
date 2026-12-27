@@ -89,7 +89,7 @@ it("says the email is added, and shows Profile with it once that's closed", asyn
 it("lists the Badges the Player holds under Your Badges (#110)", async () => {
   jest.mocked(prisma.player.findFirst).mockResolvedValueOnce({ id: "p-sam", displayName: "Sam", optOutPredictions: false } as never);
   jest.mocked(badgesHeldBy).mockResolvedValueOnce([
-    { id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: null },
+    { givenId: "g-1", id: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: null },
   ]);
   await openProfile({ guest: false, email: "sam@example.com" });
 
