@@ -127,7 +127,7 @@ describe("in the inviter's open Club", () => {
       signInAs(id);
       const res = await invite({ playerId: "p-gil" });
       expect(res.status).toBe(403);
-      expect(await res.json()).toEqual({ error: "You can send an Invite only for a Member of this Club." });
+      expect(await res.json()).toEqual({ error: "You can send an Invite only for a Player in this Club. To bring someone new in, share the Club's Join link." });
     }
     expect(db.inviteToken).toHaveLength(0);
   });
