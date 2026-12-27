@@ -7,6 +7,7 @@ import { openClubIdOf } from "@/lib/services/open-club";
 import { NO_CLUB } from "@/lib/clubs";
 import { isClubClosed } from "@/lib/services/closed-club";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { ownPlayerData } from "@/lib/services/players";
 
 // ---------------------------------------------------------------------------
 // POST /api/players — create a fresh player profile linked to the current user
@@ -52,17 +53,12 @@ export async function POST(req: NextRequest) {
     const openId = await openClubIdOf(prisma, session.user.id);
     // A closed Club gains no Members (#85): the Player is in no Club, as if there were none open.
     const clubId = openId !== NO_CLUB && (await isClubClosed(prisma, openId)) ? NO_CLUB : openId;
+    // A Member of the open Club (#78); in no Club yet, its first Match starts one (#83).
     const player = await prisma.player.create({
-      data: {
-        userId: session.user.id,
-        displayName,
-        claimed: true,
-        claimedAt: new Date(),
-        trustTier: "verified_email",
-        rating: 1000,
-        // A Member of the open Club (#78); in no Club yet, its first Match starts one (#83).
-        ...(clubId === NO_CLUB ? {} : { clubMemberships: { create: { clubId } } }),
-      },
+      data: ownPlayerData(
+        { userId: session.user.id, displayName, emailVerified: true },
+        clubId === NO_CLUB ? null : clubId,
+      ),
     });
 
     await writeAuditEvent(

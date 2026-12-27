@@ -1,8 +1,36 @@
 /**
- * Player service: shadow profile management and player stats.
+ * Player service: new Players, Unclaimed Players and Player stats.
  */
 
 import { type PrismaClient } from "@/app/generated/prisma/client";
+import { INITIAL_RATING } from "@/lib/rating-engine/replay";
+
+/** A new Unclaimed Player's data, as a Member of the Club. */
+export const unclaimedPlayerData = (displayName: string, clubId: string) => ({
+  displayName,
+  userId: null,
+  claimed: false,
+  trustTier: "unverified" as const,
+  rating: INITIAL_RATING,
+  clubMemberships: { create: { clubId } },
+});
+
+/**
+ * An Account's own new Player's data, Claimed from the start, as a Member of
+ * the Club; with no Club, in none yet (#83).
+ */
+export const ownPlayerData = (
+  account: { userId: string; displayName: string; emailVerified: boolean },
+  clubId: string | null,
+) => ({
+  userId: account.userId,
+  displayName: account.displayName,
+  claimed: true,
+  claimedAt: new Date(),
+  trustTier: account.emailVerified ? ("verified_email" as const) : ("unverified" as const),
+  rating: INITIAL_RATING,
+  ...(clubId === null ? {} : { clubMemberships: { create: { clubId } } }),
+});
 
 /**
  * Compute win percentage for a player across all non-voided matches.
@@ -73,14 +101,5 @@ export async function findOrCreateShadowPlayer(
   if (existing.length > 1) throw new WhichPlayer(existing[0]!.displayName);
   if (existing.length === 1) return existing[0]!;
 
-  return prisma.player.create({
-    data: {
-      displayName: normalised,
-      userId: null,
-      claimed: false,
-      trustTier: "unverified",
-      rating: 1000,
-      clubMemberships: { create: { clubId } },
-    },
-  });
+  return prisma.player.create({ data: unclaimedPlayerData(normalised, clubId) });
 }

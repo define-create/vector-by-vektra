@@ -25,6 +25,7 @@ import { adminEmails } from "@/lib/services/club-roles";
 import { NO_CLUB, clubNameFor } from "@/lib/clubs";
 import { ClubLimitReached, clubTimeZone, clubsLeftToStart, startClub } from "@/lib/services/start-club";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
+import { ownPlayerData, unclaimedPlayerData } from "@/lib/services/players";
 import { clubLimitReply, tagTakenReply } from "@/lib/replies";
 import { overLimit } from "@/lib/limit-reply";
 
@@ -147,26 +148,18 @@ export async function POST(req: NextRequest) {
         async (tx) => {
           if (startsClub) clubId = (await startClub(tx, account, club)).id;
           // A new Player is created as a Member of the Club.
-          const joinOpenClub = { clubMemberships: { create: { clubId } } };
           const newIds = new Map<string, string>();
           if (teamKeys.some((t) => [...t.team1, ...t.team2].includes("me"))) {
             const mine = await tx.player.create({
-              data: {
-                userId,
-                displayName: account.displayName,
-                claimed: true,
-                claimedAt: new Date(),
-                trustTier: account.emailVerifiedAt ? "verified_email" : "unverified",
-                rating: 1000,
-                ...joinOpenClub,
-              },
+              data: ownPlayerData(
+                { userId, displayName: account.displayName, emailVerified: account.emailVerifiedAt != null },
+                clubId,
+              ),
             });
             newIds.set("me", mine.id);
           }
           for (const [key, name] of newNames) {
-            const player = await tx.player.create({
-              data: { displayName: name, userId: null, claimed: false, trustTier: "unverified", rating: 1000, ...joinOpenClub },
-            });
+            const player = await tx.player.create({ data: unclaimedPlayerData(name, clubId) });
             newIds.set(`new:${key}`, player.id);
             newPlayers.push({ id: player.id, displayName: player.displayName });
           }
