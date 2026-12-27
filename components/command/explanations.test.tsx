@@ -20,7 +20,7 @@ import EventSheet from "@/components/enter/match/EventSheet";
 import RosterView from "@/components/enter/match/RosterView";
 import MatchupsClient from "@/components/matchups/MatchupsClient";
 import ProjectionCard from "@/components/matchups/ProjectionCard";
-import { HonoursHeld } from "@/components/players/HonoursHeld";
+import { BadgesHeld } from "@/components/players/BadgesHeld";
 import { NoMatchupYet } from "@/components/matchups/NoMatchupYet";
 
 beforeEach(() => {
@@ -129,8 +129,15 @@ it("Momentum and Expectation Gap, on the Projection card", () => {
   expect(explain("Expectation Gap")).toHaveTextContent(/beaten, or fallen short of, its expected results/);
 });
 
-it("Honour, on Your Honours", () => {
-  render(<HonoursHeld honours={[{ id: "g-1", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]} />);
+it("Badge, on Your Badges", () => {
+  render(
+    <BadgesHeld
+      badges={[{ id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: null, clubName: "River Smashers", note: null }]}
+    />,
+  );
 
-  expect(explain("Honour")).toHaveTextContent(/A Badge an Admin gives a Player.*can't measure/);
+  expect(explain("Badge")).toHaveTextContent(/A Badge is a mark shown with a Player's name/);
+  expect(explain("Badge")).toHaveTextContent(/An Honour is one an Admin gives.*can't measure/);
+  expect(explain("Badge")).toHaveTextContent(/Achievements.*coming later/);
+  expect(explain("Badge")).toHaveTextContent(/at most two/);
 });

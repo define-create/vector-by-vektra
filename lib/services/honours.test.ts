@@ -13,7 +13,7 @@ import { prisma } from "@/lib/db";
 import { fakePrisma } from "@/lib/testing/fake-prisma";
 import { TEST_BADGES } from "@/lib/testing/honours-list";
 import { mergePlayers } from "@/lib/services/merge-players";
-import { badgesShownIn, honoursHeldBy } from "@/lib/services/honours";
+import { badgesHeldBy, badgesShownIn } from "@/lib/services/honours";
 
 const HARBOUR = "club-harbour";
 const RIVER = "club-river";
@@ -53,16 +53,16 @@ it("keeps one of each Honour in a Club when two Players who both hold it are mer
   expect(live).toEqual(["g-dupe-river", "g-keep", "g-keep-founders"]);
 });
 
-it("lists the Honours a Player holds for their Profile, in the list's order, with their notes", async () => {
+it("lists the Badges a Player holds for their Profile, in the list's order, with their notes", async () => {
   given("g-1", "p-keep", "honour_good_sport", RIVER, "Always calls it fair");
   given("g-2", "p-keep", "honour_club_champion", HARBOUR);
   given("g-3", "p-keep", "honour_founders", null);
   given("g-4", "p-keep", "honour_most_improved", HARBOUR);
   fake.db.givenBadge.find((g) => g.id === "g-4")!.takenBackAt = new Date("2026-12-20");
 
-  expect(await honoursHeldBy(prisma, "p-keep")).toEqual([
-    { id: "g-3", name: "Founders", description: "Here from the start.", clubName: null, note: null },
-    { id: "g-2", name: "Club Champion", description: "Won the Club's own championship.", clubName: "Harbour Paddlers", note: null },
-    { id: "g-1", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
+  expect(await badgesHeldBy(prisma, "p-keep")).toEqual([
+    { id: "g-3", badgeId: "honour_founders", kind: "honour", name: "Founders", description: "Here from the start.", clubName: null, note: null },
+    { id: "g-2", badgeId: "honour_club_champion", kind: "honour", name: "Club Champion", description: "Won the Club's own championship.", clubName: "Harbour Paddlers", note: null },
+    { id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: "Always calls it fair" },
   ]);
 });

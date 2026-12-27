@@ -206,9 +206,13 @@ export async function badgesShownIn(
   return shown;
 }
 
-/** An Honour a Player holds, as they see it on their Profile. */
-export interface HeldHonour {
+/** A Badge a Player holds, as they see it on their Profile. */
+export interface HeldBadge {
+  /** The given badge's own id. */
   id: string;
+  /** The Badge's id, which picks its drawing. */
+  badgeId: string;
+  kind: BadgeKind;
   name: string;
   description: string | null;
   /** The Club it was given in; null when it shows in every Club. */
@@ -217,13 +221,15 @@ export interface HeldHonour {
 }
 
 /** The Badges a Player holds in every Club, with the notes that came with them, in the list's order. */
-export async function honoursHeldBy(db: GivenDb, playerId: string): Promise<HeldHonour[]> {
+export async function badgesHeldBy(db: GivenDb, playerId: string): Promise<HeldBadge[]> {
   const given = await db.givenBadge.findMany({
     where: { playerId, takenBackAt: null },
     include: { badge: true, club: true },
   });
   return inListOrder(given).map((g) => ({
     id: g.id,
+    badgeId: g.badge.id,
+    kind: g.badge.kind,
     name: g.badge.name,
     description: g.badge.description,
     clubName: g.club?.name ?? null,

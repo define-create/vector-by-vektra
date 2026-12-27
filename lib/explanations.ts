@@ -29,8 +29,8 @@ export const TERM_INFO = {
     label: "Expectation Gap",
     body: "How far your Team has beaten, or fallen short of, its expected results when these Teams have played each other before. Above zero means better than expected; below zero, worse. It's usually between −15 and +15, and shown faded until there are 3 such Matches, as fewer don't say much.",
   },
-  honour: {
-    label: "Honour",
-    body: "A Badge an Admin gives a Player, for something Vector can't measure from scores, like being a good sport. Admins choose it from Vector's list and can take it back. Some Honours have one holder in a Club at a time.",
+  badge: {
+    label: "Badge",
+    body: "A Badge is a mark shown with a Player's name, each with its own drawing. An Honour is one an Admin gives, for something Vector can't measure from scores, like being a good sport; Admins choose it from Vector's list and can take it back. Achievements, earned by what you do in your Matches, are coming later. Beside your name, at most two of your Badges show; tap them to see them all.",
   },
 } as const satisfies Record<string, MetricInfo>;

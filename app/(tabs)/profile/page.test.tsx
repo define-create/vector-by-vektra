@@ -1,7 +1,7 @@
 /**
  * Profile offers a Guest "Add your email", the same flow as the Saved
- * screen's (#103); an Account with an email isn't offered it. Every name is
- * made up.
+ * screen's (#103); an Account with an email isn't offered it. It lists the
+ * Badges the Player holds under "Your Badges" (#110). Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -27,9 +27,11 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 jest.mock("@/lib/services/open-club", () => ({ openClubOf: jest.fn(async () => ({ id: "no-club", name: null })) }));
-jest.mock("@/lib/services/honours", () => ({ honoursHeldBy: jest.fn(async () => []) }));
+jest.mock("@/lib/services/honours", () => ({ badgesHeldBy: jest.fn(async () => []) }));
 
 import { getServerSession } from "next-auth";
+import { prisma } from "@/lib/db";
+import { badgesHeldBy } from "@/lib/services/honours";
 import ProfilePage from "./page";
 
 async function openProfile(user: { guest: boolean; email: string | null }) {
@@ -82,4 +84,17 @@ it("says the email is added, and shows Profile with it once that's closed", asyn
   expect(mockRefresh).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Done" }));
   expect(mockRefresh).toHaveBeenCalled();
+});
+
+it("lists the Badges the Player holds under Your Badges (#110)", async () => {
+  jest.mocked(prisma.player.findFirst).mockResolvedValueOnce({ id: "p-sam", displayName: "Sam", optOutPredictions: false } as never);
+  jest.mocked(badgesHeldBy).mockResolvedValueOnce([
+    { id: "g-1", badgeId: "honour_good_sport", kind: "honour", name: "Good Sport", description: "Plays the right way.", clubName: "River Smashers", note: null },
+  ]);
+  await openProfile({ guest: false, email: "sam@example.com" });
+
+  const yours = screen.getByRole("list", { name: "Your Badges" });
+  expect(within(yours).getByRole("img", { name: "Good Sport" })).toBeInTheDocument();
+  expect(yours).toHaveTextContent("River Smashers");
+  expect(screen.queryByText("Your Honours")).not.toBeInTheDocument();
 });

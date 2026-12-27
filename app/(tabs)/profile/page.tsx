@@ -10,8 +10,8 @@ import { LeaveClubButton } from "./LeaveClubButton";
 import { AddEmailButton } from "./AddEmailButton";
 import { NO_CLUB } from "@/lib/clubs";
 import { openClubOf } from "@/lib/services/open-club";
-import { honoursHeldBy } from "@/lib/services/honours";
-import { HonoursHeld } from "@/components/players/HonoursHeld";
+import { badgesHeldBy } from "@/lib/services/honours";
+import { BadgesHeld } from "@/components/players/BadgesHeld";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -26,8 +26,8 @@ export default async function ProfilePage() {
     where: { userId: session.user.id, deletedAt: null },
     select: { id: true, displayName: true, optOutPredictions: true },
   });
-  // The Honours they hold, with the notes that came with them (#90).
-  const honours = myPlayer ? await honoursHeldBy(prisma, myPlayer.id) : [];
+  // The Badges they hold, with the notes that came with them (#90, #110).
+  const badges = myPlayer ? await badgesHeldBy(prisma, myPlayer.id) : [];
 
   const displayName = myPlayer?.displayName ?? user?.displayName ?? "";
 
@@ -64,7 +64,7 @@ export default async function ProfilePage() {
         <DisplayNameEdit displayName={displayName} />
       </div>
 
-      <HonoursHeld honours={honours} />
+      <BadgesHeld badges={badges} />
 
       {/* Prediction opt-in */}
       {myPlayer && (
