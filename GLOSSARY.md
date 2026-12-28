@@ -187,3 +187,7 @@ _Avoid_: beginner, newbie, trial user
 **Demo**:
 Vector shown with an invented **Club**, for people deciding whether to try it. Nothing done there is saved. New **Players** learn Vector from their own first **Matches**, not from the **Demo**.
 _Avoid_: preview, sample, tour
+
+**Example**:
+A made-up number in a **New Player**'s own Stats, labelled as an example, showing what will be there once they've played. Only those numbers are made up: everything else a **New Player** sees is their own. Not part of the **Demo**.
+_Avoid_: demo, preview, sample
