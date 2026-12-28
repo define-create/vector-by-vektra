@@ -134,10 +134,9 @@ The name is written one way everywhere: an emerald-500 dot, then **VECTOR** in b
 
 The wordmark is used in all of these places:
 - the header;
-- Start;
+- the top bar of Start, Sign in, Welcome, Join and Invite;
 - Demo;
 - the shared Matchup page;
-- Invite;
 - the shared Podium page;
 - both share pictures.
 
@@ -149,6 +148,17 @@ The header is 64px tall:
 - **Left.** The Admin gear (a 22px zinc-400 icon, 40px to tap) is shown to Admins only. Anyone else sees nothing there.
 - **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200).
 - **Feedback** is in Profile, not in the header.
+- **No Club yet** (Set up your Player): the centre holds the wordmark alone.
+
+## Signed-out pages
+
+Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so they have no Club header and no tab bar. They share one layout, signed in or not:
+
+- **Top bar.** It is 56px tall, with the wordmark (13px) centred. A Back button sits on the left where there's a step to go back to: a 24px zinc-300 chevron, 44px to tap. There is no gear, Club or Profile.
+- **Title first.** The page starts with its title (the Title style), then a line in Body, zinc-300.
+- **Fields** follow the field rules: the label above, any help below in Caption.
+- **Messages** are notices, never coloured words on their own.
+- **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
 
 ## The tab bar
 
@@ -190,3 +200,8 @@ These styles are new or changed from before:
 - **Sheets:** 24px corners, a left-aligned title and a round close button.
 - **Cards:** one card, zinc-900 with a hairline edge.
 - **Icons:** paths copied in from Feather and one-off drawings before, with no licence notice; Tabler now, in one file with its notice.
+
+## What changed on 2026-12-28
+
+- **Signed-out pages:** each had its own look before, such as Invite's mono type and Sign in's green and red words; now they share one layout: a top bar with the wordmark, the title first, labels above fields and notices for messages.
+- **Header with no Club yet:** the wordmark alone in the centre.
