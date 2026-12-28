@@ -98,7 +98,6 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
   - the Rating change (15px semibold, win or loss colour) and a chevron.
   - A third line marks a Match that needs the Player:
     - "Edit · until midnight" on a Match they recorded today, with Edit as an emerald-400 link;
-    - "New · recorded by" and the Recorder's Nickname, with New in emerald-400, until they've seen it;
     - a Disputed status tag while their Dispute is open.
 - **Menu.** A short list that drops from what opened it. It is zinc-900, with 16px corners, a hairline edge and a shadow, and its rows are 48px tall. The screen below the header dims to black at 45%.
 - **Sheet.** A sheet slides up from the bottom:
@@ -197,8 +196,9 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - the change over the last 10 Matches: the number (15px semibold, win or loss colour), then "last 10 Matches" (14px, zinc-400);
   - the Trajectory across the foot of the card, edge to edge.
 - **Key Drivers** is one card with three columns, for Win Rate, Form and Stability. Each column has the name in Caption, the value in the Number style, and its change below (13px medium, win or loss colour). One ⓘ beside the section's title explains all three.
-- **Recent Matches** shows the 5 newest Match rows in a list, with "See all" as a quiet action. "See all" shows every Match without leaving the Home tab.
-  - A Match with a mark whose date is older than those 5, such as one recorded today for Dec 3, goes at the top of the list until its mark ends.
+- **Recent Matches** shows the 5 newest Match rows in a list, newest first, with "See all" as a quiet action.
+  - A Match with a mark whose date is older than those 5, such as one they recorded today for Dec 3, goes at the top of the list until its mark ends.
+  - "See all" opens **Your Matches**, a page inside the Home tab, so Home stays lit in the tab bar. It has the top bar of a page opened from a tab, then every Match by month, newest first: each month's name as a Label above a list of Match rows. "Show more" (a quiet action) ends the page. Back returns to Home.
 - **ⓘ.** Home has two: one for the Rating and one for Key Drivers. Each opens a sheet of a few short sentences.
 - **A New Player, before their first Match:**
   - the header with no Club yet;
@@ -217,12 +217,12 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
 Tapping a Match row anywhere opens the Match's own page, in the tab where it was tapped. From the top:
 
 - the top bar of a page opened from a tab, titled "Match";
-- the Event's name in the Headline style, with the date and the number of Games below it in Caption;
+- the Event's name in the Headline style, with the date below it in Caption;
 - while a Dispute is open, a Warning notice: who disputes the score, the score they say is right, their note, and that the Match counts as recorded until the Dispute is settled. For the Match's Recorder, it ends with "Accept" and that score, as a Small button;
 - the **scoreboard**, a card with a row for each Team:
   - the round W or L;
   - the two Players' Nicknames, each followed by its Rating change (13px medium, win or loss colour). The winners' names are semibold zinc-50, the others zinc-300;
-  - the score: 28px bold, zinc-50 for the winners and zinc-400 for the other Team;
+  - the Team's points: 28px bold, zinc-50 for the winners and zinc-400 for the other Team. A Match is one Game, so there is one score a Team;
 - "Recorded by", the Recorder's Nickname and when, in Caption;
 - "See the Matchup", a row with the two Teams below it in Caption. It opens Stats › Matchup with the four Players picked;
 - at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
@@ -277,6 +277,7 @@ These styles are new or changed from before:
 - **Home:**
   - before: a filter, Recent Performance dots, a win-probability line, up to 20 Matches, three cards that open and close (Disputes, Recorded for you, Today's Matches) and five ⓘ;
   - now: what needs the Player as notices, one Rating card, one Key Drivers card, 5 Recent Matches with "See all", marks on Match rows, and two ⓘ.
+  - "See all" opens Your Matches, a page inside the Home tab.
   - Tapping a Match opens its own page. The hidden long-press is gone.
   - A marked Match goes at the top of Recent Matches until its mark ends, even when its date is older.
 - **A Match's page:**
