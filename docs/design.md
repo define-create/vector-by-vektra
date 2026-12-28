@@ -170,6 +170,7 @@ The header is 64px tall:
 - **Feedback** is in Profile, not in the header.
 - **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
+- **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
 
 ## Signed-out pages
 
@@ -196,7 +197,8 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - the change over the last 10 Matches: the number (15px semibold, win or loss colour), then "last 10 Matches" (14px, zinc-400);
   - the Trajectory across the foot of the card, edge to edge.
 - **Key Drivers** is one card with three columns, for Win Rate, Form and Stability. Each column has the name in Caption, the value in the Number style, and its change below (13px medium, win or loss colour). One ⓘ beside the section's title explains all three.
-- **Recent Matches** shows the 5 newest Match rows in a list, with "See all" as a quiet action. It opens the Player's full list in Stats.
+- **Recent Matches** shows the 5 newest Match rows in a list, with "See all" as a quiet action. "See all" shows every Match without leaving the Home tab.
+  - A Match with a mark whose date is older than those 5, such as one recorded today for Dec 3, goes at the top of the list until its mark ends.
 - **ⓘ.** Home has two: one for the Rating and one for Key Drivers. Each opens a sheet of a few short sentences.
 - **A New Player, before their first Match:**
   - the header with no Club yet;
@@ -209,6 +211,23 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - their progress to a Rating: "N of 5 Matches", a bar, and "N more Matches to your Rating.";
   - their Matches;
   - their last Event, with "See it". It has no ⓘ.
+
+## A Match's page
+
+Tapping a Match row anywhere opens the Match's own page, in the tab where it was tapped. From the top:
+
+- the top bar of a page opened from a tab, titled "Match";
+- the Event's name in the Headline style, with the date and the number of Games below it in Caption;
+- while a Dispute is open, a Warning notice: who disputes the score, the score they say is right, their note, and that the Match counts as recorded until the Dispute is settled. For the Match's Recorder, it ends with "Accept" and that score, as a Small button;
+- the **scoreboard**, a card with a row for each Team:
+  - the round W or L;
+  - the two Players' Nicknames, each followed by its Rating change (13px medium, win or loss colour). The winners' names are semibold zinc-50, the others zinc-300;
+  - the score: 28px bold, zinc-50 for the winners and zinc-400 for the other Team;
+- "Recorded by", the Recorder's Nickname and when, in Caption;
+- "See the Matchup", a row with the two Teams below it in Caption. It opens Stats › Matchup with the four Players picked;
+- at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
+  - On a Match someone else recorded for them, up to 7 days after its date and if it hasn't been disputed: "Wrong score? You can dispute it until" and the last day, then "Dispute the score".
+  - On a Match they recorded today: "You can edit it until midnight. After that, ask an Admin.", then "Edit the score".
 
 ## The tab bar
 
@@ -259,8 +278,12 @@ These styles are new or changed from before:
   - before: a filter, Recent Performance dots, a win-probability line, up to 20 Matches, three cards that open and close (Disputes, Recorded for you, Today's Matches) and five ⓘ;
   - now: what needs the Player as notices, one Rating card, one Key Drivers card, 5 Recent Matches with "See all", marks on Match rows, and two ⓘ.
   - Tapping a Match opens its own page. The hidden long-press is gone.
+  - A marked Match goes at the top of Recent Matches until its mark ends, even when its date is older.
+- **A Match's page:**
+  - before: the Club header, a card for each Team, a Scores card, and no way to the Matchup or to dispute;
+  - now: a top bar with Back, the scoreboard, "See the Matchup", and the one thing the Player can do on it.
 - **A New Player's Home:** numbered circles before; milestone icons now. After a Match, there's no filter, dots or win-probability line.
 - **Notices:** an "OK" button and outline buttons before; a close button, or up to two actions inside the notice, now.
 - **Closed Club:** a grey line before; an Information notice under the header now.
 - **Club switcher:** the same menu as before, in the new look, with the screen dimmed behind it.
-- **New:** the status tag, the Match row with its marks, the menu and the milestone icon.
+- **New:** the status tag, the Match row with its marks, the menu, the milestone icon, the top bar of a page opened from a tab, and the scoreboard.
