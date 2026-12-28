@@ -217,12 +217,13 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
 Tapping a Match row anywhere opens the Match's own page, in the tab where it was tapped. From the top:
 
 - the top bar of a page opened from a tab, titled "Match";
-- the Event's name in the Headline style, with the date below it in Caption;
+- the Event's name in the Headline style, with the date below it in Caption. A Match of more than one Game adds the number of Games, as in "Dec 12 · 3 Games";
 - while a Dispute is open, a Warning notice: who disputes the score, the score they say is right, their note, and that the Match counts as recorded until the Dispute is settled. For the Match's Recorder, it ends with "Accept" and that score, as a Small button;
 - the **scoreboard**, a card with a row for each Team:
   - the round W or L;
   - the two Players' Nicknames, each followed by its Rating change (13px medium, win or loss colour). The winners' names are semibold zinc-50, the others zinc-300;
   - the Team's points: 28px bold, zinc-50 for the winners and zinc-400 for the other Team;
+  - in a Match of more than one Game, a column for each Game in place of that one number. Above the columns, "Game" and the Game numbers in Label. Each Game's points are 22px: bold zinc-50 for that Game's winner, medium zinc-400 for the other Team;
 - "Recorded by", the Recorder's Nickname and when, in Caption;
 - "See the Matchup", a row with the two Teams below it in Caption. It opens Stats › Matchup with the four Players picked;
 - at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
@@ -287,4 +288,4 @@ These styles are new or changed from before:
 - **Notices:** an "OK" button and outline buttons before; a close button, or up to two actions inside the notice, now.
 - **Closed Club:** a grey line before; an Information notice under the header now.
 - **Club switcher:** the same menu as before, in the new look, with the screen dimmed behind it.
-- **New:** the status tag, the Match row with its marks, the menu, the milestone icon, the top bar of a page opened from a tab, and the scoreboard.
+- **New:** the status tag, the Match row with its marks, the menu, the milestone icon, the top bar of a page opened from a tab, and the scoreboard, with a column for each Game when a Match has more than one.
