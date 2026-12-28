@@ -49,6 +49,10 @@ There are two databases: **dev** and **production**.
 - **Schema changes are Prisma migrations only**, made with `npm run db:migrate` against dev. They only add (ADR 0002): no drops or renames of anything deployed code uses, and new columns are nullable or have a default. A new text column must be added to the coverage list in `scripts/refresh-dev/check.sql`, or CI fails.
 - **Write paths are still verified with mocked Jest tests**, which run in CI. CI never connects to dev or production.
 
+## Design
+
+Every screen follows [docs/design.md](docs/design.md): its colours, type, buttons, header, tab bar and icons. A new style, or a change to one there, is a proposal: mock it up for the owner before building it.
+
 ## Agent skills
 
 ### Issue tracker

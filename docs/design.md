@@ -1,0 +1,192 @@
+# Vector design
+
+How every Vector screen looks. Vector is dark, uses one typeface (Geist) and one action colour (emerald). Every screen follows the rules below. A new style, or a change to one here, is a proposal: mock it up for the owner first, and change this file once it is adopted.
+
+**Status:** adopted on 2026-12-27, and being built. Screens move over as the building-block tickets land, so until then some still show the old style. The tokens named here arrive with the first of those tickets. They live in one place, [app/globals.css](../app/globals.css), so a revision is a one-place change.
+
+## The rules in short
+
+- **Dark everywhere.** The one exception is Enter Match, which has its own light and dark colours, switched with its sun/moon button. That is the owner's decision, from real users' feedback, so don't propose light mode for the rest of the app.
+- **Emerald means "do this" and "won".** A screen has at most one green button of its own, plus the round Match button in the tab bar.
+- **Readable in the sun.** Words are never smaller than 13px, and labels never smaller than 12px. Words are zinc-400 or brighter. In sunlight, zinc-500 drops to 2.9:1 against the background and zinc-600 to 2.2:1, while zinc-400 keeps 4.3:1.
+- **Never colour alone.** A win also says W, and a notice also has an icon and words.
+- **Big enough to tap.** Everything you can tap is at least 44px in both directions.
+
+## Colour
+
+Each colour has one job. They are Tailwind's own colours, so the tokens are named for the job.
+
+| Job | Colour | Token |
+|---|---|---|
+| Background | zinc-950 | `bg-background` |
+| Card | zinc-900, with a hairline edge (white at 6%) | `bg-card` |
+| Raised: inputs, secondary buttons, chips | zinc-800 | `bg-raised` |
+| Pressed, dividers | zinc-700 | `bg-pressed`, `border-line` |
+| Text | zinc-50 | `text-ink` |
+| Secondary text | zinc-300 | `text-sub` |
+| Dates, counts, captions, labels | zinc-400 | `text-meta` |
+| Disabled controls only, never for words | zinc-600 | `text-disabled` |
+| Main action fill, with zinc-950 words on it | emerald-500 | `bg-action`, `text-action-ink` |
+| Green words and links | emerald-400 | `text-action-text` |
+| Green behind something on a card | emerald-500 at 14% | `bg-action/14` |
+| Win | emerald-400 | `text-win` |
+| Loss | rose-400 | `text-loss` |
+| Warning | amber-400 | `text-warn` |
+| Delete, leave, void, with white words on it | rose-600 | `bg-danger` |
+| Podium: Gold, Silver, Bronze | amber-400, zinc-300, amber-600 | `text-gold`, `text-silver`, `text-bronze` |
+
+zinc-500 and zinc-600 are no longer used for words.
+
+## Type
+
+Geist, in eight styles. Each style has one size and one weight.
+
+| Style | Size / line | Weight | Used for | Token |
+|---|---|---|---|---|
+| Title | 26 / 32, −1% tracking | bold | the page title | `text-title` |
+| Headline | 18 / 24 | semibold | a sheet's or a section's title | `text-headline` |
+| Body | 16 / 24 | regular | sentences | `text-body` |
+| Small | 14 / 20 | regular | list rows, secondary lines | `text-small` |
+| Caption | 13 / 18 | regular | dates, counts, notes: **the smallest words** | `text-caption` |
+| Label | 12 / 16, caps, +8% tracking | semibold | section labels only | `text-label` |
+| Big number | 56, −2% tracking | bold | a Rating at the top of a screen | `text-big` |
+| Number | 20 | bold | Win Rate, scores, Ratings in a list | `text-number` |
+
+- Numbers use even-width digits (`tabular-nums`), so columns of Ratings and scores line up.
+- All capitals are for section labels only (and for the wordmark).
+- Inputs stay 16px on phones, so iOS doesn't zoom in (the rule in globals.css).
+
+## Corners and spacing
+
+Four corner sizes, each with one job:
+
+| Corner | For | Token |
+|---|---|---|
+| 12px | buttons, fields, pickers | `rounded-control` |
+| 16px | cards and notices | `rounded-card` |
+| 24px | the top corners of a sheet | `rounded-sheet` |
+| full | chips, avatars, icon buttons, the Match button | `rounded-full` |
+
+- Pages have 20px at each side and 24px between sections.
+- Cards have 16px inside.
+- A row in a list is at least 52px tall.
+
+## Buttons
+
+There are five kinds. A button is 48px tall, with 12px corners and 16px semibold words.
+
+| Kind | Look | When |
+|---|---|---|
+| Main | emerald-500, zinc-950 words | the thing to do next; one per screen |
+| Secondary | zinc-800, zinc-50 words | any other choice beside it |
+| Quiet | no fill, emerald-400 words, 44px | a link-like action in a list or sheet ("See all") |
+| Destructive | rose-600, white words | leave, void or delete, on its confirm sheet only |
+| Small | 36px tall, 14px words, 10px corners | inside a row or card (Approve, Decline); the tap area stays 44px |
+
+- **Icon button:** round, 40px, zinc-800 with a 20px zinc-200 icon, and a name for screen readers.
+- **Pressed:** emerald-600, the main button's fill a shade darker.
+- **Disabled:** a zinc-800 fill with zinc-600 words.
+- **Placement:** full width at the bottom of a form or sheet, and inline everywhere else.
+
+## Cards, lists and sheets
+
+- **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card.
+- **List.** A list sits inside a card. Its rows are at least 52px tall and separated by hairline dividers. A row that opens something ends in a chevron.
+- **Sheet.** A sheet slides up from the bottom:
+  - it is zinc-900 with 24px top corners and a zinc-700 grab handle;
+  - its title is left-aligned, in the Headline style;
+  - it has a round 32px close button;
+  - the screen behind it dims to black at 55%.
+
+## Fields and controls
+
+- **Field.** A field is 48px tall, with its label above it (14px medium, zinc-300) and never inside it. It is zinc-900 with a 1px zinc-700 edge.
+  - **Typing:** a 2px emerald-500 ring.
+  - **A problem:** a 2px rose-400 ring, with the reason in words below it (13px, rose-400).
+- **Search.** A field with a search icon at its start.
+- **Chips** pick Players. Each is a 36px pill, zinc-800 with zinc-200 words.
+  - **Picked:** emerald-500 at 14%, with emerald-400 words, a 1px emerald-500 edge and a check.
+- **Segmented control.** This is how a page shows tabs inside itself, such as the Stats tabs.
+  - The track is zinc-900, with 3px inside and 13px corners.
+  - Each segment is 36px tall, with 10px corners and 14px semibold words.
+  - The chosen segment is zinc-700 with zinc-50 words. The others have zinc-400 words.
+- **Picker** (choose one of many): it looks like a field, with a chevron at its end.
+- **Switch** (on or off): 48 × 28. It is emerald-500 when on and zinc-700 when off, with a white knob.
+
+## Messages, empty screens and loading
+
+- **Notices.** A notice has an icon, a title (15px semibold) and words (14px, zinc-300), with 16px corners.
+  - **Information:** a zinc-900 notice.
+  - **Done:** emerald at 12%, with an emerald-400 icon.
+  - **Warning:** amber at 12%, with an amber-400 icon.
+  - **Error:** rose at 12%, with a rose-400 icon.
+- **Empty screen.** It shows a card with:
+  - a round 52px icon;
+  - a Headline saying what will appear here;
+  - a line of words (14px, zinc-400);
+  - the one action that makes it appear.
+- **Toast.** For small confirmations ("Link copied"): a 40px zinc-100 pill with zinc-900 words and a check.
+- **Loading.** zinc-800 shapes stand in for the rows while a list loads.
+
+## The wordmark
+
+The name is written one way everywhere: an emerald-500 dot, then **VECTOR** in bold capitals with +12% tracking. The dot is half the height of the letters. The word is zinc-50, or zinc-300 in the header, where it sits above the Club.
+
+The wordmark is used in all of these places:
+- the header;
+- Start;
+- Demo;
+- the shared Match page;
+- Invite;
+- the shared Podium page;
+- both share pictures.
+
+## The header
+
+The header is 64px tall:
+
+- **Centre.** The wordmark (12px) is on its own row, above the Club switcher (18px semibold zinc-50, with a zinc-400 chevron). Both are centred on the screen. The centre keeps 60px from each edge, and a long Club name is cut short with "…".
+- **Left.** The Admin gear (a 22px zinc-400 icon, 40px to tap) is shown to Admins only. Anyone else sees nothing there.
+- **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200).
+- **Feedback** is in Profile, not in the header.
+
+## The tab bar
+
+The tab bar is 68px tall: zinc-950, with a zinc-800 line along its top.
+
+- **Home and Stats.** Each has a 24px icon over its name (12px semibold, in sentence case). The open tab is emerald-400 and the other is zinc-400. The icons stay outline, because Tabler has no filled Stats icon.
+- **Match**, in the middle, is a raised round button:
+  - 56px, emerald-500, with a zinc-950 plus (28px, 2.25 line);
+  - ringed by 6px of the background;
+  - labelled "Match" below it (12px semibold, zinc-300);
+  - named "Record a Match" for screen readers.
+
+## Icons
+
+Vector's icons are about 20 [Tabler](https://tabler.io/icons) outline icons, drawn on a 24px grid with a 1.75 line. They are copied into one Vector icons file, together with Tabler's MIT licence notice. There is no icon package.
+
+- **The icons:** home, circle-plus, plus, chart-bar, user, settings, message, info-circle, share-2, chevron-down, chevron-right, x, check, alert-triangle, search, trophy, calendar, users, copy, flag, bolt.
+- **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words.
+- **Badges** keep their own drawings, in their own file.
+
+## Enter Match
+
+Enter Match keeps its own two sets of colours, the `--em-*` variables in globals.css: dark by default, and light from the sun/moon button. Every other rule here still applies to it.
+
+## What changed on 2026-12-27
+
+These styles are new or changed from before:
+
+- **Main buttons:** white or zinc-100 before; emerald-500 with dark words now.
+- **Faint words:** zinc-500 and zinc-600 before; zinc-400 or brighter now.
+- **Small words:** 9–12px in places before; 13px for words and 12px for labels now.
+- **The name:** written five ways before; one wordmark now.
+- **Header:**
+  - before: "Vector" on the left, the Club in the middle, and the gear, Feedback and Profile icons on the right;
+  - now: the wordmark above the Club, both centred, the gear on the left for Admins, and Profile initials on the right. Feedback moves into Profile.
+- **Tab bar:** grey capitals before; icons, sentence-case names and an emerald open tab now, with a raised round Match button.
+- **Stats tabs:** underlined tabs before; a segmented control now.
+- **Corners:** mixed sizes before; 12, 16, 24 or full now, by job.
+- **Sheets:** 24px corners, a left-aligned title and a round close button.
+- **Cards:** one card, zinc-900 with a hairline edge.
+- **Icons:** paths copied in from Feather and one-off drawings before, with no licence notice; Tabler now, in one file with its notice.
