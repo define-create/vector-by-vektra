@@ -166,6 +166,25 @@ A number estimating a **Player**'s playing strength, updated as their **Matches*
 **Trajectory**:
 The path of a **Player**'s **Rating** over time.
 
+**Club average**:
+The average **Rating** of a **Club**'s **Members**. A **Player**'s Home says whether they are above, near or below it.
+_Avoid_: community average
+
+**Key Drivers**:
+The three measures beside a **Player**'s **Rating** that show where it is heading: **Win Rate**, **Form** and **Stability**.
+
+**Win Rate**:
+The share of a **Player**'s **Matches** that they won.
+_Avoid_: win %, win percentage
+
+**Form**:
+A **Key Driver**: whether a **Player**'s recent results are building on each other. It reads Strong, Steady or Fading. Not the same as **Momentum**, which is about a **Team**'s **Ratings**.
+_Avoid_: CI
+
+**Stability**:
+A **Key Driver**: how far a **Player**'s results run ahead of, or behind, what their **Rating** expects. Above 0, their **Rating** is likely to rise. Not the same as the **Expectation Gap**, which is about one **Team**'s **Head-to-Head** **Matches**.
+_Avoid_: drift, Drift Score
+
 ### Outlook
 
 **Projection**:
