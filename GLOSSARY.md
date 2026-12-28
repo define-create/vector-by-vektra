@@ -28,6 +28,10 @@ _Avoid_: combining Clubs, merge (for Clubs)
 A person who plays in **Matches** and has a rating.
 _Avoid_: profile, user
 
+**Nickname**:
+The name a **Player** is shown by on **Matches** and **Leaderboards**. A **Player** picks their own; an **Unclaimed Player**'s is whatever was typed when they were first recorded.
+_Avoid_: display name, username, your name
+
 **Member**:
 A **Player** who belongs to a **Club**. A **Player** can be a **Member** of several **Clubs** and is the same **Player** in each.
 _Avoid_: participant, subscriber
@@ -45,14 +49,14 @@ A **Player** with no **Account**, created when someone records a **Match** that 
 _Avoid_: shadow profile, ghost profile, unclaimed profile
 
 **Claim**:
-To attach an **Account** to an **Unclaimed Player**, taking over its name and **Match** history. Done with an **Invite**, or by an **Admin** on their behalf; an email alone is never enough.
+To attach an **Account** to an **Unclaimed Player**, taking over its **Nickname** and **Match** history. Done with an **Invite**, or by an **Admin** on their behalf; an email alone is never enough.
 _Avoid_: link
 
 **Invite**:
 A link that lets its recipient **Claim** one specific **Unclaimed Player**.
 
 **Join link**:
-A **Club**'s link or QR code that lets anyone join it as a **Member** by typing their name. Unlike an **Invite**, it isn't for one **Player**.
+A **Club**'s link or QR code that lets anyone join it as a **Member** by typing a **Nickname**. Unlike an **Invite**, it isn't for one **Player**.
 _Avoid_: invite link, share link
 
 **Merge**:
