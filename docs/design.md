@@ -98,7 +98,7 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
   - the Rating change (15px semibold, win or loss colour) and a chevron.
   - A third line marks a Match that needs the Player:
     - "Edit · until midnight" on a Match they recorded today, with Edit as an emerald-400 link;
-    - a Disputed status tag while their Dispute is open.
+    - a Disputed status tag while a Dispute on it is open. A row has one mark at most: Disputed, when both apply.
 - **Menu.** A short list that drops from what opened it. It is zinc-900, with 16px corners, a hairline edge and a shadow, and its rows are 48px tall. The screen below the header dims to black at 45%.
 - **Sheet.** A sheet slides up from the bottom:
   - it is zinc-900 with 24px top corners and a zinc-700 grab handle;
