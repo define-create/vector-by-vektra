@@ -92,6 +92,15 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
 
 - **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card.
 - **List.** A list sits inside a card. Its rows are at least 52px tall and separated by hairline dividers. A row that opens something ends in a chevron.
+- **Match row.** Used wherever a Player's Matches are listed. Tapping it opens the Match's own page. From left to right it has:
+  - a round 34px W or L (emerald or rose at 14%, with 14px bold emerald-400 or rose-400 letters);
+  - the score "with" the partner (15px medium), and below it "vs" the opponents and the date in Caption, cut short with "…";
+  - the Rating change (15px semibold, win or loss colour) and a chevron.
+  - A third line marks a Match that needs the Player:
+    - "Edit · until midnight" on a Match they recorded today, with Edit as an emerald-400 link;
+    - "New · recorded by" and the Recorder's Nickname, with New in emerald-400, until they've seen it;
+    - a Disputed status tag while their Dispute is open.
+- **Menu.** A short list that drops from what opened it. It is zinc-900, with 16px corners, a hairline edge and a shadow, and its rows are 48px tall. The screen below the header dims to black at 45%.
 - **Sheet.** A sheet slides up from the bottom:
   - it is zinc-900 with 24px top corners and a zinc-700 grab handle;
   - its title is left-aligned, in the Headline style;
@@ -120,6 +129,12 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
   - **Done:** emerald at 12%, with an emerald-400 icon.
   - **Warning:** amber at 12%, with an amber-400 icon.
   - **Error:** rose at 12%, with a rose-400 icon.
+  - **Actions:** a notice can end with up to two actions in a row: a Small button, then a quiet action (14px semibold, zinc-300 or emerald-400).
+  - **Close:** a notice with nothing to do has a round 32px close button at its top right instead. There is no "OK" button.
+- **Status tag.** A 22px pill beside words, for a state: 13px semibold words, 8px at each side.
+  - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
+  - **Warning:** amber at 14%, with amber-400 words ("Disputed").
+  - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average").
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;
@@ -145,10 +160,16 @@ The wordmark is used in all of these places:
 The header is 64px tall:
 
 - **Centre.** The wordmark (12px) is on its own row, above the Club switcher (18px semibold zinc-50, with a zinc-400 chevron). Both are centred on the screen. The centre keeps 60px from each edge, and a long Club name is cut short with "…".
+- **The Club switcher.** Tapping the Club opens a menu under it:
+  - the menu is 280px wide and centred;
+  - it lists the Player's Clubs, with the open one in semibold and an emerald-400 check;
+  - "Start another Club" comes last, in emerald-400 with a plus;
+  - tapping it turns the menu into a Club name field, with Cancel and Start as Small buttons.
 - **Left.** The Admin gear (a 22px zinc-400 icon, 40px to tap) is shown to Admins only. Anyone else sees nothing there.
 - **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200).
 - **Feedback** is in Profile, not in the header.
-- **No Club yet** (Set up your Player): the centre holds the wordmark alone.
+- **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone.
+- **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
 
 ## Signed-out pages
 
@@ -159,6 +180,35 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
 - **Fields** follow the field rules: the label above, any help below in Caption.
 - **Messages** are notices, never coloured words on their own.
 - **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
+
+## Home
+
+Home shows what needs the Player, then their Rating, then their Matches. With a Rating, it fills about one phone screen.
+
+- **What needs them** comes first, as notices:
+  - a Dispute on a Match they recorded: a Warning notice with Accept (a Small button) and "See the Match";
+  - a settled Dispute: a Done notice, shown once, with a close button;
+  - the Club merge notice, with a close button;
+  - for a Guest Admin, the email ask, with "Add your email" and "Not now".
+- **Their Rating** is one card:
+  - "Your Rating" (15px semibold, zinc-300) with its ⓘ on the left, and a status tag for the Club average on the right;
+  - the Big number;
+  - the change over the last 10 Matches: the number (15px semibold, win or loss colour), then "last 10 Matches" (14px, zinc-400);
+  - the Trajectory across the foot of the card, edge to edge.
+- **Key Drivers** is one card with three columns, for Win Rate, Form and Stability. Each column has the name in Caption, the value in the Number style, and its change below (13px medium, win or loss colour). One ⓘ beside the section's title explains all three.
+- **Recent Matches** shows the 5 newest Match rows in a list, with "See all" as a quiet action. It opens the Player's full list in Stats.
+- **ⓘ.** Home has two: one for the Rating and one for Key Drivers. Each opens a sheet of a few short sentences.
+- **A New Player, before their first Match:**
+  - the header with no Club yet;
+  - "Welcome," and their Nickname, a line of words, and the main button "Record your first Match";
+  - "What you'll get": a list of three milestones;
+  - "Played here before?" as a row at the bottom.
+  - **Milestone icon:** each milestone has a round 40px icon on zinc-800 (a 22px zinc-300 icon). The first is emerald-500 at 14%, with an emerald-400 icon.
+- **A New Player, after a Match**, sees these in order:
+  - the main button "Record a Match";
+  - their progress to a Rating: "N of 5 Matches", a bar, and "N more Matches to your Rating.";
+  - their Matches;
+  - their last Event, with "See it". It has no ⓘ.
 
 ## The tab bar
 
@@ -205,3 +255,12 @@ These styles are new or changed from before:
 
 - **Signed-out pages:** each had its own look before, such as Invite's mono type and Sign in's green and red words; now they share one layout: a top bar with the wordmark, the title first, labels above fields and notices for messages.
 - **Header with no Club yet:** the wordmark alone in the centre.
+- **Home:**
+  - before: a filter, Recent Performance dots, a win-probability line, up to 20 Matches, three cards that open and close (Disputes, Recorded for you, Today's Matches) and five ⓘ;
+  - now: what needs the Player as notices, one Rating card, one Key Drivers card, 5 Recent Matches with "See all", marks on Match rows, and two ⓘ.
+  - Tapping a Match opens its own page. The hidden long-press is gone.
+- **A New Player's Home:** numbered circles before; milestone icons now. After a Match, there's no filter, dots or win-probability line.
+- **Notices:** an "OK" button and outline buttons before; a close button, or up to two actions inside the notice, now.
+- **Closed Club:** a grey line before; an Information notice under the header now.
+- **Club switcher:** the same menu as before, in the new look, with the screen dimmed behind it.
+- **New:** the status tag, the Match row with its marks, the menu and the milestone icon.
