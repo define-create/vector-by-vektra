@@ -136,7 +136,7 @@ The wordmark is used in all of these places:
 - the header;
 - Start;
 - Demo;
-- the shared Match page;
+- the shared Matchup page;
 - Invite;
 - the shared Podium page;
 - both share pictures.
