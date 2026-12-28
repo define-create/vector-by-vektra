@@ -222,7 +222,7 @@ Tapping a Match row anywhere opens the Match's own page, in the tab where it was
 - the **scoreboard**, a card with a row for each Team:
   - the round W or L;
   - the two Players' Nicknames, each followed by its Rating change (13px medium, win or loss colour). The winners' names are semibold zinc-50, the others zinc-300;
-  - the Team's points: 28px bold, zinc-50 for the winners and zinc-400 for the other Team. A Match is one Game, so there is one score a Team;
+  - the Team's points: 28px bold, zinc-50 for the winners and zinc-400 for the other Team;
 - "Recorded by", the Recorder's Nickname and when, in Caption;
 - "See the Matchup", a row with the two Teams below it in Caption. It opens Stats › Matchup with the four Players picked;
 - at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
