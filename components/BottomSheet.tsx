@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { CloseButton } from "@/components/Button";
+import { CloseButton, type Tone } from "@/components/Button";
 
 /**
  * A sheet that slides up from the bottom of the screen, over a dimmed page.
@@ -38,14 +38,45 @@ export function BottomSheet({ title, label = title, onClose, children }: {
         aria-modal="true"
         aria-label={label}
       >
-        <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700" />
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-headline text-ink">{title}</h2>
-          <CloseButton onClick={onClose} />
-        </div>
+        <SheetTop title={title} onClose={onClose} className="mb-3" />
         {children}
       </div>
     </>,
     document.body,
+  );
+}
+
+const TOP_COLOURS: Record<Tone, { handle: string; title: string }> = {
+  app: { handle: "bg-zinc-700", title: "text-ink" },
+  enter: { handle: "bg-(--em-sub) opacity-40", title: "" },
+};
+
+/**
+ * The top of a sheet: the grab handle, then the title on the left in the Headline style and the
+ * round close button on the right. Enter Match's sheet has the same top, in its own colours.
+ */
+export function SheetTop({ title, beside, closeLabel = "Close", tone = "app", onClose, className }: {
+  title: string;
+  /** Beside the title: an ⓘ that explains it. */
+  beside?: ReactNode;
+  /** The close button's name for screen readers, or null for none, when one of the sheet's own buttons closes it. */
+  closeLabel?: string | null;
+  tone?: Tone;
+  onClose: () => void;
+  /** The sheet's spacing below it. */
+  className?: string;
+}) {
+  const colours = TOP_COLOURS[tone];
+  return (
+    <div className={className}>
+      <div className={`mx-auto mb-4 h-1 w-10 rounded-full ${colours.handle}`} />
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <span className="flex items-center gap-2">
+          <h2 className={`text-headline ${colours.title}`.trim()}>{title}</h2>
+          {beside}
+        </span>
+        {closeLabel && <CloseButton onClick={onClose} label={closeLabel} tone={tone} />}
+      </div>
+    </div>
   );
 }

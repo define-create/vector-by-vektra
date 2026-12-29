@@ -52,7 +52,7 @@ export default function RecordedForYouList({ matches, unseen }: RecordedForYou) 
           <span className="ml-auto shrink-0 text-xs text-zinc-500">{isOpen ? "Hide" : "Show"}</span>
         </button>
         {isOpen && (
-          <ul className="divide-y divide-zinc-700/40 border-t border-zinc-700/40">
+          <ul className="divide-y divide-hairline border-t border-hairline">
             {shown.map((m) => (
               <RecordedRow key={m.id} match={m} now={new Date()} />
             ))}

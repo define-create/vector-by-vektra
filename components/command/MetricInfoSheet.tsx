@@ -3,15 +3,16 @@
 import { useState } from "react";
 
 import { BottomSheet } from "@/components/BottomSheet";
+import type { Tone } from "@/components/Button";
 import type { MetricInfo } from "@/lib/explanations";
 
 interface Props {
   metric: MetricInfo;
   /** "enter" colours the ⓘ with the Enter Match palette, inside its sheets. */
-  tone?: "app" | "enter";
+  tone?: Tone;
 }
 
-const BUTTON_TONE = {
+const BUTTON_TONE: Record<Tone, string> = {
   app: "text-zinc-500 hover:text-zinc-300",
   enter: "text-(--em-sub) hover:text-(--em-ink)",
 };

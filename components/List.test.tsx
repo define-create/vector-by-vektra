@@ -13,13 +13,13 @@ const classesOf = (el: Element) => el.className.split(/\s+/);
 
 it("sits in a card, with hairline dividers between its rows", () => {
   render(
-    <List label="Clubs">
+    <List>
       <ListRow>Riverside</ListRow>
       <ListRow>Hilltop</ListRow>
     </List>,
   );
-  const list = screen.getByRole("list", { name: "Clubs" });
-  expect(classesOf(list)).toEqual(expect.arrayContaining(["card", "py-0", "divide-y", "divide-white/6"]));
+  const list = screen.getByRole("list");
+  expect(classesOf(list)).toEqual(expect.arrayContaining(["card", "py-0", "divide-y", "divide-hairline"]));
   expect(screen.getAllByRole("listitem")).toHaveLength(2);
 });
 

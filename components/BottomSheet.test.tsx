@@ -42,13 +42,13 @@ describe.each(SHEETS)("$name", ({ open }) => {
     expect(classesOf(title).filter((c) => /^(uppercase|text-center|tracking-)/.test(c))).toEqual([]);
   });
 
-  it("has a round 32px close button, with an icon and a 44px tap, that closes it", () => {
+  it("has a round 32px close button, with a 20px icon and a 44px tap, that closes it", () => {
     const onClose = open();
     const close = screen.getByRole("button", { name: "Close" });
     expect(classesOf(close)).toEqual(
       expect.arrayContaining(["h-8", "w-8", "rounded-full", "relative", "after:absolute", "after:-inset-1.5"]),
     );
-    expect(close.querySelector("svg")).not.toBeNull();
+    expect(close.querySelector("svg")).toHaveAttribute("width", "20");
     expect(close).not.toHaveTextContent(/\S/);
     fireEvent.click(close);
     expect(onClose).toHaveBeenCalledTimes(1);

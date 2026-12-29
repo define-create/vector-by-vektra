@@ -59,6 +59,7 @@ describe("colour roles", () => {
     ["bg-raised", "background-color", "zinc-800"],
     ["bg-pressed", "background-color", "zinc-700"],
     ["border-line", "border-color", "zinc-700"],
+    ["border-hairline", "border-color", "rgb(255 255 255 / 6%)"],
     ["text-ink", "color", "zinc-50"],
     ["text-sub", "color", "zinc-300"],
     ["text-meta", "color", "zinc-400"],
@@ -133,7 +134,7 @@ describe("the card: one class", () => {
     const d = declarationsOf("card");
     expect({
       fill: resolveToken(d["background-color"]),
-      edge: d["--tw-inset-ring-shadow"],
+      edge: d["--tw-inset-ring-shadow"].replace("var(--color-hairline)", resolveToken("var(--color-hairline)")),
       corners: resolveToken(d["border-radius"]),
       inside: resolveToken(d["padding"]),
     }).toEqual({
@@ -146,7 +147,7 @@ describe("the card: one class", () => {
 
   it("keeps its hairline edge under a menu's shadow or a chosen card's ring (#117)", () => {
     const card = declarationsOf("card");
-    expect(card["--tw-inset-ring-shadow"]).toBe("inset 0 0 0 1px rgb(255 255 255 / 6%)");
+    expect(card["--tw-inset-ring-shadow"]).toBe("inset 0 0 0 1px var(--color-hairline)");
     expect(card["box-shadow"]).toContain("var(--tw-inset-ring-shadow)");
     // A shadow or a ring adds itself to the card's box-shadow, the hairline still in it.
     for (const added of ["shadow-lg", "ring-1"]) {

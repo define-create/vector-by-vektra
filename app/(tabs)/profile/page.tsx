@@ -1,6 +1,5 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { DisplayNameEdit } from "@/components/command/DisplayNameEdit";
@@ -13,7 +12,7 @@ import { openClubOf } from "@/lib/services/open-club";
 import { badgesHeldBy } from "@/lib/services/honours";
 import { BadgesHeld } from "@/components/players/BadgesHeld";
 import { ButtonLink } from "@/components/Button";
-import { ChevronRightIcon } from "@/components/VectorIcons";
+import { List, ListRow } from "@/components/List";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -76,13 +75,11 @@ export default async function ProfilePage() {
       )}
 
       {/* What will always be free (#89) */}
-      <Link
-        href="/free-forever"
-        className="card mx-5 mb-3 flex min-h-13 items-center justify-between text-sm text-zinc-200"
-      >
-        Free forever
-        <ChevronRightIcon className="shrink-0 text-meta" />
-      </Link>
+      <List className="mx-5 mb-3">
+        <ListRow href="/free-forever">
+          <span className="text-sm text-zinc-200">Free forever</span>
+        </ListRow>
+      </List>
 
       {inClub && (
         <div className="mx-5 mb-3">

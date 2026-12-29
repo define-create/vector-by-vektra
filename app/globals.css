@@ -15,7 +15,8 @@
   --color-card: var(--color-zinc-900);
   --color-raised: var(--color-zinc-800);       /* inputs, secondary buttons, chips */
   --color-pressed: var(--color-zinc-700);
-  --color-line: var(--color-zinc-700);         /* dividers */
+  --color-line: var(--color-zinc-700);         /* a field's edge */
+  --color-hairline: rgb(255 255 255 / 6%);     /* a card's edge, and the dividers in a list */
   --color-ink: var(--color-zinc-50);           /* text */
   --color-sub: var(--color-zinc-300);          /* secondary text */
   --color-meta: var(--color-zinc-400);         /* dates, counts, captions, labels */
@@ -76,7 +77,7 @@
   background-color: var(--color-card);
   /* The hairline edge, in Tailwind's inset-ring slot, so a menu's shadow or a chosen card's
      ring adds to it instead of replacing it. */
-  --tw-inset-ring-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%);
+  --tw-inset-ring-shadow: inset 0 0 0 1px var(--color-hairline);
   box-shadow: var(--tw-inset-shadow, 0 0 #0000), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow, 0 0 #0000),
     var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow, 0 0 #0000);
   border-radius: var(--radius-card);

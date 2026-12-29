@@ -16,14 +16,14 @@ const CORNER = /^rounded(?:-(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(?:-(.+))?$
 const sizeOf = (cls: string) => CORNER.exec(cls)?.[1] ?? "";
 
 /** The four corner sizes, each with one job, and the 10px corners of a Small button. */
-const FOUR_SIZES = new Set(["control", "card", "sheet", "full", "none"]);
+const CORNER_SIZES = new Set(["control", "card", "sheet", "full", "none"]);
 const SIZES_ALSO = new Map([["components/Button.tsx", new Set(["[10px]"])]]);
 
 it("uses only the four corner sizes: 12px controls, 16px cards, 24px sheets and full pills", () => {
   const found = files.flatMap((file) =>
     classesWritten(file)
       .filter(({ cls }) => CORNER.test(cls))
-      .filter(({ cls }) => !FOUR_SIZES.has(sizeOf(cls)) && !SIZES_ALSO.get(fromRoot(file))?.has(sizeOf(cls)))
+      .filter(({ cls }) => !CORNER_SIZES.has(sizeOf(cls)) && !SIZES_ALSO.get(fromRoot(file))?.has(sizeOf(cls)))
       .map(({ cls, where }) => `${where} ${cls}`),
   );
   expect(found).toEqual([]);

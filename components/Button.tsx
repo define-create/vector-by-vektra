@@ -59,6 +59,11 @@ export function Button({
   return <button type={type} {...rest} className={buttonClass({ kind, small, full, className })} />;
 }
 
+/** A round button holding an icon: the icon button, and the close button. */
+const ROUND = "inline-flex shrink-0 items-center justify-center rounded-full";
+/** zinc-800 with a zinc-200 icon, zinc-700 when pressed. */
+const RAISED = "bg-raised text-zinc-200 active:bg-pressed";
+
 /** The round icon button: 40px, zinc-800, with a 20px zinc-200 icon and a name for screen readers. */
 export function IconButton({
   label, className, type = "button", ...rest
@@ -69,7 +74,7 @@ export function IconButton({
       aria-label={label}
       {...rest}
       className={[
-        "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised text-zinc-200 active:bg-pressed",
+        `${ROUND} h-10 w-10 ${RAISED}`,
         "disabled:cursor-not-allowed disabled:text-disabled [&_svg]:size-5",
         className,
       ]
@@ -79,25 +84,32 @@ export function IconButton({
   );
 }
 
+/** Whose colours a piece is drawn in: the app's, or Enter Match's own, light or dark. */
+export type Tone = "app" | "enter";
+
+const CLOSE_COLOURS: Record<Tone, string> = {
+  app: RAISED,
+  enter: "bg-(--em-soft) text-(--em-ink) ring-1 ring-(--em-line)",
+};
+
 /**
- * The round close button of a sheet or notice: 32px, zinc-800, with an ✕ icon. It reaches 6px
- * further on each side for a 44px tap.
+ * The round close button of a sheet or notice: 32px, zinc-800, with a 20px ✕ icon. It reaches
+ * 6px further on each side for a 44px tap.
  */
-export function CloseButton({ onClick, label = "Close", colours = "bg-raised text-zinc-200 active:bg-pressed" }: {
+export function CloseButton({ onClick, label = "Close", tone = "app" }: {
   onClick: () => void;
   /** Its name for screen readers. */
   label?: string;
-  /** Enter Match's own colours, on its sheets. Every other screen keeps zinc-800. */
-  colours?: string;
+  tone?: Tone;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
       onClick={onClick}
-      className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-1.5 ${colours}`}
+      className={`relative ${ROUND} h-8 w-8 after:absolute after:-inset-1.5 ${CLOSE_COLOURS[tone]}`}
     >
-      <XIcon size={18} />
+      <XIcon />
     </button>
   );
 }

@@ -30,7 +30,7 @@ export default function EditableMatchesList({
           </span>
           <EditTimer expiresAt={open[0].expiresAt} />
         </div>
-        <ul className="divide-y divide-white/6">
+        <ul className="divide-y divide-hairline">
           {open.map((m) => (
             <li key={m.id}>
               <Link

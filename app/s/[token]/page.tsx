@@ -101,7 +101,7 @@ export default async function SharePage(
 
         {/* Hero card */}
         <div className="card relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/6 to-transparent" />
+          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-hairline to-transparent" />
 
           <div className="flex items-start justify-between mb-3 relative z-10">
             <span className={`font-mono text-[56px] font-medium leading-none tracking-tighter ${lowConfidence ? "text-zinc-400" : "text-zinc-50"}`}>
@@ -141,7 +141,7 @@ export default async function SharePage(
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamA}</span>
             <span className={`font-mono text-xs tracking-wider ${pct >= 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct >= 50 ? "Favored" : "Underdog"}</span>
           </div>
-          <div className="flex items-center gap-2.5 px-3.5 py-3 border-t border-white/6">
+          <div className="flex items-center gap-2.5 px-3.5 py-3 border-t border-hairline">
             <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${pct < 50 ? "bg-emerald-400" : "bg-zinc-500"}`} />
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamB}</span>
             <span className={`font-mono text-xs tracking-wider ${pct < 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct < 50 ? "Favored" : "Underdog"}</span>

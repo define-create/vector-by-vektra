@@ -3,7 +3,7 @@
 //
 // Styled to match the "Recent Matches" list on the Command screen:
 //   - Small-caps section label + meta line
-//   - rounded-xl bg-zinc-800 container (no card border)
+//   - the shared list in a card (components/List.tsx), with hairline dividers
 //   - Single-line rows: date · WIN/LOSS (colored) · score
 // ---------------------------------------------------------------------------
 

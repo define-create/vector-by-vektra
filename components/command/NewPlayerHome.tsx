@@ -50,9 +50,9 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
 
       <section aria-label="What you'll get">
         <p className="text-xs font-medium uppercase tracking-widest text-zinc-500 mb-2">What you&apos;ll get</p>
-        <ol className="card p-0">
+        <ol className="card p-0 divide-y divide-hairline">
           {WHAT_YOU_GET.map((step, i) => (
-            <li key={step.when} className={`flex gap-3 px-4 py-3${i > 0 ? " border-t border-white/6" : ""}`}>
+            <li key={step.when} className="flex gap-3 px-4 py-3">
               <span
                 aria-hidden
                 className={`h-8 w-8 shrink-0 rounded-full border-2 flex items-center justify-center text-sm font-semibold ${

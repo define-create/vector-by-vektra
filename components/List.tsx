@@ -6,15 +6,13 @@ import { ChevronRightIcon } from "@/components/VectorIcons";
  * A list in a card (docs/design.md): the card with hairline dividers between its rows. Every
  * screen draws its lists in cards with these.
  */
-export function List({ label, className, children }: {
-  /** The list's name for screen readers, where the screen has no heading for it. */
-  label?: string;
+export function List({ className, children }: {
   /** The screen's spacing only (margins), never colours or sizes. */
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <ul aria-label={label} className={["card py-0 divide-y divide-white/6", className].filter(Boolean).join(" ")}>
+    <ul className={["card py-0 divide-y divide-hairline", className].filter(Boolean).join(" ")}>
       {children}
     </ul>
   );

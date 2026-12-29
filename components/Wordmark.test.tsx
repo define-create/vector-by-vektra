@@ -6,21 +6,10 @@
 
 import "@testing-library/jest-dom";
 import fs from "fs";
-import path from "path";
 import React from "react";
 import { render, screen } from "@testing-library/react";
+import { codeFiles, fromRoot } from "@/lib/testing/screen-files";
 import { PictureWordmark, WORDMARK_FONT, Wordmark } from "./Wordmark";
-
-const ROOT = path.join(__dirname, "..");
-
-/** Every screen and picture file under app/ and components/, tests and generated code left out. */
-function sourceFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "generated" ? [] : sourceFiles(full);
-    return /\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : [];
-  });
-}
 
 it("reads as \"Vector\" to a screen reader, with the dot hidden", () => {
   const { container } = render(<Wordmark size={13} />);
@@ -73,14 +62,12 @@ it("is the only place the name is written as a mark: no other screen or picture 
   // The name on its own, as a heading or logo would write it: ">Vector<", {"Vector"}, or VECTOR anywhere.
   const nameAlone = />\s*(?:Vector|VECTOR)\s*<|["'`](?:Vector|VECTOR)["'`]/;
   const capitals = /\bVECTOR\b/;
-  const wordmark = path.join(ROOT, "components", "Wordmark.tsx");
-  const found = ["app", "components"]
-    .flatMap((dir) => sourceFiles(path.join(ROOT, dir)))
-    .filter((file) => file !== wordmark)
+  const found = codeFiles()
+    .filter((file) => fromRoot(file) !== "components/Wordmark.tsx")
     .filter((file) => {
       const text = fs.readFileSync(file, "utf8");
       return nameAlone.test(text) || capitals.test(text);
     })
-    .map((file) => path.relative(ROOT, file).replace(/\\/g, "/"));
+    .map(fromRoot);
   expect(found).toEqual([]);
 });

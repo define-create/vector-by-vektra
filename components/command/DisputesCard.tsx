@@ -89,7 +89,7 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
             <List heading="Settled in the last 7 days" items={settled}>
               {(d) => <SettledRow key={d.id} dispute={d} now={now} />}
             </List>
-            <div className="flex items-center justify-between gap-3 border-t border-zinc-700/40 px-4 py-2.5">
+            <div className="flex items-center justify-between gap-3 border-t border-hairline px-4 py-2.5">
               <p className="text-xs text-zinc-500">
                 {clearError ? "That didn't work. Try again." : "Clear hides these until something changes."}
               </p>
@@ -111,9 +111,9 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
 function List<T>({ heading, items, children }: { heading: string; items: T[]; children: (item: T) => React.ReactNode }) {
   if (items.length === 0) return null;
   return (
-    <div className="border-t border-zinc-700/40">
+    <div className="border-t border-hairline">
       <h3 className="px-4 pt-2.5 text-xs font-medium text-zinc-400">{heading}</h3>
-      <ul aria-label={heading} className="divide-y divide-zinc-700/40">
+      <ul aria-label={heading} className="divide-y divide-hairline">
         {items.map(children)}
       </ul>
     </div>

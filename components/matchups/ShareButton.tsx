@@ -196,7 +196,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
             const pctDisplay = lowConfidence ? `~${pct}%` : `${pct}%`;
             return (
               <div className="card relative overflow-hidden mb-4">
-                <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/6 to-transparent" />
+                <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-hairline to-transparent" />
 
                 {/* Big % left (with moneyline below), team + label right */}
                 <div className="flex items-start justify-between mb-3 relative z-10">

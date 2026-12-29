@@ -443,7 +443,7 @@ function PlayerProofCard({
 }) {
   return (
     <div className="card p-0 overflow-hidden">
-      <div className="px-4 py-3.5 flex items-center justify-between border-b border-white/6">
+      <div className="px-4 py-3.5 flex items-center justify-between border-b border-hairline">
         <span className="text-base font-semibold text-zinc-50">{player.displayName}</span>
         <div className="flex items-center gap-1.5 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -452,7 +452,7 @@ function PlayerProofCard({
       </div>
 
       {/* Stats grid */}
-      <div className="grid grid-cols-3 divide-x divide-white/6 border-b border-white/6">
+      <div className="grid grid-cols-3 divide-x divide-hairline border-b border-hairline">
         <div className="px-4 py-3.5">
           <p className="font-mono text-xl font-medium text-zinc-50">{player.matchCount}</p>
           <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500 mt-0.5">Matches</p>

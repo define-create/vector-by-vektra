@@ -13,19 +13,32 @@ export const ROOT = path.join(__dirname, "..", "..");
 /** A file's path from the repo root, with forward slashes. */
 export const fromRoot = (file: string) => path.relative(ROOT, file).replace(/\\/g, "/");
 
-function tsxFiles(dir: string): string[] {
+/** Every file under a folder whose name fits, tests and generated code left out. */
+function filesUnder(dir: string, name: RegExp): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "generated" ? [] : tsxFiles(full);
-    return /\.tsx$/.test(entry.name) && !/\.test\./.test(entry.name) ? [full] : [];
+    if (entry.isDirectory()) return entry.name === "generated" ? [] : filesUnder(full, name);
+    return name.test(entry.name) && !/\.test\./.test(entry.name) ? [full] : [];
   });
 }
 
-/** Every screen file (.tsx) under app/ and components/. */
-export const screenFiles = () => ["app", "components"].flatMap((dir) => tsxFiles(path.join(ROOT, dir)));
+const underAppAndComponents = (name: RegExp) => ["app", "components"].flatMap((dir) => filesUnder(path.join(ROOT, dir), name));
 
-/** Enter Match draws with its own colours, the --em- ones, light and dark. */
-export const isEnterMatch = (file: string) => fs.readFileSync(file, "utf8").includes("--em-");
+/** Every screen file (.tsx) under app/ and components/. */
+export const screenFiles = () => underAppAndComponents(/\.tsx$/);
+
+/** Every code file (.ts and .tsx) under app/ and components/: the screens, and the pictures and routes beside them. */
+export const codeFiles = () => underAppAndComponents(/\.tsx?$/);
+
+/** Enter Match draws with its own colours, the --em- ones, light and dark: its screen and its pieces. */
+export const isEnterMatch = (file: string) => /^(components\/enter\/match\/|app\/\(tabs\)\/enter\/page\.tsx$)/.test(fromRoot(file));
+
+/** A file's code, and the "file:line" of a place in it. */
+function parse(file: string) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const whereOf = (node: ts.Node) => `${fromRoot(file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+  return { source, whereOf };
+}
 
 /** The words of every string in a piece of code, following names to the strings they were given in this file. */
 function stringsIn(node: ts.Node, consts: Map<string, ts.Node>, seen = new Set<string>()): string {
@@ -42,7 +55,7 @@ function stringsIn(node: ts.Node, consts: Map<string, ts.Node>, seen = new Set<s
   return parts.join(" ");
 }
 
-export type Element = {
+export type ScreenElement = {
   /** The tag as written: div, button, Link. */
   tag: string;
   /** "file:line", for a test's list of what it found. */
@@ -56,15 +69,15 @@ export type Element = {
 const withoutVariants = (cls: string) => cls.slice(cls.lastIndexOf(":") + 1);
 
 /** Each JSX element in a file. */
-export function elementsIn(file: string): Element[] {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+export function elementsIn(file: string): ScreenElement[] {
+  const { source, whereOf } = parse(file);
   const consts = new Map<string, ts.Node>();
   const remember = (node: ts.Node) => {
     if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) consts.set(node.name.text, node.initializer);
     node.forEachChild(remember);
   };
   remember(source);
-  const found: Element[] = [];
+  const found: ScreenElement[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
@@ -72,7 +85,7 @@ export function elementsIn(file: string): Element[] {
       const className = named("className")?.initializer;
       found.push({
         tag: node.tagName.getText(),
-        where: `${fromRoot(file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`,
+        where: whereOf(node),
         classes: className ? stringsIn(className, consts).split(/\s+/).filter(Boolean).map(withoutVariants) : [],
         attribute: (name) => {
           const attr = named(name);
@@ -89,7 +102,7 @@ export function elementsIn(file: string): Element[] {
 
 /** Every class written in a file's strings, by line, wherever the string is used. */
 export function classesWritten(file: string): { cls: string; where: string }[] {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const { source, whereOf } = parse(file);
   const found: { cls: string; where: string }[] = [];
   const visit = (node: ts.Node) => {
     const text =
@@ -97,7 +110,7 @@ export function classesWritten(file: string): { cls: string; where: string }[] {
         ? node.text
         : ts.isJsxText(node) ? "" : undefined;
     if (text) {
-      const where = `${fromRoot(file)}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;
+      const where = whereOf(node);
       for (const cls of text.split(/\s+/).filter(Boolean)) found.push({ cls: withoutVariants(cls), where });
     }
     node.forEachChild(visit);

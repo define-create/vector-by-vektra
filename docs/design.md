@@ -22,7 +22,8 @@ Each colour has one job. They are Tailwind's own colours, so the tokens are name
 | Background | zinc-950 | `bg-background` |
 | Card | zinc-900, with a hairline edge (white at 6%) | `bg-card` |
 | Raised: inputs, secondary buttons, chips | zinc-800 | `bg-raised` |
-| Pressed, dividers | zinc-700 | `bg-pressed`, `border-line` |
+| Pressed, and a field's edge | zinc-700 | `bg-pressed`, `border-line` |
+| Hairline: a card's edge, and the dividers in a list | white at 6% | `border-hairline`, `divide-hairline` |
 | Text | zinc-50 | `text-ink` |
 | Secondary text | zinc-300 | `text-sub` |
 | Dates, counts, captions, labels | zinc-400 | `text-meta` |
@@ -113,7 +114,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
 Each is one piece: the `card` class, the list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 
 - **A chosen card** keeps the card and adds an edge, a 1px ring: the winning Team on a Match's page, the driver that moved the Rating most.
-- **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx). Where one of its own buttons already closes it (Back, Keep, Skip), it has no close button.
+- **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx), with the same top (`SheetTop`). Where one of its own buttons already closes it (Back, Skip, Done, Keep it, Keep checking, Leave it there), it has no close button.
 
 ## Fields and controls
 

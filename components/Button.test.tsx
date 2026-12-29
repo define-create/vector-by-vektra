@@ -5,11 +5,9 @@
  */
 
 import "@testing-library/jest-dom";
-import fs from "fs";
-import path from "path";
 import React from "react";
-import ts from "typescript";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { elementsIn, fromRoot, isEnterMatch, screenFiles } from "@/lib/testing/screen-files";
 import { Button, ButtonLink, IconButton } from "./Button";
 
 const classesOf = (el: HTMLElement) => el.className.split(/\s+/);
@@ -152,16 +150,6 @@ describe("a disabled button", () => {
 
 /* ---- Every screen draws its buttons with these ------------------------------------------------ */
 
-const ROOT = path.join(__dirname, "..");
-
-function sourceFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === "generated" ? [] : sourceFiles(full);
-    return /\.tsx$/.test(entry.name) && !/\.test\./.test(entry.name) ? [full] : [];
-  });
-}
-
 /** The look of a button drawn by hand: a main button in white or light grey, or a solid emerald, red or amber fill. */
 const HAND_DRAWN = [
   { look: "a light main button", test: (c: string) => /\bbg-(white|zinc-(50|100|200))(?![\w/-])/.test(c) && /\btext-(zinc-9[05]0|black)\b/.test(c) },
@@ -172,56 +160,22 @@ const HAND_DRAWN = [
 
 const BUTTON_TAGS = new Set(["button", "a", "Link"]);
 
-/** The words of every string in a piece of code, following names to the strings they were given in this file. */
-function stringsIn(node: ts.Node, consts: Map<string, ts.Node>, seen = new Set<string>()): string {
-  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
-  if (ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) return node.text;
-  if (ts.isIdentifier(node) && consts.has(node.text) && !seen.has(node.text)) {
-    seen.add(node.text);
-    return stringsIn(consts.get(node.text)!, consts, seen);
-  }
-  const parts: string[] = [];
-  node.forEachChild((child) => {
-    parts.push(stringsIn(child, consts, seen));
-  });
-  return parts.join(" ");
-}
-
 /** Each button, link or button-like link in a file that draws its own look, by line. */
-function handDrawnButtons(file: string): string[] {
-  const source = ts.createSourceFile(file, fs.readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const consts = new Map<string, ts.Node>();
-  const found: string[] = [];
-  const visit = (node: ts.Node) => {
-    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) consts.set(node.name.text, node.initializer);
-    node.forEachChild(visit);
-  };
-  visit(source);
-  const check = (node: ts.Node) => {
-    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && BUTTON_TAGS.has(node.tagName.getText())) {
-      const attrs = node.attributes.properties.filter(ts.isJsxAttribute);
-      const named = (n: string) => attrs.find((a) => a.name.getText() === n);
-      // A chosen tab, toggle or switch shows a state, not an action: it isn't a button here.
-      const chosen = named("aria-current") || named("aria-pressed") || named("aria-checked");
-      const className = named("className");
-      if (!chosen && className?.initializer) {
-        const classes = stringsIn(className.initializer, consts);
-        const look = HAND_DRAWN.find((h) => h.test(classes))?.look;
-        if (look) found.push(`${path.relative(ROOT, file).replace(/\\/g, "/")}:${source.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${look}`);
-      }
-    }
-    node.forEachChild(check);
-  };
-  check(source);
-  return found;
-}
+const handDrawnButtons = (file: string) =>
+  elementsIn(file)
+    .filter((el) => BUTTON_TAGS.has(el.tag))
+    // A chosen tab, toggle or switch shows a state, not an action: it isn't a button here.
+    .filter((el) => !el.attribute("aria-current") && !el.attribute("aria-pressed") && !el.attribute("aria-checked"))
+    .flatMap((el) => {
+      const look = HAND_DRAWN.find((h) => h.test(el.classes.join(" ")))?.look;
+      return look ? [`${el.where} ${look}`] : [];
+    });
 
 describe("every screen", () => {
   it("draws its buttons with the shared kinds; Enter Match keeps its own colours", () => {
-    const files = [...sourceFiles(path.join(ROOT, "app")), ...sourceFiles(path.join(ROOT, "components"))]
-      .filter((f) => path.relative(ROOT, f).replace(/\\/g, "/") !== "components/Button.tsx")
-      // Enter Match draws with its own colours (the --em- ones), light and dark.
-      .filter((f) => !fs.readFileSync(f, "utf8").includes("--em-"));
+    const files = screenFiles()
+      .filter((file) => fromRoot(file) !== "components/Button.tsx")
+      .filter((file) => !isEnterMatch(file));
     expect(files.flatMap(handDrawnButtons)).toEqual([]);
   });
 });
