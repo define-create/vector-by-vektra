@@ -12,9 +12,7 @@ export default function StartPage() {
   return (
     <div className="min-h-screen flex justify-center px-6">
       <div className="w-full max-w-sm flex flex-col pt-12 pb-7">
-        <div>
-          <Wordmark size={13} />
-        </div>
+        <Wordmark size={13} />
         <h1 className="mt-7 text-3xl font-semibold leading-tight">Track your doubles games.</h1>
         <p className="mt-3 text-base text-zinc-400">
           Record a Match in seconds. Ratings, Leaderboards and Podiums build as you play.

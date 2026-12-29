@@ -1,9 +1,10 @@
+import { WORDMARK_FONT } from "@/components/Wordmark";
+
 /**
  * The fonts the share pictures draw with: Geist for their words, and Geist Bold under a name
  * of its own for the wordmark alone, so no other word in a picture changes weight.
  * TTF files, as the image generator can't read woff2. A warm instance keeps them between requests.
  */
-export const WORDMARK_FONT = "Geist Wordmark";
 
 type PictureFont = { name: string; data: ArrayBuffer; weight: 400 | 700; style: "normal" };
 
@@ -11,7 +12,7 @@ let fonts: PictureFont[] | null = null;
 
 async function fontFile(origin: string, file: string): Promise<ArrayBuffer> {
   const res = await fetch(`${origin}/fonts/${file}`);
-  if (!res.ok) throw new Error(`Font fetch failed: ${res.status}`);
+  if (!res.ok) throw new Error(`Font fetch failed: ${file} ${res.status}`);
   return res.arrayBuffer();
 }
 

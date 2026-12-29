@@ -9,7 +9,7 @@ import fs from "fs";
 import path from "path";
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { PictureWordmark, Wordmark } from "./Wordmark";
+import { PictureWordmark, WORDMARK_FONT, Wordmark } from "./Wordmark";
 
 const ROOT = path.join(__dirname, "..");
 
@@ -61,6 +61,8 @@ describe("in the share pictures", () => {
     expect(word).toHaveStyle({
       fontSize: "28px", fontWeight: "700", letterSpacing: "0.12em", textTransform: "uppercase", color: "#fafafa",
     });
+    // The pictures draw bold only from the face they load for the wordmark: it doesn't fake bold.
+    expect(word).toHaveStyle({ fontFamily: WORDMARK_FONT });
     const dot = container.querySelector('[aria-hidden="true"]');
     expect(dot).toHaveStyle({ width: "14px", height: "14px", background: "#10b981" });
     expect(dot).toBeEmptyDOMElement();
@@ -68,8 +70,8 @@ describe("in the share pictures", () => {
 });
 
 it("is the only place the name is written as a mark: no other screen or picture writes it its own way", () => {
-  // The name on its own, as a heading or logo would write it: ">Vector<", ">VECTOR<" or "VECTOR".
-  const ownWay = />\s*(?:Vector|VECTOR)\s*</;
+  // The name on its own, as a heading or logo would write it: ">Vector<", {"Vector"}, or VECTOR anywhere.
+  const nameAlone = />\s*(?:Vector|VECTOR)\s*<|["'`](?:Vector|VECTOR)["'`]/;
   const capitals = /\bVECTOR\b/;
   const wordmark = path.join(ROOT, "components", "Wordmark.tsx");
   const found = ["app", "components"]
@@ -77,7 +79,7 @@ it("is the only place the name is written as a mark: no other screen or picture 
     .filter((file) => file !== wordmark)
     .filter((file) => {
       const text = fs.readFileSync(file, "utf8");
-      return ownWay.test(text) || capitals.test(text);
+      return nameAlone.test(text) || capitals.test(text);
     })
     .map((file) => path.relative(ROOT, file).replace(/\\/g, "/"));
   expect(found).toEqual([]);

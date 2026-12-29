@@ -1,5 +1,4 @@
 import type { CSSProperties } from "react";
-import { WORDMARK_FONT } from "@/lib/picture-fonts";
 
 /**
  * The Vector wordmark (docs/design.md): an emerald dot, then VECTOR in bold capitals with
@@ -8,15 +7,15 @@ import { WORDMARK_FONT } from "@/lib/picture-fonts";
  * than spell it; the dot is only decoration.
  */
 
-/** The look at a letter size, the same on screens and in the share pictures. The dot is half the letters' height. */
-function look(size: number) {
+/** The style at a letter size, the same on screens and in the share pictures. The dot is half the letters' height. */
+function wordmarkStyle(size: number) {
   const dot: CSSProperties = { width: size / 2, height: size / 2, flexShrink: 0 };
   const word: CSSProperties = { fontSize: size, fontWeight: 700, letterSpacing: "0.12em", textTransform: "uppercase", lineHeight: 1 };
-  return { gap: size * 0.45, dot, word };
+  return { gap: Math.round(size * 0.45), dot, word };
 }
 
 export function Wordmark({ size }: { size: number }) {
-  const { gap, dot, word } = look(size);
+  const { gap, dot, word } = wordmarkStyle(size);
   return (
     <span className="inline-flex shrink-0 items-center" style={{ gap }}>
       <span aria-hidden="true" className="rounded-full bg-action" style={dot} />
@@ -27,13 +26,16 @@ export function Wordmark({ size }: { size: number }) {
   );
 }
 
+/** The share pictures load Geist Bold under this name (lib/picture-fonts), for the wordmark alone. */
+export const WORDMARK_FONT = "Geist Wordmark";
+
 /** emerald-500 and zinc-50: the image generator can't read the style's tokens. */
 const PICTURE_DOT = "#10b981";
 const PICTURE_INK = "#fafafa";
 
 /** The wordmark in the share pictures, in plain styles: the image generator reads no classes. */
 export function PictureWordmark({ size }: { size: number }) {
-  const { gap, dot, word } = look(size);
+  const { gap, dot, word } = wordmarkStyle(size);
   return (
     <div style={{ display: "flex", alignItems: "center", gap }}>
       <div aria-hidden="true" style={{ ...dot, borderRadius: "50%", background: PICTURE_DOT }} />
