@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { Wordmark } from "@/components/Wordmark";
 import { prisma } from "@/lib/db";
 import { GUEST_COOKIE } from "@/lib/guests";
 import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
@@ -373,10 +374,7 @@ function UnusableInvite({ message }: { message: string }) {
 function NavBar() {
   return (
     <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
-      <div className="flex items-center gap-2">
-        <div className="w-2 h-2 rounded-full bg-emerald-400" />
-        <span className="font-mono text-sm font-medium text-zinc-50 tracking-wider">Vector</span>
-      </div>
+      <Wordmark size={13} />
       <span className="font-mono text-[10px] border border-zinc-700 rounded px-2 py-0.5 text-zinc-400">
         Your invite
       </span>

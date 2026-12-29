@@ -6,6 +6,7 @@ import { useSession } from "next-auth/react";
 import { FeedbackSheet } from "@/components/nav/FeedbackSheet";
 import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
 import { ClubSwitcher } from "@/components/nav/ClubSwitcher";
+import { Wordmark } from "@/components/Wordmark";
 import type { ClubChoice } from "@/lib/services/open-club";
 
 /**
@@ -33,11 +34,8 @@ export default function TopHeader({
   return (
     <header className="pt-safe-top shrink-0 border-b border-zinc-800 bg-zinc-950">
       <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-5">
-        {/* Left: logo + wordmark */}
-        <div className="flex items-center gap-2">
-          <div className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          <span className="text-base font-bold text-zinc-50">Vector</span>
-        </div>
+        {/* Left: the wordmark */}
+        <Wordmark size={13} />
 
         {/* Center: the open Club, or the switcher between the Account's Clubs */}
         <ClubSwitcher

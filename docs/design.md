@@ -156,6 +156,8 @@ The wordmark is used in all of these places:
 - the shared Podium page;
 - both share pictures.
 
+It is one piece, in [components/Wordmark.tsx](../components/Wordmark.tsx), sized by its letters: 13px in a top bar, 12px above the Club in the header, and 28px in the share pictures. The word is written "Vector" and shown in capitals by its style, so screen readers say the name rather than spell it.
+
 ## The header
 
 The header is 64px tall:

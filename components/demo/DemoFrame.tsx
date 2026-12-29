@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wordmark } from "@/components/Wordmark";
 import { DemoTag } from "./DemoTag";
 
 const TABS = [
@@ -26,10 +27,7 @@ export function DemoFrame({
     <div className="min-h-screen">
       <header className="border-b border-zinc-800 bg-zinc-950">
         <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-5">
-          <div className="flex items-center gap-2">
-            <div className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            <span className="text-base font-bold text-zinc-50">Vector</span>
-          </div>
+          <Wordmark size={13} />
           <span className="text-sm font-medium text-zinc-400">{clubName}</span>
           <DemoTag />
         </div>

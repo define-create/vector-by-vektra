@@ -2,6 +2,7 @@ import { type Metadata } from "next";
 import crypto from "crypto";
 import Link from "next/link";
 import { prisma } from "@/lib/db";
+import { Wordmark } from "@/components/Wordmark";
 import { notFound } from "next/navigation";
 
 // ---------------------------------------------------------------------------
@@ -90,10 +91,7 @@ export default async function SharePage(
     <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
       {/* Top bar */}
       <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
-        <div className="flex items-center gap-2">
-          <div className="w-2 h-2 rounded-full bg-emerald-400" />
-          <span className="font-mono text-sm font-medium text-zinc-50 tracking-wider">Vector</span>
-        </div>
+        <Wordmark size={13} />
         <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">Projection</span>
       </div>
 

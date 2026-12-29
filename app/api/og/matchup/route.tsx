@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 import { type NextRequest } from "next/server";
+import { PictureWordmark } from "@/components/Wordmark";
+import { pictureFonts } from "@/lib/picture-fonts";
 
 export const runtime = "edge";
 
@@ -18,29 +20,9 @@ export const runtime = "edge";
 //   lc              — "1" if low confidence (prefix ~ on pct)
 // ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
-// Font loading — fetch DM Mono 500 from Google Fonts at request time.
-// Module-level cache so warm Edge instances reuse the ArrayBuffer.
-// ---------------------------------------------------------------------------
-
-let geistFont: ArrayBuffer | null = null;
-
-// Loads Geist 400 (TTF) from public/fonts — same font as the rest of the app.
-// TTF is required; Satori does not support woff2.
-async function loadGeistFont(reqUrl: string): Promise<ArrayBuffer> {
-  if (geistFont) return geistFont;
-  const origin = new URL(reqUrl).origin;
-  const buf = await fetch(`${origin}/fonts/geist-400.ttf`).then((r) => {
-    if (!r.ok) throw new Error(`Font fetch failed: ${r.status}`);
-    return r.arrayBuffer();
-  });
-  geistFont = buf;
-  return buf;
-}
-
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl;
-  const font = await loadGeistFont(req.url);
+  const fonts = await pictureFonts(req.url);
 
   const p1 = searchParams.get("p1") ?? "P1";
   const p2 = searchParams.get("p2") ?? "P2";
@@ -82,10 +64,7 @@ export async function GET(req: NextRequest) {
       >
         {/* Top bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 36 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 11, height: 11, borderRadius: "50%", background: EM }} />
-            <span style={{ fontSize: 15, fontWeight: 500, color: T1, letterSpacing: "0.07em" }}>Vector</span>
-          </div>
+          <PictureWordmark size={28} />
           <span style={{ fontSize: 13, color: T4, letterSpacing: "0.05em" }}>vector.app</span>
         </div>
 
@@ -171,7 +150,7 @@ export async function GET(req: NextRequest) {
     {
       width: 800,
       height: 600,
-      fonts: [{ name: "Geist", data: font, weight: 400 as const, style: "normal" as const }],
+      fonts,
     },
   );
 }
