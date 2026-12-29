@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import type { NameMatches } from "@/lib/services/joining";
+import { Button, ButtonLink } from "@/components/Button";
 
 interface Props {
   token: string;
@@ -23,9 +24,6 @@ interface NameMatch {
   name: string;
   found: NameMatches;
 }
-
-const primary =
-  "w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50";
 
 export default function JoinClub({ token, clubName, signedIn }: Props) {
   const router = useRouter();
@@ -82,9 +80,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">{clubName}</h1>
         {error && <p className="text-red-400 text-sm">{error}</p>}
-        <button type="button" onClick={() => join()} disabled={busy} className={primary}>
+        <Button kind="main" full onClick={() => join()} disabled={busy}>
           {busy ? "Joining…" : `Join ${clubName}`}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -98,9 +96,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
           Someone in {clubName} is already called {nameMatch.name}.
         </p>
         {found.account && (
-          <Link href={signInHref} className={`block text-center ${primary}`}>
+          <ButtonLink kind="main" full href={signInHref}>
             Sign in with your email
-          </Link>
+          </ButtonLink>
         )}
         {found.unclaimed && (
           <p className="text-base text-zinc-400">If that&apos;s you, ask a member or Admin for your Invite.</p>
@@ -111,14 +109,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
           </p>
         )}
         {error && <p className="text-red-400 text-sm">{error}</p>}
-        <button
-          type="button"
-          onClick={() => join(undefined, true)}
-          disabled={busy}
-          className="w-full rounded-lg border border-zinc-700 px-4 py-3 text-base font-medium text-zinc-100 hover:border-zinc-500 disabled:opacity-50"
-        >
+        <Button kind="secondary" full onClick={() => join(undefined, true)} disabled={busy}>
           {busy ? "Joining…" : `I'm a different ${nameMatch.name}`}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -139,9 +132,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
         className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
       />
       {error && <p className="text-red-400 text-sm">{error}</p>}
-      <button type="submit" disabled={busy} className={primary}>
+      <Button kind="main" full type="submit" disabled={busy}>
         {busy ? "Joining…" : "Join"}
-      </button>
+      </Button>
       <p className="pt-3 text-sm text-zinc-500 text-center">
         Already have an account?{" "}
         <Link href={signInHref} className="text-zinc-300 hover:text-white">

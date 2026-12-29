@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/Button";
 
 interface Props {
   displayName: string;
@@ -75,21 +76,12 @@ export function DisplayNameEdit({ displayName }: Props) {
           autoFocus
           className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
         />
-        <button
-          type="button"
-          onClick={save}
-          disabled={saving || !value.trim() || value.trim() === displayName}
-          className="rounded-lg bg-zinc-200 px-3 py-1.5 text-sm font-medium text-zinc-900 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed"
-        >
+        <Button kind="main" small onClick={save} disabled={saving || !value.trim() || value.trim() === displayName}>
           {saving ? "Saving…" : "Save"}
-        </button>
-        <button
-          type="button"
-          onClick={cancel}
-          className="rounded-lg border border-zinc-600 px-3 py-1.5 text-sm text-zinc-400 hover:text-zinc-200"
-        >
+        </Button>
+        <Button kind="secondary" small onClick={cancel}>
           Cancel
-        </button>
+        </Button>
       </div>
       {error && <p className="text-xs text-amber-400">{error}</p>}
     </div>

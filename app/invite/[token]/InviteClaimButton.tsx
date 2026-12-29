@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import { Button, ButtonLink } from "@/components/Button";
 
 interface Props {
   token: string;
@@ -59,26 +59,18 @@ export default function InviteClaimButton({ token, label }: Props) {
         <p role="status" className="rounded-xl border border-zinc-800 bg-[#111113] px-4 py-4 text-sm text-zinc-200 leading-relaxed">
           {done}
         </p>
-        <Link
-          href="/command"
-          className="block w-full text-center bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors"
-        >
+        <ButtonLink kind="main" full href="/command">
           Go to Home →
-        </Link>
+        </ButtonLink>
       </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <button
-        type="button"
-        onClick={handleClaim}
-        disabled={loading}
-        className="w-full bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors disabled:opacity-60"
-      >
+      <Button kind="main" full onClick={handleClaim} disabled={loading}>
         {loading ? "Working…" : label}
-      </button>
+      </Button>
       {error && <p className="text-xs text-red-400 text-center">{error}</p>}
     </div>
   );

@@ -24,11 +24,10 @@ import {
   shareJoinLink,
   type JoinLink,
 } from "@/components/join-link/client";
+import { Button } from "@/components/Button";
 
 const FAILED = "Something went wrong. Please try again.";
 
-const button =
-  "rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500 disabled:opacity-50";
 const input =
   "min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 focus:border-zinc-500 focus:outline-none";
 
@@ -167,20 +166,20 @@ export default function AdminJoinLinkPage() {
                   autoFocus
                   className={input}
                 />
-                <button type="submit" disabled={busy} className={button}>
+                <Button kind="secondary" small type="submit" disabled={busy}>
                   Save
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  kind="secondary"
+                  small
                   disabled={busy}
                   onClick={() => {
                     setNewName(null);
                     setNameError(null);
                   }}
-                  className={button}
                 >
                   Cancel
-                </button>
+                </Button>
               </div>
               {nameError && <p className="text-sm text-red-400">{nameError}</p>}
             </form>
@@ -188,9 +187,9 @@ export default function AdminJoinLinkPage() {
             <div className="flex items-center justify-between gap-2">
               <p className="font-semibold text-zinc-100">{link.clubName}</p>
               {canRename && (
-                <button type="button" onClick={() => setNewName(link.clubName)} className={button}>
+                <Button kind="secondary" small onClick={() => setNewName(link.clubName)}>
                   Edit name
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -212,13 +211,13 @@ export default function AdminJoinLinkPage() {
           {askEmail && <AdminEmailAsk clubName={link.clubName} onDone={() => setAskEmail(false)} />}
 
           <div className="flex gap-2">
-            <button type="button" onClick={copy} className={button}>
+            <Button kind="secondary" small onClick={copy}>
               {copied ? "Copied" : "Copy"}
-            </button>
+            </Button>
             {canShare() && (
-              <button type="button" onClick={share} className={button}>
+              <Button kind="secondary" small onClick={share}>
                 Share
-              </button>
+              </Button>
             )}
           </div>
 
@@ -228,18 +227,18 @@ export default function AdminJoinLinkPage() {
                 The old link and QR code stop working at once. Anyone who has them will need the new one.
               </p>
               <div className="flex gap-2">
-                <button type="button" onClick={replace} disabled={busy} className={button}>
+                <Button kind="secondary" small onClick={replace} disabled={busy}>
                   Replace
-                </button>
-                <button type="button" onClick={() => setConfirming(false)} disabled={busy} className={button}>
+                </Button>
+                <Button kind="secondary" small onClick={() => setConfirming(false)} disabled={busy}>
                   Cancel
-                </button>
+                </Button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirming(true)} className={`${button} self-start text-zinc-400`}>
+            <Button kind="secondary" small onClick={() => setConfirming(true)} className="self-start">
               Replace link
-            </button>
+            </Button>
           )}
         </div>
       )}

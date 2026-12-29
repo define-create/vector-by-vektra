@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { CLUB_TIME_ZONE } from "@/lib/time/club-day";
 import type { ClubRoleKind as Role } from "@/lib/services/club-roles";
+import { Button } from "@/components/Button";
 
 interface Holder {
   id: string;
@@ -54,8 +55,6 @@ async function send(url: string, init?: RequestInit): Promise<Lists> {
   return { admins: data.admins, scorekeepers: data.scorekeepers };
 }
 
-const smallButton =
-  "flex-none rounded-lg bg-zinc-700 px-3 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-40";
 
 export default function AdminRolesPage() {
   const [lists, setLists] = useState<Lists | null>(null);
@@ -169,26 +168,28 @@ export default function AdminRolesPage() {
                     <span className="text-sm text-zinc-400">{a.isAdmin ? "Admin" : "Scorekeeper"}</span>
                   )}
                   {!a.isGuest && !a.isAdmin && (
-                    <button
-                      type="button"
+                    <Button
+                      kind="secondary"
+                      small
                       disabled={busy}
                       onClick={() => give(a.id, "admin")}
                       aria-label={`Make ${a.displayName} an Admin`}
-                      className={smallButton}
+                      className="flex-none"
                     >
                       Admin
-                    </button>
+                    </Button>
                   )}
                   {!a.isGuest && !a.isAdmin && !a.isScorekeeper && (
-                    <button
-                      type="button"
+                    <Button
+                      kind="secondary"
+                      small
                       disabled={busy}
                       onClick={() => give(a.id, "scorekeeper")}
                       aria-label={`Make ${a.displayName} a Scorekeeper`}
-                      className={smallButton}
+                      className="flex-none"
                     >
                       Scorekeeper
-                    </button>
+                    </Button>
                   )}
                 </div>
               </li>
@@ -259,15 +260,16 @@ function RoleList({
                 {h.grantedBy && `, added by ${h.grantedBy}`}
               </p>
             </div>
-            <button
-              type="button"
+            <Button
+              kind="secondary"
+              small
               disabled={busy}
               onClick={() => onRemove(h.id, role)}
               aria-label={`Remove ${h.displayName} as ${ROLE_NAME[role]}`}
-              className="flex-none rounded-lg border border-rose-800 px-3 py-2 text-sm text-rose-400 hover:bg-rose-900/30 disabled:opacity-40"
+              className="flex-none"
             >
               Remove
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

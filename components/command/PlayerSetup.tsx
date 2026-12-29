@@ -10,6 +10,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
 import { ASK_FOR_INVITE } from "@/lib/invites";
+import { Button } from "@/components/Button";
 
 interface Player {
   id: string;
@@ -224,14 +225,14 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
 
           {/* Show create button only when no warning or warning dismissed */}
           {(warningProfiles.length === 0 || warningDismissed) && (
-            <button
-              type="button"
+            <Button
+              kind="secondary"
+              full
               onClick={handleCreate}
               disabled={creating || !displayName.trim()}
-              className="w-full rounded-lg bg-zinc-700 px-4 py-3 text-sm font-medium text-zinc-100 hover:bg-zinc-600 active:bg-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               {creating ? "Creating…" : "Create my Player"}
-            </button>
+            </Button>
           )}
           {createError && <p className="text-sm text-amber-400">{createError}</p>}
         </div>

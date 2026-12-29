@@ -3,6 +3,7 @@ import HistoryCard from "@/components/matchups/HistoryCard";
 import type { DemoLineup, DemoMatchupData } from "@/lib/demo/screens";
 import { DemoFrame } from "./DemoFrame";
 import { DemoTag } from "./DemoTag";
+import { Button } from "@/components/Button";
 
 const SLOTS: { key: keyof DemoLineup; label: string }[] = [
   { key: "partner", label: "Partner" },
@@ -46,12 +47,9 @@ export function DemoMatchup({ clubName, viewer, players, lineup, projection }: D
               </select>
             </label>
           ))}
-          <button
-            type="submit"
-            className="self-end rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900"
-          >
+          <Button kind="main" full type="submit">
             Show
-          </button>
+          </Button>
         </form>
 
         {projection && (

@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { clubDateLabel, clubMomentLabel } from "@/lib/time/club-day";
 import type { MergeRequestToReview, MergeSide } from "@/lib/services/merge-requests";
+import { Button } from "@/components/Button";
 
 /** As it arrives: the dates are text. */
 type Side = Omit<MergeSide, "matches"> & { matches: (Omit<MergeSide["matches"][number], "date"> & { date: string })[] };
@@ -82,11 +83,6 @@ export default function AdminMergeRequestsPage() {
   );
 }
 
-const quietButton =
-  "rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:opacity-40";
-const mainButton =
-  "rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 transition-colors hover:bg-white disabled:opacity-40";
-
 function RequestRow({ request, onDecided }: { request: MergeRequestRow; onDecided: (message: string) => void }) {
   const { keep, merge } = request;
   const [now] = useState(() => new Date());
@@ -142,22 +138,22 @@ function RequestRow({ request, onDecided }: { request: MergeRequestRow; onDecide
         <div className="flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-3">
           <p className="text-sm text-amber-100">{question}</p>
           <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => decide(asking)} className={mainButton}>
+            <Button kind={asking === "approve" ? "main" : "secondary"} small disabled={busy} onClick={() => decide(asking)}>
               {asking === "approve" ? "Merge" : "Decline request"}
-            </button>
-            <button type="button" disabled={busy} onClick={() => setAsking(null)} className={quietButton}>
+            </Button>
+            <Button kind="secondary" small disabled={busy} onClick={() => setAsking(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
         <div className="flex gap-2">
-          <button type="button" onClick={() => setAsking("approve")} className={mainButton}>
+          <Button kind="secondary" small onClick={() => setAsking("approve")}>
             Approve
-          </button>
-          <button type="button" onClick={() => setAsking("decline")} className={quietButton}>
+          </Button>
+          <Button kind="secondary" small onClick={() => setAsking("decline")}>
             Decline
-          </button>
+          </Button>
         </div>
       )}
     </li>

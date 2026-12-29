@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { type CommandFilter } from "@/lib/services/command";
+import { Button } from "@/components/Button";
 
 interface Props {
   open: boolean;
@@ -185,20 +186,20 @@ function OpenFilterSheet({ onClose, currentFilter, tags, tagsLoaded }: OpenProps
 
         {/* Actions */}
         <div className="flex gap-3">
-          <button
-            type="button"
+          <Button
+            kind="secondary"
             onClick={clearFilter}
-            className="flex-1 rounded-lg border border-zinc-600 px-4 py-3 text-sm font-medium text-zinc-400 hover:text-zinc-200 transition-colors"
+            className="flex-1"
           >
             Clear Filter
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            kind="main"
             onClick={applyFilter}
-            className="flex-1 rounded-lg bg-zinc-700 px-4 py-3 text-sm font-medium text-zinc-100 hover:bg-zinc-600 active:bg-zinc-500 transition-colors"
+            className="flex-1"
           >
             Apply
-          </button>
+          </Button>
         </div>
       </div>
     </>

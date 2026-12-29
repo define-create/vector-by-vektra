@@ -5,6 +5,7 @@ import AdjustDispute from "./AdjustDispute";
 import { acceptButton, sendSettlement, type SettleRequest } from "@/components/disputes/settle";
 import { clubMomentLabel } from "@/lib/time/club-day";
 import type { DisputeToSettle } from "@/lib/services/disputes";
+import { Button } from "@/components/Button";
 
 /** As it arrives: the dates are text. */
 export type Dispute = Omit<DisputeToSettle, "raisedAt" | "match"> & {
@@ -140,14 +141,14 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
             {duplicate.text} If they played twice, accept it anyway. If it was recorded twice, void the disputed one on
             the Matches page, which settles this too.
           </p>
-          <button
-            type="button"
+          <Button
+            kind="secondary"
+            small
             disabled={busy}
             onClick={() => settle(duplicate.request)}
-            className="rounded-lg bg-zinc-700 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-40"
           >
             Accept anyway
-          </button>
+          </Button>
         </div>
       )}
 
@@ -172,26 +173,27 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
           >
             Accept
           </button>
-          <button
-            type="button"
+          <Button
+            kind="secondary"
+            small
             disabled={busy}
             onClick={() => {
               setAdjusting(true);
               setError(null);
               setDuplicate(null);
             }}
-            className="rounded-lg bg-zinc-700 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-40"
           >
             Adjust
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            kind="secondary"
+            small
             disabled={busy}
             onClick={() => settle({ action: "reject" })}
-            className="ml-auto rounded-lg border border-rose-800 px-3 py-2 text-sm text-rose-400 hover:bg-rose-900/30 disabled:opacity-40"
+            className="ml-auto"
           >
             Reject
-          </button>
+          </Button>
         </div>
       )}
     </li>

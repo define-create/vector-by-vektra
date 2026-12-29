@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 
 /**
  * The Podium heading's Share link (#106). Tapping it makes a frozen link to
@@ -88,20 +89,12 @@ export function SharePodium({ tag }: { tag: string }) {
             />
             <p className="text-sm text-zinc-400">Anyone with the link sees this Podium. Nothing else from your Club.</p>
             {error && <p className="text-sm text-rose-400">{error}</p>}
-            <button
-              type="button"
-              onClick={shareNative}
-              className="w-full rounded-lg bg-zinc-100 px-4 py-3 text-base font-medium text-zinc-900"
-            >
+            <Button kind="main" full onClick={shareNative}>
               Share…
-            </button>
-            <button
-              type="button"
-              onClick={copy}
-              className="w-full rounded-lg border border-zinc-700 px-4 py-3 text-base font-medium text-zinc-100"
-            >
+            </Button>
+            <Button kind="secondary" full onClick={copy}>
               {copied ? "Copied" : "Copy link"}
-            </button>
+            </Button>
           </div>
         </BottomSheet>
       )}

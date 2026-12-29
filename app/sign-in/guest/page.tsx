@@ -11,6 +11,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { forgetGuestOnThisDevice, HOME, safeNextPath, START_AFTER_GUEST } from "@/lib/after-sign-in";
+import { Button } from "@/components/Button";
 
 /** Pages a newcomer can use signed out: an Invite (#67) or a Club's join link. */
 const OPEN_TO_NEWCOMERS = /^\/(invite|join)\//;
@@ -59,16 +60,16 @@ function GuestReturn() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-4">
         <p className="text-base text-zinc-400">We couldn&apos;t sign you back in just now.</p>
-        <button
-          type="button"
+        <Button
+          kind="main"
+          full
           onClick={() => {
             setFailed(false);
             tryGuestSignIn().then(settle);
           }}
-          className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium"
         >
           Try again
-        </button>
+        </Button>
       </div>
     </div>
   );

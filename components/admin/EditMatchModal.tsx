@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import PlayerSelector from "@/components/enter/PlayerSelector";
 import GameScoreInput, { type GameScore } from "@/components/enter/GameScoreInput";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -342,25 +343,10 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
 
         {/* Footer */}
         <div className="border-t border-zinc-800 px-5 py-4 flex gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={saving}
-            className="flex-1 rounded-xl border border-zinc-600 py-2.5 text-sm text-zinc-300 hover:bg-zinc-800 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
+          <Button kind="secondary" onClick={onClose} disabled={saving} className="flex-1">
             Cancel
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={!canSave()}
-            className={[
-              "flex-1 rounded-xl py-2.5 text-sm font-semibold transition-colors flex items-center justify-center gap-2",
-              canSave()
-                ? "bg-emerald-600 text-white hover:bg-emerald-500"
-                : "bg-zinc-700 text-zinc-500 cursor-not-allowed",
-            ].join(" ")}
-          >
+          </Button>
+          <Button kind="main" onClick={handleSave} disabled={!canSave()} className="flex-1">
             {saving ? (
               <>
                 <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
@@ -372,7 +358,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
             ) : (
               "Save Changes"
             )}
-          </button>
+          </Button>
         </div>
 
       </div>

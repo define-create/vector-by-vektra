@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/components/Button";
 
 interface Props {
   open: boolean;
@@ -172,13 +173,9 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
     {error && <p className="text-sm text-red-400">{error}</p>}
 
     {/* Submit */}
-    <button
-      type="submit"
-      disabled={!message.trim() || submitting}
-      className="w-full rounded-lg bg-zinc-200 px-4 py-3 text-sm font-semibold text-zinc-900 hover:bg-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-    >
+    <Button kind="main" full type="submit" disabled={!message.trim() || submitting}>
       {submitting ? "Sending…" : "Send Feedback"}
-    </button>
+    </Button>
   </form>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Reason options (stored in RatingRuns.notes)
@@ -82,22 +83,12 @@ export default function RecomputeModal({ onClose, onSuccess }: RecomputeModalPro
         )}
 
         <div className="mt-6 flex gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={loading}
-            className="flex-1 rounded-xl border border-zinc-600 py-2 text-sm text-zinc-300 hover:bg-zinc-800 disabled:opacity-40"
-          >
+          <Button kind="secondary" onClick={onClose} disabled={loading} className="flex-1">
             Cancel
-          </button>
-          <button
-            type="button"
-            disabled={!reason || loading}
-            onClick={trigger}
-            className="flex-1 rounded-xl bg-zinc-100 py-2 text-sm font-semibold text-zinc-900 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed"
-          >
+          </Button>
+          <Button kind="main" disabled={!reason || loading} onClick={trigger} className="flex-1">
             {loading ? "Starting…" : "Confirm"}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

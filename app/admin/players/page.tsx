@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -160,13 +161,14 @@ function OrphanedShadowsPanel() {
       )}
 
       {players.length > 0 && !confirming && (
-        <button
-          type="button"
+        <Button
+          kind="secondary"
+          small
           onClick={() => setConfirming(true)}
-          className="self-start rounded-xl bg-zinc-700 px-5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-600"
+          className="self-start"
         >
           Soft-delete all ({players.length})
-        </button>
+        </Button>
       )}
 
       {confirming && (
@@ -176,21 +178,21 @@ function OrphanedShadowsPanel() {
             {players.length !== 1 ? "s" : ""} with no match history. This cannot be undone from the UI.
           </p>
           <div className="flex gap-3">
-            <button
-              type="button"
+            <Button
+              kind="secondary"
+              small
               onClick={() => setConfirming(false)}
-              className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-300"
             >
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              kind="destructive"
+              small
               disabled={loading}
               onClick={doBulkDelete}
-              className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
             >
               {loading ? "Deleting…" : "Confirm Delete"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -282,13 +284,14 @@ function MergePanel() {
       )}
 
       {keepPlayer && mergePlayer && !confirming && (
-        <button
-          type="button"
+        <Button
+          kind="secondary"
+          small
           onClick={() => setConfirming(true)}
-          className="self-start rounded-xl bg-zinc-700 px-5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-600"
+          className="self-start"
         >
           Preview merge →
-        </button>
+        </Button>
       )}
 
       {confirming && keepPlayer && mergePlayer && (
@@ -299,21 +302,21 @@ function MergePanel() {
             This reassigns all match history and soft-deletes the merged profile.
           </p>
           <div className="flex gap-3">
-            <button
-              type="button"
+            <Button
+              kind="secondary"
+              small
               onClick={() => setConfirming(false)}
-              className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-300"
             >
               Cancel
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              kind="main"
+              small
               disabled={loading}
               onClick={doMerge}
-              className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
             >
               {loading ? "Merging…" : "Confirm Merge"}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -477,25 +480,27 @@ function IdentityEditPanel() {
             maxLength={80}
             className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 focus:border-zinc-400 focus:outline-none"
           />
-          <button
-            type="button"
+          <Button
+            kind="main"
+            small
             disabled={loading || !newName.trim() || newName.trim() === selected.displayName}
             onClick={saveIdentity}
-            className="self-start rounded-xl bg-zinc-200 px-5 py-2 text-sm font-semibold text-zinc-900 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed"
+            className="self-start"
           >
             {loading ? "Saving…" : "Save"}
-          </button>
+          </Button>
 
           {selected.claimed && (
             <>
               {!confirmingUnclaim ? (
-                <button
-                  type="button"
+                <Button
+                  kind="secondary"
+                  small
                   onClick={() => setConfirmingUnclaim(true)}
-                  className="self-start rounded-xl bg-amber-800 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+                  className="self-start"
                 >
                   Unclaim
-                </button>
+                </Button>
               ) : (
                 <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3">
                   <p className="text-sm text-amber-300">
@@ -504,21 +509,21 @@ function IdentityEditPanel() {
                     until an Admin claims it for them again or they open an Invite for it.
                   </p>
                   <div className="flex gap-3">
-                    <button
-                      type="button"
+                    <Button
+                      kind="secondary"
+                      small
                       onClick={() => setConfirmingUnclaim(false)}
-                      className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-300"
                     >
                       Cancel
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      kind="main"
+                      small
                       disabled={loading}
                       onClick={doUnclaim}
-                      className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
                     >
                       {loading ? "Unclaiming…" : "Confirm Unclaim"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -528,13 +533,14 @@ function IdentityEditPanel() {
           {!selected.claimed && (selected.matchCount === 0 || selected.matchCount === undefined) && (
             <>
               {!confirmingDelete ? (
-                <button
-                  type="button"
+                <Button
+                  kind="secondary"
+                  small
                   onClick={() => setConfirmingDelete(true)}
-                  className="self-start rounded-xl bg-amber-800 px-5 py-2 text-sm font-semibold text-white hover:bg-amber-700"
+                  className="self-start"
                 >
                   Delete
-                </button>
+                </Button>
               ) : (
                 <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3">
                   <p className="text-sm text-amber-300">
@@ -542,21 +548,21 @@ function IdentityEditPanel() {
                     This cannot be undone from the UI.
                   </p>
                   <div className="flex gap-3">
-                    <button
-                      type="button"
+                    <Button
+                      kind="secondary"
+                      small
                       onClick={() => setConfirmingDelete(false)}
-                      className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-300"
                     >
                       Cancel
-                    </button>
-                    <button
-                      type="button"
+                    </Button>
+                    <Button
+                      kind="destructive"
+                      small
                       disabled={loading}
                       onClick={deleteOrphaned}
-                      className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
                     >
                       {loading ? "Deleting…" : "Confirm Delete"}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               )}
@@ -587,13 +593,14 @@ function IdentityEditPanel() {
                   </div>
 
                   {!linkConfirming ? (
-                    <button
-                      type="button"
+                    <Button
+                      kind="secondary"
+                      small
                       onClick={() => setLinkConfirming(true)}
-                      className="self-start rounded-xl bg-zinc-700 px-5 py-2 text-sm font-semibold text-zinc-100 hover:bg-zinc-600"
+                      className="self-start"
                     >
                       Link profile →
-                    </button>
+                    </Button>
                   ) : (
                     <div className="rounded-xl border border-amber-800/50 bg-amber-900/10 p-4 flex flex-col gap-3 max-w-sm">
                       <p className="text-sm text-amber-300">
@@ -602,21 +609,21 @@ function IdentityEditPanel() {
                         and the Account will get this Match history.
                       </p>
                       <div className="flex gap-3">
-                        <button
-                          type="button"
+                        <Button
+                          kind="secondary"
+                          small
                           onClick={() => setLinkConfirming(false)}
-                          className="rounded-xl border border-zinc-600 px-4 py-2 text-sm text-zinc-300"
                         >
                           Cancel
-                        </button>
-                        <button
-                          type="button"
+                        </Button>
+                        <Button
+                          kind="main"
+                          small
                           disabled={linkLoading}
                           onClick={doLink}
-                          className="rounded-xl bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-50"
                         >
                           {linkLoading ? "Linking…" : "Confirm Link"}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}

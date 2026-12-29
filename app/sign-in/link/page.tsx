@@ -7,8 +7,8 @@
 import { useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
+import { Button, ButtonLink } from "@/components/Button";
 
 export default function SignInLinkPage() {
   const router = useRouter();
@@ -55,23 +55,15 @@ export default function SignInLinkPage() {
             <p className="text-base text-zinc-400">
               This link has expired or was already used. Each link works once, for 15 minutes.
             </p>
-            <Link
-              href="/sign-in"
-              className="block w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium text-center"
-            >
+            <ButtonLink kind="main" full href="/sign-in">
               Email me a new code
-            </Link>
+            </ButtonLink>
           </>
         ) : (
           token !== undefined && (
-            <button
-              type="button"
-              onClick={signInWithLink}
-              disabled={loading}
-              className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50"
-            >
+            <Button kind="main" full onClick={signInWithLink} disabled={loading}>
               {loading ? "Signing in…" : "Sign in"}
-            </button>
+            </Button>
           )
         )}
       </div>

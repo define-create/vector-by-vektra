@@ -3,10 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
-
-/** The outlined button of the Guest email asks, here and on Profile (#103). */
-export const emailAskButton =
-  "rounded-lg border border-zinc-700 px-3 py-2 text-sm text-zinc-200 hover:border-zinc-500";
+import { Button } from "@/components/Button";
 
 /**
  * Asks a Guest who is a Club's Admin to add their email, so the Club doesn't
@@ -39,26 +36,26 @@ export function AdminEmailAsk({
         Club.
       </p>
       <div className="flex gap-2">
-        <button
-          type="button"
+        <Button
+          kind="secondary"
+          small
           onClick={() => {
             onAnswer?.();
             setAdding(true);
           }}
-          className={emailAskButton}
         >
           Add your email
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          kind="secondary"
+          small
           onClick={() => {
             onAnswer?.();
             onDone();
           }}
-          className={`${emailAskButton} text-zinc-400`}
         >
           Not now
-        </button>
+        </Button>
       </div>
     </div>
   );

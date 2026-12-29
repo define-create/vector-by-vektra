@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Button } from "@/components/Button";
 
 const inputClass =
   "w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
@@ -61,13 +62,9 @@ export default function ResendVerificationPage() {
 
             {error && <p className="text-red-400 text-sm">{error}</p>}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50 mt-1"
-            >
+            <Button kind="main" full type="submit" disabled={loading} className="mt-1">
               {loading ? "Sending…" : "Send verification email"}
-            </button>
+            </Button>
           </form>
         )}
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -245,43 +246,30 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
 
             {/* Primary: Share */}
             {canNativeShare && (
-              <button
-                type="button"
-                onClick={shareNative}
-                disabled={sharing || !snap}
-                className="w-full flex items-center justify-center gap-2 py-3.5 bg-zinc-50 text-zinc-900 font-bold text-[15px] rounded-xl mb-2 disabled:opacity-60"
-              >
+              <Button kind="main" full onClick={shareNative} disabled={sharing || !snap} className="mb-2">
                 <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <path d="M10 2l4 4-4 4M14 6H6a4 4 0 000 8h2" />
                 </svg>
                 {sharing ? "Sharing…" : "Share"}
-              </button>
+              </Button>
             )}
 
             {/* Secondary actions */}
             <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={copyLink}
-                className="flex-1 flex items-center justify-center gap-2 py-3 bg-transparent border border-zinc-800 rounded-xl text-zinc-300 text-sm font-medium"
-              >
+              <Button kind="secondary" onClick={copyLink} className="flex-1">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                   <rect x="4" y="4" width="10" height="10" rx="1.5" />
                   <path d="M2 12V2h10" />
                 </svg>
                 {copied ? "Copied!" : "Copy link"}
-              </button>
+              </Button>
               {snap && (
-                <button
-                  type="button"
-                  onClick={downloadPng}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 bg-transparent border border-zinc-800 rounded-xl text-zinc-500 text-sm font-medium"
-                >
+                <Button kind="secondary" onClick={downloadPng} className="flex-1">
                   <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
                     <path d="M8 2v8M5 7l3 4 3-4M2 14h12" />
                   </svg>
                   Download Img
-                </button>
+                </Button>
               )}
             </div>
 

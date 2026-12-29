@@ -7,6 +7,7 @@
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import CodeBoxes, { emptyCode } from "@/components/auth/CodeBoxes";
+import { Button } from "@/components/Button";
 
 interface Props {
   /** Called once the code has signed someone in. */
@@ -83,26 +84,21 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
         </div>
         <CodeBoxes digits={digits} onChange={setDigits} onComplete={signInWithCode} disabled={loading} />
         {error && <p className="text-red-400 text-sm">{error}</p>}
-        <div className="flex justify-between text-sm">
-          <button
-            type="button"
-            onClick={() => askForCode()}
-            disabled={loading}
-            className="text-zinc-400 hover:text-zinc-200 disabled:opacity-50"
-          >
+        <div className="flex justify-between">
+          <Button kind="quiet" small onClick={() => askForCode()} disabled={loading}>
             Send a new code
-          </button>
+          </Button>
           {!fixedEmail && (
-            <button
-              type="button"
+            <Button
+              kind="quiet"
+              small
               onClick={() => {
                 setCodeSentTo(null);
                 setError(null);
               }}
-              className="text-zinc-500 hover:text-zinc-300"
             >
               Use a different email
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -123,13 +119,9 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
         />
       )}
       {error && <p className="text-red-400 text-sm">{error}</p>}
-      <button
-        type="submit"
-        disabled={loading}
-        className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50 mt-1"
-      >
+      <Button kind="main" full type="submit" disabled={loading} className="mt-1">
         {loading ? "Sending…" : "Email me a code"}
-      </button>
+      </Button>
     </form>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import EditMatchModal from "@/components/admin/EditMatchModal";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -233,20 +234,12 @@ export default function AdminMatchesPage() {
                   <td className="px-4 py-3">
                     {!m.voidedAt && (
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setEditingMatch(m)}
-                          className="rounded-lg border border-blue-800 px-3 py-1 text-xs text-blue-400 hover:bg-blue-900/30"
-                        >
+                        <Button kind="secondary" small onClick={() => setEditingMatch(m)}>
                           Edit
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmId(m.id)}
-                          className="rounded-lg border border-rose-800 px-3 py-1 text-xs text-rose-400 hover:bg-rose-900/30"
-                        >
+                        </Button>
+                        <Button kind="secondary" small onClick={() => setConfirmId(m.id)}>
                           Void
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </td>
@@ -260,25 +253,15 @@ export default function AdminMatchesPage() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            disabled={page <= 1}
-            onClick={() => setPage((p) => p - 1)}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-40"
-          >
+          <Button kind="secondary" small disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             Prev
-          </button>
+          </Button>
           <span className="text-sm text-zinc-500">
             Page {page} of {totalPages}
           </span>
-          <button
-            type="button"
-            disabled={page >= totalPages}
-            onClick={() => setPage((p) => p + 1)}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-40"
-          >
+          <Button kind="secondary" small disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
             Next
-          </button>
+          </Button>
         </div>
       )}
 
@@ -304,21 +287,12 @@ export default function AdminMatchesPage() {
               from all future rating calculations.
             </p>
             <div className="mt-6 flex gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmId(null)}
-                className="flex-1 rounded-xl border border-zinc-600 py-2 text-sm text-zinc-300"
-              >
+              <Button kind="secondary" onClick={() => setConfirmId(null)} className="flex-1">
                 Cancel
-              </button>
-              <button
-                type="button"
-                disabled={!!voidingId}
-                onClick={() => voidMatch(confirmId)}
-                className="flex-1 rounded-xl bg-rose-600 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50"
-              >
+              </Button>
+              <Button kind="destructive" disabled={!!voidingId} onClick={() => voidMatch(confirmId)} className="flex-1">
                 {voidingId ? "Voiding…" : "Void Match"}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

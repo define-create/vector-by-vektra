@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { andList } from "@/lib/names";
+import { Button } from "@/components/Button";
 
 interface Moves {
   matches: number;
@@ -39,13 +40,6 @@ interface Preview {
 }
 
 const FAILED = "Something went wrong. Please try again.";
-
-const smallButton =
-  "flex-none rounded-lg bg-zinc-700 px-3 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-40";
-const outlineButton =
-  "rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40";
-const dangerButton =
-  "rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50";
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -183,37 +177,34 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
                 can&apos;t be undone.
               </p>
               <div className="flex gap-2">
-                <button type="button" onClick={() => setAccepting(null)} className={`flex-1 ${outlineButton}`}>
+                <Button kind="secondary" small onClick={() => setAccepting(null)} className="flex-1">
                   Cancel
-                </button>
-                <button
-                  type="button"
+                </Button>
+                <Button
+                  kind="destructive"
+                  small
                   disabled={busy || state.emailNeeded}
                   onClick={() => answer(r.id, "accept")}
-                  className={`flex-1 ${dangerButton}`}
+                  className="flex-1"
                 >
                   Merge {r.club.name} into {clubName}
-                </button>
+                </Button>
               </div>
             </>
           ) : (
             <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => answer(r.id, "decline")}
-                className={`flex-1 ${outlineButton}`}
-              >
+              <Button kind="secondary" small disabled={busy} onClick={() => answer(r.id, "decline")} className="flex-1">
                 Decline
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                kind="secondary"
+                small
                 disabled={busy || state.emailNeeded}
                 onClick={() => setAccepting(r.id)}
-                className={`flex-1 ${smallButton}`}
+                className="flex-1"
               >
                 Accept
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -232,14 +223,9 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
           <p className="text-sm text-zinc-300">
             Waiting for {state.asked.club.name}&apos;s Admins to accept merging {clubName} into it.
           </p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => answer(state.asked!.id, "withdraw")}
-            className={outlineButton}
-          >
+          <Button kind="secondary" small disabled={busy} onClick={() => answer(state.asked!.id, "withdraw")}>
             Withdraw the request
-          </button>
+          </Button>
         </div>
       ) : preview ? (
         <div className="flex flex-col gap-2">
@@ -256,12 +242,12 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
               : `${preview.into.name}’s Admins are asked to accept. Nothing moves until one of them does, and then it can’t be undone.`}
           </p>
           <div className="flex gap-2">
-            <button type="button" onClick={cancel} className={`flex-1 ${outlineButton}`}>
+            <Button kind="secondary" small onClick={cancel} className="flex-1">
               Cancel
-            </button>
-            <button type="button" disabled={busy} onClick={go} className={`flex-1 ${preview.direct ? dangerButton : smallButton}`}>
+            </Button>
+            <Button kind={preview.direct ? "destructive" : "secondary"} small disabled={busy} onClick={go} className="flex-1">
               {preview.direct ? `Merge into ${preview.into.name}` : `Ask ${preview.into.name}’s Admins`}
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
@@ -271,9 +257,9 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
             Club, which keeps its name and link.
           </p>
           {state.directTargets.map((c) => (
-            <button key={c.id} type="button" disabled={busy} onClick={() => check({ clubId: c.id })} className={outlineButton}>
+            <Button key={c.id} kind="secondary" small disabled={busy} onClick={() => check({ clubId: c.id })}>
               Merge into {c.name}
-            </button>
+            </Button>
           ))}
           <form
             className="flex gap-2"
@@ -291,9 +277,9 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
               autoComplete="off"
               className="min-w-0 flex-1 rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
             />
-            <button type="submit" disabled={busy || !link.trim()} className={smallButton}>
+            <Button kind="secondary" small type="submit" disabled={busy || !link.trim()} className="flex-none">
               Continue
-            </button>
+            </Button>
           </form>
         </div>
       )}

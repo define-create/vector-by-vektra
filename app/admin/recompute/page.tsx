@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import RecomputeModal from "@/components/admin/RecomputeModal";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -99,14 +100,9 @@ export default function AdminRecomputePage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between flex-wrap gap-3">
         <h1 className="text-2xl font-bold text-zinc-50">Recompute Ratings</h1>
-        <button
-          type="button"
-          disabled={hasRunning}
-          onClick={() => { setSuccessMsg(null); setShowModal(true); }}
-          className="rounded-xl bg-zinc-100 px-5 py-2 text-sm font-semibold text-zinc-900 hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed"
-        >
+        <Button kind="main" small disabled={hasRunning} onClick={() => { setSuccessMsg(null); setShowModal(true); }}>
           {hasRunning ? "Run in progress…" : "Trigger Recompute"}
-        </button>
+        </Button>
       </div>
 
       {hasRunning && (

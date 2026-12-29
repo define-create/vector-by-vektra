@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { clubDateLabel, clubMomentLabel } from "@/lib/time/club-day";
+import { Button } from "@/components/Button";
 
 interface Copy {
   id: string;
@@ -23,11 +24,6 @@ export interface RecordedTwiceRow {
 
 const FAILED = "That didn’t work. Please try again.";
 
-const quietButton =
-  "rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:opacity-40";
-// As the Void confirmation on the Matches screen.
-const dangerButton =
-  "rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50";
 
 export default function AdminRecordedTwicePage() {
   const [pairs, setPairs] = useState<RecordedTwiceRow[] | null>(null);
@@ -127,9 +123,9 @@ function PairRow({ pair, onDone }: { pair: RecordedTwiceRow; onDone: (message: s
               {clubMomentLabel(new Date(c.recordedAt), now)}
             </p>
             {voiding?.id !== c.id && (
-              <button type="button" disabled={busy} onClick={() => setVoiding(c)} className={`self-start ${quietButton}`}>
+              <Button kind="secondary" small disabled={busy} onClick={() => setVoiding(c)} className="self-start">
                 Void this copy
-              </button>
+              </Button>
             )}
           </section>
         ))}
@@ -148,28 +144,29 @@ function PairRow({ pair, onDone }: { pair: RecordedTwiceRow; onDone: (message: s
             recalculated. The other copy stays.
           </p>
           <div className="flex gap-2">
-            <button
-              type="button"
+            <Button
+              kind="destructive"
+              small
               disabled={busy}
               onClick={() => send(`/api/admin/matches/${voiding.id}/void`, {}, "Voided. The other copy stays.")}
-              className={dangerButton}
             >
               Void Match
-            </button>
-            <button type="button" disabled={busy} onClick={() => setVoiding(null)} className={quietButton}>
+            </Button>
+            <Button kind="secondary" small disabled={busy} onClick={() => setVoiding(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       ) : (
-        <button
-          type="button"
+        <Button
+          kind="secondary"
+          small
           disabled={busy}
           onClick={() => send(`/api/admin/recorded-twice/${pair.id}`, { action: "keep" }, "Kept both. They won’t be listed again.")}
-          className={`self-start ${quietButton}`}
+          className="self-start"
         >
           Keep both
-        </button>
+        </Button>
       )}
     </li>
   );

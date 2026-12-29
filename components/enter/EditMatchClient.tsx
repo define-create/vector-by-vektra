@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import GameScoreInput, { type GameScore } from "@/components/enter/GameScoreInput";
 import EditTimer from "@/components/command/EditTimer";
+import { Button } from "@/components/Button";
 
 interface Props {
   matchId: string;
@@ -139,14 +140,9 @@ export default function EditMatchClient({
       )}
       {error && <p className="text-sm text-amber-400">{error}</p>}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={submitting || games.length === 0 || deferredNotice}
-        className="w-full rounded-xl bg-zinc-100 px-4 py-3.5 text-sm font-semibold text-zinc-900 hover:bg-white active:bg-zinc-200 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-      >
+      <Button kind="main" full onClick={handleSubmit} disabled={submitting || games.length === 0 || deferredNotice}>
         {submitting ? "Saving…" : "Save Changes"}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -103,6 +103,7 @@ export function TrajectorySection({
             key={h.value}
             type="button"
             onClick={() => setHorizon(h.value)}
+            aria-pressed={horizon === h.value}
             className={[
               "flex-1 rounded-lg py-2 text-base font-medium transition-colors",
               horizon === h.value

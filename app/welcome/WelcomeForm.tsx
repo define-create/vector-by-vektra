@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
+import { Button } from "@/components/Button";
 
 export default function WelcomeForm({ initialName }: { initialName: string }) {
   const router = useRouter();
@@ -55,13 +56,9 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
           className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
         {error && <p className="text-red-400 text-sm">{error}</p>}
-        <button
-          type="submit"
-          disabled={saving}
-          className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3 text-base font-medium disabled:opacity-50"
-        >
+        <Button kind="main" full type="submit" disabled={saving}>
           {saving ? "Saving…" : "Continue"}
-        </button>
+        </Button>
       </form>
     </div>
   );

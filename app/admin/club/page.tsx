@@ -8,6 +8,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ClubMergeSection } from "@/components/admin/ClubMergeSection";
+import { Button } from "@/components/Button";
 
 interface ClubInfo {
   name: string;
@@ -26,13 +27,6 @@ interface Member {
 
 const FAILED = "Something went wrong. Please try again.";
 
-const smallButton =
-  "flex-none rounded-lg bg-zinc-700 px-3 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-600 disabled:opacity-40";
-const outlineButton =
-  "rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800 disabled:opacity-40";
-// As the Void confirmation on the Matches screen.
-const dangerButton =
-  "rounded-xl bg-rose-600 px-3 py-2 text-sm font-semibold text-white hover:bg-rose-500 disabled:opacity-50";
 
 async function read<T>(url: string): Promise<T> {
   const res = await fetch(url);
@@ -152,25 +146,26 @@ export default function AdminClubPage() {
               <div className="flex items-center justify-between gap-3">
                 <p className="truncate text-zinc-100">{m.displayName}</p>
                 {removing?.playerId !== m.playerId && (
-                  <button
-                    type="button"
+                  <Button
+                    kind="secondary"
+                    small
                     disabled={busy}
                     onClick={() => setRemoving(m)}
                     aria-label={`Remove ${m.displayName}`}
-                    className={smallButton}
+                    className="flex-none"
                   >
                     Remove
-                  </button>
+                  </Button>
                 )}
               </div>
               {removing?.playerId === m.playerId && (
                 <div className="flex gap-2">
-                  <button type="button" onClick={() => setRemoving(null)} className={`flex-1 ${outlineButton}`}>
+                  <Button kind="secondary" small onClick={() => setRemoving(null)} className="flex-1">
                     Cancel
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => remove(m)} className={`flex-1 ${dangerButton}`}>
+                  </Button>
+                  <Button kind="destructive" small disabled={busy} onClick={() => remove(m)} className="flex-1">
                     Remove {m.displayName}
-                  </button>
+                  </Button>
                 </div>
               )}
             </li>
@@ -189,17 +184,17 @@ export default function AdminClubPage() {
           </p>
           {confirm === "close" ? (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setConfirm(null)} className={`flex-1 ${outlineButton}`}>
+              <Button kind="secondary" small onClick={() => setConfirm(null)} className="flex-1">
                 Cancel
-              </button>
-              <button type="button" disabled={busy} onClick={close} className={`flex-1 ${dangerButton}`}>
+              </Button>
+              <Button kind="destructive" small disabled={busy} onClick={close} className="flex-1">
                 Close {club.name}
-              </button>
+              </Button>
             </div>
           ) : (
-            <button type="button" disabled={busy} onClick={() => setConfirm("close")} className={outlineButton}>
+            <Button kind="secondary" small disabled={busy} onClick={() => setConfirm("close")}>
               Close the Club
-            </button>
+            </Button>
           )}
         </section>
       )}
@@ -214,17 +209,17 @@ export default function AdminClubPage() {
           </p>
           {confirm === "delete" ? (
             <div className="flex gap-2">
-              <button type="button" onClick={() => setConfirm(null)} className={`flex-1 ${outlineButton}`}>
+              <Button kind="secondary" small onClick={() => setConfirm(null)} className="flex-1">
                 Cancel
-              </button>
-              <button type="button" disabled={busy} onClick={destroy} className={`flex-1 ${dangerButton}`}>
+              </Button>
+              <Button kind="destructive" small disabled={busy} onClick={destroy} className="flex-1">
                 Delete {club.name}
-              </button>
+              </Button>
             </div>
           ) : (
-            <button type="button" disabled={busy} onClick={() => setConfirm("delete")} className={outlineButton}>
+            <Button kind="secondary" small disabled={busy} onClick={() => setConfirm("delete")}>
               Delete the Club
-            </button>
+            </Button>
           )}
         </section>
       )}

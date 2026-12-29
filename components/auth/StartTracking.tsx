@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
+import { Button } from "@/components/Button";
 
 /**
  * "Start tracking your games" on the Start screen (#83, #96): someone who
@@ -60,13 +61,9 @@ export default function StartTracking() {
           className="mt-2 w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-zinc-50 outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
       </label>
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full bg-zinc-100 text-zinc-900 rounded-lg px-4 py-3.5 text-base font-semibold disabled:opacity-50"
-      >
+      <Button kind="main" full type="submit" disabled={busy}>
         Start tracking your games
-      </button>
+      </Button>
       {error && <p className="text-sm text-red-400">{error}</p>}
       <p className="text-center text-sm text-zinc-400">
         No email needed. Add one later to keep your Account on every phone.

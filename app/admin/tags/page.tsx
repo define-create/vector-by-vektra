@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { Button } from "@/components/Button";
 
 interface TagRow {
   tag: string;
@@ -115,14 +116,15 @@ export default function AdminTagsPage() {
           {tags.map((row) => <option key={row.tag} value={row.tag} />)}
         </datalist>
 
-        <button
-          type="button"
+        <Button
+          kind="secondary"
+          small
           onClick={handleRename}
           disabled={renaming || !fromTag.trim() || !toTag.trim() || fromTag.trim() === toTag.trim()}
-          className="self-start rounded-lg bg-zinc-700 px-5 py-2.5 text-sm font-medium text-zinc-100 hover:bg-zinc-600 disabled:opacity-40 transition-colors"
+          className="self-start"
         >
           {renaming ? "Renaming…" : "Apply Rename"}
-        </button>
+        </Button>
 
         {renameResult && <p className="text-sm text-emerald-400">{renameResult}</p>}
         {renameError && <p className="text-sm text-amber-400">{renameError}</p>}

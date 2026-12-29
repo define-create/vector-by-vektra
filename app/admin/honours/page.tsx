@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { clubDateLabel } from "@/lib/time/club-day";
 import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { HONOUR_NOTE_MAX, type GivenHonour, type Honour } from "@/lib/services/honours";
+import { Button } from "@/components/Button";
 
 interface Member {
   id: string;
@@ -16,8 +17,6 @@ interface Member {
 
 const FAILED = "That didn’t work. Please try again.";
 
-const quietButton =
-  "rounded-lg bg-zinc-800 px-4 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-700 disabled:opacity-40";
 const field =
   "w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none";
 
@@ -149,9 +148,9 @@ export default function AdminHonoursPage() {
           />
           <span className="text-xs text-zinc-500">Only they and this Club&apos;s Admins see it.</span>
         </label>
-        <button type="button" disabled={busy || !playerId || !badgeId} onClick={() => void give()} className={`${quietButton} self-start`}>
+        <Button kind="secondary" small disabled={busy || !playerId || !badgeId} onClick={() => void give()} className="self-start">
           Give Honour
-        </button>
+        </Button>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -172,15 +171,16 @@ export default function AdminHonoursPage() {
                 {h.note && <p className="text-sm text-zinc-500">{h.note}</p>}
                 <p className="text-xs text-zinc-500">{clubDateLabel(new Date(h.givenAt), now)}</p>
               </div>
-              <button
-                type="button"
+              <Button
+                kind="secondary"
+                small
                 disabled={busy}
                 aria-label={`Take back ${h.name} from ${h.playerName}`}
                 onClick={() => void change(`/api/admin/honours/${h.id}`, { action: "take_back" }, `${h.name} was taken back from ${h.playerName}.`)}
-                className={`${quietButton} shrink-0`}
+                className="shrink-0"
               >
                 Take back
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

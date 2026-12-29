@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import { Button, buttonClass } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -22,8 +23,7 @@ interface Props {
   triggerClassName?: string;
 }
 
-const TRIGGER_CLASS =
-  "flex-1 py-2.5 rounded-lg text-xs font-medium text-center text-emerald-400 border border-emerald-400/22 bg-[rgba(52,211,153,0.10)] transition-colors";
+const TRIGGER_CLASS = buttonClass({ kind: "secondary", small: true, className: "flex-1" });
 
 const SOMETHING_WENT_WRONG = "Something went wrong. Please try again.";
 
@@ -164,21 +164,13 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
                     )}
                   </div>
                   <div className="flex gap-2 mb-5">
-                    <button
-                      type="button"
-                      onClick={copyLink}
-                      className="flex-1 bg-zinc-50 text-zinc-900 font-mono text-xs font-bold rounded-xl py-3"
-                    >
+                    <Button kind="main" onClick={copyLink} className="flex-1">
                       {copied ? "Copied" : "Copy link"}
-                    </button>
+                    </Button>
                     {canShare && (
-                      <button
-                        type="button"
-                        onClick={shareLink}
-                        className="flex-1 bg-[#18181b] border border-zinc-800 text-zinc-200 font-mono text-xs font-bold rounded-xl py-3"
-                      >
+                      <Button kind="secondary" onClick={shareLink} className="flex-1">
                         Share
-                      </button>
+                      </Button>
                     )}
                   </div>
                 </>
@@ -205,14 +197,9 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
                         placeholder="their@email.com"
                         className="w-full bg-[#18181b] border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
                       />
-                      <button
-                        type="button"
-                        onClick={sendEmail}
-                        disabled={emailSending || !email.trim()}
-                        className="w-full bg-[#18181b] border border-zinc-800 rounded-xl py-3 text-sm font-semibold text-zinc-400 disabled:opacity-50"
-                      >
+                      <Button kind="secondary" full onClick={sendEmail} disabled={emailSending || !email.trim()}>
                         {emailSending ? "Sending…" : "Email the Invite →"}
-                      </button>
+                      </Button>
                     </>
                   )}
                 </>

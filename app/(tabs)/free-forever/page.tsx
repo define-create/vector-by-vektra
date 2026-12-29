@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { authOptions } from "@/lib/auth";
+import { ButtonLink } from "@/components/Button";
 
 /** What will always be free (#89). Plain words, no prices. */
 const FREE_FOREVER = [
@@ -36,12 +36,9 @@ export default async function FreeForeverPage() {
       </ul>
 
       <div className="mx-5 mb-5 mt-auto pt-4 flex">
-        <Link
-          href="/profile"
-          className="flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-center text-sm font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
-        >
+        <ButtonLink kind="secondary" href="/profile" className="flex-1">
           Back to Profile
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

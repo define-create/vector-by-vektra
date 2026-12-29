@@ -12,6 +12,7 @@ import { NO_CLUB } from "@/lib/clubs";
 import { openClubOf } from "@/lib/services/open-club";
 import { badgesHeldBy } from "@/lib/services/honours";
 import { BadgesHeld } from "@/components/players/BadgesHeld";
+import { ButtonLink } from "@/components/Button";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -91,12 +92,9 @@ export default async function ProfilePage() {
       {/* Sign Out + Close */}
       <div className="mx-5 mb-5 mt-auto pt-4 flex gap-3">
         <SignOutButton guest={session.user.guest} />
-        <Link
-          href="/command"
-          className="flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-center text-sm font-semibold text-zinc-300 hover:bg-zinc-800 hover:text-zinc-100 transition-colors"
-        >
+        <ButtonLink kind="secondary" href="/command" className="flex-1">
           Close
-        </Link>
+        </ButtonLink>
       </div>
     </div>
   );

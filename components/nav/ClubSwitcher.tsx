@@ -6,6 +6,7 @@ import type { ClubChoice } from "@/lib/services/open-club";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
 import { clubNameFor } from "@/lib/clubs";
 import { deviceTimeZone } from "@/lib/time/club-day";
+import { Button } from "@/components/Button";
 
 /**
  * The open Club's name at the top of the screen (#78). It opens a list of the
@@ -127,20 +128,12 @@ export function ClubSwitcher({
               />
               {startError && <p className="text-sm text-red-400">{startError}</p>}
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={close}
-                  className="flex-1 rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200"
-                >
+                <Button kind="secondary" small onClick={close} className="flex-1">
                   Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={switching}
-                  className="flex-1 rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-900 disabled:opacity-50"
-                >
+                </Button>
+                <Button kind="main" small type="submit" disabled={switching} className="flex-1">
                   Start
-                </button>
+                </Button>
               </div>
             </form>
           ) : (

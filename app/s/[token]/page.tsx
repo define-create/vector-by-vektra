@@ -4,6 +4,7 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { Wordmark } from "@/components/Wordmark";
 import { notFound } from "next/navigation";
+import { ButtonLink } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -168,12 +169,9 @@ export default async function SharePage(
         )}
 
         {/* CTA */}
-        <Link
-          href="/start"
-          className="mt-1 block w-full text-center bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors"
-        >
+        <ButtonLink kind="main" full href="/start" className="mt-1">
           See your own stats — join Vector
-        </Link>
+        </ButtonLink>
         <p className="text-center font-mono text-xs text-zinc-500">
           Already a member?{" "}
           <Link href="/sign-in" className="text-zinc-300 underline underline-offset-2">Sign in →</Link>

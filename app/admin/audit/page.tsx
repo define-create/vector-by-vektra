@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -132,25 +133,25 @@ export default function AdminAuditPage() {
       {/* Pagination */}
       {totalPages > 1 && (
         <div className="flex items-center gap-3">
-          <button
-            type="button"
+          <Button
+            kind="secondary"
+            small
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-40"
           >
             Prev
-          </button>
+          </Button>
           <span className="text-sm text-zinc-500">
             Page {page} of {totalPages}
           </span>
-          <button
-            type="button"
+          <Button
+            kind="secondary"
+            small
             disabled={page >= totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded-lg border border-zinc-700 px-3 py-1.5 text-sm text-zinc-400 disabled:opacity-40"
           >
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

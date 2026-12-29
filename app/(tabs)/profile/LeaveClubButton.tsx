@@ -2,9 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-
-const outline =
-  "flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-400 hover:border-zinc-500 hover:text-zinc-200 transition-colors disabled:opacity-50";
+import { Button } from "@/components/Button";
 
 /**
  * Leaving the open Club (#85), asked first. The Club leaves the switcher;
@@ -42,9 +40,9 @@ export function LeaveClubButton({ clubId, clubName }: { clubId: string; clubName
 
   if (!confirming) {
     return (
-      <button type="button" onClick={() => setConfirming(true)} className={`w-full ${outline}`}>
+      <Button kind="secondary" full onClick={() => setConfirming(true)}>
         Leave {clubName}
-      </button>
+      </Button>
     );
   }
   return (
@@ -58,12 +56,12 @@ export function LeaveClubButton({ clubId, clubName }: { clubId: string; clubName
         </p>
       )}
       <div className="flex gap-2">
-        <button type="button" onClick={() => setConfirming(false)} className={outline}>
+        <Button kind="secondary" onClick={() => setConfirming(false)} className="flex-1">
           Cancel
-        </button>
-        <button type="button" disabled={busy} onClick={leave} className={outline}>
+        </Button>
+        <Button kind="destructive" disabled={busy} onClick={leave} className="flex-1">
           Leave
-        </button>
+        </Button>
       </div>
     </div>
   );

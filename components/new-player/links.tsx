@@ -1,14 +1,12 @@
 import Link from "next/link";
+import { ButtonLink } from "@/components/Button";
 
 /** The one button to Enter, wherever there are no Matches to show yet (#95, #104). */
 export function RecordMatchButton({ children = "Record a Match" }: { children?: string }) {
   return (
-    <Link
-      href="/enter"
-      className="w-full rounded-lg bg-zinc-100 px-4 py-3 text-center text-base font-medium text-zinc-900"
-    >
+    <ButtonLink kind="main" full href="/enter">
       {children}
-    </Link>
+    </ButtonLink>
   );
 }
 

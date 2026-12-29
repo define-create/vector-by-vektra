@@ -4,6 +4,7 @@ import { Podium } from "@/components/events/Podium";
 import { type EventPlayer } from "@/lib/services/events";
 import { type PodiumSnapshot } from "@/lib/services/podium-share";
 import { eventDayAndClub, eventSize, formatClubDay } from "@/lib/podium-words";
+import { ButtonLink } from "@/components/Button";
 
 /** The Event's date, Club and size, as one line. */
 export function podiumSubtitle(snapshot: PodiumSnapshot): string {
@@ -45,12 +46,9 @@ export function SharedPodium({ snapshot }: { snapshot: PodiumSnapshot }) {
           Shared by {snapshot.sharedBy}. Results as of {formatClubDay(snapshot.sharedOn)}.
         </p>
 
-        <Link
-          href="/start"
-          className="block w-full text-center bg-zinc-50 text-zinc-900 font-semibold text-sm py-4 rounded-xl hover:bg-white transition-colors"
-        >
+        <ButtonLink kind="main" full href="/start">
           Keep your own Club&apos;s results — join Vector
-        </Link>
+        </ButtonLink>
         <p className="text-center font-mono text-xs text-zinc-500">
           Already a member?{" "}
           <Link href="/sign-in" className="text-zinc-300 underline underline-offset-2">Sign in →</Link>

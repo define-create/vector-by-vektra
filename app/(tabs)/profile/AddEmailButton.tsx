@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { GuestEmailSheet } from "@/components/auth/GuestEmailSheet";
-import { emailAskButton } from "@/components/auth/AdminEmailAsk";
+import { Button } from "@/components/Button";
 
 /**
  * "Add your email" on a Guest's Profile (#103): the same code flow as the
@@ -17,9 +17,9 @@ export function AddEmailButton() {
   return (
     <>
       <p className="text-sm text-zinc-400">Add your email to keep your Account if you lose your phone.</p>
-      <button type="button" onClick={() => setAdding(true)} className={`self-start mt-1 ${emailAskButton}`}>
+      <Button kind="secondary" small onClick={() => setAdding(true)} className="self-start mt-1">
         Add your email
-      </button>
+      </Button>
       {adding && (
         <GuestEmailSheet
           onAdded={() => setAdded(true)}

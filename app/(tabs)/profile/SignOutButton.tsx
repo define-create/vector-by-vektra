@@ -3,9 +3,8 @@
 import { useState } from "react";
 import { signOut } from "next-auth/react";
 import { forgetGuestOnThisDevice, START_AFTER_GUEST, START_SCREEN } from "@/lib/after-sign-in";
+import { Button } from "@/components/Button";
 
-const outline =
-  "flex-1 rounded-xl border border-zinc-700 px-4 py-3 text-sm font-medium text-zinc-400 hover:border-zinc-500 hover:text-zinc-200 transition-colors";
 
 /**
  * A Guest (#60) has no email to sign back in with: it's warned first, and its
@@ -26,20 +25,20 @@ export function SignOutButton({ guest }: { guest: boolean }) {
           You can&apos;t sign back in to a Guest. Your Matches stay, and an Admin can reconnect them.
         </p>
         <div className="flex gap-2">
-          <button type="button" onClick={signOutNow} className={outline}>
+          <Button kind="secondary" onClick={signOutNow} className="flex-1">
             Sign out anyway
-          </button>
-          <button type="button" onClick={() => setConfirming(false)} className={outline}>
+          </Button>
+          <Button kind="secondary" onClick={() => setConfirming(false)} className="flex-1">
             Stay
-          </button>
+          </Button>
         </div>
       </div>
     );
   }
 
   return (
-    <button type="button" onClick={() => (guest ? setConfirming(true) : signOutNow())} className={outline}>
+    <Button kind="secondary" onClick={() => (guest ? setConfirming(true) : signOutNow())} className="flex-1">
       Sign Out
-    </button>
+    </Button>
   );
 }

@@ -90,6 +90,8 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
 - **Disabled:** a zinc-800 fill with zinc-600 words.
 - **Placement:** full width at the bottom of a form or sheet, and inline everywhere else.
 
+Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a button, a link that looks like a button, and the icon button. A screen gives it only its spacing, never its own colours or size.
+
 ## Cards, lists and sheets
 
 - **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card, and the `card` class gives all of it. `bg-card` is its colour alone.
