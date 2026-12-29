@@ -147,6 +147,14 @@ _Avoid_: label, event tag
 The **Players** expected or present at an **Event**, offered first when recording its **Matches**.
 _Avoid_: group, list, check-in, pool
 
+**Court**:
+One of several numbered places where **Matches** are played at the same time.
+_Avoid_: table, field
+
+**Round**:
+The **Matches** played at the same time, one on each **Court**, before the **Players** change **Courts**.
+_Avoid_: heat, rotation, set
+
 **Leaderboard**:
 The **Players** of an **Event** ranked by **Match** wins, with ties broken by **Head-to-Head**. Players still level share a rank.
 _Avoid_: standings, results
