@@ -35,7 +35,7 @@ it("asks only for an email, then signs the new Account in with the emailed code"
   render(<RegisterPage />);
   expect(screen.queryByPlaceholderText(/password/i)).not.toBeInTheDocument();
 
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: "jordan@example.com" } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: "jordan@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
   const first = (await screen.findAllByRole("textbox", { name: /digit/i }))[0];
   fireEvent.change(first, { target: { value: "482913" } });

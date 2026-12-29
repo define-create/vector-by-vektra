@@ -7,12 +7,9 @@ import { BADGES_BESIDE_A_NAME, type HeldBadge } from "@/lib/services/honours";
 import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { BadgeRow } from "@/components/players/BadgeRow";
 import { BottomSheet } from "@/components/BottomSheet";
+import { Chip } from "@/components/Chip";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
-
-const PILL = "rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50";
-const PILL_ON = `${PILL} border-emerald-700 bg-emerald-950 text-emerald-300`;
-const PILL_OFF = `${PILL} border-zinc-700 text-zinc-400 hover:text-zinc-200`;
 
 /**
  * Your Badges, on the Player's Profile (#90, #110): each Badge they hold, with
@@ -70,15 +67,9 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
         {badges.map((b) => (
           <BadgeRow key={b.givenId} badge={b} from={b.clubName ?? "Every Club"}>
             {b.note && <p className="text-sm text-zinc-200">“{b.note}”</p>}
-            <button
-              type="button"
-              aria-pressed={b.chosen}
-              disabled={busy}
-              onClick={() => toggle(b)}
-              className={`mt-1.5 self-start ${b.chosen ? PILL_ON : PILL_OFF}`}
-            >
-              {b.chosen ? "✓ Beside my name" : "Show beside my name"}
-            </button>
+            <Chip picked={b.chosen} disabled={busy} onClick={() => toggle(b)} className="mt-1.5 self-start">
+              {b.chosen ? "Beside my name" : "Show beside my name"}
+            </Chip>
           </BadgeRow>
         ))}
       </ul>

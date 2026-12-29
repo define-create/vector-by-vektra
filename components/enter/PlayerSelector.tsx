@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import { FIELD_LABEL, SearchField } from "@/components/Field";
+import { XIcon } from "@/components/VectorIcons";
 
 interface Player {
   id: string;
@@ -12,17 +14,14 @@ interface Player {
 }
 
 interface PlayerSelectorProps {
-  label?: string;
+  /** Above the search, and above the Player once chosen. */
+  label: string;
   value: { id?: string; name?: string; rating?: number; matchCount?: number } | null;
   onChange: (value: { id?: string; name?: string; rating?: number; matchCount?: number; claimed?: boolean } | null) => void;
   /** Called when disambiguation state changes — true means "ok to proceed" */
   onDisambiguated?: (confirmed: boolean) => void;
   /** IDs of players already selected elsewhere (excluded from results) */
   excludeIds?: string[];
-  /** When true, briefly flashes an emerald ring on the input to signal it was just filled */
-  flashConfirm?: boolean;
-  /** When true, the empty input gets a dashed emerald border: the next recent-player chip lands here */
-  isNextTarget?: boolean;
 }
 
 const EMPTY_IDS: string[] = [];
@@ -47,8 +46,6 @@ export default function PlayerSelector({
   onChange,
   onDisambiguated,
   excludeIds = EMPTY_IDS,
-  flashConfirm = false,
-  isNextTarget = false,
 }: PlayerSelectorProps) {
   const [inputValue, setInputValue] = useState(
     value?.name ?? "",
@@ -58,7 +55,6 @@ export default function PlayerSelector({
   const [loading, setLoading] = useState(false);
   const [matchWarning, setMatchWarning] = useState<Player[]>([]);
   const [confirmedNew, setConfirmedNew] = useState(false);
-  const [flashing, setFlashing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const skipNextSearchRef = useRef(value?.id != null);
   const isSelectedRef = useRef(value?.id != null);
@@ -86,17 +82,6 @@ export default function PlayerSelector({
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value?.id, value?.name]);
-
-  // Flash animation triggered by parent chip-tap assignment
-  useEffect(() => {
-    if (!flashConfirm) {
-      setFlashing(false); // cancel glow if flashSlot moved to another slot before timer fired
-      return;
-    }
-    setFlashing(true);
-    const t = setTimeout(() => setFlashing(false), 600);
-    return () => clearTimeout(t);
-  }, [flashConfirm]);
 
   const selectPlayer = useCallback(
     (player: Player) => {
@@ -225,10 +210,8 @@ export default function PlayerSelector({
   const showDropdown = open && !showWarning;
 
   return (
-    <div ref={containerRef} className="flex flex-col gap-1">
-      {label && <label className="text-base font-medium text-zinc-400">{label}</label>}
-
-      {/* Text input / selected display */}
+    <div ref={containerRef}>
+      {/* The search, or the Player chosen */}
       <div className="relative">
         {value?.id ? (() => {
           const sel = results.find((p) => p.id === value.id);
@@ -238,27 +221,27 @@ export default function PlayerSelector({
             ? ` · ${Math.round(rating)} · ${matchCount && matchCount > 0 ? `${matchCount} matches` : "No matches yet"}`
             : "";
           return (
-            <div className={[
-              "w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 flex items-center justify-between transition",
-              flashing ? "ring-2 ring-emerald-400" : "",
-            ].join(" ").trim()}>
-              <div className="flex items-baseline min-w-0 flex-1">
-                <span className="text-base text-zinc-50 truncate">{value.name}</span>
-                {meta && <span className="text-sm text-emerald-400 shrink-0 ml-1.5">{meta}</span>}
+            <div className="flex flex-col gap-1.5">
+              <p className={FIELD_LABEL}>{label}</p>
+              <div className="flex h-12 w-full items-center justify-between rounded-control border border-line bg-card px-4">
+                <div className="flex items-baseline min-w-0 flex-1">
+                  <span className="text-base text-ink truncate">{value.name}</span>
+                  {meta && <span className="text-sm text-emerald-400 shrink-0 ml-1.5">{meta}</span>}
+                </div>
+                <button
+                  type="button"
+                  onClick={clearSelection}
+                  aria-label="Clear selection"
+                  className="relative ml-2 shrink-0 text-meta after:absolute after:-inset-3"
+                >
+                  <XIcon />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={clearSelection}
-                aria-label="Clear selection"
-                className="ml-2 shrink-0 text-zinc-400 hover:text-zinc-200"
-              >
-                ✕
-              </button>
             </div>
           );
         })() : (
-          <input
-            type="text"
+          <SearchField
+            label={label}
             value={inputValue}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
@@ -266,11 +249,6 @@ export default function PlayerSelector({
               if (results.length > 0 && !showWarning) setOpen(true);
             }}
             placeholder="Search or type a name…"
-            className={[
-              "w-full rounded-control border bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none transition",
-              isNextTarget ? "border-dashed border-emerald-500/60" : "border-zinc-600",
-              flashing ? "ring-2 ring-emerald-400" : "",
-            ].join(" ").trim()}
           />
         )}
 

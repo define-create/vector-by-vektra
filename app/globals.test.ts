@@ -157,3 +157,14 @@ describe("the card: one class", () => {
     }
   });
 });
+
+describe("on a phone", () => {
+  it("keeps every input's words at 16px, ahead of any smaller size a screen gives it, so iOS doesn't zoom in (#119)", () => {
+    const css = build(["text-sm"]);
+    const rule = /@media \(max-width: 640px\) \{\s*input, select, textarea \{\s*font-size: 16px;\s*\}\s*\}/.exec(css);
+    expect(rule).not.toBeNull();
+    // Outside Tailwind's layers, so it wins over text-sm, which is in one.
+    const before = css.slice(0, rule!.index);
+    expect(before.split("{").length).toBe(before.split("}").length);
+  });
+});

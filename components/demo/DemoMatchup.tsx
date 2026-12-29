@@ -4,6 +4,7 @@ import type { DemoLineup, DemoMatchupData } from "@/lib/demo/screens";
 import { DemoFrame } from "./DemoFrame";
 import { DemoTag } from "./DemoTag";
 import { Button } from "@/components/Button";
+import { Picker } from "@/components/Field";
 
 const SLOTS: { key: keyof DemoLineup; label: string }[] = [
   { key: "partner", label: "Partner" },
@@ -32,20 +33,13 @@ export function DemoMatchup({ clubName, viewer, players, lineup, projection }: D
 
         <form method="get" action="/demo/matchup" className="card flex flex-col gap-3">
           {SLOTS.map((slot) => (
-            <label key={slot.key} className="flex items-center justify-between gap-3 text-sm text-zinc-400">
-              {slot.label}
-              <select
-                name={slot.key}
-                defaultValue={lineup[slot.key]}
-                className="w-48 rounded-control border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
-              >
-                {players.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Picker key={slot.key} label={slot.label} name={slot.key} defaultValue={lineup[slot.key]}>
+              {players.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </Picker>
           ))}
           <Button kind="main" full type="submit">
             Show

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
+import { Switch } from "@/components/Switch";
 
 const PREDICTION_INFO = {
   label: "Match Projections",
@@ -32,22 +33,14 @@ export function OptOutPredictionsToggle({ optOutPredictions }: Props) {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <input
-        type="checkbox"
-        id="predictions-opt-in"
-        checked={!optedOut}
-        onChange={toggle}
-        disabled={saving}
-        className="h-4 w-4 accent-zinc-300 cursor-pointer"
-      />
-      <label
-        htmlFor="predictions-opt-in"
-        className="text-sm text-zinc-200 cursor-pointer select-none"
-      >
-        Include me in projections
-      </label>
-      <MetricInfoSheet metric={PREDICTION_INFO} />
+    <div className="flex items-center gap-3">
+      <span className="flex flex-1 items-center gap-2">
+        <span id="predictions-opt-in" className="text-sm text-zinc-200">
+          Include me in projections
+        </span>
+        <MetricInfoSheet metric={PREDICTION_INFO} />
+      </span>
+      <Switch labelledBy="predictions-opt-in" checked={!optedOut} onChange={toggle} disabled={saving} />
     </div>
   );
 }

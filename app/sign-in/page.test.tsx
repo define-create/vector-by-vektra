@@ -36,7 +36,7 @@ beforeEach(() => {
 
 async function askForCode(email = "riley@example.com") {
   render(<SignInPage />);
-  fireEvent.change(screen.getByPlaceholderText("Email"), { target: { value: email } });
+  fireEvent.change(screen.getByLabelText("Email"), { target: { value: email } });
   fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
   await screen.findByText(/check your email/i);
 }

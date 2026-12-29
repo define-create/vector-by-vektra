@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import GameScoreInput, { type GameScore } from "@/components/enter/GameScoreInput";
 import EditTimer from "@/components/command/EditTimer";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Props {
   matchId: string;
@@ -116,16 +117,7 @@ export default function EditMatchClient({
       <GameScoreInput games={games} onChange={setGames} />
 
       {/* Tag — editable */}
-      <div className="flex flex-col gap-2">
-        <p className={label}>Event (optional)</p>
-        <input
-          type="text"
-          value={tag}
-          onChange={(e) => setTag(e.target.value)}
-          placeholder="e.g. Winter League"
-          className="w-full rounded-control border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
-        />
-      </div>
+      <Field label="Event (optional)" type="text" value={tag} onChange={(e) => setTag(e.target.value)} placeholder="e.g. Winter League" />
 
       {/* Correction window countdown: until midnight on the day it was recorded */}
       <div className="card flex items-center justify-between">

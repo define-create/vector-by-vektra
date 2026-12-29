@@ -4,9 +4,7 @@ import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/Button";
-
-const inputClass =
-  "w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
+import { Field } from "@/components/Field";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -15,6 +13,7 @@ function ResetPasswordForm() {
 
   const [form, setForm] = useState({ password: "", confirm: "" });
   const [error, setError] = useState<string | null>(null);
+  const [mismatch, setMismatch] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (!token) {
@@ -40,11 +39,8 @@ function ResetPasswordForm() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-
-    if (form.password !== form.confirm) {
-      setError("Passwords do not match.");
-      return;
-    }
+    setMismatch(form.password !== form.confirm);
+    if (form.password !== form.confirm) return;
 
     setLoading(true);
     try {
@@ -70,23 +66,22 @@ function ResetPasswordForm() {
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <input
+        <Field
+          label="New password"
           type="password"
-          placeholder="New password"
           value={form.password}
           onChange={update("password")}
           required
           autoComplete="new-password"
-          className={inputClass}
         />
-        <input
+        <Field
+          label="Confirm new password"
           type="password"
-          placeholder="Confirm new password"
           value={form.confirm}
           onChange={update("confirm")}
           required
           autoComplete="new-password"
-          className={inputClass}
+          problem={mismatch ? "Passwords do not match." : null}
         />
 
         {error && (

@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Field, TextArea } from "@/components/Field";
 
 interface Props {
   open: boolean;
@@ -96,42 +97,24 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
     </p>
 
     {/* Subject */}
-    <div className="flex flex-col gap-1">
-      <label
-        htmlFor="feedback-subject"
-        className="text-xs font-medium uppercase tracking-widest text-zinc-500"
-      >
-        Subject <span className="normal-case tracking-normal text-zinc-600">(optional)</span>
-      </label>
-      <input
-        id="feedback-subject"
-        type="text"
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-        maxLength={200}
-        placeholder="e.g. Bug report, feature idea…"
-        className="w-full rounded-control border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
-      />
-    </div>
+    <Field
+      label={<>Subject <span className="text-meta">(optional)</span></>}
+      type="text"
+      value={subject}
+      onChange={(e) => setSubject(e.target.value)}
+      maxLength={200}
+      placeholder="e.g. Bug report, feature idea…"
+    />
 
     {/* Message */}
-    <div className="flex flex-col gap-1">
-      <label
-        htmlFor="feedback-message"
-        className="text-xs font-medium uppercase tracking-widest text-zinc-500"
-      >
-        Message
-      </label>
-      <textarea
-        id="feedback-message"
-        value={message}
-        onChange={(e) => setMessage(e.target.value)}
-        maxLength={2000}
-        rows={5}
-        placeholder="Tell us what's on your mind…"
-        className="w-full resize-none rounded-control border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
-      />
-    </div>
+    <TextArea
+      label="Message"
+      value={message}
+      onChange={(e) => setMessage(e.target.value)}
+      maxLength={2000}
+      rows={5}
+      placeholder="Tell us what's on your mind…"
+    />
 
     {/* Error */}
     {error && <p className="text-sm text-red-400">{error}</p>}

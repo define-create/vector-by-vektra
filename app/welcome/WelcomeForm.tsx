@@ -8,6 +8,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 export default function WelcomeForm({ initialName }: { initialName: string }) {
   const router = useRouter();
@@ -45,17 +46,15 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
     <div className="min-h-screen flex items-center justify-center px-4">
       <form onSubmit={save} className="w-full max-w-sm space-y-3">
         <h1 className="text-2xl font-semibold">What&apos;s your nickname (visible to others)?</h1>
-        <input
-          aria-label="Your nickname"
-          placeholder="Your nickname"
+        <Field
+          label="Your nickname"
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"
           autoFocus
           maxLength={MAX_NAME_LENGTH}
-          className="w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
+          problem={error}
         />
-        {error && <p className="text-red-400 text-sm">{error}</p>}
         <Button kind="main" full type="submit" disabled={saving}>
           {saving ? "Saving…" : "Continue"}
         </Button>

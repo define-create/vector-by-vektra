@@ -5,6 +5,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 /**
  * "Start tracking your games" on the Start screen (#83, #96): someone who
@@ -49,22 +50,19 @@ export default function StartTracking() {
 
   return (
     <form onSubmit={start} className="flex flex-col gap-3">
-      <label className="text-sm text-zinc-300">
-        What&apos;s your nickname (visible to others)?
-        <input
-          placeholder="Your nickname"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          maxLength={MAX_NAME_LENGTH}
-          autoComplete="name"
-          className="mt-2 w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base text-zinc-50 outline-none focus:border-zinc-600 placeholder:text-zinc-600"
-        />
-      </label>
+      <Field
+        label={<>What&apos;s your nickname (visible to others)?</>}
+        placeholder="Your nickname"
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        required
+        maxLength={MAX_NAME_LENGTH}
+        autoComplete="name"
+        problem={error}
+      />
       <Button kind="main" full type="submit" disabled={busy}>
         Start tracking your games
       </Button>
-      {error && <p className="text-sm text-red-400">{error}</p>}
       <p className="text-center text-sm text-zinc-400">
         No email needed. Add one later to keep your Account on every phone.
       </p>

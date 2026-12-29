@@ -7,6 +7,7 @@ import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
 import { clubNameFor } from "@/lib/clubs";
 import { deviceTimeZone } from "@/lib/time/club-day";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 /**
  * The open Club's name at the top of the screen (#78). It opens a list of the
@@ -114,19 +115,16 @@ export function ClubSwitcher({
               onSubmit={start}
               className="absolute left-1/2 z-50 mt-2 w-64 -translate-x-1/2 space-y-2 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-lg"
             >
-              <label htmlFor="new-club-name" className="block text-sm text-zinc-400">
-                Club name
-              </label>
-              <input
+              <Field
+                label="Club name"
                 id="new-club-name"
                 value={newName}
                 onChange={(e) => setNewName(e.target.value)}
                 required
                 maxLength={MAX_CLUB_NAME_LENGTH}
                 autoFocus
-                className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-base outline-none focus:border-zinc-600"
+                problem={startError}
               />
-              {startError && <p className="text-sm text-red-400">{startError}</p>}
               <div className="flex gap-2">
                 <Button kind="secondary" small onClick={close} className="flex-1">
                   Cancel

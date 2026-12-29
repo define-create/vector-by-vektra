@@ -12,6 +12,7 @@ import Link from "next/link";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import type { NameMatches } from "@/lib/services/joining";
 import { Button, ButtonLink } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Props {
   token: string;
@@ -120,18 +121,16 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
     <form onSubmit={join} className="space-y-3">
       <h1 className="text-2xl font-semibold">Join {clubName}</h1>
       <p className="text-base text-zinc-500">Type your name and you&apos;re in.</p>
-      <input
-        aria-label="Your name"
-        placeholder="Your name"
+      <Field
+        label="Your name"
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
         maxLength={MAX_NAME_LENGTH}
         autoComplete="name"
         autoFocus
-        className="w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
+        problem={error}
       />
-      {error && <p className="text-red-400 text-sm">{error}</p>}
       <Button kind="main" full type="submit" disabled={busy}>
         {busy ? "Joining…" : "Join"}
       </Button>

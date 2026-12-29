@@ -122,14 +122,17 @@ Each is one piece: the `card` class, the list and its rows in [components/List.t
   - **Typing:** a 2px emerald-500 ring.
   - **A problem:** a 2px rose-400 ring, with the reason in words below it (13px, rose-400).
 - **Search.** A field with a search icon at its start.
-- **Chips** pick Players. Each is a 36px pill, zinc-800 with zinc-200 words.
+- **Chips** pick Players, and the Badges shown beside a name. Each is a 36px pill, zinc-800 with zinc-200 words.
   - **Picked:** emerald-500 at 14%, with emerald-400 words, a 1px emerald-500 edge and a check.
 - **Segmented control.** This is how a page shows tabs inside itself, such as the Stats tabs.
   - The track is zinc-900, with 3px inside and 13px corners.
   - Each segment is 36px tall, with 10px corners and 14px semibold words.
   - The chosen segment is zinc-700 with zinc-50 words. The others have zinc-400 words.
 - **Picker** (choose one of many): it looks like a field, with a chevron at its end.
-- **Switch** (on or off): 48 × 28. It is emerald-500 when on and zinc-700 when off, with a white knob.
+- **Switch** (on or off): 48 × 28. It is emerald-500 when on and zinc-700 when off, with a white knob. Every on/off setting is a switch, never a checkbox.
+- **Phones.** Inputs are 16px on phones, so iOS doesn't zoom in. No screen makes them smaller there.
+
+Each is one piece: the field, the box for longer words, the search field and the picker in [components/Field.tsx](../components/Field.tsx), the chip in [components/Chip.tsx](../components/Chip.tsx), and the switch in [components/Switch.tsx](../components/Switch.tsx). Enter Match keeps its own. A code's six boxes and a Game's score boxes aren't fields, but the code's boxes take a field's colours and rings.
 
 ## Messages, empty screens and loading
 

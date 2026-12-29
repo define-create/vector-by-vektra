@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button, buttonClass } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -169,20 +170,17 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
               <div className="h-px bg-[#1c1c1f] mb-5" />
 
               {/* Send by email */}
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
-                Send by email{" "}
-                <span className="font-normal normal-case tracking-normal text-zinc-500">— optional</span>
-              </p>
               {emailSent ? (
                 <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
               ) : (
                 <>
-                  <input
+                  <Field
+                    label={<>Send by email <span className="text-meta">(optional)</span></>}
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="their@email.com"
-                    className="w-full bg-[#18181b] border border-zinc-800 rounded-control px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
+                    className="mb-2.5"
                   />
                   <Button kind="secondary" full onClick={sendEmail} disabled={emailSending || !email.trim()}>
                     {emailSending ? "Sending…" : "Email the Invite →"}

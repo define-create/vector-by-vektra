@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import PlayerSelector from "@/components/enter/PlayerSelector";
+import { Chip } from "@/components/Chip";
 
 interface RecentPlayer {
   id: string;
@@ -92,16 +93,11 @@ export default function PlayerPairSelector({
     <div className="flex flex-col gap-5">
       {/* Recent players chip strip */}
       {availableChips.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {availableChips.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => assignChip(p)}
-              className="flex-shrink-0 rounded-full bg-zinc-700 px-3 py-1 text-sm text-zinc-200 hover:bg-zinc-600 active:bg-zinc-500 transition-colors"
-            >
+            <Chip key={p.id} onClick={() => assignChip(p)}>
               {p.displayName}
-            </button>
+            </Chip>
           ))}
         </div>
       )}

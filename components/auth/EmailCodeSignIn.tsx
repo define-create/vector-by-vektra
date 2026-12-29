@@ -8,6 +8,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import CodeBoxes, { emptyCode } from "@/components/auth/CodeBoxes";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Props {
   /** Called once the code has signed someone in. */
@@ -15,9 +16,6 @@ interface Props {
   /** Ask for a code for this email only, without asking for it. */
   fixedEmail?: string;
 }
-
-const inputClass =
-  "w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
 
 export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   const [email, setEmail] = useState(fixedEmail ?? "");
@@ -82,8 +80,7 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
             We sent a 6-digit code to <span className="text-zinc-300">{codeSentTo}</span>.
           </p>
         </div>
-        <CodeBoxes digits={digits} onChange={setDigits} onComplete={signInWithCode} disabled={loading} />
-        {error && <p className="text-red-400 text-sm">{error}</p>}
+        <CodeBoxes digits={digits} onChange={setDigits} onComplete={signInWithCode} disabled={loading} problem={error} />
         <div className="flex justify-between">
           <Button kind="quiet" small onClick={() => askForCode()} disabled={loading}>
             Send a new code
@@ -107,18 +104,19 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
 
   return (
     <form onSubmit={askForCode} className="space-y-3">
-      {!fixedEmail && (
-        <input
+      {fixedEmail ? (
+        error && <p className="text-caption text-rose-400">{error}</p>
+      ) : (
+        <Field
+          label="Email"
           type="email"
-          placeholder="Email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           autoComplete="email"
-          className={inputClass}
+          problem={error}
         />
       )}
-      {error && <p className="text-red-400 text-sm">{error}</p>}
       <Button kind="main" full type="submit" disabled={loading} className="mt-1">
         {loading ? "Sending…" : "Email me a code"}
       </Button>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { SearchField } from "@/components/Field";
 
 interface TagSelectorProps {
   value: string | null;
@@ -37,11 +38,8 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
 
   return (
     <div className="relative">
-      <label className="text-sm uppercase tracking-widest text-zinc-500 mb-2 block">
-        Event Tag
-      </label>
-      <input
-        type="text"
+      <SearchField
+        label="Event Tag"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -51,7 +49,6 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search or select an event…"
-        className="w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
       />
 
       {open && filtered.length > 0 && (

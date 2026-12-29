@@ -52,7 +52,7 @@ it("counts the places beside the name, and marks the chosen Badges", () => {
   render(<BadgesHeld badges={[founders, { ...sport, chosen: true }]} />);
 
   expect(screen.getByText("Beside your name: 1 of 2")).toBeInTheDocument();
-  expect(within(row("Good Sport")).getByRole("button", { name: "✓ Beside my name" })).toHaveAttribute("aria-pressed", "true");
+  expect(within(row("Good Sport")).getByRole("button", { name: "Beside my name" })).toHaveAttribute("aria-pressed", "true");
   expect(within(row("Founders")).getByRole("button", { name: "Show beside my name" })).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -61,7 +61,7 @@ it("shows a Badge beside the name, or stops, with one tap", async () => {
 
   fireEvent.click(within(row("Founders")).getByRole("button", { name: "Show beside my name" }));
   await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
-  fireEvent.click(within(row("Good Sport")).getByRole("button", { name: "✓ Beside my name" }));
+  fireEvent.click(within(row("Good Sport")).getByRole("button", { name: "Beside my name" }));
   await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(2));
 
   expect(sent()).toEqual([

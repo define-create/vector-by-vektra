@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Props {
   displayName: string;
@@ -67,15 +68,16 @@ export function DisplayNameEdit({ displayName }: Props) {
 
   return (
     <div className="flex flex-col gap-2">
+      <Field
+        label="Display name"
+        type="text"
+        value={value}
+        onChange={(e) => { setValue(e.target.value); setError(null); }}
+        maxLength={50}
+        autoFocus
+        problem={error}
+      />
       <div className="flex items-center gap-2">
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => { setValue(e.target.value); setError(null); }}
-          maxLength={50}
-          autoFocus
-          className="rounded-control border border-zinc-600 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
-        />
         <Button kind="main" small onClick={save} disabled={saving || !value.trim() || value.trim() === displayName}>
           {saving ? "Saving…" : "Save"}
         </Button>
@@ -83,7 +85,6 @@ export function DisplayNameEdit({ displayName }: Props) {
           Cancel
         </Button>
       </div>
-      {error && <p className="text-xs text-amber-400">{error}</p>}
     </div>
   );
 }

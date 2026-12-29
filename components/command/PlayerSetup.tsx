@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
 import { ASK_FOR_INVITE } from "@/lib/invites";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Player {
   id: string;
@@ -179,7 +180,8 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
         </div>
 
         <div className="border-t border-zinc-700/50 pt-3 flex flex-col gap-3">
-          <input
+          <Field
+            label="Your display name"
             type="text"
             value={displayName}
             onChange={(e) => {
@@ -187,8 +189,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
               setCreateError(null);
               setWarningDismissed(false);
             }}
-            placeholder="Your display name…"
-            className="w-full rounded-control border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
+            problem={createError}
           />
 
           {/* Warning — similar unclaimed profiles found */}
@@ -234,7 +235,6 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
               {creating ? "Creating…" : "Create my Player"}
             </Button>
           )}
-          {createError && <p className="text-sm text-amber-400">{createError}</p>}
         </div>
       </div>
     </div>

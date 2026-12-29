@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { type CommandFilter } from "@/lib/services/command";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Field } from "@/components/Field";
 
 interface Props {
   open: boolean;
@@ -120,24 +121,8 @@ function OpenFilterSheet({ onClose, currentFilter, tags, tagsLoaded }: OpenProps
         {/* Date Range panel */}
         {tab === "date" && (
           <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium uppercase tracking-widest text-zinc-500">From</label>
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                className="w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 text-zinc-50 focus:border-zinc-400 focus:outline-none text-sm"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="text-xs font-medium uppercase tracking-widest text-zinc-500">To</label>
-              <input
-                type="date"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                className="w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 text-zinc-50 focus:border-zinc-400 focus:outline-none text-sm"
-              />
-            </div>
+            <Field label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
+            <Field label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
         )}
 

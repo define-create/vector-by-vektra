@@ -9,6 +9,7 @@ import InviteButton from "@/components/players/InviteButton";
 import ProLabel from "@/components/ProLabel";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
+import { Switch } from "@/components/Switch";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -183,25 +184,8 @@ export default function MatchupsClient({
 
       {/* "Analyze any four players": for everyone since #88 */}
       <div className="card flex items-center gap-3">
-        <span className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
-        <button
-          type="button"
-          onClick={toggleAnyFour}
-          className={[
-            "relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200",
-            anyFour ? "bg-emerald-500" : "bg-zinc-600",
-          ].join(" ")}
-          role="switch"
-          aria-checked={anyFour}
-          aria-label="Analyze any four players"
-        >
-          <span
-            className={[
-              "pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200",
-              anyFour ? "translate-x-5" : "translate-x-0",
-            ].join(" ")}
-          />
-        </button>
+        <span id="any-four" className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
+        <Switch labelledBy="any-four" checked={anyFour} onChange={toggleAnyFour} />
       </div>
 
       {/* Collapsible player selector */}
