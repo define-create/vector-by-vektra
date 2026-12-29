@@ -50,7 +50,7 @@ Geist, in eight styles. Each style has one size and one weight.
 | Small | 14 / 20 | regular | list rows, secondary lines | `text-small` |
 | Caption | 13 / 18 | regular | dates, counts, notes: **the smallest words** | `text-caption` |
 | Label | 12 / 16, caps, +8% tracking | semibold | section labels only | `text-label` |
-| Big number | 56 / 56, −2% tracking | bold | a Rating at the top of a screen | `text-big` |
+| Big number | 56 / 59, −2% tracking | bold | a Rating at the top of a screen | `text-big` |
 | Number | 20 / 28 | bold | Win Rate, scores, Ratings in a list | `text-number` |
 
 - One class gives the whole style: its size, line height, weight and tracking.

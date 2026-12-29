@@ -15,19 +15,27 @@ const NAMES = [
   "AlertTriangleIcon", "SearchIcon", "TrophyIcon", "CalendarIcon", "UsersIcon", "CopyIcon", "FlagIcon", "BoltIcon",
 ] as const;
 
-type IconComponent = (props: { size?: number; label?: string; className?: string }) => React.ReactElement;
-const icon = (name: string) => (Icons as unknown as Record<string, IconComponent>)[name];
+const svgOf = (container: HTMLElement) => container.querySelector("svg")!;
 
 it("has the 21 icons, and no others", () => {
   expect(Object.keys(Icons).filter((k) => k.endsWith("Icon")).sort()).toEqual([...NAMES].sort());
 });
 
+it("gives every icon its own drawing", () => {
+  const drawings = NAMES.map((name) => {
+    const Icon = Icons[name];
+    return svgOf(render(<Icon />).container).innerHTML;
+  });
+  expect(drawings.every((d) => d.includes(" d=\""))).toBe(true);
+  expect(new Set(drawings).size).toBe(NAMES.length);
+});
+
 describe.each(NAMES)("%s", (name) => {
-  const Icon = icon(name);
+  const Icon = Icons[name];
 
   it("is hidden from screen readers without a name", () => {
     const { container } = render(<Icon />);
-    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(svgOf(container)).toHaveAttribute("aria-hidden", "true");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
@@ -36,36 +44,22 @@ describe.each(NAMES)("%s", (name) => {
     expect(screen.getByRole("img", { name: "Open it" })).toBeInTheDocument();
   });
 
-  it("draws its shape", () => {
-    const { container } = render(<Icon />);
-    expect(container.querySelectorAll("svg path").length).toBeGreaterThan(0);
-  });
-});
-
-describe("drawing", () => {
   it("draws on a 24px grid with a 1.75 line in the current colour", () => {
-    const { container } = render(<Icons.HomeIcon />);
-    const svg = container.querySelector("svg")!;
+    const svg = svgOf(render(<Icon />).container);
     expect(svg).toHaveAttribute("viewBox", "0 0 24 24");
     expect(svg).toHaveAttribute("fill", "none");
     expect(svg).toHaveAttribute("stroke", "currentColor");
     expect(svg).toHaveAttribute("stroke-width", "1.75");
   });
 
-  it("is 20px unless sized", () => {
-    const { container } = render(<Icons.HomeIcon />);
-    expect(container.querySelector("svg")).toHaveAttribute("width", "20");
-    expect(container.querySelector("svg")).toHaveAttribute("height", "20");
-  });
-
-  it("is sized by a prop", () => {
-    const { container } = render(<Icons.HomeIcon size={24} />);
-    expect(container.querySelector("svg")).toHaveAttribute("width", "24");
-    expect(container.querySelector("svg")).toHaveAttribute("height", "24");
+  it("is 20px unless sized, and sized by a prop", () => {
+    expect(svgOf(render(<Icon />).container)).toHaveAttribute("width", "20");
+    const sized = svgOf(render(<Icon size={24} />).container);
+    expect(sized).toHaveAttribute("width", "24");
+    expect(sized).toHaveAttribute("height", "24");
   });
 
   it("takes a class, for its colour or place", () => {
-    const { container } = render(<Icons.HomeIcon className="text-meta" />);
-    expect(container.querySelector("svg")).toHaveClass("text-meta");
+    expect(svgOf(render(<Icon className="text-meta" />).container)).toHaveClass("text-meta");
   });
 });

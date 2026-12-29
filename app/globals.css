@@ -57,7 +57,7 @@
   --text-label--font-weight: 600;
   --text-label--letter-spacing: 0.08em;
   --text-big: 56px;                            /* a Rating at the top of a screen */
-  --text-big--line-height: 56px;
+  --text-big--line-height: 59px;               /* 1.05, as on the adopted Home */
   --text-big--font-weight: 700;
   --text-big--letter-spacing: -0.02em;
   --text-number: 20px;                         /* Win Rate, scores, Ratings in a list */

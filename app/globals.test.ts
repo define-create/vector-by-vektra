@@ -15,14 +15,14 @@ beforeAll(async () => {
   build = (classes) => compiler.build(classes);
 });
 
-const forRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
 /** The declarations Tailwind writes for one class, merged across its rules. */
 function declarationsOf(cls: string): Record<string, string> {
   const css = build([cls]);
   const selector = "." + cls.replace(/\//g, "\\/");
   const found: Record<string, string> = {};
-  for (const m of css.matchAll(new RegExp(`${forRegExp(selector)}\\s*\\{([^{}]*)\\}`, "g"))) {
+  for (const m of css.matchAll(new RegExp(`${escapeRegExp(selector)}\\s*\\{([^{}]*)\\}`, "g"))) {
     for (const d of m[1].split(";")) {
       const i = d.indexOf(":");
       if (i > 0) found[d.slice(0, i).trim()] = d.slice(i + 1).trim();
@@ -36,7 +36,7 @@ function declarationsOf(cls: string): Record<string, string> {
  * Follows var(--x), and a utility's var(--tw-x, var(--y)) fallback, through the theme.
  * Stops at a Tailwind palette colour, returned by name ("zinc-400"), or at a plain value.
  */
-function resolve(value: string): string {
+function resolveToken(value: string): string {
   const css = build([]);
   let v = value.trim();
   for (let i = 0; i < 6; i++) {
@@ -45,7 +45,7 @@ function resolve(value: string): string {
     const palette = /^--color-([a-z]+-\d+)$/.exec(m[1]);
     if (palette) return palette[1];
     // A utility's own --tw-* variable is unset unless another class sets it, so read its fallback.
-    const def = m[1].startsWith("--tw-") ? null : new RegExp(`${forRegExp(m[1])}:\\s*([^;]+);`).exec(css);
+    const def = m[1].startsWith("--tw-") ? null : new RegExp(`${escapeRegExp(m[1])}:\\s*([^;]+);`).exec(css);
     if (def) v = def[1].trim();
     else if (m[2]) v = m[2].trim();
     else break;
@@ -74,11 +74,11 @@ describe("colour roles", () => {
     ["text-silver", "color", "zinc-300"],
     ["text-bronze", "color", "amber-600"],
   ])("%s is %s %s", (cls, property, colour) => {
-    expect(resolve(declarationsOf(cls)[property])).toBe(colour);
+    expect(resolveToken(declarationsOf(cls)[property])).toBe(colour);
   });
 
   it("keeps the background zinc-950, as today", () => {
-    expect(resolve(declarationsOf("bg-background")["background-color"]).toLowerCase()).toBe("#09090b");
+    expect(resolveToken(declarationsOf("bg-background")["background-color"]).toLowerCase()).toBe("#09090b");
   });
 
   it("puts green behind something on a card at 14%", () => {
@@ -94,15 +94,15 @@ describe("type styles: one class gives the size, line height, weight and trackin
     ["text-small", "14px", "20px", "400", "0em"],
     ["text-caption", "13px", "18px", "400", "0em"],
     ["text-label", "12px", "16px", "600", "0.08em"],
-    ["text-big", "56px", "56px", "700", "-0.02em"],
+    ["text-big", "56px", "59px", "700", "-0.02em"],
     ["text-number", "20px", "28px", "700", "0em"],
   ])("%s is %s on %s, weight %s, tracking %s", (cls, size, line, weight, tracking) => {
     const d = declarationsOf(cls);
     expect({
-      size: resolve(d["font-size"]),
-      line: resolve(d["line-height"]),
-      weight: resolve(d["font-weight"]),
-      tracking: resolve(d["letter-spacing"]),
+      size: resolveToken(d["font-size"]),
+      line: resolveToken(d["line-height"]),
+      weight: resolveToken(d["font-weight"]),
+      tracking: resolveToken(d["letter-spacing"]),
     }).toEqual({ size, line, weight, tracking });
   });
 
@@ -124,7 +124,7 @@ describe("corners", () => {
   ])("%s is %s", (cls, size) => {
     const d = declarationsOf(cls);
     const radius = d["border-radius"] ?? d["border-top-left-radius"];
-    expect(resolve(radius)).toBe(size);
+    expect(resolveToken(radius)).toBe(size);
   });
 });
 
@@ -132,10 +132,10 @@ describe("the card: one class", () => {
   it("is zinc-900 with the hairline edge, 16px corners and 16px inside", () => {
     const d = declarationsOf("card");
     expect({
-      fill: resolve(d["background-color"]),
+      fill: resolveToken(d["background-color"]),
       edge: d["box-shadow"],
-      corners: resolve(d["border-radius"]),
-      inside: resolve(d["padding"]),
+      corners: resolveToken(d["border-radius"]),
+      inside: resolveToken(d["padding"]),
     }).toEqual({
       fill: "zinc-900",
       edge: "inset 0 0 0 1px rgb(255 255 255 / 6%)",
