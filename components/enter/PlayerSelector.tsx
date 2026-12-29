@@ -16,6 +16,8 @@ interface Player {
 interface PlayerSelectorProps {
   /** Above the search, and above the Player once chosen. */
   label: string;
+  /** The label for screen readers only, where the screen already shows which Player this is (Admin's Teams). */
+  hideLabel?: boolean;
   value: { id?: string; name?: string; rating?: number; matchCount?: number } | null;
   onChange: (value: { id?: string; name?: string; rating?: number; matchCount?: number; claimed?: boolean } | null) => void;
   /** Called when disambiguation state changes — true means "ok to proceed" */
@@ -42,6 +44,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function PlayerSelector({
   label,
+  hideLabel,
   value,
   onChange,
   onDisambiguated,
@@ -222,7 +225,7 @@ export default function PlayerSelector({
             : "";
           return (
             <div className="flex flex-col gap-1.5">
-              <p className={FIELD_LABEL}>{label}</p>
+              <p className={hideLabel ? "sr-only" : FIELD_LABEL}>{label}</p>
               <div className="flex h-12 w-full items-center justify-between rounded-control border border-line bg-card px-4">
                 <div className="flex items-baseline min-w-0 flex-1">
                   <span className="text-base text-ink truncate">{value.name}</span>
@@ -242,6 +245,7 @@ export default function PlayerSelector({
         })() : (
           <SearchField
             label={label}
+            hideLabel={hideLabel}
             value={inputValue}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}

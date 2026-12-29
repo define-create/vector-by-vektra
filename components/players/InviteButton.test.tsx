@@ -93,6 +93,23 @@ it("still offers to send the Invite by email", async () => {
   }));
 });
 
+it("says on the email field why the email couldn't be sent, until the address is changed", async () => {
+  openSheet();
+  await screen.findByRole("img", { name: /QR code/ });
+  fetchMock.mockResolvedValueOnce({ ok: false, status: 400, json: async () => ({ error: "That email address doesn't look right." }) });
+
+  const field = screen.getByLabelText(/Send by email/);
+  fireEvent.change(field, { target: { value: "jo@example" } });
+  fireEvent.click(screen.getByRole("button", { name: "Email the Invite →" }));
+
+  await waitFor(() => expect(field).toHaveAttribute("aria-invalid", "true"));
+  expect(field).toHaveAccessibleDescription("That email address doesn't look right.");
+
+  fireEvent.change(field, { target: { value: "jo@example.com" } });
+  expect(field).not.toHaveAttribute("aria-invalid");
+  expect(screen.queryByText("That email address doesn't look right.")).not.toBeInTheDocument();
+});
+
 it("says why when the Invite can't be made, and shows no code", async () => {
   fetchMock.mockResolvedValue({
     ok: false,

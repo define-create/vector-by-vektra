@@ -59,6 +59,8 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
+  /** Why the email couldn't be sent: shown on the email field. */
+  const [emailProblem, setEmailProblem] = useState<string | null>(null);
   // One Invite per sheet: a second tap while it's being made doesn't make another.
   const creating = useRef(false);
 
@@ -92,6 +94,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
     setCopied(false);
     setEmailSent(false);
     setEmail("");
+    setEmailProblem(null);
   }
 
   async function copyLink() {
@@ -117,10 +120,10 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   async function sendEmail() {
     if (!email.trim()) return;
     setEmailSending(true);
-    setError(null);
+    setEmailProblem(null);
     const result = await createInvite(playerId, email.trim());
     if ("link" in result) setEmailSent(true);
-    else setError(result.error);
+    else setEmailProblem(result.error);
     setEmailSending(false);
   }
 
@@ -178,8 +181,12 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
                     label={<>Send by email <span className="text-meta">(optional)</span></>}
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setEmailProblem(null);
+                    }}
                     placeholder="their@email.com"
+                    problem={emailProblem}
                     className="mb-2.5"
                   />
                   <Button kind="secondary" full onClick={sendEmail} disabled={emailSending || !email.trim()}>

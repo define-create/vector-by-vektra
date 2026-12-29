@@ -93,6 +93,25 @@ it("says so when the code doesn't work, and empties the boxes", async () => {
   expect(push).not.toHaveBeenCalled();
 });
 
+it("marks the code boxes for a wrong code only, never when a new code can't be sent", async () => {
+  signIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
+  await askForCode();
+
+  fireEvent.change(boxes()[0], { target: { value: "000000" } });
+  await screen.findByText(/that code didn't work/i);
+  expect(boxes()[0]).toHaveAttribute("aria-invalid", "true");
+
+  fireEvent.change(boxes()[0], { target: { value: "4" } });
+  expect(boxes()[0]).not.toHaveAttribute("aria-invalid");
+  expect(screen.queryByText(/that code didn't work/i)).not.toBeInTheDocument();
+
+  fetchMock.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+  fireEvent.click(screen.getByRole("button", { name: "Send a new code" }));
+
+  expect(await screen.findByText("Something went wrong. Please try again.")).toBeInTheDocument();
+  boxes().forEach((b) => expect(b).not.toHaveAttribute("aria-invalid"));
+});
+
 it("can send a new code", async () => {
   await askForCode();
   fetchMock.mockClear();

@@ -159,12 +159,57 @@ describe("the card: one class", () => {
 });
 
 describe("on a phone", () => {
-  it("keeps every input's words at 16px, ahead of any smaller size a screen gives it, so iOS doesn't zoom in (#119)", () => {
-    const css = build(["text-sm"]);
-    const rule = /@media \(max-width: 640px\) \{\s*input, select, textarea \{\s*font-size: 16px;\s*\}\s*\}/.exec(css);
-    expect(rule).not.toBeNull();
-    // Outside Tailwind's layers, so it wins over text-sm, which is in one.
-    const before = css.slice(0, rule!.index);
-    expect(before.split("{").length).toBe(before.split("}").length);
+  /** Every type size a screen can give an input: Tailwind's and the Vector style's. */
+  const SIZES = [
+    "text-xs", "text-sm", "text-base", "text-lg", "text-xl", "text-2xl", "text-3xl",
+    "text-label", "text-caption", "text-small", "text-body", "text-headline", "text-number", "text-title", "text-big",
+  ];
+
+  /** A type size's font size in px, from the theme Tailwind compiles. */
+  function pxOf(cls: string): number {
+    const css = build([cls]);
+    let value = declarationsOf(cls)["font-size"];
+    for (let i = 0; i < 4; i++) {
+      const m = /^var\((--[\w-]+)\)$/.exec(value);
+      if (!m) break;
+      value = new RegExp(`${escapeRegExp(m[1])}:\\s*([^;]+);`).exec(css)![1].trim();
+    }
+    const n = /^([\d.]+)(px|rem)$/.exec(value);
+    if (!n) throw new Error(`No size for ${cls}: ${value}`);
+    return n[2] === "rem" ? Number(n[1]) * 16 : Number(n[1]);
+  }
+
+  /** The @layer a place in the stylesheet sits in, or null outside every layer. */
+  function layerAt(css: string, index: number): string | null {
+    const open: (string | null)[] = [];
+    for (const m of css.slice(0, index).matchAll(/(@layer\s+([\w-]+)\s*)?\{|\}/g)) {
+      if (m[0] === "}") open.pop();
+      else open.push(m[2] ?? null);
+    }
+    return open.filter(Boolean).pop() ?? null;
+  }
+
+  /** The phone rules for inputs: each one's selector and where it sits. */
+  function phoneRules() {
+    const css = build(SIZES);
+    return [...css.matchAll(/@media \(max-width: 640px\) \{\s*([^{}]*(?:input|select|textarea)[^{}]*)\{\s*font-size: 16px;\s*\}/g)].map((m) => ({
+      selector: m[1].trim(),
+      layer: layerAt(css, m.index!),
+    }));
+  }
+
+  it("gives every input 16px words by default, below every size a screen gives it (#119)", () => {
+    expect(phoneRules()).toContainEqual({ selector: "input, select, textarea", layer: "base" });
+  });
+
+  it("lifts any size under 16px on an input to 16px, so iOS doesn't zoom in, and leaves larger ones (#119)", () => {
+    const lifting = phoneRules().filter((rule) => rule.layer === null);
+    expect(lifting).toHaveLength(1);
+    const small = SIZES.filter((cls) => pxOf(cls) < 16).sort();
+    expect(small).toEqual(["text-caption", "text-label", "text-sm", "text-small", "text-xs"]);
+    for (const cls of SIZES) {
+      const lifted = lifting[0].selector.includes(`.${cls},`) || lifting[0].selector.includes(`.${cls})`);
+      expect([cls, lifted]).toEqual([cls, small.includes(cls)]);
+    }
   });
 });

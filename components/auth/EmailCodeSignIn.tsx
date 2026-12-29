@@ -22,11 +22,14 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
   const [digits, setDigits] = useState<string[]>(emptyCode);
   const [error, setError] = useState<string | null>(null);
+  /** A wrong code: shown on the code's boxes, unlike anything else that goes wrong. */
+  const [wrongCode, setWrongCode] = useState(false);
   const [loading, setLoading] = useState(false);
 
   async function askForCode(e?: React.FormEvent) {
     e?.preventDefault();
     setError(null);
+    setWrongCode(false);
     setLoading(true);
     try {
       const res = await fetch("/api/auth/email-code", {
@@ -55,12 +58,14 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   async function signInWithCode(code: string) {
     if (!codeSentTo) return;
     setError(null);
+    setWrongCode(false);
     setLoading(true);
     try {
       const result = await signIn("email-code", { email: codeSentTo, code, redirect: false });
       if (!result || result.error) {
         setDigits(emptyCode());
         setError("That code didn't work. Check it, or send a new one.");
+        setWrongCode(true);
         return;
       }
       onSignedIn();
@@ -80,7 +85,20 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
             We sent a 6-digit code to <span className="text-zinc-300">{codeSentTo}</span>.
           </p>
         </div>
-        <CodeBoxes digits={digits} onChange={setDigits} onComplete={signInWithCode} disabled={loading} problem={error} />
+        <CodeBoxes
+          digits={digits}
+          onChange={(next) => {
+            setDigits(next);
+            if (wrongCode) {
+              setWrongCode(false);
+              setError(null);
+            }
+          }}
+          onComplete={signInWithCode}
+          disabled={loading}
+          problem={wrongCode ? error : null}
+        />
+        {error && !wrongCode && <p className="text-caption text-rose-400">{error}</p>}
         <div className="flex justify-between">
           <Button kind="quiet" small onClick={() => askForCode()} disabled={loading}>
             Send a new code
@@ -92,6 +110,7 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
               onClick={() => {
                 setCodeSentTo(null);
                 setError(null);
+                setWrongCode(false);
               }}
             >
               Use a different email

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { Switch } from "@/components/Switch";
 
@@ -16,6 +16,7 @@ interface Props {
 export function OptOutPredictionsToggle({ optOutPredictions }: Props) {
   const [optedOut, setOptedOut] = useState(optOutPredictions);
   const [saving, setSaving] = useState(false);
+  const labelId = useId();
 
   async function toggle() {
     const next = !optedOut;
@@ -35,12 +36,12 @@ export function OptOutPredictionsToggle({ optOutPredictions }: Props) {
   return (
     <div className="flex items-center gap-3">
       <span className="flex flex-1 items-center gap-2">
-        <span id="predictions-opt-in" className="text-sm text-zinc-200">
+        <span id={labelId} className="text-sm text-zinc-200">
           Include me in projections
         </span>
         <MetricInfoSheet metric={PREDICTION_INFO} />
       </span>
-      <Switch labelledBy="predictions-opt-in" checked={!optedOut} onChange={toggle} disabled={saving} />
+      <Switch labelledBy={labelId} checked={!optedOut} onChange={toggle} disabled={saving} />
     </div>
   );
 }

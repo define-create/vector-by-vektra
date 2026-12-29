@@ -32,15 +32,19 @@ function ResetPasswordForm() {
   }
 
   function update(field: keyof typeof form) {
-    return (e: React.ChangeEvent<HTMLInputElement>) =>
+    return (e: React.ChangeEvent<HTMLInputElement>) => {
       setForm((prev) => ({ ...prev, [field]: e.target.value }));
+      setMismatch(false);
+    };
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setMismatch(form.password !== form.confirm);
-    if (form.password !== form.confirm) return;
+    if (form.password !== form.confirm) {
+      setMismatch(true);
+      return;
+    }
 
     setLoading(true);
     try {

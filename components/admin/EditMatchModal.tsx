@@ -241,14 +241,16 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
               </span>
             </div>
             <PlayerSelector
-              label="Player 1"
+              label="Team 1, Player 1"
+              hideLabel
               value={t1p1}
               onChange={(v) => { setT1p1(v); if (!v) setT1p1Ok(true); }}
               onDisambiguated={setT1p1Ok}
               excludeIds={selectedIds.filter((id) => id !== t1p1?.id)}
             />
             <PlayerSelector
-              label="Player 2"
+              label="Team 1, Player 2"
+              hideLabel
               value={t1p2}
               onChange={(v) => { setT1p2(v); if (!v) setT1p2Ok(true); }}
               onDisambiguated={setT1p2Ok}
@@ -272,14 +274,16 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
               </span>
             </div>
             <PlayerSelector
-              label="Player 1"
+              label="Team 2, Player 1"
+              hideLabel
               value={t2p1}
               onChange={(v) => { setT2p1(v); if (!v) setT2p1Ok(true); }}
               onDisambiguated={setT2p1Ok}
               excludeIds={selectedIds.filter((id) => id !== t2p1?.id)}
             />
             <PlayerSelector
-              label="Player 2"
+              label="Team 2, Player 2"
+              hideLabel
               value={t2p2}
               onChange={(v) => { setT2p2(v); if (!v) setT2p2Ok(true); }}
               onDisambiguated={setT2p2Ok}

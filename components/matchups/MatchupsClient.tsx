@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useId, useState } from "react";
 import PlayerPairSelector, { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
 import ProjectionCard from "@/components/matchups/ProjectionCard";
 import HistoryCard from "@/components/matchups/HistoryCard";
@@ -97,6 +97,7 @@ export default function MatchupsClient({
   canInvite,
 }: MatchupsClientProps) {
   const [anyFour, setAnyFour] = useState(false);
+  const anyFourId = useId();
   const [player1, setPlayer1] = useState<SlotPlayer | null>(null);
   const [partner, setPartner] = useState<SlotPlayer | null>(initialPartner);
   const [opp1, setOpp1] = useState<SlotPlayer | null>(initialOpp1);
@@ -184,8 +185,8 @@ export default function MatchupsClient({
 
       {/* "Analyze any four players": for everyone since #88 */}
       <div className="card flex items-center gap-3">
-        <span id="any-four" className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
-        <Switch labelledBy="any-four" checked={anyFour} onChange={toggleAnyFour} />
+        <span id={anyFourId} className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
+        <Switch labelledBy={anyFourId} checked={anyFour} onChange={toggleAnyFour} />
       </div>
 
       {/* Collapsible player selector */}

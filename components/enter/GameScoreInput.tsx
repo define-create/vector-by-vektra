@@ -113,6 +113,7 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
               min={0}
               max={99}
               value={game.team1Score}
+              aria-label={`Game ${gi + 1}, Team 1's score`}
               onFocus={() => setActiveField({ gi, field: "team1Score" })}
               onChange={(e) => updateScore(gi, "team1Score", e.target.value)}
               placeholder="0"
@@ -137,6 +138,7 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
               min={0}
               max={99}
               value={game.team2Score}
+              aria-label={`Game ${gi + 1}, Team 2's score`}
               onFocus={() => setActiveField({ gi, field: "team2Score" })}
               onChange={(e) => updateScore(gi, "team2Score", e.target.value)}
               placeholder="0"

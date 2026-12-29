@@ -113,11 +113,16 @@ body {
 
 /* Prevent iOS WebKit (Safari + iOS Chrome) auto-zoom on input focus.
  * iOS zooms when an input's font-size is < 16px and never reliably zooms back.
- * Setting 16px on inputs at small viewports keeps the rendered look while
- * suppressing the zoom. It is outside Tailwind's layers, so it wins over text-sm;
- * no screen overrides it (#119). */
+ * On a phone every input has 16px words by default. A larger size wins, as on a
+ * code's boxes; a smaller one is lifted to 16px by the second rule, which is
+ * outside Tailwind's layers so it wins over text-sm (#119). */
+@layer base {
+  @media (max-width: 640px) {
+    input, select, textarea { font-size: 16px; }
+  }
+}
 @media (max-width: 640px) {
-  input, select, textarea { font-size: 16px; }
+  :is(input, select, textarea):is(.text-xs, .text-sm, .text-label, .text-caption, .text-small) { font-size: 16px; }
 }
 
 /* Page transition — applied via app/(tabs)/template.tsx */

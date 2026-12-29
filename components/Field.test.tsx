@@ -102,6 +102,12 @@ describe("a search field", () => {
     expect(Boolean(icon.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
     expect(classesOf(field)).toContain("pl-11");
   });
+
+  it("can keep its label for screen readers only, where the screen already shows what it's for", () => {
+    render(<SearchField label="Team 1, Player 1" hideLabel />);
+    expect(screen.getByRole("textbox", { name: "Team 1, Player 1" })).toBeInTheDocument();
+    expect(classesOf(screen.getByText("Team 1, Player 1"))).toEqual(["sr-only"]);
+  });
 });
 
 describe("a picker", () => {

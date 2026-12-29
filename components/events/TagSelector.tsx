@@ -39,7 +39,7 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
   return (
     <div className="relative">
       <SearchField
-        label="Event Tag"
+        label="Event"
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);

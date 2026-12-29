@@ -31,6 +31,18 @@ it("draws every field with the shared field, search field, picker or box for lon
   expect(found).toEqual([]);
 });
 
+it("names each input that isn't a field, since it has no label above it", () => {
+  const found = files
+    .filter((file) => NOT_FIELDS.has(fromRoot(file)))
+    .flatMap((file) =>
+      elementsIn(file)
+        .filter((el) => ["input", "select", "textarea"].includes(el.tag))
+        .filter((el) => !el.attribute("aria-label") && !el.attribute("aria-labelledby"))
+        .map((el) => `${el.where} an unnamed ${el.tag}`),
+    );
+  expect(found).toEqual([]);
+});
+
 it("makes every on/off setting a switch", () => {
   const found = files
     .filter((file) => fromRoot(file) !== "components/Switch.tsx")
@@ -43,7 +55,7 @@ it("makes every on/off setting a switch", () => {
 });
 
 it("never makes an input's words smaller than 16px on a phone", () => {
-  // The phones' 16px (globals.css) gives way only to a size marked important: !text-sm or text-sm!.
+  // The phones' lift to 16px (globals.css) gives way only to a size marked important: !text-sm or text-sm!.
   const found = screenFiles().flatMap((file) =>
     classesWritten(file)
       .filter(({ cls }) => /^!text-|^text-.+!$/.test(cls))

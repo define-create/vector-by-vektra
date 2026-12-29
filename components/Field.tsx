@@ -44,14 +44,15 @@ function useWiring(id: string | undefined, problem: string | null | undefined, d
 }
 
 /** The label above, the field, and the problem's reason below. */
-function Frame({ fieldId, problemId, label, problem, className, children }: Labelled & {
+function Frame({ fieldId, problemId, label, hideLabel, problem, className, children }: Labelled & {
   fieldId: string;
   problemId: string;
+  hideLabel?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={["flex flex-col gap-1.5", className].filter(Boolean).join(" ")}>
-      <label htmlFor={fieldId} className={FIELD_LABEL}>
+      <label htmlFor={fieldId} className={hideLabel ? "sr-only" : FIELD_LABEL}>
         {label}
       </label>
       {children}
@@ -85,10 +86,13 @@ export function TextArea({ label, problem, className, id, "aria-describedby": de
 }
 
 /** A field with the search icon at its start. */
-export function SearchField({ label, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & Omit<ComponentProps<"input">, "className">) {
+export function SearchField({ label, hideLabel, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & {
+  /** The label for screen readers only, where the screen already shows what the search is for (Admin's Teams, until its review). */
+  hideLabel?: boolean;
+} & Omit<ComponentProps<"input">, "className">) {
   const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
   return (
-    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} className={className}>
+    <Frame fieldId={fieldId} problemId={problemId} label={label} hideLabel={hideLabel} problem={problem} className={className}>
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-meta" />
         <input id={fieldId} type="text" {...rest} {...aria} className={`h-12 pl-11 ${BOX} ${look}`} />
