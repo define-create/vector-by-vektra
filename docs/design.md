@@ -11,6 +11,7 @@ How every Vector screen looks. Vector is dark, uses one typeface (Geist) and one
 - **Readable in the sun.** Words are never smaller than 13px, and labels never smaller than 12px. Words are zinc-400 or brighter. In sunlight, zinc-500 drops to 2.9:1 against the background and zinc-600 to 2.2:1, while zinc-400 keeps 4.3:1.
 - **Never colour alone.** A win also says W, and a notice also has an icon and words.
 - **Big enough to tap.** Everything you can tap is at least 44px in both directions.
+- **Names stand alone.** A Player's name is never shown with initials beside it: "Kit Moss", not "KM Kit Moss". The one place initials appear is the Profile button in the header, which has no name beside it.
 
 ## Colour
 
@@ -165,7 +166,7 @@ The header is 64px tall:
   - "Start another Club" comes last, in emerald-400 with a plus;
   - tapping it turns the menu into a Club name field, with Cancel and Start as Small buttons.
 - **Left.** The Admin gear (a 22px zinc-400 icon, 40px to tap) is shown to Admins only. Anyone else sees nothing there.
-- **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200).
+- **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200). It is the one place initials appear.
 - **Feedback** is in Profile, not in the header.
 - **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
@@ -246,12 +247,100 @@ The tab bar is 68px tall: zinc-950, with a zinc-800 line along its top.
 Vector's icons are about 20 [Tabler](https://tabler.io/icons) outline icons, drawn on a 24px grid with a 1.75 line. They are copied into one Vector icons file, together with Tabler's MIT licence notice. There is no icon package.
 
 - **The icons:** home, circle-plus, plus, chart-bar, user, settings, message, info-circle, share-2, chevron-down, chevron-right, x, check, alert-triangle, search, trophy, calendar, users, copy, flag, bolt.
+- **Enter Match adds:** history, layout-bottombar, keyboard, sun, moon, map-pin, minus, circle-check, user-plus, repeat, arrows-exchange.
 - **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words.
 - **Badges** keep their own drawings, in their own file.
 
 ## Enter Match
 
-Enter Match keeps its own two sets of colours, the `--em-*` variables in globals.css: dark by default, and light from the sun/moon button. Every other rule here still applies to it.
+Enter Match keeps its own two sets of colours, the `--em-*` variables in globals.css: dark by default, and light from the sun/moon button. Every other rule here still applies to it, with one difference: its main button is 56px tall, with 16px corners and 19px bold words, a size for using at the court. Every part below has its light colours too.
+
+**Its colours.** Besides the background, words, action, won, lost and warning colours it has already:
+
+| Job | Dark | Light |
+|---|---|---|
+| The edge of a tile, row, card or court pill | zinc-400 | zinc-600 |
+| The fill of a tile, row or card | zinc-900 | zinc-100 |
+| A name pill on a court | zinc-800 | zinc-200 |
+| The court | emerald-950 | emerald-50 |
+| The kitchen | emerald-900 | emerald-100 |
+| Court lines and the net | zinc-200 | zinc-950 |
+| The glow around the spot being filled, and on the half that won | emerald-400 at 28% | emerald-700 at 22% |
+
+The edge keeps 7.7:1 against the dark background and 7.8:1 against the light one, so tiles stand out in the sun without a hard white outline.
+
+### The layouts
+
+There are five layouts. Anyone who can enter a Match can use any of them, and switching keeps what's filled in.
+
+- **Steps:** one question at a time, under the summary line.
+- **Tray:** the Match card on top, with the names and the score in a panel at the bottom.
+- **Court:** the Match on a court seen from above.
+- **Baseline:** the court as you see it standing at your baseline.
+- **Courts:** an Event's courts at once. A Scorekeeper or Admin gets every court of a Round. Anyone else gets one court, with them on it.
+
+The phone keeps each Player's pick. With no pick yet, a New Player starts on Court and everyone else on Steps.
+
+### The top line
+
+One row that never wraps:
+
+- **The Event:** a map-pin, the Event's name (15px semibold, cut short with "…") and a chevron. It takes the room the buttons leave.
+- **Four round buttons**, each 40px with a 2px edge, the fill and a 20px icon. They are icons only, each named for screen readers:
+  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens a sheet of the Matches you recorded today, newest first, with Undo on the newest.
+  - **Layout** (layout-bottombar). It opens the layout picker.
+  - **Type a round** (keyboard).
+  - **Light or dark** (a sun in dark, a moon in light).
+- **Recording for**, for a Club's Scorekeepers and Admins only, goes under the top line: "Recording for" (15px semibold) and the segmented control, Me or Others. In Enter Match the control has a 2px edge around it. Its chosen segment is zinc-700 (zinc-200 in light), and the others have Enter Match's secondary words. With Others, no spot on the court is "you".
+
+### The parts
+
+- **Name tile.** The names to pick from are tiles, two a row, 8px apart. Each tile is at least 52px tall, with 14px corners, the 2px edge and the fill. The name stands alone (17px semibold), cut short with "…". The last tile is **Search or add**: a dashed edge, a search icon and 16px bold emerald words.
+- **The question.** Steps keeps its 28px extrabold question. The court layouts use 21px extrabold, so the court fits above it. An action such as "Roster" or "Find or add" sits at its right, as 15px bold emerald words.
+- **The summary line** (Steps): "Riley & ? vs ? & ?", filled, with the 2px edge.
+- **The score in one tap.** Each Team has a group: "<Team> won" (14px bold), then the scores it could have won by, 11–0 to 11–9, five a row, 6px apart. Each score is 44px tall (42px on a court), with 12px corners, the edge and the fill, in 17px bold. One tap gives both scores and the winner, so a Match can't end in a tie. Below the groups, a dashed button, "Past 11, or another score", opens the number pad.
+- **The finished Match** (Steps and Tray). There's a block for each Team, with "vs" between them: the 2px edge, 16px corners, the fill and 12px inside. The names are 22px bold. The score is an 84px-wide button in the won or lost colour, with 40px extrabold words. "Tap a name or the score to change it" goes below (15px).
+- **The result line** (the court layouts): "Riley & Jo beat Lee & Sam 11–7", 22px extrabold and centred, with the score in emerald. "Tap a name or the score to change it" goes below it.
+- **Save Match** is the main button, at the bottom. A typed round says "Save 3 Matches". Enter Match never says "Submit".
+
+### The court
+
+- **Court**, from above. Their half is beyond the net and yours is nearest you. The court has 2px court lines and 16px corners. Each service box is 80px tall and each kitchen 38px, and the net is a dashed band between the kitchens.
+  - **A Player** is their name (19px extrabold, cut short with "…"). The Recorder has "you" (13px semibold) under their name.
+  - **An empty spot** is a 40px dashed pill with a plus and "Partner", "Opponent" or "Player".
+  - **The spot being filled** has a solid emerald-400 edge and a 5px glow around it. After each pick, the next empty spot glows.
+  - **Tapping a name** clears its spot.
+  - **After the score,** each kitchen shows its Team's W or L (26px), and the losing Team's names fade to half. The score sits on the net in a 70 × 82 box, with a 2px court-line edge and 14px corners, on the background. It holds each Team's points (30px extrabold, emerald for the winners), split by a 2px line. Tapping the box changes the score.
+- **Baseline.** The court in perspective, as you see it from your baseline, with the net standing up. The names nearest you are 20px extrabold, and the far ones 16px. The score hangs on the net in a box 123 × 110, with a 2px court-line edge and 14px corners, on the background. It has a row for each Team, a 40px W or L and the points (44px extrabold, emerald for the winners), split by a 2px line. Tapping the box changes the score.
+- **Courts.** Each court lies across the phone: one Team on the left, the other on the right, and the net down the middle. "Court 1" goes above it in the Label style. With several courts, each is 80px tall. A Player's one court is 150px.
+  - **Names** are 16px extrabold. An empty spot is a 30px dashed pill, "+ Player".
+  - **The score.** Before the score, a dashed "Score" pill (36px) sits in the middle of the court. The court being scored glows. Once it's scored, the pill says "11 – 7", with the winners' points in emerald, and each end of the court has a 22px W or L.
+  - **How many courts:** "Round 1" has − and + (34px round buttons) around "3 courts". It starts at the number of Players ÷ 4, rounded down. The phone keeps a change for the Event.
+  - **Sitting out:** "Sitting out" (14px bold), then a 36px pill for each Player sitting out: the fill, a 2px edge and 15px bold words. While a spot glows, their edges turn dashed emerald. Tap one to put them in the glowing spot.
+  - **The next Round** has the segmented control Winners up / Shuffle / Same, then its courts, filled. "Who's playing" opens the Roster.
+  - **Save** for a Round: "Save Round 1 · 3 Matches" appears once every court is scored. Until then, a line in its place says "2 of 3 courts scored".
+
+### After a save
+
+There's no Saved screen. The entry screen stays, with these at the top:
+
+- **The Saved note:** a 2px emerald-500 edge, 16px corners, a 22px circle-check, "Saved · beat Lee & Sam 11–7" (16px bold, cut short with "…") and **Undo** (16px bold emerald). When the Match has a new Player, their Invite goes below a line in the note: a user-plus, "Sam is new to Vector" and "Give Sam their Invite". After a Round, the note says "Round 1 saved · 3 Matches".
+- **Next Match?** (21px extrabold), then a row for each quick pick: Same four, and Swap partners both ways. Each row is 58px tall, with 14px corners, the edge and the fill. It has the pick's name in the Label style, the two Teams (17px bold, cut short with "…"), and an emerald icon at its end (repeat, or arrows-exchange). One tap fills the four.
+- **Other Players** is the main button, at the bottom. It starts a new Match with you in it.
+
+A first Match that starts a Club, a Guest's offer to add an email, and the slides after a New Player's first Match keep the Saved screen until they are reviewed.
+
+### The layout picker
+
+A sheet titled "Layout", with a card for each layout, two a row and 10px apart. Each card has the edge, the fill and 14px corners. It holds a small drawing of the layout on the background, its name (17px extrabold) and a line about it (13px):
+
+- Steps: "One question at a time"
+- Tray: "The Match on top, names below"
+- Court: "The Match on a court, from above"
+- Baseline: "The court as you see it from your baseline"
+- Courts: "All your Event's courts at once"
+
+The chosen card has an emerald-500 edge and a 24px check. Under the cards: "Vector keeps your pick on this phone." (14px).
 
 ## What changed on 2026-12-27
 
@@ -289,3 +378,16 @@ These styles are new or changed from before:
 - **Closed Club:** a grey line before; an Information notice under the header now.
 - **Club switcher:** the same menu as before, in the new look, with the screen dimmed behind it.
 - **New:** the status tag, the Match row with its marks, the menu, the milestone icon, the top bar of a page opened from a tab, and the scoreboard, with a column for each Game when a Match has more than one.
+
+## What changed on 2026-12-29
+
+- **Names:** initials beside names in places, such as "KM Kit Moss"; the name alone now. The Profile button keeps its initials.
+- **Enter Match:**
+  - **Tiles:** an outline with a hard zinc-200 edge before; filled now, with a softer zinc-400 edge (zinc-600 in light).
+  - **Layouts:** a pill that flipped between Steps and Tray before; a Layout button now, which opens a picker of five layouts: Steps, Tray, Court, Baseline and Courts.
+  - **The top line:** the Steps/Tray pill and a "Type or photo a round" pill before; round icon buttons now, for Today's Matches with its count, Layout, Type a round, and light or dark.
+  - **Recording for:** a black-and-white switch before; the segmented control now.
+  - **The score:** each Team's points in turn before; one tap now, such as 11–7, with the number pad behind "Past 11, or another score".
+  - **The button:** "Submit Match" before; "Save Match" now.
+  - **After a save:** the Saved screen with Record another and Done before; the Saved note with Undo, the next Match in one tap, and Other Players now.
+  - **New:** the court colours, the Court, Baseline and Courts layouts, the glowing spot, sitting out, and the layout picker.
