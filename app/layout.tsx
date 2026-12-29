@@ -4,6 +4,7 @@ import { Geist } from "next/font/google";
 import { Providers } from "./providers";
 import TestSiteStrip, { TEST_STRIP_HEIGHT } from "@/components/TestSiteStrip";
 import { environment } from "@/lib/environment";
+import { RELOAD_ON_NEW_VERSION } from "@/lib/new-version-reload";
 import "./globals.css";
 
 const geist = Geist({
@@ -30,6 +31,9 @@ export default function RootLayout({
       className="dark"
       style={strip ? ({ "--test-strip-height": TEST_STRIP_HEIGHT } as CSSProperties) : undefined}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: RELOAD_ON_NEW_VERSION }} />
+      </head>
       <body className={`${geist.variable} antialiased bg-zinc-950 text-zinc-50`}>
         {strip && <TestSiteStrip />}
         <Providers>{children}</Providers>

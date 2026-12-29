@@ -4,6 +4,7 @@
  */
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Metadata } from "next";
+import { RELOAD_ON_NEW_VERSION } from "@/lib/new-version-reload";
 
 jest.mock("next/font/google", () => ({ Geist: () => ({ variable: "font-geist" }) }));
 jest.mock("./globals.css", () => ({}));
@@ -48,6 +49,12 @@ describe("root layout in production", () => {
     expect(html).not.toContain(STRIP);
     expect(html).not.toContain("--test-strip-height");
     expect(html).toContain("Page content");
+  });
+
+  it("reloads itself onto a new version that went live while it was open (in its head, before the page)", () => {
+    const html = renderPage(mod);
+    const head = html.slice(html.indexOf("<head>"), html.indexOf("</head>"));
+    expect(head).toContain(`<script>${RELOAD_ON_NEW_VERSION}</script>`);
   });
 
   it("lets search engines index pages, as before", () => {
