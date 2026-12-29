@@ -53,7 +53,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
   }
 
   return (
-    <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-4">
+    <div className="card mx-5 mb-3">
       <div className="mb-3 flex items-center gap-1.5">
         <p className="text-sm font-semibold text-zinc-200">Your Badges</p>
         <MetricInfoSheet metric={TERM_INFO.badge} />
@@ -95,7 +95,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
                 type="button"
                 aria-label={`Swap out ${c.name}`}
                 onClick={() => save(toSwapIn, true, c)}
-                className="flex items-center gap-3 rounded-xl border border-zinc-700 px-4 py-3 text-left text-sm text-zinc-100 hover:bg-zinc-800"
+                className="flex items-center gap-3 rounded-control border border-zinc-700 px-4 py-3 text-left text-sm text-zinc-100 hover:bg-zinc-800"
               >
                 <BadgeIcon id={c.id} kind={c.kind} name={c.name} size={24} />
                 {c.name}

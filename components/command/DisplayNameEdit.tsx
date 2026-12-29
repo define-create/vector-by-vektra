@@ -74,7 +74,7 @@ export function DisplayNameEdit({ displayName }: Props) {
           onChange={(e) => { setValue(e.target.value); setError(null); }}
           maxLength={50}
           autoFocus
-          className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+          className="rounded-control border border-zinc-600 bg-zinc-900 px-3 py-1.5 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
         />
         <Button kind="main" small onClick={save} disabled={saving || !value.trim() || value.trim() === displayName}>
           {saving ? "Saving…" : "Save"}

@@ -59,7 +59,7 @@ export default function StatsTabView({
         >
           Match Stats
           {tab === "stats" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t bg-emerald-500" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-emerald-500" />
           )}
         </button>
         <button
@@ -72,7 +72,7 @@ export default function StatsTabView({
         >
           Matchup
           {tab === "matchup" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t bg-emerald-500" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-emerald-500" />
           )}
         </button>
         <button
@@ -85,7 +85,7 @@ export default function StatsTabView({
         >
           Events
           {tab === "events" && (
-            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-t bg-emerald-500" />
+            <span className="absolute bottom-0 left-0 right-0 h-0.5 rounded-full bg-emerald-500" />
           )}
         </button>
       </div>

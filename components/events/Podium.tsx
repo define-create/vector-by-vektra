@@ -51,7 +51,7 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
 
       {/* Podium block */}
       <div
-        className={`${HEIGHTS[position]} w-full rounded-t-lg bg-zinc-800 flex items-start justify-center pt-2`}
+        className={`${HEIGHTS[position]} w-full rounded-t-control bg-zinc-800 flex items-start justify-center pt-2`}
       >
         {/* An empty step (no one finished at this rank) stays blank */}
         {players.length > 0 && (

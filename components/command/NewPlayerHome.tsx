@@ -50,9 +50,9 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
 
       <section aria-label="What you'll get">
         <p className="text-xs font-medium uppercase tracking-widest text-zinc-500 mb-2">What you&apos;ll get</p>
-        <ol className="rounded-xl bg-zinc-800">
+        <ol className="card p-0">
           {WHAT_YOU_GET.map((step, i) => (
-            <li key={step.when} className={`flex gap-3 px-4 py-3${i > 0 ? " border-t border-zinc-700/50" : ""}`}>
+            <li key={step.when} className={`flex gap-3 px-4 py-3${i > 0 ? " border-t border-white/6" : ""}`}>
               <span
                 aria-hidden
                 className={`h-8 w-8 shrink-0 rounded-full border-2 flex items-center justify-center text-sm font-semibold ${
@@ -78,7 +78,7 @@ function BeforeFirstMatch({ name, hasPlayer }: { name: string | null; hasPlayer:
 function RatingProgress({ played, left }: { played: number; left: number }) {
   const total = NEW_PLAYER_MATCHES;
   return (
-    <section aria-label="Your Rating" className="rounded-xl bg-zinc-800 px-4 py-4">
+    <section aria-label="Your Rating" className="card">
       <div className="flex items-baseline justify-between">
         <p className="text-sm font-medium text-zinc-100">Your Rating</p>
         <p className="text-sm text-zinc-400 tabular-nums">

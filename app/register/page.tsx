@@ -31,7 +31,7 @@ function RegisterForm() {
         <p className="text-base text-zinc-500 mb-6">Every match tells a story. Yours, quantified.</p>
 
         {inviteToken && (
-          <div className="mb-5 rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3 flex items-start gap-2.5">
+          <div className="mb-5 rounded-card border border-emerald-400/20 bg-emerald-400/5 px-4 py-3 flex items-start gap-2.5">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 flex-shrink-0 mt-1" />
             <p className="text-sm text-emerald-300 leading-relaxed">
               Invite detected — your stats will be linked once you&apos;re in.

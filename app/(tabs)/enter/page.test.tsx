@@ -999,7 +999,8 @@ describe("the Event", () => {
 });
 
 describe("the Event sheet", () => {
-  const rows = () => within(eventSheet()).getAllByRole("button").map((b) => b.textContent);
+  // Each button by its words, or by its name when it is an icon (the round close button).
+  const rows = () => within(eventSheet()).getAllByRole("button").map((b) => b.textContent || b.getAttribute("aria-label"));
 
   it("shows the current Event with today's Matches, then recent Events, then No Event", async () => {
     defaultReply = () => reply(200, { event: "Sat Social" });

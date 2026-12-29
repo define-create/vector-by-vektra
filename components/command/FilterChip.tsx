@@ -29,7 +29,7 @@ export function FilterChip({ filter }: Props) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className={`w-full flex items-center justify-between rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
+        className={`w-full flex items-center justify-between rounded-control px-4 py-2.5 text-sm font-medium transition-colors ${
           isFiltered
             ? "bg-zinc-700 text-zinc-100 border border-zinc-600"
             : "bg-zinc-800/60 text-zinc-400 border border-zinc-700"

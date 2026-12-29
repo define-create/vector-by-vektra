@@ -85,7 +85,7 @@ export function SharePodium({ tag }: { tag: string }) {
               alt="The shared Podium"
               width={1200}
               height={630}
-              className="w-full h-auto rounded-xl border border-zinc-800"
+              className="w-full h-auto rounded-card border border-zinc-800"
             />
             <p className="text-sm text-zinc-400">Anyone with the link sees this Podium. Nothing else from your Club.</p>
             {error && <p className="text-sm text-rose-400">{error}</p>}

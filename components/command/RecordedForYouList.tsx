@@ -38,12 +38,12 @@ export default function RecordedForYouList({ matches, unseen }: RecordedForYou) 
 
   return (
     <div className="px-5 pt-4">
-      <div className="rounded-xl bg-zinc-800/60">
+      <div className="card p-0 overflow-hidden">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={() => (isOpen ? setIsOpen(false) : void open())}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-zinc-700/60 transition-colors"
+          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-700/60 transition-colors"
         >
           <span className="text-sm text-zinc-400">Recorded for you ({shown.length})</span>
           {badge > 0 && (

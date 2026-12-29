@@ -100,7 +100,7 @@ export default async function SharePage(
       <div className="w-full max-w-xl flex flex-col gap-3 px-4 py-5">
 
         {/* Hero card */}
-        <div className="rounded-2xl border border-[#374155] bg-gradient-to-br from-[#141418] to-[#111113] p-5 relative overflow-hidden">
+        <div className="card relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/6 to-transparent" />
 
           <div className="flex items-start justify-between mb-3 relative z-10">
@@ -135,13 +135,13 @@ export default async function SharePage(
         </div>
 
         {/* Teams block */}
-        <div className="rounded-xl border border-zinc-800 bg-[#111113] overflow-hidden">
+        <div className="card p-0 overflow-hidden">
           <div className="flex items-center gap-2.5 px-3.5 py-3">
             <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${pct >= 50 ? "bg-emerald-400" : "bg-zinc-500"}`} />
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamA}</span>
             <span className={`font-mono text-xs tracking-wider ${pct >= 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct >= 50 ? "Favored" : "Underdog"}</span>
           </div>
-          <div className="flex items-center gap-2.5 px-3.5 py-3 border-t border-zinc-800">
+          <div className="flex items-center gap-2.5 px-3.5 py-3 border-t border-white/6">
             <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${pct < 50 ? "bg-emerald-400" : "bg-zinc-500"}`} />
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamB}</span>
             <span className={`font-mono text-xs tracking-wider ${pct < 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct < 50 ? "Favored" : "Underdog"}</span>
@@ -150,15 +150,15 @@ export default async function SharePage(
 
         {/* Stats grid */}
         <div className="grid grid-cols-3 gap-2">
-          <div className="rounded-xl border border-zinc-800 bg-[#111113] px-3 py-2.5 flex flex-col gap-1">
+          <div className="card p-3 flex flex-col gap-1">
             <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Δ Rating</span>
             <span className="font-mono text-base font-medium text-zinc-50">{rdDisplay}</span>
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-[#111113] px-3 py-2.5 flex flex-col gap-1">
+          <div className="card p-3 flex flex-col gap-1">
             <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Line</span>
             <span className="font-mono text-base font-medium text-zinc-50">{formatMoneyline(snap.moneyline)}</span>
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-[#111113] px-3 py-2.5 flex flex-col gap-1">
+          <div className="card p-3 flex flex-col gap-1">
             <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Momentum</span>
             <span className="font-mono text-sm font-medium text-zinc-50 leading-tight pt-0.5">{snap.momentum}</span>
           </div>

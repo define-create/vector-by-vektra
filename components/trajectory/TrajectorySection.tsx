@@ -30,7 +30,7 @@ const HORIZONS: { value: Horizon; label: string }[] = [
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col items-center rounded-xl bg-zinc-800/60 px-3 py-4 gap-1">
+    <div className="card flex flex-col items-center gap-1">
       <span className="text-sm text-zinc-500">{label}</span>
       <span className="text-xl font-bold tabular-nums text-zinc-100">{value}</span>
     </div>
@@ -97,7 +97,7 @@ export function TrajectorySection({
       </div>
 
       {/* Segmented control */}
-      <div className="flex rounded-xl bg-zinc-800 p-1 gap-1">
+      <div className="flex rounded-control bg-zinc-800 p-1 gap-1">
         {HORIZONS.map((h) => (
           <button
             key={h.value}
@@ -105,7 +105,7 @@ export function TrajectorySection({
             onClick={() => setHorizon(h.value)}
             aria-pressed={horizon === h.value}
             className={[
-              "flex-1 rounded-lg py-2 text-base font-medium transition-colors",
+              "flex-1 rounded-control py-2 text-base font-medium transition-colors",
               horizon === h.value
                 ? "bg-zinc-200 text-zinc-900"
                 : "text-zinc-400 hover:text-zinc-200",
@@ -117,7 +117,7 @@ export function TrajectorySection({
       </div>
 
       {/* Chart */}
-      <div className="rounded-xl bg-zinc-800/60 px-2 py-4">
+      <div className="card px-2">
         {loading ? (
           <div className="flex h-48 items-center justify-center text-zinc-500 text-sm">
             Loading…

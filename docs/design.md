@@ -110,6 +110,11 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
   - it has a round 32px close button;
   - the screen behind it dims to black at 55%.
 
+Each is one piece: the `card` class, the list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
+
+- **A chosen card** keeps the card and adds an edge, a 1px ring: the winning Team on a Match's page, the driver that moved the Rating most.
+- **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx). Where one of its own buttons already closes it (Back, Keep, Skip), it has no close button.
+
 ## Fields and controls
 
 - **Field.** A field is 48px tall, with its label above it (14px medium, zinc-300) and never inside it. It is zinc-900 with a 1px zinc-700 edge.

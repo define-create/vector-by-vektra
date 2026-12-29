@@ -1,3 +1,4 @@
+import { List, ListRow } from "@/components/List";
 import { type EventPlayer } from "@/lib/services/events";
 import { PlayerBadges } from "@/components/players/PlayerBadges";
 
@@ -9,15 +10,12 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
   return (
     <div>
       <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Leaderboard</p>
-      <div className="rounded-xl bg-zinc-800">
-        {players.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-zinc-500">No players yet.</p>
-        ) : (
-          players.map((player, i) => (
-            <div
-              key={player.id}
-              className={`flex items-center gap-3 px-4 py-2.5${i > 0 ? " border-t border-zinc-700/50" : ""}`}
-            >
+      {players.length === 0 ? (
+        <p className="card text-sm text-zinc-500">No players yet.</p>
+      ) : (
+        <List>
+          {players.map((player) => (
+            <ListRow key={player.id}>
               {/* Rank — "T2" when tied */}
               <span className="text-sm tabular-nums text-zinc-500 w-8 shrink-0 text-right">
                 {player.tied ? `T${player.rank}` : player.rank}
@@ -44,10 +42,10 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
               <span className="text-sm tabular-nums text-zinc-400 shrink-0 w-12 text-right">
                 {Math.round(player.rating)}
               </span>
-            </div>
-          ))
-        )}
-      </div>
+            </ListRow>
+          ))}
+        </List>
+      )}
     </div>
   );
 }

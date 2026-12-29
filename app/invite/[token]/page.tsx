@@ -10,6 +10,7 @@ import { GUEST_COOKIE } from "@/lib/guests";
 import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
 import { inviteClubOf } from "@/lib/services/joining";
 import InviteClaimButton from "./InviteClaimButton";
+import { List, ListRow } from "@/components/List";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -219,7 +220,7 @@ export default async function InvitePage(
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
         <NavBar />
         <div className="w-full max-w-xl px-4 py-8 flex flex-col gap-4">
-          <div className="rounded-xl border border-zinc-800 bg-[#111113] px-4 py-4 text-sm text-zinc-400 leading-relaxed">
+          <div className="card text-sm text-zinc-400 leading-relaxed">
             You made this Invite. Send it to <span className="text-zinc-200 font-medium">{player.displayName}</span> so
             they can claim their history.
           </div>
@@ -375,7 +376,7 @@ function NavBar() {
   return (
     <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
       <Wordmark size={13} />
-      <span className="font-mono text-[10px] border border-zinc-700 rounded px-2 py-0.5 text-zinc-400">
+      <span className="font-mono text-[10px] border border-zinc-700 rounded-full px-2 py-0.5 text-zinc-400">
         Your invite
       </span>
     </div>
@@ -399,7 +400,7 @@ function HeroBlock({
     .join("");
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-[#0f0f11] border border-zinc-800 px-5 py-6">
+    <div className="card relative overflow-hidden">
       {/* Subtle emerald radial glow */}
       <div
         className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none"
@@ -441,11 +442,8 @@ function PlayerProofCard({
   last7Results: boolean[];
 }) {
   return (
-    <div
-      className="rounded-2xl border border-[#374155] overflow-hidden"
-      style={{ boxShadow: "0 0 0 1px rgba(52,211,153,0.08), inset 0 1px 0 rgba(255,255,255,0.04)" }}
-    >
-      <div className="bg-[#18181b] px-4 py-3.5 flex items-center justify-between border-b border-zinc-800">
+    <div className="card p-0 overflow-hidden">
+      <div className="px-4 py-3.5 flex items-center justify-between border-b border-white/6">
         <span className="text-base font-semibold text-zinc-50">{player.displayName}</span>
         <div className="flex items-center gap-1.5 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
@@ -454,7 +452,7 @@ function PlayerProofCard({
       </div>
 
       {/* Stats grid */}
-      <div className="grid grid-cols-3 divide-x divide-zinc-800 border-b border-zinc-800 bg-[#111113]">
+      <div className="grid grid-cols-3 divide-x divide-white/6 border-b border-white/6">
         <div className="px-4 py-3.5">
           <p className="font-mono text-xl font-medium text-zinc-50">{player.matchCount}</p>
           <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500 mt-0.5">Matches</p>
@@ -473,13 +471,13 @@ function PlayerProofCard({
 
       {/* Win streak dots */}
       {last7Results.length > 0 && (
-        <div className="bg-[#111113] px-4 py-3 flex items-center gap-3">
+        <div className="px-4 py-3 flex items-center gap-3">
           <span className="font-mono text-[10px] text-zinc-500">Last {last7Results.length} results —</span>
           <div className="flex gap-1">
             {last7Results.map((won, i) => (
               <div
                 key={i}
-                className={`w-2 h-2 rounded-sm ${won ? "bg-emerald-500" : "bg-rose-500/70"}`}
+                className={`w-2 h-2 rounded-full ${won ? "bg-emerald-500" : "bg-rose-500/70"}`}
               />
             ))}
           </div>
@@ -495,42 +493,41 @@ function MatchesSection({ matches }: { matches: RecentMatch[] }) {
       <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
         Recent matches
       </p>
-      {matches.map((m, i) => {
-        const isWin = m.result === "W";
-        const vsStr = [
-          m.partnerName ? `w/ ${m.partnerName}` : null,
-          m.opponentNames.length > 0 ? `vs ${m.opponentNames.join(" / ")}` : null,
-        ]
-          .filter(Boolean)
-          .join(" ");
-        return (
-          <div
-            key={i}
-            className="flex items-center gap-3 bg-[#18181b] border border-zinc-800 rounded-xl px-4 py-3"
-          >
-            <div
-              className={`w-7 h-7 rounded-lg flex items-center justify-center font-mono text-[11px] font-medium flex-shrink-0 ${
-                isWin
-                  ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20"
-                  : "bg-rose-400/10 text-rose-400 border border-rose-400/18"
-              }`}
-            >
-              {m.result}
-            </div>
-            <div className="flex-1 min-w-0">
-              {vsStr && (
-                <p className="text-xs text-zinc-300 truncate">{vsStr}</p>
-              )}
-              {m.score && (
-                <p className="font-mono text-[10px] text-zinc-500 mt-0.5">{m.score}</p>
-              )}
-            </div>
-            <span className="font-mono text-[10px] text-zinc-600 flex-shrink-0">
-              {formatMatchDate(m.date)}
-            </span>
-          </div>
-        );
-      })}
+      <List>
+        {matches.map((m, i) => {
+          const isWin = m.result === "W";
+          const vsStr = [
+            m.partnerName ? `w/ ${m.partnerName}` : null,
+            m.opponentNames.length > 0 ? `vs ${m.opponentNames.join(" / ")}` : null,
+          ]
+            .filter(Boolean)
+            .join(" ");
+          return (
+            <ListRow key={i}>
+              <div
+                className={`w-7 h-7 rounded-full flex items-center justify-center font-mono text-[11px] font-medium flex-shrink-0 ${
+                  isWin
+                    ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20"
+                    : "bg-rose-400/10 text-rose-400 border border-rose-400/18"
+                }`}
+              >
+                {m.result}
+              </div>
+              <div className="flex-1 min-w-0">
+                {vsStr && (
+                  <p className="text-xs text-zinc-300 truncate">{vsStr}</p>
+                )}
+                {m.score && (
+                  <p className="font-mono text-[10px] text-zinc-500 mt-0.5">{m.score}</p>
+                )}
+              </div>
+              <span className="font-mono text-[10px] text-zinc-600 flex-shrink-0">
+                {formatMatchDate(m.date)}
+              </span>
+            </ListRow>
+          );
+        })}
+      </List>
     </div>
   );
 }

@@ -17,7 +17,7 @@ interface Props {
 }
 
 const inputClass =
-  "w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
+  "w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
 
 export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   const [email, setEmail] = useState(fixedEmail ?? "");

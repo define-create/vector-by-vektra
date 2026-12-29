@@ -51,11 +51,11 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Search or select an event…"
-        className="w-full rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
+        className="w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
       />
 
       {open && filtered.length > 0 && (
-        <ul className="absolute z-10 mt-1 w-full rounded-lg border border-zinc-600 bg-zinc-800 py-1 shadow-lg overflow-y-auto max-h-[75vh] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <ul className="card absolute z-10 mt-1 w-full px-0 py-1 shadow-lg overflow-y-auto max-h-[75vh] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {filtered.map((tag) => (
             <li key={tag}>
               <button

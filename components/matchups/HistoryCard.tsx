@@ -7,6 +7,7 @@
 //   - Single-line rows: date · WIN/LOSS (colored) · score
 // ---------------------------------------------------------------------------
 
+import { List, ListRow } from "@/components/List";
 import DisputedMark from "@/components/command/DisputedMark";
 
 interface HistoryRow {
@@ -44,15 +45,12 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
         Record: {record} · Avg Margin: {avgMargin >= 0 ? `+${avgMargin.toFixed(1)}` : `${avgMargin.toFixed(1)}`}
       </p>
 
-      <div className="rounded-xl bg-zinc-800">
-        {history.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-zinc-500">No head-to-head history found.</p>
-        ) : (
-          history.map((row, i) => (
-            <div
-              key={i}
-              className={`flex items-center gap-2 px-4 py-2${i > 0 ? " border-t border-zinc-700/50" : ""}`}
-            >
+      {history.length === 0 ? (
+        <p className="card text-sm text-zinc-500">No head-to-head history found.</p>
+      ) : (
+        <List>
+          {history.map((row, i) => (
+            <ListRow key={i}>
               <span className="text-sm text-zinc-500 tabular-nums shrink-0">
                 {formatDate(row.date)}
               </span>
@@ -66,10 +64,10 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
               <span className="flex-1" />
               {row.disputed && <DisputedMark matchId={row.matchId} />}
               <span className="text-sm text-zinc-500 tabular-nums shrink-0">{row.score}</span>
-            </div>
-          ))
-        )}
-      </div>
+            </ListRow>
+          ))}
+        </List>
+      )}
     </div>
   );
 }

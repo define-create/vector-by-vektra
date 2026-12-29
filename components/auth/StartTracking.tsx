@@ -58,7 +58,7 @@ export default function StartTracking() {
           required
           maxLength={MAX_NAME_LENGTH}
           autoComplete="name"
-          className="mt-2 w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-zinc-50 outline-none focus:border-zinc-600 placeholder:text-zinc-600"
+          className="mt-2 w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base text-zinc-50 outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
       </label>
       <Button kind="main" full type="submit" disabled={busy}>

@@ -111,7 +111,7 @@ export default function SavedJoinLink({
         </div>
       )}
       {showQr && (
-        <div className="justify-self-center rounded-xl bg-white p-3">
+        <div className="justify-self-center rounded-card bg-white p-3">
           {qr ? (
             // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
             <img src={qr} alt="QR code for the Join link" className="h-56 w-56" />

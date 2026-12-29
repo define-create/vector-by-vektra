@@ -17,7 +17,7 @@ export function ClubMergeNotices({ notices }: { notices: { fromName: string; int
   if (!open || notices.length === 0) return null;
   return (
     <div className="px-5 pt-4">
-      <div role="status" className="flex flex-col gap-2 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
+      <div role="status" className="card flex flex-col gap-2">
         {notices.map((n) => (
           <p key={`${n.fromName}>${n.intoName}`} className="text-zinc-100">
             {n.fromName} is now part of {n.intoName}. Its Matches, Members and Events are all here.
@@ -26,7 +26,7 @@ export function ClubMergeNotices({ notices }: { notices: { fromName: string; int
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="self-start rounded-lg border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
+          className="self-start rounded-control border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
         >
           OK
         </button>

@@ -18,7 +18,7 @@ interface Props {
   boxClassName?: string;
 }
 
-const BOX = "w-12 h-14 bg-zinc-900 border border-zinc-800 rounded-lg text-center text-2xl font-semibold outline-none focus:border-zinc-600 disabled:opacity-50";
+const BOX = "w-12 h-14 bg-zinc-900 border border-zinc-800 rounded-control text-center text-2xl font-semibold outline-none focus:border-zinc-600 disabled:opacity-50";
 
 export const emptyCode = (): string[] => Array(LENGTH).fill("");
 

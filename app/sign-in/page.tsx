@@ -38,19 +38,19 @@ function SignInForm() {
         <h1 className="mt-3 text-2xl font-semibold mb-2">Sign in</h1>
 
         {verified && (
-          <div className="mb-4 bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-base text-green-400">
+          <div className="card mb-4 text-base text-green-400">
             Email verified. You can now sign in.
           </div>
         )}
 
         {reset && (
-          <div className="mb-4 bg-zinc-900 border border-zinc-700 rounded-lg px-4 py-3 text-base text-green-400">
+          <div className="card mb-4 text-base text-green-400">
             Password updated. You can now sign in.
           </div>
         )}
 
         {(errorParam === "InvalidToken" || errorParam === "InvalidOrExpiredToken") && (
-          <div className="mb-4 bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-red-400">
+          <div className="card mb-4 text-base text-red-400">
             That verification link has expired. Sign in with a code to verify your email.
           </div>
         )}

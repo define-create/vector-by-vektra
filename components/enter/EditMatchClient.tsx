@@ -89,7 +89,7 @@ export default function EditMatchClient({
       </div>
 
       {/* Players — read-only */}
-      <div className="rounded-xl border border-zinc-700 bg-zinc-800/60 px-5 py-4 flex flex-col gap-3">
+      <div className="card flex flex-col gap-3">
         <p className={label}>Players</p>
         <div className="flex items-center gap-3">
           <div className="flex-1">
@@ -123,12 +123,12 @@ export default function EditMatchClient({
           value={tag}
           onChange={(e) => setTag(e.target.value)}
           placeholder="e.g. Winter League"
-          className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
+          className="w-full rounded-control border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
         />
       </div>
 
       {/* Correction window countdown: until midnight on the day it was recorded */}
-      <div className="flex items-center justify-between rounded-xl bg-zinc-800/60 px-4 py-3">
+      <div className="card flex items-center justify-between">
         <span className="text-sm text-zinc-400">Until midnight</span>
         <EditTimer expiresAt={expiresAt} />
       </div>

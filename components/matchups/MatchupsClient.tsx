@@ -182,7 +182,7 @@ export default function MatchupsClient({
       </div>
 
       {/* "Analyze any four players": for everyone since #88 */}
-      <div className="flex items-center gap-3 rounded-xl bg-zinc-800/60 px-4 py-3">
+      <div className="card flex items-center gap-3">
         <span className="flex-1 text-sm text-zinc-300">Analyze any four players</span>
         <button
           type="button"
@@ -205,7 +205,7 @@ export default function MatchupsClient({
       </div>
 
       {/* Collapsible player selector */}
-      <div className="rounded-xl border border-[#374155]">
+      <div className="card p-0">
         {/* Toggle header — always visible */}
         <button
           type="button"
@@ -252,7 +252,7 @@ export default function MatchupsClient({
 
       {/* Error state */}
       {error && (
-        <div className="rounded-xl border border-zinc-700 p-4">
+        <div className="card">
           <p className="text-sm text-zinc-400">Failed to load projection: {error}</p>
         </div>
       )}
@@ -291,7 +291,7 @@ export default function MatchupsClient({
             );
             if (!canInvite || unclaimed.length === 0) return null;
             return (
-              <div className="rounded-xl border border-zinc-800 p-4 flex flex-col gap-4">
+              <div className="card flex flex-col gap-4">
                 <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">
                   Not on Vector yet
                 </p>

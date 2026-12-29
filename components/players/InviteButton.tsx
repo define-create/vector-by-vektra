@@ -8,6 +8,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import QRCode from "qrcode";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Button, buttonClass } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
@@ -131,94 +132,70 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
         {label ?? `✦ Invite ${playerFirstName}`}
       </button>
 
-      {/* Bottom sheet */}
       {sheetOpen && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col justify-end"
-          onClick={closeSheet}
-        >
-          <div
-            className="mx-auto w-full max-w-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="bg-[#09090b] border-t border-white/5 rounded-t-3xl px-4 pt-0 pb-10">
-              {/* Handle */}
-              <div className="w-8 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-5" />
+        <BottomSheet title={`Invite ${playerName}`} onClose={closeSheet}>
+          <p className="font-mono text-xs text-zinc-500 mt-1 mb-6">
+            Show them this code at the court, or send them the link.
+          </p>
 
-              {/* Header */}
-              <h2 className="text-xl font-bold text-zinc-50 tracking-tight">Invite {playerName}</h2>
-              <p className="font-mono text-xs text-zinc-500 mt-1 mb-6">
-                Show them this code at the court, or send them the link.
+          {loading && <p className="font-mono text-xs text-zinc-500 mb-5">Making the Invite…</p>}
+
+          {link && (
+            <>
+              <div className="mx-auto mb-4 w-fit rounded-card bg-white p-3">
+                {qr ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
+                  <img src={qr} alt={`QR code for ${playerName}'s Invite`} className="h-48 w-48" />
+                ) : (
+                  <div className="h-48 w-48" />
+                )}
+              </div>
+              <div className="flex gap-2 mb-5">
+                <Button kind="main" onClick={copyLink} className="flex-1">
+                  {copied ? "Copied" : "Copy link"}
+                </Button>
+                {canShare && (
+                  <Button kind="secondary" onClick={shareLink} className="flex-1">
+                    Share
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+
+          {link && (
+            <>
+              {/* Divider */}
+              <div className="h-px bg-[#1c1c1f] mb-5" />
+
+              {/* Send by email */}
+              <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
+                Send by email{" "}
+                <span className="font-normal normal-case tracking-normal text-zinc-500">— optional</span>
               </p>
-
-              {loading && <p className="font-mono text-xs text-zinc-500 mb-5">Making the Invite…</p>}
-
-              {link && (
+              {emailSent ? (
+                <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
+              ) : (
                 <>
-                  <div className="mx-auto mb-4 w-fit rounded-2xl bg-white p-3">
-                    {qr ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- a data URL drawn here, not a file to optimise
-                      <img src={qr} alt={`QR code for ${playerName}'s Invite`} className="h-48 w-48" />
-                    ) : (
-                      <div className="h-48 w-48" />
-                    )}
-                  </div>
-                  <div className="flex gap-2 mb-5">
-                    <Button kind="main" onClick={copyLink} className="flex-1">
-                      {copied ? "Copied" : "Copy link"}
-                    </Button>
-                    {canShare && (
-                      <Button kind="secondary" onClick={shareLink} className="flex-1">
-                        Share
-                      </Button>
-                    )}
-                  </div>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="their@email.com"
+                    className="w-full bg-[#18181b] border border-zinc-800 rounded-control px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
+                  />
+                  <Button kind="secondary" full onClick={sendEmail} disabled={emailSending || !email.trim()}>
+                    {emailSending ? "Sending…" : "Email the Invite →"}
+                  </Button>
                 </>
               )}
+            </>
+          )}
 
-              {link && (
-                <>
-                  {/* Divider */}
-                  <div className="h-px bg-[#1c1c1f] mb-5" />
-
-                  {/* Send by email */}
-                  <p className="text-xs font-bold uppercase tracking-widest text-zinc-50 mb-2.5">
-                    Send by email{" "}
-                    <span className="font-normal normal-case tracking-normal text-zinc-500">— optional</span>
-                  </p>
-                  {emailSent ? (
-                    <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
-                  ) : (
-                    <>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="their@email.com"
-                        className="w-full bg-[#18181b] border border-zinc-800 rounded-xl px-3.5 py-3 text-sm text-zinc-100 placeholder-zinc-600 outline-none focus:border-zinc-600 mb-2.5"
-                      />
-                      <Button kind="secondary" full onClick={sendEmail} disabled={emailSending || !email.trim()}>
-                        {emailSending ? "Sending…" : "Email the Invite →"}
-                      </Button>
-                    </>
-                  )}
-                </>
-              )}
-
-              {error && (
-                <p className="text-xs text-red-400 text-center mt-3">{error}</p>
-              )}
-
-              <button
-                type="button"
-                onClick={closeSheet}
-                className="w-full text-center font-mono text-[11px] uppercase tracking-widest text-zinc-600 mt-5"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
+          {error && (
+            <p className="text-xs text-red-400 text-center mt-3">{error}</p>
+          )}
+        </BottomSheet>
       )}
     </>
   );

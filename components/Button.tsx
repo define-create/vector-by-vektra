@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps } from "react";
+import { XIcon } from "@/components/VectorIcons";
 
 /**
  * Vector's buttons (docs/design.md). Every screen draws its buttons with these, so a change to
@@ -75,6 +76,29 @@ export function IconButton({
         .filter(Boolean)
         .join(" ")}
     />
+  );
+}
+
+/**
+ * The round close button of a sheet or notice: 32px, zinc-800, with an ✕ icon. It reaches 6px
+ * further on each side for a 44px tap.
+ */
+export function CloseButton({ onClick, label = "Close", colours = "bg-raised text-zinc-200 active:bg-pressed" }: {
+  onClick: () => void;
+  /** Its name for screen readers. */
+  label?: string;
+  /** Enter Match's own colours, on its sheets. Every other screen keeps zinc-800. */
+  colours?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={`relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full after:absolute after:-inset-1.5 ${colours}`}
+    >
+      <XIcon size={18} />
+    </button>
   );
 }
 

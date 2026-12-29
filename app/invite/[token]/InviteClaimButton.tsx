@@ -56,7 +56,7 @@ export default function InviteClaimButton({ token, label }: Props) {
   if (done) {
     return (
       <div className="flex flex-col gap-3">
-        <p role="status" className="rounded-xl border border-zinc-800 bg-[#111113] px-4 py-4 text-sm text-zinc-200 leading-relaxed">
+        <p role="status" className="card text-sm text-zinc-200 leading-relaxed">
           {done}
         </p>
         <ButtonLink kind="main" full href="/command">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Button } from "@/components/Button";
 
 const inputClass =
-  "w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
+  "w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600";
 
 export default function ResendVerificationPage() {
   const [email, setEmail] = useState("");
@@ -45,7 +45,7 @@ export default function ResendVerificationPage() {
         </p>
 
         {submitted ? (
-          <div className="bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base text-zinc-300">
+          <div className="card text-base text-zinc-300">
             Check your inbox for a new verification link.
           </div>
         ) : (

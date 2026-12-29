@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 
 interface Props {
@@ -9,50 +10,13 @@ interface Props {
   userEmail: string;
 }
 
+/** Mounted only while open, so it opens empty every time (#50). */
 export function FeedbackSheet({ open, onClose, userEmail }: Props) {
+  if (!open) return null;
   return (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 z-[60] bg-black/60 transition-opacity duration-200 ${
-          open ? "opacity-100" : "opacity-0 pointer-events-none"
-        }`}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Sheet */}
-      <div
-        className={`fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-lg z-[70] rounded-t-2xl bg-zinc-900 border-t border-zinc-700 px-5 pt-5 flex flex-col gap-5 transition-transform duration-200 ease-out ${
-          open ? "translate-y-0" : "translate-y-full"
-        }`}
-        style={{ paddingBottom: "calc(2rem + env(safe-area-inset-bottom, 0px))" }}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Send feedback"
-      >
-        {/* Drag handle */}
-        <div className="w-10 h-1 rounded-full bg-zinc-600 mx-auto -mt-1" />
-
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-100 uppercase tracking-widest">
-            Send Feedback
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="text-zinc-500 hover:text-zinc-300 text-lg leading-none transition-colors"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* A new form on closing, so it opens empty */}
-        <FeedbackForm key={open ? "open" : "closed"} onClose={onClose} userEmail={userEmail} />
-      </div>
-    </>
+    <BottomSheet title="Send Feedback" onClose={onClose}>
+      <FeedbackForm onClose={onClose} userEmail={userEmail} />
+    </BottomSheet>
   );
 }
 
@@ -146,7 +110,7 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
         onChange={(e) => setSubject(e.target.value)}
         maxLength={200}
         placeholder="e.g. Bug report, feature idea…"
-        className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+        className="w-full rounded-control border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
       />
     </div>
 
@@ -165,7 +129,7 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
         maxLength={2000}
         rows={5}
         placeholder="Tell us what's on your mind…"
-        className="w-full resize-none rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
+        className="w-full resize-none rounded-control border border-zinc-700 bg-zinc-800 px-4 py-3 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-500 focus:outline-none"
       />
     </div>
 

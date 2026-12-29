@@ -139,12 +139,9 @@ export default async function MatchPage({
             <div
               key={teamNum}
               className={[
-                "rounded-2xl border bg-zinc-800/40 px-4 py-3",
-                winningTeam === teamNum
-                  ? "border-emerald-500/70"
-                  : winningTeam !== null
-                  ? "border-zinc-700/30"
-                  : "border-zinc-700/60",
+                "card",
+                // The winning Team's card is chosen: an emerald edge, as well as WIN.
+                winningTeam === teamNum && "ring-1 ring-emerald-500/70",
               ].join(" ")}
             >
               <div className="flex items-center justify-between mb-1">
@@ -178,7 +175,7 @@ export default async function MatchPage({
         </div>
 
         {/* Scores */}
-        <div className="rounded-2xl border border-zinc-700/60 bg-zinc-800/40 px-4 py-3">
+        <div className="card">
           <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-2">Scores</p>
           <div className="flex flex-col gap-1">
             {match.games.map((g) => (

@@ -1,3 +1,4 @@
+import { List, ListRow } from "@/components/List";
 import { LeaderboardTable } from "@/components/events/LeaderboardTable";
 import { type ClubHome } from "@/lib/services/club-home";
 import { clubShortDate } from "@/lib/time/club-day";
@@ -30,12 +31,9 @@ export function ClubSnapshot({ clubName, home }: { clubName: string; home: ClubH
       {recentMatches.length > 0 && (
         <section aria-label="Recent Matches">
           <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Recent Matches</p>
-          <div className="rounded-xl bg-zinc-800">
-            {recentMatches.map((m, i) => (
-              <div
-                key={m.id}
-                className={`flex items-center gap-2 px-4 py-2.5${i > 0 ? " border-t border-zinc-700/50" : ""}`}
-              >
+          <List>
+            {recentMatches.map((m) => (
+              <ListRow key={m.id}>
                 <span className="text-sm text-zinc-500 tabular-nums shrink-0">{formatDate(m.matchDate)}</span>
                 <span className="text-sm flex-1 min-w-0">
                   <span className="text-emerald-400">{m.winners.join(" & ")}</span>
@@ -43,9 +41,9 @@ export function ClubSnapshot({ clubName, home }: { clubName: string; home: ClubH
                   <span className="text-zinc-400">{m.losers.join(" & ")}</span>
                 </span>
                 <span className="text-sm text-zinc-500 tabular-nums shrink-0">{m.score}</span>
-              </div>
+              </ListRow>
             ))}
-          </div>
+          </List>
         </section>
       )}
     </div>

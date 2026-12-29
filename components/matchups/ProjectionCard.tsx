@@ -98,7 +98,7 @@ interface MetricChipProps {
 
 function MetricChip({ label, value, info, dimmed }: MetricChipProps) {
   return (
-    <div className="flex-1 bg-zinc-900 border border-zinc-800 rounded-xl p-2.5 flex flex-col gap-1.5 min-w-0">
+    <div className="card p-3 flex-1 flex flex-col gap-1.5 min-w-0">
       <div className="flex items-center gap-1">
         <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-600 leading-none truncate">
           {label}
@@ -143,8 +143,8 @@ export default function ProjectionCard({
   const oppPair = `${players.player3.displayName} / ${players.player4.displayName}`;
 
   return (
-    <div className="rounded-xl border border-[#374155] overflow-hidden">
-      <div className="p-5 flex flex-col gap-4">
+    <div className="card p-0 overflow-hidden">
+      <div className="p-4 flex flex-col gap-4">
 
         {/* Duel Row — teams + probabilities side by side */}
         <div className="flex items-start">

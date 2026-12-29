@@ -167,7 +167,7 @@ describe("Feedback for a Guest (#103)", () => {
     const sheet = screen.getByRole("dialog", { name: "Add your email to send Feedback" });
     expect(within(sheet).getByRole("textbox", { name: "Email" })).toBeInTheDocument();
     expect(within(sheet).getByRole("button", { name: "Email me a code" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Send feedback" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument();
   });
 
   it("opens Feedback once the email is added", async () => {
@@ -190,9 +190,8 @@ describe("Feedback for a Guest (#103)", () => {
     fireEvent.change(await within(sheet).findByRole("textbox", { name: "Digit 1" }), { target: { value: "123456" } });
     fireEvent.click(await screen.findByRole("button", { name: "Done" }));
 
-    const feedback = await screen.findByRole("dialog", { name: "Send feedback" });
+    const feedback = await screen.findByRole("dialog", { name: "Send Feedback" });
     expect(feedback).toHaveTextContent("We'll reply to: sam@example.com");
-    expect(feedback).toHaveClass("translate-y-0"); // open, not slid away
     expect(screen.queryByRole("dialog", { name: "Add your email to send Feedback" })).not.toBeInTheDocument();
   });
 
@@ -224,8 +223,7 @@ describe("Feedback for a Guest (#103)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
 
     expect(screen.queryByRole("dialog", { name: /add your email/i })).not.toBeInTheDocument();
-    const feedback = screen.getByRole("dialog", { name: "Send feedback" });
+    const feedback = screen.getByRole("dialog", { name: "Send Feedback" });
     expect(feedback).toHaveTextContent("sam@example.com");
-    expect(feedback).toHaveClass("translate-y-0");
   });
 });

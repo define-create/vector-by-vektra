@@ -239,7 +239,7 @@ export default function PlayerSelector({
             : "";
           return (
             <div className={[
-              "w-full rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-3 flex items-center justify-between transition",
+              "w-full rounded-control border border-zinc-600 bg-zinc-800 px-4 py-3 flex items-center justify-between transition",
               flashing ? "ring-2 ring-emerald-400" : "",
             ].join(" ").trim()}>
               <div className="flex items-baseline min-w-0 flex-1">
@@ -267,7 +267,7 @@ export default function PlayerSelector({
             }}
             placeholder="Search or type a name…"
             className={[
-              "w-full rounded-lg border bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none transition",
+              "w-full rounded-control border bg-zinc-800 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none transition",
               isNextTarget ? "border-dashed border-emerald-500/60" : "border-zinc-600",
               flashing ? "ring-2 ring-emerald-400" : "",
             ].join(" ").trim()}
@@ -276,7 +276,7 @@ export default function PlayerSelector({
 
         {/* Search results dropdown */}
         {showDropdown && (
-          <ul className="absolute z-10 mt-1 w-full rounded-lg border border-zinc-600 bg-zinc-800 py-1 shadow-lg">
+          <ul className="card absolute z-10 mt-1 w-full px-0 py-1 shadow-lg">
             {loading && (
               <li className="px-4 py-2 text-sm text-zinc-400">Searching…</li>
             )}
@@ -321,7 +321,7 @@ export default function PlayerSelector({
 
       {/* Disambiguation warning — existing players with same name */}
       {showWarning && (
-        <div className="rounded-xl border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
+        <div className="rounded-card border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
           <p className="text-sm text-amber-300">
             Players with this name already exist — is one of them the person you mean?
           </p>
@@ -338,7 +338,7 @@ export default function PlayerSelector({
                 <button
                   type="button"
                   onClick={() => selectPlayer(p)}
-                  className="rounded-lg bg-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-100 hover:bg-zinc-600 active:bg-zinc-500"
+                  className="rounded-control bg-zinc-700 px-3 py-1.5 text-sm font-medium text-zinc-100 hover:bg-zinc-600 active:bg-zinc-500"
                 >
                   Select
                 </button>

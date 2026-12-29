@@ -39,7 +39,7 @@ export function OptOutPredictionsToggle({ optOutPredictions }: Props) {
         checked={!optedOut}
         onChange={toggle}
         disabled={saving}
-        className="h-4 w-4 rounded accent-zinc-300 cursor-pointer"
+        className="h-4 w-4 accent-zinc-300 cursor-pointer"
       />
       <label
         htmlFor="predictions-opt-in"

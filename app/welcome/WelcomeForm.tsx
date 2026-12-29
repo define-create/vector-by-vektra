@@ -53,7 +53,7 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
           autoComplete="name"
           autoFocus
           maxLength={MAX_NAME_LENGTH}
-          className="w-full bg-zinc-900 border border-zinc-800 rounded-lg px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
+          className="w-full bg-zinc-900 border border-zinc-800 rounded-control px-4 py-3 text-base outline-none focus:border-zinc-600 placeholder:text-zinc-600"
         />
         {error && <p className="text-red-400 text-sm">{error}</p>}
         <Button kind="main" full type="submit" disabled={saving}>

@@ -133,7 +133,7 @@ describe("the card: one class", () => {
     const d = declarationsOf("card");
     expect({
       fill: resolveToken(d["background-color"]),
-      edge: d["box-shadow"],
+      edge: d["--tw-inset-ring-shadow"],
       corners: resolveToken(d["border-radius"]),
       inside: resolveToken(d["padding"]),
     }).toEqual({
@@ -142,5 +142,17 @@ describe("the card: one class", () => {
       corners: "16px",
       inside: "16px",
     });
+  });
+
+  it("keeps its hairline edge under a menu's shadow or a chosen card's ring (#117)", () => {
+    const card = declarationsOf("card");
+    expect(card["--tw-inset-ring-shadow"]).toBe("inset 0 0 0 1px rgb(255 255 255 / 6%)");
+    expect(card["box-shadow"]).toContain("var(--tw-inset-ring-shadow)");
+    // A shadow or a ring adds itself to the card's box-shadow, the hairline still in it.
+    for (const added of ["shadow-lg", "ring-1"]) {
+      const d = declarationsOf(added);
+      expect(d["--tw-inset-ring-shadow"]).toBeUndefined();
+      expect(d["box-shadow"]).toContain("var(--tw-inset-ring-shadow)");
+    }
   });
 });

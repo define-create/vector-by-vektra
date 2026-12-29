@@ -2,6 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { ButtonLink } from "@/components/Button";
+import { List, ListRow } from "@/components/List";
 
 /** What will always be free (#89). Plain words, no prices. */
 const FREE_FOREVER = [
@@ -27,13 +28,13 @@ export default async function FreeForeverPage() {
         <p className="mt-1 text-sm text-zinc-500">These will always be free.</p>
       </div>
 
-      <ul className="mx-5 mb-3 flex flex-col gap-2">
+      <List className="mx-5 mb-3">
         {FREE_FOREVER.map((item) => (
-          <li key={item} className="rounded-xl bg-zinc-800/60 px-4 py-3 text-sm text-zinc-200">
-            {item}
-          </li>
+          <ListRow key={item}>
+            <span className="text-sm text-zinc-200">{item}</span>
+          </ListRow>
         ))}
-      </ul>
+      </List>
 
       <div className="mx-5 mb-5 mt-auto pt-4 flex">
         <ButtonLink kind="secondary" href="/profile" className="flex-1">

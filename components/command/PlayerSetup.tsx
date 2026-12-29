@@ -35,7 +35,7 @@ function useDebounce<T>(value: T, delay: number): T {
   return debounced;
 }
 
-const card = "rounded-xl border border-zinc-700 bg-zinc-800/60 px-5 py-5 flex flex-col gap-3";
+const card = "card flex flex-col gap-3";
 const label = "text-xs font-medium uppercase tracking-widest text-zinc-500";
 const body = "text-sm text-zinc-400 leading-relaxed";
 
@@ -188,12 +188,12 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
               setWarningDismissed(false);
             }}
             placeholder="Your display name…"
-            className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
+            className="w-full rounded-control border border-zinc-600 bg-zinc-900 px-4 py-3 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm"
           />
 
           {/* Warning — similar unclaimed profiles found */}
           {warningProfiles.length > 0 && !warningDismissed && (
-            <div className="rounded-xl border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
+            <div className="rounded-card border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
               <p className="text-sm text-amber-300">
                 We found Players with similar names. If one of these is you, ask for your Invite instead.
               </p>

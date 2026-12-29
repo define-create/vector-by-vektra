@@ -2,6 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CloseButton } from "@/components/Button";
 
 /**
  * A sheet that slides up from the bottom of the screen, over a dimmed page.
@@ -10,7 +11,7 @@ import { createPortal } from "react-dom";
  * closes only it: the sheet under it stays.
  */
 export function BottomSheet({ title, label = title, onClose, children }: {
-  /** The heading, small and upper-case. */
+  /** The heading, on the left in the Headline style. */
   title: string;
   /** The sheet's name for screen readers, when it isn't the heading. */
   label?: string;
@@ -30,19 +31,17 @@ export function BottomSheet({ title, label = title, onClose, children }: {
 
   return createPortal(
     <>
-      <div className="fixed inset-0 z-[80] bg-black/60" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 z-[80] bg-black/55" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed bottom-0 left-0 right-0 z-[90] mx-auto max-w-xl bg-zinc-900 border-t border-zinc-700 rounded-t-2xl px-6 pt-5 pb-24 motion-safe:animate-[sheet-up_180ms_ease-out]"
+        className="fixed bottom-0 left-0 right-0 z-[90] mx-auto max-h-[90dvh] max-w-xl overflow-y-auto bg-card rounded-t-sheet px-6 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] motion-safe:animate-[sheet-up_180ms_ease-out]"
         role="dialog"
         aria-modal="true"
         aria-label={label}
       >
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-zinc-700" />
         <div className="flex items-center justify-between mb-3">
-          <h2 className="text-sm font-semibold text-zinc-100 uppercase tracking-widest">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-zinc-500 hover:text-zinc-300 text-lg leading-none">
-            ✕
-          </button>
+          <h2 className="text-headline text-ink">{title}</h2>
+          <CloseButton onClick={onClose} />
         </div>
         {children}
       </div>

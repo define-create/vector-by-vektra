@@ -57,14 +57,14 @@ export function MatchHistoryList({ matches, myPlayerId, disputedIds = [] }: Prop
     <div>
       <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2">Recent Matches</p>
 
-      <div className="rounded-xl bg-zinc-800">
+      <div className="card p-0">
         {matches.length === 0 ? (
           <p className="px-4 py-3 text-sm text-zinc-500">No matches yet.</p>
         ) : (
           matches.map((m, i) => (
             <div
               key={i}
-              className={`px-4 py-2 select-none ${i > 0 ? "border-t border-zinc-700/50" : ""}`}
+              className={`px-4 py-2 select-none ${i > 0 ? "border-t border-white/6" : ""}`}
               onTouchStart={() => startLongPress(m)}
               onTouchEnd={cancelLongPress}
               onTouchMove={cancelLongPress}

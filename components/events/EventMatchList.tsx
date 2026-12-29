@@ -1,3 +1,4 @@
+import { List, ListRow } from "@/components/List";
 import DisputedMark from "@/components/command/DisputedMark";
 import { type EventMatch } from "@/lib/services/events";
 
@@ -13,15 +14,12 @@ export function EventMatchList({ matches }: EventMatchListProps) {
   return (
     <div>
       <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Matches</p>
-      <div className="rounded-xl bg-zinc-800">
-        {matches.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-zinc-500">No matches yet.</p>
-        ) : (
-          matches.map((m, i) => (
-            <div
-              key={m.id}
-              className={`flex items-center gap-2 px-4 py-2.5${i > 0 ? " border-t border-zinc-700/50" : ""}`}
-            >
+      {matches.length === 0 ? (
+        <p className="card text-sm text-zinc-500">No matches yet.</p>
+      ) : (
+        <List>
+          {matches.map((m) => (
+            <ListRow key={m.id}>
               {/* Date */}
               <span className="text-sm text-zinc-500 tabular-nums shrink-0">
                 {formatDate(m.matchDate)}
@@ -51,10 +49,10 @@ export function EventMatchList({ matches }: EventMatchListProps) {
 
               {/* Score */}
               <span className="text-sm text-zinc-500 tabular-nums shrink-0">{m.score}</span>
-            </div>
-          ))
-        )}
-      </div>
+            </ListRow>
+          ))}
+        </List>
+      )}
     </div>
   );
 }

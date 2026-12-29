@@ -48,7 +48,8 @@ export function DriverTile({
   highlighted,
   info,
 }: Props) {
-  const borderClass = highlighted ? "border border-zinc-500" : "border border-transparent";
+  // The driver that moved the Rating most is chosen: a grey edge around its card.
+  const chosen = highlighted ? "ring-1 ring-zinc-500" : "";
 
   let deltaIcon = "─";
   let deltaColorClass = "text-zinc-500";
@@ -67,7 +68,7 @@ export function DriverTile({
 
   return (
     <div
-      className={`rounded-xl bg-zinc-800/60 px-2.5 py-2.5 flex flex-col gap-1 ${borderClass}`}
+      className={`card p-3 flex flex-col gap-1 ${chosen}`}
     >
       <div className="flex items-center justify-between">
         <span className="text-xs text-zinc-500 leading-tight">{label}</span>

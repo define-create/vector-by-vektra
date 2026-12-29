@@ -21,7 +21,7 @@ describe("LeaderboardTable", () => {
       />,
     );
 
-    const rankOf = (name: string) => screen.getByText(name).closest("div")?.firstElementChild?.textContent;
+    const rankOf = (name: string) => screen.getByText(name).closest("li")?.firstElementChild?.textContent;
     expect(["Joel", "Paul", "Stone", "Travis", "Almir"].map(rankOf)).toEqual(["1", "T2", "T2", "T2", "3"]);
   });
 });

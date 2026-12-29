@@ -30,7 +30,7 @@ export function AdminEmailAsk({
   }
 
   return (
-    <div className={`flex flex-col gap-2 rounded-lg border border-zinc-700 p-3 ${className}`}>
+    <div className={`card flex flex-col gap-2 ${className}`}>
       <p className="text-sm text-zinc-300">
         Add your email so {clubName} doesn&apos;t depend on this phone. If you lose it, you keep your Account and the
         Club.

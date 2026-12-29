@@ -57,11 +57,9 @@ it("says thanks, closes by itself after 2 seconds, and opens with the form again
   expect(message()).toHaveValue("");
 });
 
-it("keeps the same sheet on the page, so it still slides", () => {
+it("is on the screen only while open, as the shared sheet (#117)", () => {
   const { rerender } = render(sheet(false));
-  const dialog = screen.getByRole("dialog");
-  expect(dialog).toHaveClass("translate-y-full");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   rerender(sheet(true));
-  expect(screen.getByRole("dialog")).toBe(dialog);
-  expect(dialog).toHaveClass("translate-y-0");
+  expect(screen.getByRole("dialog", { name: "Send Feedback" })).toBeInTheDocument();
 });

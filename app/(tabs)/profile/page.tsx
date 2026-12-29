@@ -13,6 +13,7 @@ import { openClubOf } from "@/lib/services/open-club";
 import { badgesHeldBy } from "@/lib/services/honours";
 import { BadgesHeld } from "@/components/players/BadgesHeld";
 import { ButtonLink } from "@/components/Button";
+import { ChevronRightIcon } from "@/components/VectorIcons";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -49,7 +50,7 @@ export default async function ProfilePage() {
       </div>
 
       {/* Email */}
-      <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex flex-col gap-1">
+      <div className="card mx-5 mb-3 flex flex-col gap-1">
         <div className="flex items-center justify-between">
           <span className="text-sm text-zinc-400">Email</span>
           {/* A Guest has none: its placeholder address is never shown (#60). */}
@@ -60,7 +61,7 @@ export default async function ProfilePage() {
       </div>
 
       {/* Display Name */}
-      <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex items-center justify-between">
+      <div className="card mx-5 mb-3 flex items-center justify-between">
         <span className="text-sm text-zinc-400">Display name</span>
         <DisplayNameEdit displayName={displayName} />
       </div>
@@ -69,7 +70,7 @@ export default async function ProfilePage() {
 
       {/* Prediction opt-in */}
       {myPlayer && (
-        <div className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3">
+        <div className="card mx-5 mb-3">
           <OptOutPredictionsToggle optOutPredictions={myPlayer.optOutPredictions} />
         </div>
       )}
@@ -77,10 +78,10 @@ export default async function ProfilePage() {
       {/* What will always be free (#89) */}
       <Link
         href="/free-forever"
-        className="mx-5 mb-3 rounded-xl bg-zinc-800/60 px-4 py-3 flex items-center justify-between text-sm text-zinc-200 hover:bg-zinc-800 transition-colors"
+        className="card mx-5 mb-3 flex min-h-13 items-center justify-between text-sm text-zinc-200"
       >
         Free forever
-        <span aria-hidden="true" className="text-zinc-500">›</span>
+        <ChevronRightIcon className="shrink-0 text-meta" />
       </Link>
 
       {inClub && (

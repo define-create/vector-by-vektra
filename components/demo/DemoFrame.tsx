@@ -34,7 +34,7 @@ export function DemoFrame({
       </header>
 
       <div className="mx-auto w-full max-w-xl">
-        <div className="mx-4 mt-2 rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex items-start gap-3">
+        <div className="mx-4 mt-2 rounded-card bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex items-start gap-3">
           <span className="text-amber-400 text-base leading-none mt-0.5">✦</span>
           <div className="flex-1 min-w-0">
             <p className="text-sm font-medium text-amber-100 leading-tight">Demo</p>

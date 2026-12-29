@@ -62,12 +62,12 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
 
   return (
     <div className="px-5 pt-4">
-      <section aria-label="Disputes" className="rounded-xl bg-zinc-800/60">
+      <section aria-label="Disputes" className="card p-0 overflow-hidden">
         <button
           type="button"
           aria-expanded={isOpen}
           onClick={() => (isOpen ? setIsOpen(false) : void open())}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left hover:bg-zinc-700/60 transition-colors"
+          className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-zinc-700/60 transition-colors"
         >
           <span className="text-sm text-zinc-400">Disputes ({count})</span>
           {badge > 0 && <span className={amberPill}>{badge} new</span>}
@@ -76,7 +76,7 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
         {isOpen && (
           <>
             {done && (
-              <p role="status" className="mx-4 mb-2 rounded-lg bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
+              <p role="status" className="mx-4 mb-2 rounded-card bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
                 {done}
               </p>
             )}
@@ -164,12 +164,12 @@ function OpenRow({
       </p>
 
       {error && (
-        <p role="alert" className="mt-2 rounded-lg bg-rose-900/30 px-3 py-2 text-sm text-rose-400">
+        <p role="alert" className="mt-2 rounded-card bg-rose-900/30 px-3 py-2 text-sm text-rose-400">
           {error}
         </p>
       )}
       {duplicate && (
-        <p role="alert" className="mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+        <p role="alert" className="mt-2 rounded-card border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
           {duplicate} If they played twice, accept it anyway. If it was recorded twice, leave this one to an Admin.
         </p>
       )}

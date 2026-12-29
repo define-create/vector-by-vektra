@@ -15,7 +15,7 @@ export default function OpenDisputeCard({
   now?: Date;
 }) {
   return (
-    <section aria-label="Disputed" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
+    <section aria-label="Disputed" className="rounded-card border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5">
       <p className="text-sm font-medium text-amber-100">Disputed</p>
       <p className="mt-1 text-sm text-zinc-200">
         {raisedBy} says the right result is: <b className="font-semibold">{proposed}</b>

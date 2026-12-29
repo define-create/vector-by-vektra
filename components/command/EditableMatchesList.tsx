@@ -23,14 +23,14 @@ export default function EditableMatchesList({
 
   return (
     <div className="px-5 pb-5">
-      <div className="rounded-xl bg-zinc-800/60">
+      <div className="card p-0 overflow-hidden">
         <div className="flex items-center justify-between px-4 pt-3 pb-2">
           <span className="text-sm text-zinc-400">
             {open.length === 1 ? "Today's match" : `Today's matches (${open.length})`}
           </span>
           <EditTimer expiresAt={open[0].expiresAt} />
         </div>
-        <ul className="divide-y divide-zinc-700/40">
+        <ul className="divide-y divide-white/6">
           {open.map((m) => (
             <li key={m.id}>
               <Link

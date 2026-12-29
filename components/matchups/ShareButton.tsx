@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
@@ -186,107 +187,87 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
         <p className="text-xs text-red-400 px-1">{error}</p>
       )}
 
-      {/* Bottom sheet overlay */}
       {sheetOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end" onClick={closeSheet}>
-          <div className="mx-auto w-full max-w-xl" onClick={(e) => e.stopPropagation()}>
-          <div
-            className="bg-[#111113] border-t border-white/5 rounded-t-3xl px-4 pt-0 pb-10"
-          >
-            {/* Handle */}
-            <div className="w-8 h-1 bg-zinc-700 rounded-full mx-auto mt-3 mb-5" />
+        <BottomSheet title="Share projection" onClose={closeSheet}>
+          {/* Hero card */}
+          {snap && pct !== null && teamA && teamB && (() => {
+            const oppPct = 100 - pct;
+            const lowConfidence = snap.minConfidence < 0.4;
+            const pctDisplay = lowConfidence ? `~${pct}%` : `${pct}%`;
+            return (
+              <div className="card relative overflow-hidden mb-4">
+                <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/6 to-transparent" />
 
-            <p className="text-sm font-semibold text-zinc-50 mb-4">Share projection</p>
+                {/* Big % left (with moneyline below), team + label right */}
+                <div className="flex items-start justify-between mb-3 relative z-10">
+                  <div className="flex flex-col gap-0.5">
+                    <span className={`font-mono text-[56px] font-medium leading-none tracking-tighter ${lowConfidence ? "text-zinc-400" : "text-zinc-50"}`}>
+                      {pctDisplay}
+                    </span>
+                    <span className="font-mono text-xs text-zinc-500">{formatMoneyline(snap.moneyline)}</span>
+                  </div>
+                  <div className="flex flex-col gap-1 items-end max-w-[55%]">
+                    <span className="text-sm font-semibold text-zinc-50 truncate">{teamA}</span>
+                    <span className="font-mono text-xs text-emerald-400 tracking-wider">win probability</span>
+                  </div>
+                </div>
 
-            {/* Hero card */}
-            {snap && pct !== null && teamA && teamB && (() => {
-              const oppPct = 100 - pct;
-              const lowConfidence = snap.minConfidence < 0.4;
-              const pctDisplay = lowConfidence ? `~${pct}%` : `${pct}%`;
-              return (
-                <div className="rounded-2xl border border-[#374155] bg-gradient-to-br from-[#141418] to-[#111113] p-5 relative overflow-hidden mb-4">
-                  <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-white/6 to-transparent" />
-
-                  {/* Big % left (with moneyline below), team + label right */}
-                  <div className="flex items-start justify-between mb-3 relative z-10">
-                    <div className="flex flex-col gap-0.5">
-                      <span className={`font-mono text-[56px] font-medium leading-none tracking-tighter ${lowConfidence ? "text-zinc-400" : "text-zinc-50"}`}>
-                        {pctDisplay}
-                      </span>
-                      <span className="font-mono text-xs text-zinc-500">{formatMoneyline(snap.moneyline)}</span>
+                {/* Dual progress bars */}
+                <div className="flex flex-col gap-2 relative z-10">
+                  <div className="flex flex-col gap-1">
+                    <div className="flex justify-between font-mono text-xs text-zinc-400">
+                      <span>{teamA}</span><span>{pct}%</span>
                     </div>
-                    <div className="flex flex-col gap-1 items-end max-w-[55%]">
-                      <span className="text-sm font-semibold text-zinc-50 truncate">{teamA}</span>
-                      <span className="font-mono text-xs text-emerald-400 tracking-wider">win probability</span>
+                    <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
+                      <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
-
-                  {/* Dual progress bars */}
-                  <div className="flex flex-col gap-2 relative z-10">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between font-mono text-xs text-zinc-400">
-                        <span>{teamA}</span><span>{pct}%</span>
-                      </div>
-                      <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
-                        <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400" style={{ width: `${pct}%` }} />
-                      </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex justify-between font-mono text-xs text-zinc-400">
+                      <span>{teamB}</span><span>{oppPct}%</span>
                     </div>
-                    <div className="flex flex-col gap-1">
-                      <div className="flex justify-between font-mono text-xs text-zinc-400">
-                        <span>{teamB}</span><span>{oppPct}%</span>
-                      </div>
-                      <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
-                        <div className="h-full rounded-full bg-zinc-500" style={{ width: `${oppPct}%` }} />
-                      </div>
+                    <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
+                      <div className="h-full rounded-full bg-zinc-500" style={{ width: `${oppPct}%` }} />
                     </div>
                   </div>
                 </div>
-              );
-            })()}
+              </div>
+            );
+          })()}
 
-            {/* Primary: Share */}
-            {canNativeShare && (
-              <Button kind="main" full onClick={shareNative} disabled={sharing || !snap} className="mb-2">
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <path d="M10 2l4 4-4 4M14 6H6a4 4 0 000 8h2" />
-                </svg>
-                {sharing ? "Sharing…" : "Share"}
-              </Button>
-            )}
+          {/* Primary: Share */}
+          {canNativeShare && (
+            <Button kind="main" full onClick={shareNative} disabled={sharing || !snap} className="mb-2">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <path d="M10 2l4 4-4 4M14 6H6a4 4 0 000 8h2" />
+              </svg>
+              {sharing ? "Sharing…" : "Share"}
+            </Button>
+          )}
 
-            {/* Secondary actions */}
-            <div className="flex gap-2">
-              <Button kind="secondary" onClick={copyLink} className="flex-1">
+          {/* Secondary actions */}
+          <div className="flex gap-2">
+            <Button kind="secondary" onClick={copyLink} className="flex-1">
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <rect x="4" y="4" width="10" height="10" rx="1.5" />
+                <path d="M2 12V2h10" />
+              </svg>
+              {copied ? "Copied!" : "Copy link"}
+            </Button>
+            {snap && (
+              <Button kind="secondary" onClick={downloadPng} className="flex-1">
                 <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                  <rect x="4" y="4" width="10" height="10" rx="1.5" />
-                  <path d="M2 12V2h10" />
+                  <path d="M8 2v8M5 7l3 4 3-4M2 14h12" />
                 </svg>
-                {copied ? "Copied!" : "Copy link"}
+                Download Img
               </Button>
-              {snap && (
-                <Button kind="secondary" onClick={downloadPng} className="flex-1">
-                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M8 2v8M5 7l3 4 3-4M2 14h12" />
-                  </svg>
-                  Download Img
-                </Button>
-              )}
-            </div>
-
-            {error && (
-              <p className="text-xs text-red-400 text-center mt-3">{error}</p>
             )}
+          </div>
 
-            <button
-              type="button"
-              onClick={closeSheet}
-              className="w-full text-center text-zinc-500 text-sm mt-4"
-            >
-              Cancel
-            </button>
-          </div>
-          </div>
-        </div>
+          {error && (
+            <p className="text-xs text-red-400 text-center mt-3">{error}</p>
+          )}
+        </BottomSheet>
       )}
     </>
   );

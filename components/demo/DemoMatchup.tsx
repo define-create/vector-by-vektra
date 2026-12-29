@@ -30,14 +30,14 @@ export function DemoMatchup({ clubName, viewer, players, lineup, projection }: D
           </p>
         </div>
 
-        <form method="get" action="/demo/matchup" className="flex flex-col gap-3 rounded-xl border border-[#374155] p-4">
+        <form method="get" action="/demo/matchup" className="card flex flex-col gap-3">
           {SLOTS.map((slot) => (
             <label key={slot.key} className="flex items-center justify-between gap-3 text-sm text-zinc-400">
               {slot.label}
               <select
                 name={slot.key}
                 defaultValue={lineup[slot.key]}
-                className="w-48 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
+                className="w-48 rounded-control border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-zinc-100"
               >
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>

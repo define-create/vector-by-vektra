@@ -20,25 +20,25 @@ const open = async () => {
   await act(async () => {});
 };
 const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
-const dates = (container: HTMLElement) =>
-  [...container.querySelectorAll<HTMLInputElement>("input[type=date]")].map((i) => i.value);
+// The sheet opens on the page's body, over everything.
+const dates = () => [...document.body.querySelectorAll<HTMLInputElement>("input[type=date]")].map((i) => i.value);
 
 it("opens with the dates in use, not the ones left unapplied", async () => {
-  const { container } = render(<FilterChip filter={{ from: new Date(2026, 11, 1), to: new Date(2026, 11, 7) }} />);
+  render(<FilterChip filter={{ from: new Date(2026, 11, 1), to: new Date(2026, 11, 7) }} />);
   await open();
-  expect(dates(container)).toEqual(["2026-12-01", "2026-12-07"]);
+  expect(dates()).toEqual(["2026-12-01", "2026-12-07"]);
 
-  fireEvent.change(container.querySelector("input[type=date]")!, { target: { value: "2026-11-15" } });
-  expect(dates(container)).toEqual(["2026-11-15", "2026-12-07"]);
-  fireEvent.click(container.querySelector(".fixed.inset-0")!);
-  expect(dates(container)).toEqual([]);
+  fireEvent.change(document.body.querySelector("input[type=date]")!, { target: { value: "2026-11-15" } });
+  expect(dates()).toEqual(["2026-11-15", "2026-12-07"]);
+  fireEvent.click(screen.getByRole("dialog").previousElementSibling!);
+  expect(dates()).toEqual([]);
 
   await open();
-  expect(dates(container)).toEqual(["2026-12-01", "2026-12-07"]);
+  expect(dates()).toEqual(["2026-12-01", "2026-12-07"]);
 });
 
 it("opens on the Event in use, and fetches the Events once", async () => {
-  const { rerender, container } = render(<FilterChip filter={undefined} />);
+  const { rerender } = render(<FilterChip filter={undefined} />);
   await open();
   tap("Event Tag");
   tap("Club Open");
@@ -47,7 +47,7 @@ it("opens on the Event in use, and fetches the Events once", async () => {
 
   rerender(<FilterChip filter={{ tag: "Club Open" }} />);
   await open();
-  expect(dates(container)).toEqual([]);
+  expect(dates()).toEqual([]);
   expect(screen.queryByText("Loading…")).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Club Open" })).toHaveClass("bg-zinc-600");
   expect(screen.getByRole("button", { name: "Tuesday Ladder" })).not.toHaveClass("bg-zinc-600");

@@ -1,10 +1,10 @@
 export function RatingCardSkeleton() {
   return (
     <div className="flex flex-col items-center pt-3 pb-1 px-5 animate-pulse">
-      <div className="h-3 w-12 rounded bg-zinc-700 mb-3" />
-      <div className="h-16 w-36 rounded-xl bg-zinc-800/40 mb-3" />
-      <div className="h-10 w-full max-w-xs rounded-xl bg-zinc-800/40 mb-2" />
-      <div className="h-4 w-48 rounded bg-zinc-700/60" />
+      <div className="h-3 w-12 rounded-full bg-zinc-700 mb-3" />
+      <div className="h-16 w-36 rounded-card bg-zinc-800/40 mb-3" />
+      <div className="h-10 w-full max-w-xs rounded-card bg-zinc-800/40 mb-2" />
+      <div className="h-4 w-48 rounded-full bg-zinc-700/60" />
     </div>
   );
 }
@@ -12,10 +12,10 @@ export function RatingCardSkeleton() {
 export function DriversGridSkeleton() {
   return (
     <div className="px-5 pb-3 animate-pulse">
-      <div className="h-3 w-20 rounded bg-zinc-700 mb-2" />
+      <div className="h-3 w-20 rounded-full bg-zinc-700 mb-2" />
       <div className="grid grid-cols-3 gap-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="h-20 rounded-xl bg-zinc-800/40" />
+          <div key={i} className="h-20 rounded-card bg-zinc-800/40" />
         ))}
       </div>
     </div>
@@ -32,7 +32,7 @@ export function MatchHistorySectionSkeleton() {
         ))}
       </div>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-14 rounded-xl bg-zinc-800/40" />
+        <div key={i} className="h-14 rounded-card bg-zinc-800/40" />
       ))}
     </div>
   );
@@ -41,7 +41,7 @@ export function MatchHistorySectionSkeleton() {
 export function EditableMatchesSkeleton() {
   return (
     <div className="px-5 pb-5 animate-pulse">
-      <div className="h-12 rounded-xl bg-zinc-800/40" />
+      <div className="h-12 rounded-card bg-zinc-800/40" />
     </div>
   );
 }
