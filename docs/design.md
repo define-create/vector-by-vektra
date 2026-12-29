@@ -287,7 +287,7 @@ One row that never wraps:
 
 - **The Event:** a map-pin, the Event's name (15px semibold, cut short with "…") and a chevron. It takes the room the buttons leave.
 - **Four round buttons**, each 40px with a 2px edge, the fill and a 20px icon. They are icons only, each named for screen readers:
-  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens a sheet of the Matches you recorded today, newest first, with Undo on the newest.
+  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in Undo instead.
   - **Layout** (layout-bottombar). It opens the layout picker.
   - **Type a round** (keyboard).
   - **Light or dark** (a sun in dark, a moon in light).
@@ -328,7 +328,7 @@ There's no Saved screen. The entry screen stays, with these at the top:
 - **Next Match?** (21px extrabold), then a row for each quick pick: Same four, and Swap partners both ways. Each row is 58px tall, with 14px corners, the edge and the fill. It has the pick's name in the Label style, the two Teams (17px bold, cut short with "…"), and an emerald icon at its end (repeat, or arrows-exchange). One tap fills the four.
 - **Other Players** is the main button, at the bottom. It starts a new Match with you in it.
 
-A first Match that starts a Club, a Guest's offer to add an email, and the slides after a New Player's first Match keep the Saved screen until they are reviewed.
+A typed round, a first Match that starts a Club, a Guest's offer to add an email, and the slides after a New Player's first Match keep the Saved screen until they are reviewed.
 
 ### The layout picker
 
