@@ -287,7 +287,7 @@ One row that never wraps:
 
 - **The Event:** a map-pin, the Event's name (15px semibold, cut short with "…") and a chevron. It takes the room the buttons leave.
 - **Four round buttons**, each 40px with a 2px edge, the fill and a 20px icon. They are icons only, each named for screen readers:
-  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in Undo instead.
+  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in Undo instead. Under the rows, a line (15px) gives the Event and how many today, then "Open one to see it, Edit it or Dispute it."
   - **Layout** (layout-bottombar). It opens the layout picker.
   - **Type a round** (keyboard).
   - **Light or dark** (a sun in dark, a moon in light).
@@ -315,7 +315,9 @@ One row that never wraps:
 - **Courts.** Each court lies across the phone: one Team on the left, the other on the right, and the net down the middle. "Court 1" goes above it in the Label style. With several courts, each is 80px tall. A Player's one court is 150px.
   - **Names** are 16px extrabold. An empty spot is a 30px dashed pill, "+ Player".
   - **The score.** Before the score, a dashed "Score" pill (36px) sits in the middle of the court. The court being scored glows. Once it's scored, the pill says "11 – 7", with the winners' points in emerald, and each end of the court has a 22px W or L.
-  - **How many courts:** "Round 1" has − and + (34px round buttons) around "3 courts". It starts at the number of Players ÷ 4, rounded down. The phone keeps a change for the Event.
+  - **How many courts:** "Round 1" has − and + (34px round buttons) around "3 courts". It starts at the number of Players ÷ 4, rounded down, and at one court with no Event or an empty Roster. The phone keeps a change for the Event.
+  - **Filling the courts:** under them, "Tap a Player into the glowing spot" (14px bold), with "Find or add" at its right. Then a tile for each Player not yet on a court: 44px tall, three a row, 8px apart, with 12px corners, the edge, the fill and 15px semibold words.
+  - **Scoring a court:** tapping its "Score" pill opens a sheet, "Court 3 · who won?", with the score in one tap for that court's Teams.
   - **Sitting out:** "Sitting out" (14px bold), then a 36px pill for each Player sitting out: the fill, a 2px edge and 15px bold words. While a spot glows, their edges turn dashed emerald. Tap one to put them in the glowing spot.
   - **The next Round** has the segmented control Winners up / Shuffle / Same, then its courts, filled. "Who's playing" opens the Roster.
   - **Save** for a Round: "Save Round 1 · 3 Matches" appears once every court is scored. Until then, a line in its place says "2 of 3 courts scored".
