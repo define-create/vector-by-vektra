@@ -1,51 +1,54 @@
 "use client";
 
+// The tab bar (#115, docs/design.md): Home and Stats with an icon over their name, and Match in
+// the middle as a raised round green button. It rises into the screen above it, so the tabs
+// layout leaves room for it at the bottom of every screen (--spacing-tab-rise).
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChartBarIcon, HomeIcon, PlusIcon } from "@/components/VectorIcons";
 
-const StatsIcon = (
-  <svg width="16" height="14" viewBox="0 0 16 14">
-    <rect x="0" y="8" width="4" height="6" fill="currentColor" rx="0.5" />
-    <rect x="6" y="4" width="4" height="10" fill="currentColor" rx="0.5" />
-    <rect x="12" y="0" width="4" height="14" fill="currentColor" rx="0.5" />
-  </svg>
-);
+const TAB = "flex min-h-11 min-w-11 flex-1 flex-col items-center";
 
-const tabs = [
-  { label: "Home", href: "/command", icon: "⌘" as React.ReactNode },
-  { label: "Match", href: "/enter", icon: "⊕" as React.ReactNode },
-  { label: "Stats", href: "/stats", icon: StatsIcon },
-] satisfies { label: string; href: string; icon: React.ReactNode }[];
+const SIDE_TABS = [
+  { label: "Home", href: "/command", Icon: HomeIcon },
+  { label: "Stats", href: "/stats", Icon: ChartBarIcon },
+] as const;
+
+const MATCH = "/enter";
 
 export default function BottomNav() {
   const pathname = usePathname();
+  const isOpen = (href: string) => pathname.startsWith(href);
+  const current = (href: string) => (isOpen(href) ? ("page" as const) : undefined);
+
+  const [home, stats] = SIDE_TABS.map(({ label, href, Icon }) => (
+    <Link
+      key={href}
+      href={href}
+      aria-current={current(href)}
+      className={`${TAB} justify-center gap-1 transition-colors ${isOpen(href) ? "text-action-text" : "text-meta"}`}
+    >
+      <Icon size={24} />
+      <span className="text-xs font-semibold">{label}</span>
+    </Link>
+  ));
 
   return (
-    <nav className="shrink-0 border-t border-zinc-800 bg-zinc-950 pb-safe">
+    <nav className="relative z-10 shrink-0 border-t border-zinc-800 bg-background pb-safe">
       <div className="mx-auto w-full max-w-xl">
-      <div className="flex h-16 items-center justify-around">
-        {tabs.map((tab) => {
-          const isActive = pathname.startsWith(tab.href);
-          const isEnter = tab.href === "/enter";
-
-          return (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-xs font-medium transition-colors ${
-                isActive
-                  ? "text-white"
-                  : isEnter
-                    ? "text-zinc-300 hover:text-zinc-100"
-                    : "text-zinc-500 hover:text-zinc-300"
-              }`}
-            >
-              <span className="leading-none">{tab.icon}</span>
-              <span className="text-xs uppercase tracking-widest">{tab.label}</span>
-            </Link>
-          );
-        })}
-      </div>
+        <div className="flex h-17">
+          {home}
+          <Link href={MATCH} aria-current={current(MATCH)} aria-label="Record a Match" className={`${TAB} gap-1 text-sub`}>
+            <span className="-mt-5 flex size-14 items-center justify-center rounded-full bg-action text-action-ink ring-6 ring-background">
+              <PlusIcon size={28} line={2.25} />
+            </span>
+            <span aria-hidden="true" className="text-xs font-semibold text-sub">
+              Match
+            </span>
+          </Link>
+          {stats}
+        </div>
       </div>
     </nav>
   );

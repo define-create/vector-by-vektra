@@ -33,12 +33,14 @@ export type IconProps = {
   size?: number;
   /** The icon's name for screen readers. Without one, screen readers skip it. */
   label?: string;
+  /** The line's width: 1.75, or 2.25 for the plus on the round Match button. */
+  line?: number;
   className?: string;
 };
 
 /** An icon from its Tabler shapes. */
 function iconFrom(shapes: readonly string[]) {
-  return function Icon({ size = 20, label, className }: IconProps): ReactElement {
+  return function Icon({ size = 20, label, line = 1.75, className }: IconProps): ReactElement {
     const forScreenReaders: SVGProps<SVGSVGElement> = label
       ? { role: "img", "aria-label": label }
       : { "aria-hidden": true, focusable: false };
@@ -49,7 +51,7 @@ function iconFrom(shapes: readonly string[]) {
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"
-        strokeWidth={1.75}
+        strokeWidth={line}
         strokeLinecap="round"
         strokeLinejoin="round"
         className={className}

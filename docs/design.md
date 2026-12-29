@@ -253,8 +253,10 @@ The tab bar is 68px tall: zinc-950, with a zinc-800 line along its top.
 - **Match**, in the middle, is a raised round button:
   - 56px, emerald-500, with a zinc-950 plus (28px, 2.25 line);
   - ringed by 6px of the background;
-  - labelled "Match" below it (12px semibold, zinc-300);
+  - labelled "Match" below it (12px semibold, zinc-300), in line with the other two names;
   - named "Record a Match" for screen readers.
+- **Room for Match.** The button rises 26px above the bar (`--spacing-tab-rise`), so every tab screen leaves that much room at its bottom. Enter Match fills it with its own colour, so the light Enter Match still reaches the bar.
+- **The open tab** is marked as the current page for screen readers; Match is, while Enter Match is open. The tab bar is drawn in [components/nav/BottomNav.tsx](../components/nav/BottomNav.tsx).
 
 ## Icons
 

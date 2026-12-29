@@ -70,6 +70,8 @@
   --radius-control: 12px;                      /* buttons, fields, pickers */
   --radius-card: 16px;                         /* cards and notices */
   --radius-sheet: 24px;                        /* a sheet's top corners: rounded-t-sheet */
+  /* How far the round Match button rises above the tab bar: room every tab screen leaves at its bottom. */
+  --spacing-tab-rise: 26px;
 }
 
 /* The card. There is one kind, and this one class gives all of it. */

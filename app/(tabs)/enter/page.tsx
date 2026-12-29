@@ -616,7 +616,7 @@ export default function EnterPage() {
   const showFooter = prefsLoaded && view === "entry" && (finished || firstMatch);
 
   return (
-    <div className="enter-screen flex h-full flex-col bg-(--em-bg) text-(--em-ink)" data-scheme={scheme}>
+    <div className="enter-screen flex h-full flex-col bg-(--em-bg) pb-tab-rise text-(--em-ink)" data-scheme={scheme}>
       {view === "review" && reading ? (
         <ReviewView
           reading={reading}
