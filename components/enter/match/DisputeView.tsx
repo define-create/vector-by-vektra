@@ -89,7 +89,7 @@ export default function DisputeView({
     setSending(false);
   }
 
-  const shell = "enter-screen flex h-full flex-col bg-(--em-bg) text-(--em-ink)";
+  const shell = "enter-screen flex h-full flex-col bg-(--em-bg) pb-tab-rise text-(--em-ink)";
 
   if (sent) {
     return (

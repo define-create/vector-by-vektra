@@ -24,9 +24,8 @@ export default async function TabsLayout({
     // One screen tall, less the test-site strip when there is one (0 in production).
     <div className="flex h-[calc(100dvh_-_var(--test-strip-height,0px))] flex-col overflow-hidden">
       <TopHeader clubName={open?.name ?? null} clubs={clubs} openClubId={open?.id ?? null} closed={open?.closed} />
-      {/* Main content scrolls within this container — header and footer are part of flex flow. Its
-          bottom leaves room for the round Match button; Enter Match leaves it in its own colour. */}
-      <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto mx-auto w-full max-w-xl pb-tab-rise has-[.enter-screen]:pb-0">{children}</main>
+      {/* Main content scrolls within this container — header and footer are part of flex flow */}
+      <main className="flex-1 min-w-0 overflow-x-hidden overflow-y-auto mx-auto w-full max-w-xl">{children}</main>
       <BottomNav />
     </div>
   );
