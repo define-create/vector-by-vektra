@@ -2,7 +2,7 @@
 
 How every Vector screen looks. Vector is dark, uses one typeface (Geist) and one action colour (emerald). Every screen follows the rules below. A new style, or a change to one here, is a proposal: mock it up for the owner first, and change this file once it is adopted.
 
-**Status:** adopted on 2026-12-27, and being built. Screens move over as the building-block tickets land, so until then some still show the old style. The tokens named here arrive with the first of those tickets. They live in one place, [app/globals.css](../app/globals.css), so a revision is a one-place change.
+**Status:** adopted on 2026-12-27, and being built. Screens move over as the building-block tickets land, so until then some still show the old style. The tokens named here live in one place, [app/globals.css](../app/globals.css), so a revision is a one-place change. The icons are in [components/VectorIcons.tsx](../components/VectorIcons.tsx).
 
 ## The rules in short
 
@@ -50,11 +50,12 @@ Geist, in eight styles. Each style has one size and one weight.
 | Small | 14 / 20 | regular | list rows, secondary lines | `text-small` |
 | Caption | 13 / 18 | regular | dates, counts, notes: **the smallest words** | `text-caption` |
 | Label | 12 / 16, caps, +8% tracking | semibold | section labels only | `text-label` |
-| Big number | 56, −2% tracking | bold | a Rating at the top of a screen | `text-big` |
-| Number | 20 | bold | Win Rate, scores, Ratings in a list | `text-number` |
+| Big number | 56 / 56, −2% tracking | bold | a Rating at the top of a screen | `text-big` |
+| Number | 20 / 28 | bold | Win Rate, scores, Ratings in a list | `text-number` |
 
-- Numbers use even-width digits (`tabular-nums`), so columns of Ratings and scores line up.
-- All capitals are for section labels only (and for the wordmark).
+- One class gives the whole style: its size, line height, weight and tracking.
+- Numbers use even-width digits (`tabular-nums`), so columns of Ratings and scores line up. `text-big` and `text-number` have them already.
+- All capitals are for section labels only (and for the wordmark). `text-label` writes in capitals by itself.
 - Inputs stay 16px on phones, so iOS doesn't zoom in (the rule in globals.css).
 
 ## Corners and spacing
@@ -65,7 +66,7 @@ Four corner sizes, each with one job:
 |---|---|---|
 | 12px | buttons, fields, pickers | `rounded-control` |
 | 16px | cards and notices | `rounded-card` |
-| 24px | the top corners of a sheet | `rounded-sheet` |
+| 24px | the top corners of a sheet | `rounded-t-sheet` |
 | full | chips, avatars, icon buttons, the Match button | `rounded-full` |
 
 - Pages have 20px at each side and 24px between sections.
@@ -91,7 +92,7 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
 
 ## Cards, lists and sheets
 
-- **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card.
+- **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card, and the `card` class gives all of it. `bg-card` is its colour alone.
 - **List.** A list sits inside a card. Its rows are at least 52px tall and separated by hairline dividers. A row that opens something ends in a chevron.
 - **Match row.** Used wherever a Player's Matches are listed. Tapping it opens the Match's own page. From left to right it has:
   - a round 34px W or L (emerald or rose at 14%, with 14px bold emerald-400 or rose-400 letters);
@@ -248,7 +249,8 @@ Vector's icons are about 20 [Tabler](https://tabler.io/icons) outline icons, dra
 
 - **The icons:** home, circle-plus, plus, chart-bar, user, settings, message, info-circle, share-2, chevron-down, chevron-right, x, check, alert-triangle, search, trophy, calendar, users, copy, flag, bolt.
 - **Enter Match adds:** history, layout-bottombar, keyboard, sun, moon, map-pin, minus, circle-check, user-plus, repeat, arrows-exchange.
-- **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words.
+- **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words. An icon is 20px unless given a `size`.
+- **Screen readers** skip an icon unless it's given a name, as in `<SettingsIcon label="Settings" />`. An icon beside words that say the same thing needs no name.
 - **Badges** keep their own drawings, in their own file.
 
 ## Enter Match

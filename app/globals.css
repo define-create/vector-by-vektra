@@ -8,6 +8,88 @@
   --color-foreground: #fafafa;
 }
 
+/* The Vector style (docs/design.md). Each token is named for its job, so a change is made here once.
+ * Tailwind writes a token's CSS only where a class uses it. */
+@theme {
+  /* Colour: Tailwind's own colours, one job each. bg-action/14 is green behind something on a card. */
+  --color-card: var(--color-zinc-900);
+  --color-raised: var(--color-zinc-800);       /* inputs, secondary buttons, chips */
+  --color-pressed: var(--color-zinc-700);
+  --color-line: var(--color-zinc-700);         /* dividers */
+  --color-ink: var(--color-zinc-50);           /* text */
+  --color-sub: var(--color-zinc-300);          /* secondary text */
+  --color-meta: var(--color-zinc-400);         /* dates, counts, captions, labels */
+  --color-disabled: var(--color-zinc-600);     /* disabled controls only, never words */
+  --color-action: var(--color-emerald-500);    /* the main action's fill */
+  --color-action-ink: var(--color-zinc-950);   /* words on the main action */
+  --color-action-text: var(--color-emerald-400); /* green words and links */
+  --color-win: var(--color-emerald-400);
+  --color-loss: var(--color-rose-400);
+  --color-warn: var(--color-amber-400);
+  --color-danger: var(--color-rose-600);       /* delete, leave, void, with white words */
+  --color-gold: var(--color-amber-400);
+  --color-silver: var(--color-zinc-300);
+  --color-bronze: var(--color-amber-600);
+
+  /* Type: eight styles. Each class gives the size, line height, weight and tracking. */
+  --text-title: 26px;
+  --text-title--line-height: 32px;
+  --text-title--font-weight: 700;
+  --text-title--letter-spacing: -0.01em;
+  --text-headline: 18px;
+  --text-headline--line-height: 24px;
+  --text-headline--font-weight: 600;
+  --text-headline--letter-spacing: 0em;
+  --text-body: 16px;
+  --text-body--line-height: 24px;
+  --text-body--font-weight: 400;
+  --text-body--letter-spacing: 0em;
+  --text-small: 14px;
+  --text-small--line-height: 20px;
+  --text-small--font-weight: 400;
+  --text-small--letter-spacing: 0em;
+  --text-caption: 13px;                        /* the smallest words */
+  --text-caption--line-height: 18px;
+  --text-caption--font-weight: 400;
+  --text-caption--letter-spacing: 0em;
+  --text-label: 12px;                          /* section labels only; capitals below */
+  --text-label--line-height: 16px;
+  --text-label--font-weight: 600;
+  --text-label--letter-spacing: 0.08em;
+  --text-big: 56px;                            /* a Rating at the top of a screen */
+  --text-big--line-height: 56px;
+  --text-big--font-weight: 700;
+  --text-big--letter-spacing: -0.02em;
+  --text-number: 20px;                         /* Win Rate, scores, Ratings in a list */
+  --text-number--line-height: 28px;
+  --text-number--font-weight: 700;
+  --text-number--letter-spacing: 0em;
+
+  /* Corners: three sizes here, and Tailwind's own rounded-full for chips, avatars and icon buttons. */
+  --radius-control: 12px;                      /* buttons, fields, pickers */
+  --radius-card: 16px;                         /* cards and notices */
+  --radius-sheet: 24px;                        /* a sheet's top corners: rounded-t-sheet */
+}
+
+/* The card. There is one kind, and this one class gives all of it. */
+@utility card {
+  background-color: var(--color-card);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 6%); /* the hairline edge */
+  border-radius: var(--radius-card);
+  padding: 16px;
+}
+
+/* What a type style needs beyond its size, line height, weight and tracking. */
+@utility text-label {
+  text-transform: uppercase;
+}
+@utility text-big {
+  font-variant-numeric: tabular-nums;
+}
+@utility text-number {
+  font-variant-numeric: tabular-nums;
+}
+
 body {
   background: var(--color-background);
   color: var(--color-foreground);
