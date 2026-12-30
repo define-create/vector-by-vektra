@@ -130,6 +130,18 @@ describe("rankPlayers", () => {
       ]);
     });
 
+    it("uses Rating only after Head-to-Head points too", () => {
+      // Ben and Cal split their games 1–1, but Ben is ahead on Head-to-Head points (+6 against −6),
+      // so Ben stays ahead of Cal's higher Rating.
+      const matches = [match(["Ben", "X1"], ["Cal", "X2"], 11, 3), match(["Cal", "X3"], ["Ben", "X4"], 11, 9)];
+      const ranked = rankPlayers([player("Ben", 3, 1, 950), player("Cal", 3, 1, 1200)], matches);
+
+      expect(places(ranked)).toEqual([
+        ["Ben", 1, false],
+        ["Cal", 2, false],
+      ]);
+    });
+
     it("still shares a place when the Ratings shown are the same", () => {
       // 1083.2 and 1082.6 both show as 1083.
       const ranked = rankPlayers([player("Riley", 2, 0, 1083.2), player("Jo", 2, 0, 1082.6), player("Lee", 1, 1, 1100)], []);

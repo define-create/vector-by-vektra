@@ -94,7 +94,7 @@ export function computeTeam1Won(games: GameRow[]): boolean {
  *         team (only matches where A and B were on opposite teams count).
  * Step 3: H2H point differential — net points scored vs conceded across all
  *         H2H matches between tied players.
- * Step 4: Rating — see byRating, applied by rankPlayers to each sub-group.
+ * rankPlayers then splits each still-tied sub-group by Rating (byRating).
  */
 function breakTie(group: PlayerEntry[], matches: MatchRow[]): PlayerEntry[][] {
   if (group.length <= 1) return [group];

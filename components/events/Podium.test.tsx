@@ -1,6 +1,6 @@
 /**
  * Podium — tied players share a step; ranks below a tie move up. A Podium is for Players, not
- * Teams: partners who played every Match together are split by Rating (#118 follow-up).
+ * Teams: partners who played every Match together are split by Rating.
  * @jest-environment jsdom
  */
 
