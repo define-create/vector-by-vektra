@@ -128,11 +128,12 @@ Each is one piece: the `card` class, the list and its rows in [components/List.t
   - The track is zinc-900, with 3px inside and 13px corners.
   - Each segment is 36px tall, with 10px corners and 14px semibold words.
   - The chosen segment is zinc-700 with zinc-50 words. The others have zinc-400 words.
+  - Screen readers hear tabs, with the chosen one marked. The arrow keys move between them, and each segment is still a 44px tap.
 - **Picker** (choose one of many): it looks like a field, with a chevron at its end.
 - **Switch** (on or off): 48 × 28. It is emerald-500 when on and zinc-700 when off, with a white knob. Every on/off setting is a switch, never a checkbox.
 - **Phones.** An input's words are at least 16px on phones, so iOS doesn't zoom in. A smaller size is lifted to 16px; a larger one, such as a code's digits, stays.
 
-Each is one piece: the field, the box for longer words, the search field and the picker in [components/Field.tsx](../components/Field.tsx), the chip in [components/Chip.tsx](../components/Chip.tsx), and the switch in [components/Switch.tsx](../components/Switch.tsx). Enter Match keeps its own. A code's six boxes and a Game's score boxes aren't fields, but the code's boxes take a field's colours and rings, and each box has a name for screen readers, since none has a label above it.
+Each is one piece: the field, the box for longer words, the search field and the picker in [components/Field.tsx](../components/Field.tsx), the chip in [components/Chip.tsx](../components/Chip.tsx), the switch in [components/Switch.tsx](../components/Switch.tsx), and the segmented control in [components/Segmented.tsx](../components/Segmented.tsx). Enter Match keeps its own. A code's six boxes and a Game's score boxes aren't fields, but the code's boxes take a field's colours and rings, and each box has a name for screen readers, since none has a label above it.
 
 ## Messages, empty screens and loading
 

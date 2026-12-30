@@ -15,9 +15,12 @@ const files = screenFiles()
 const CORNER = /^rounded(?:-(?:t|r|b|l|s|e|tl|tr|br|bl|ss|se|es|ee))?(?:-(.+))?$/;
 const sizeOf = (cls: string) => CORNER.exec(cls)?.[1] ?? "";
 
-/** The four corner sizes, each with one job, and the 10px corners of a Small button. */
+/** The four corner sizes, each with one job; the 10px corners of a Small button; the segmented control's 13px track and 10px segments. */
 const CORNER_SIZES = new Set(["control", "card", "sheet", "full", "none"]);
-const SIZES_ALSO = new Map([["components/Button.tsx", new Set(["[10px]"])]]);
+const SIZES_ALSO = new Map([
+  ["components/Button.tsx", new Set(["[10px]"])],
+  ["components/Segmented.tsx", new Set(["[13px]", "[10px]"])],
+]);
 
 it("uses only the four corner sizes: 12px controls, 16px cards, 24px sheets and full pills", () => {
   const found = files.flatMap((file) =>

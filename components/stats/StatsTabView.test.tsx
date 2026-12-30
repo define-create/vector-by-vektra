@@ -49,8 +49,38 @@ it("shows everyone else their own numbers, unlabelled", () => {
   expect(global.fetch).toHaveBeenCalledWith("/api/trajectory?horizon=10games");
 });
 
+describe("the tabs, as a segmented control (#118)", () => {
+  it("shows Match Stats, Matchup and Events as tabs, opening on Match Stats", () => {
+    render(<StatsTabView {...props} myPlayerId="player-1" />);
+
+    expect(screen.getByRole("tablist", { name: "Stats" })).toBeInTheDocument();
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Match Stats", "Matchup", "Events"]);
+    expect(screen.getByRole("tab", { name: "Match Stats" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Match Stats" })).toBeInTheDocument();
+  });
+
+  it("opens on Matchup when the page was opened for a matchup", () => {
+    render(<StatsTabView {...props} myPlayerId="player-1" initialTab="matchup" />);
+
+    expect(screen.getByRole("tab", { name: "Matchup" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Matchup" })).toHaveTextContent("matchups");
+  });
+
+  it("shows each tab's content when it is picked, and marks it chosen", () => {
+    render(<StatsTabView {...props} myPlayerId="player-1" />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    expect(screen.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: "Match Stats" })).toHaveAttribute("aria-selected", "false");
+    expect(screen.getByRole("tabpanel", { name: "Events" })).toHaveTextContent("events");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Matchup" }));
+    expect(screen.getByRole("tabpanel", { name: "Matchup" })).toHaveTextContent("matchups");
+  });
+});
+
 describe("empty screens lead somewhere (#104)", () => {
-  const openTab = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+  const openTab = (name: string) => fireEvent.click(screen.getByRole("tab", { name }));
 
   it("Matchup with no Matches yet has a Record a Match button", () => {
     render(<StatsTabView {...props} />);
