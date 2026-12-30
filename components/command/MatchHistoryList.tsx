@@ -1,20 +1,18 @@
 "use client";
 
-import { useRef } from "react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import DisputedMark from "@/components/command/DisputedMark";
 import { type LastMatch } from "@/lib/services/command";
 
 interface Props {
   matches: LastMatch[];
-  myPlayerId: string | null;
   /** The Matches with an open Dispute. */
   disputedIds?: string[];
   /** Whether a filter is on: an empty list then says so (#120). */
   filtered?: boolean;
+  /** Whether tapping a row opens its Match's page. The Demo has no Match pages, so its rows don't. */
+  opensMatches?: boolean;
 }
-
-const LONG_PRESS_MS = 500;
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -30,31 +28,9 @@ function signedInt(n: number): string {
  * Row 1: date · WIN/LOSS (fixed width) · Rating Δ (flex) · score
  * Row 2: "with Partner · vs. Opp1 & Opp2" — wraps naturally, no truncation.
  *
- * Long-press on a row navigates to /matchups with all 4 player IDs pre-populated.
+ * Tapping a row opens the Match's own page (#135), which has See the Matchup.
  */
-export function MatchHistoryList({ matches, myPlayerId, disputedIds = [], filtered = false }: Props) {
-  const router = useRouter();
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function startLongPress(match: LastMatch) {
-    if (!myPlayerId || !match.partnerId || match.opponentIds.length < 2) return;
-    timerRef.current = setTimeout(() => {
-      const params = new URLSearchParams({
-        player2: match.partnerId,
-        player3: match.opponentIds[0]!,
-        player4: match.opponentIds[1]!,
-      });
-      router.push(`/stats?${params.toString()}`);
-    }, LONG_PRESS_MS);
-  }
-
-  function cancelLongPress() {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }
-
+export function MatchHistoryList({ matches, disputedIds = [], filtered = false, opensMatches = true }: Props) {
   return (
     <div>
       <p className="text-xs uppercase tracking-widest text-zinc-500 mb-2">Recent Matches</p>
@@ -65,27 +41,8 @@ export function MatchHistoryList({ matches, myPlayerId, disputedIds = [], filter
             {filtered ? "No Matches in this filter. Change it to see more." : "Your Matches appear here once you record one."}
           </p>
         ) : (
-          matches.map((m, i) => (
-            <div
-              key={i}
-              className="px-4 py-2 select-none"
-              onTouchStart={() => startLongPress(m)}
-              onTouchEnd={cancelLongPress}
-              onTouchMove={cancelLongPress}
-              onContextMenu={(e) => {
-                e.preventDefault();
-                startLongPress(m);
-                // Immediately fire for desktop right-click (no delay needed)
-                cancelLongPress();
-                if (!myPlayerId || !m.partnerId || m.opponentIds.length < 2) return;
-                const params = new URLSearchParams({
-                  player2: m.partnerId,
-                  player3: m.opponentIds[0]!,
-                  player4: m.opponentIds[1]!,
-                });
-                router.push(`/stats?${params.toString()}`);
-              }}
-            >
+          matches.map((m) => (
+            <MatchRow key={m.id} href={opensMatches ? `/match/${m.id}` : null}>
               {/* Row 1: date · WIN/LOSS (fixed width) · Rating Δ (flex) · score */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-zinc-500 shrink-0">{formatDate(m.matchDate)}</span>
@@ -112,14 +69,20 @@ export function MatchHistoryList({ matches, myPlayerId, disputedIds = [], filter
                 {disputedIds.includes(m.id) && (
                   <>
                     {" "}
-                    <DisputedMark matchId={m.id} />
+                    <DisputedMark matchId={m.id} linked={false} />
                   </>
                 )}
               </p>
-            </div>
+            </MatchRow>
           ))
         )}
       </div>
     </div>
   );
+}
+
+/** A row of the list: a link to its Match's page, or plain where there's none. */
+function MatchRow({ href, children }: { href: string | null; children: React.ReactNode }) {
+  const className = "block px-4 py-2";
+  return href ? <Link href={href} className={className}>{children}</Link> : <div className={className}>{children}</div>;
 }

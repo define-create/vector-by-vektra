@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/Button";
-import { SignedOutTopBar } from "@/components/SignedOutTopBar";
+import { TopBar } from "@/components/TopBar";
 
 /**
  * The signed-out layout (docs/design.md › Signed-out pages): the top bar, then the title (the
@@ -22,7 +22,7 @@ export function SignedOutPage({ back, above, title, line, children, otherWaysIn 
   return (
     <div className="flex min-h-[calc(100dvh_-_var(--test-strip-height,0px))] justify-center">
       <div className="flex w-full max-w-sm flex-col">
-        <SignedOutTopBar back={back} />
+        <TopBar back={back} />
         <main className="flex flex-1 flex-col px-5 pb-7 pt-3">
           {above && <p className="mt-3 text-caption text-meta">{above}</p>}
           {title && <h1 className={`${above ? "mt-2" : "mt-3"} text-title`}>{title}</h1>}

@@ -11,7 +11,7 @@ export function DemoHome({ clubName, data }: DemoHomeData) {
       <RatingCardView data={data} />
       <DriversGridView data={data} />
       <div className="border-t border-zinc-800/40" />
-      <MatchHistoryView data={data} showFilter={false} />
+      <MatchHistoryView data={data} showFilter={false} opensMatches={false} />
     </DemoFrame>
   );
 }

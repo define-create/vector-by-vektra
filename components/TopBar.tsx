@@ -3,18 +3,21 @@ import { ChevronRightIcon } from "@/components/VectorIcons";
 import { Wordmark } from "@/components/Wordmark";
 
 /**
- * The signed-out top bar (docs/design.md › Signed-out pages): on Start, Sign in, Welcome, Join and
- * Invite. It is 56px tall with the wordmark (13px) centred, and Back on the left only where there's
- * a step to go back to. There is no gear, Club or Profile.
+ * The top bar (docs/design.md), 56px tall, with Back on the left only where there's a step to go
+ * back to, and no gear, Club or Profile. Signed-out pages (Start, Sign in, Welcome, Join and Invite)
+ * have the wordmark (13px) centred; a page opened from a tab, such as a Match's page, has its title
+ * centred in the Headline style instead.
  */
-export function SignedOutTopBar({ back }: {
+export function TopBar({ back, title }: {
   /** Where Back goes: a page, or a step back on this page. Without it, there's no Back. */
   back?: string | (() => void);
+  /** A page opened from a tab: its title, in place of the wordmark. */
+  title?: string;
 }) {
   return (
     <div className="relative flex h-14 shrink-0 items-center px-2">
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <Wordmark size={13} />
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-15">
+        {title ? <h1 className="truncate text-headline text-ink">{title}</h1> : <Wordmark size={13} />}
       </div>
       {back !== undefined && <BackButton back={back} />}
     </div>

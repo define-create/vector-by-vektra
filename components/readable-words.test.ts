@@ -32,7 +32,9 @@ const IN_THIS_BATCH = [
   /^components\/auth\/GuestEmailSheet\.tsx$/,
   /^components\/players\//,
   /^components\/nav\//,
-  /^components\/(BottomSheet|Toast|PreviewBanner|ProLabel|StatusTag|TestSiteStrip|WinLossMark|Chip|Segmented|Switch|EmptyScreen|LoadingRows|SignedOutPage|SignedOutTopBar)\.tsx$/,
+  /^components\/(BottomSheet|Toast|PreviewBanner|ProLabel|StatusTag|TestSiteStrip|WinLossMark|Chip|Segmented|Switch|EmptyScreen|LoadingRows|SignedOutPage|TopBar)\.tsx$/,
+  // #135: a Match's page and its scoreboard.
+  /^components\/match\//,
 ];
 
 const files = screenFiles().filter((file) => IN_THIS_BATCH.some((pattern) => pattern.test(fromRoot(file))));
@@ -53,6 +55,7 @@ describe("readable words: the batches so far", () => {
       "app/start/page.tsx", "app/invite/[token]/page.tsx", "app/s/[token]/page.tsx", "app/p/[token]/page.tsx", "app/match/[id]/page.tsx", "components/events/Podium.tsx",
       "app/(tabs)/profile/page.tsx", "components/players/BadgesHeld.tsx", "components/players/PlayerBadges.tsx", "components/players/InviteButton.tsx",
       "components/BottomSheet.tsx", "components/nav/BottomNav.tsx", "components/nav/HeaderBar.tsx", "components/ProLabel.tsx", "components/TestSiteStrip.tsx",
+      "components/match/Scoreboard.tsx", "components/nav/TabPage.tsx",
     ]) {
       expect(covered).toContain(screen);
     }

@@ -38,8 +38,10 @@ it("marks Recent Matches", () => {
     tag: null,
     ratingDelta: 4,
   });
-  render(<MatchHistoryList matches={[match("m1"), match("m2")]} myPlayerId="p1" disputedIds={["m1"]} />);
-  expectOnlyM1Marked();
+  render(<MatchHistoryList matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
+  // Each row opens its Match (#135), so the mark is in m1's row, not a link of its own.
+  const marks = screen.getAllByText("Disputed");
+  expect(marks.map((m) => m.closest("a")?.getAttribute("href"))).toEqual(["/match/m1"]);
 });
 
 it("marks Today's matches, beside the link to edit", () => {

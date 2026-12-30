@@ -26,11 +26,14 @@ export function MatchHistoryView({
   disputedIds = [],
   filter,
   showFilter = true,
+  opensMatches = true,
 }: {
   data: CommandData;
   disputedIds?: string[];
   filter?: CommandFilter;
   showFilter?: boolean;
+  /** Whether tapping a Match opens its page; the Demo has none. */
+  opensMatches?: boolean;
 }) {
   return (
     <div className="px-5 pb-5 flex flex-col gap-4 pt-4">
@@ -52,9 +55,9 @@ export function MatchHistoryView({
 
       <MatchHistoryList
         matches={data.recentMatchHistory}
-        myPlayerId={data.myPlayerId}
         disputedIds={disputedIds}
         filtered={filterIsOn(filter)}
+        opensMatches={opensMatches}
       />
     </div>
   );

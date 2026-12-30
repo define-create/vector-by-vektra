@@ -115,7 +115,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
 
 Each is one piece: the `card` class, the list, its rows, and the choose-one list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 
-- **A chosen card** keeps the card and adds an edge, a 1px ring: the winning Team on a Match's page, the driver that moved the Rating most.
+- **A chosen card** keeps the card and adds an edge, a 1px ring: the driver that moved the Rating most.
 - **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx), with the same top (`SheetTop`). Where one of its own buttons already closes it (Back, Skip, Done, Keep it, Keep checking, Leave it there), it has no close button.
 
 ## Fields and controls
@@ -199,7 +199,7 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 - **The Demo strip** sits under the Demo's header, 12px from each side: 44px tall, amber-400 at 12%, with 12px corners. It says "**Demo** · nothing here is saved" (14px zinc-200, "Demo" in amber-400 semibold) and ends with a quiet Small "Start tracking", which opens Start. Under it come the Demo's screens and the app's tab bar: Home, and Stats with its own Stats tabs (Match Stats, Matchup and Events).
 - **The Demo's Match** opens a sheet, "Record a Match", since the Demo saves nothing. It says, in Body zinc-300: "In your own Club, this is where a Match goes in: pick the four Players, type the score, done. The Demo saves nothing, so it stops here." Under it come the main button "Start tracking your games", which opens Start, and a quiet "Keep looking around" in zinc-300, which closes the sheet, as its round close button does. The page under it stays as it was.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
-- **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
+- **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open; from anywhere else, such as a link, Home is lit. Back returns to where the page was opened, or to the lit tab's first screen when there's nowhere to go back to. The top bar is one piece with the signed-out pages', [components/TopBar.tsx](../components/TopBar.tsx), with the title in place of the wordmark; the page around it is [components/nav/TabPage.tsx](../components/nav/TabPage.tsx).
 - **The test-site strip.** Outside production, every page starts with a 28px amber-400 strip saying "Test site, not real results", in 13px semibold zinc-950. Full-screen layouts leave room for it.
 
 ## Signed-out pages
@@ -267,18 +267,19 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
 
 ## A Match's page
 
-Tapping a Match row anywhere opens the Match's own page, in the tab where it was tapped. From the top:
+Tapping a Match row anywhere opens the Match's own page, in the tab where it was tapped. The people who can open it, and who see an open Dispute on it, are as before: its Players, its Recorder and the Club's members, and the Dispute for its Players, its Recorder and Admins. From the top:
 
 - the top bar of a page opened from a tab, titled "Match";
-- the Event's name in the Headline style, with the date below it in Caption. A Match of more than one Game adds the number of Games, as in "Dec 12 · 3 Games";
+- the Event's name in the Headline style, with the date below it in Caption. A Match of more than one Game adds the number of Games, as in "Dec 12 · 3 Games". A Match with no Event has its date as the headline, with "3 Games" under it when it has more than one Game;
 - while a Dispute is open, a Warning notice: who disputes the score, the score they say is right, their note, and that the Match counts as recorded until the Dispute is settled. For the Match's Recorder, it ends with "Accept" and that score, as a Small button;
-- the **scoreboard**, a card with a row for each Team:
-  - the round W or L;
-  - the two Players' Nicknames, each followed by its Rating change (13px medium, win or loss colour). The winners' names are semibold zinc-50, the others zinc-300;
+- the **scoreboard**, a card with a row for each Team, the winners first, with a hairline between them:
+  - the round W or L, big: 34px, with 14px bold letters, in the colours of the small one;
+  - the two Players' Nicknames (15px), each followed by its Rating change (13px medium, win or loss colour), with a real minus sign, as in "−10". The winners' names are semibold zinc-50, the others zinc-300. A Rating change the Ratings don't have yet is left out;
   - the Team's points: 28px bold, zinc-50 for the winners and zinc-400 for the other Team;
-  - in a Match of more than one Game, a column for each Game in place of that one number. Above the columns, "Game" and the Game numbers in Label. Each Game's points are 22px: bold zinc-50 for that Game's winner, medium zinc-400 for the other Team;
-- "Recorded by", the Recorder's Nickname and when, in Caption;
-- "See the Matchup", a row with the two Teams below it in Caption. It opens Stats › Matchup with the four Players picked;
+  - in a Match of more than one Game, a column for each Game in place of that one number, 34px wide. Above the columns, "Game" and the Game numbers in Label. Each Game's points are 22px: bold zinc-50 for that Game's winner, medium zinc-400 for the other Team;
+  - the winners are the Team that won more Games; a Match whose Games are split evenly goes to the Team with more points;
+- "Recorded by", the Recorder's Nickname (or "you") and when, in Caption, as in "Recorded by Jo Park today at 10:42 AM.";
+- "See the Matchup", a list row in a card, with the users icon (20px zinc-400), "See the Matchup" (15px semibold) and the two Teams below it in Caption zinc-400, cut short with "…", ending in a chevron. It opens Stats › Matchup with the four Players picked. Only the Match's four Players see it, since a Matchup starts from your own Player;
 - at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
   - On a Match someone else recorded for them, up to 7 days after its date and if it hasn't been disputed: "Wrong score? You can dispute it until" and the last day, then "Dispute the score".
   - On a Match they recorded today: "You can edit it until midnight. After that, ask an Admin.", then "Edit the score".
@@ -486,3 +487,8 @@ These styles are new or changed from before:
   - the test-site strip: 12px before, 13px now;
   - the ✎ that edits the Nickname on Profile: zinc-500 before, zinc-400 now;
   - a Badge's "given for" line, the Badge count on Profile, Send Feedback's reply line and the Invite sheet's line: 12px zinc-500 before (the Invite one in mono type), Caption zinc-400 now.
+- **A Match's page:**
+  - before: a "← Back" link, the date and Event in Caption, a card for each Team (the winners with an emerald edge and "Win"), a Scores card with a line a Game, and "Entered by", with no tab bar;
+  - now: the top bar titled "Match" with the tab bar under the page, the Event and date, the scoreboard, "Recorded by", and See the Matchup.
+  - **Home's Recent Matches:** tapping a row opens its Match's page. The long-press that opened the Matchup is gone, since See the Matchup is on the page. The rows keep their look until they become Match rows.
+  - **New:** the big W or L, the scoreboard, and the top bar's title in place of the wordmark.
