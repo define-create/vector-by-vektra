@@ -8,9 +8,11 @@ interface TagSelectorProps {
   onChange: (tag: string) => void;
   /** Optional pre-loaded tags. If provided, skips the /api/tags fetch. */
   tags?: string[];
+  /** Where the screen's own heading already says Event: the label is for screen readers only. */
+  hideLabel?: boolean;
 }
 
-export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProps) {
+export function TagSelector({ value, onChange, tags: propTags, hideLabel }: TagSelectorProps) {
   const [fetchedTags, setFetchedTags] = useState<string[]>([]);
   const [query, setQuery] = useState(value ?? "");
   const [open, setOpen] = useState(false);
@@ -40,6 +42,7 @@ export function TagSelector({ value, onChange, tags: propTags }: TagSelectorProp
     <div className="relative">
       <SearchField
         label="Event"
+        hideLabel={hideLabel}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);

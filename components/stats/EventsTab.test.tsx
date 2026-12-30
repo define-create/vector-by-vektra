@@ -160,3 +160,12 @@ describe("sharing the Podium (#106)", () => {
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 });
+
+it("says Event once above the search: the heading with its ⓘ, while screen readers still hear the field as Event", () => {
+  render(<EventsTab initialTags={tags} lastEvent={null} hasPlayer />);
+
+  const field = screen.getByRole("textbox", { name: "Event" });
+  const label = document.querySelector(`label[for="${field.id}"]`)!;
+  expect(label).toHaveClass("sr-only");
+  expect(screen.getAllByText("Event").filter((el) => !el.classList.contains("sr-only"))).toHaveLength(1);
+});

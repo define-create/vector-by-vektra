@@ -68,7 +68,7 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerI
           <span className="text-xs font-medium uppercase tracking-widest text-zinc-500">Event</span>
           <MetricInfoSheet metric={TERM_INFO.event} />
         </div>
-        <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} />
+        <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} hideLabel />
         {lastEvent && selectedTag === lastEvent && (
           <p className="mt-2 text-sm text-zinc-400">Your last Event</p>
         )}

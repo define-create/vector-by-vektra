@@ -87,7 +87,7 @@ export function TextArea({ label, problem, className, id, "aria-describedby": de
 
 /** A field with the search icon at its start. */
 export function SearchField({ label, hideLabel, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & {
-  /** The label for screen readers only, where the screen already shows what the search is for (Admin's Teams, until its review). */
+  /** The label for screen readers only, where the screen already shows what the search is for (Admin's Teams, until its review; the Events tab's heading). */
   hideLabel?: boolean;
 } & Omit<ComponentProps<"input">, "className">) {
   const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
