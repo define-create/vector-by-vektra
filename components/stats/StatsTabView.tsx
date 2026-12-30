@@ -8,13 +8,13 @@ import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
 import { NoMatchupYet } from "@/components/matchups/NoMatchupYet";
 import { Segmented } from "@/components/Segmented";
 
-type Tab = "stats" | "matchup" | "events";
-
 const TABS = [
   { value: "stats", label: "Match Stats" },
   { value: "matchup", label: "Matchup" },
   { value: "events", label: "Events" },
 ] as const;
+
+type Tab = (typeof TABS)[number]["value"];
 
 interface RecentPlayer {
   id: string;

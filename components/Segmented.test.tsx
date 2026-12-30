@@ -126,6 +126,16 @@ describe("the keyboard", () => {
     expect(tab("First")).toHaveFocus();
   });
 
+  it("leaves an arrow key held with Alt, Ctrl or Cmd to the browser, such as Alt+Left for Back", () => {
+    render(<Page start="second" />);
+
+    for (const held of [{ altKey: true }, { ctrlKey: true }, { metaKey: true }]) {
+      const pressed = fireEvent.keyDown(tab("Second"), { key: "ArrowLeft", ...held });
+      expect(pressed).toBe(true);
+    }
+    expect(tab("Second")).toHaveAttribute("aria-selected", "true");
+  });
+
   it("goes to the first tab with Home and the last with End", () => {
     render(<Page start="second" />);
 

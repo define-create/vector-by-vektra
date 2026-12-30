@@ -51,12 +51,12 @@ it("shows everyone else their own numbers, unlabelled", () => {
 
 describe("the tabs, as a segmented control (#118)", () => {
   it("shows Match Stats, Matchup and Events as tabs, opening on Match Stats", () => {
-    render(<StatsTabView {...props} myPlayerId="player-1" />);
+    render(<StatsTabView {...props} myPlayerId="player-1" preview={buildDemoTrajectoryData("Avery")} />);
 
     expect(screen.getByRole("tablist", { name: "Stats" })).toBeInTheDocument();
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Match Stats", "Matchup", "Events"]);
     expect(screen.getByRole("tab", { name: "Match Stats" })).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByRole("tabpanel", { name: "Match Stats" })).toBeInTheDocument();
+    expect(screen.getByRole("tabpanel", { name: "Match Stats" })).toHaveTextContent("Match Statistics");
   });
 
   it("opens on Matchup when the page was opened for a matchup", () => {

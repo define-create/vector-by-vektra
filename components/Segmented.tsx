@@ -33,27 +33,29 @@ export function Segmented<T extends string>({
   children: ReactNode;
 }) {
   const id = useId();
-  const tabId = (v: T) => `${id}-tab-${v}`;
+  const tabId = (tab: T) => `${id}-tab-${tab}`;
   const panelId = `${id}-panel`;
   const tabs = useRef(new Map<T, HTMLButtonElement>());
 
-  function pick(v: T) {
-    onChange(v);
-    tabs.current.get(v)?.focus();
+  function pickAndFocus(tab: T) {
+    onChange(tab);
+    tabs.current.get(tab)?.focus();
   }
 
-  function onKeyDown(e: KeyboardEvent, at: number) {
+  /** Arrow keys go to the next tab, round from one end to the other; Home and End to the first and last. */
+  function moveFrom(index: number, e: KeyboardEvent) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt+Left is the browser's Back
     const last = options.length - 1;
-    const to = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[e.key];
-    if (to === undefined) return;
+    const nextIndex = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last }[e.key];
+    if (nextIndex === undefined) return;
     e.preventDefault();
-    pick(options[to].value);
+    pickAndFocus(options[nextIndex].value);
   }
 
   return (
     <>
       <div role="tablist" aria-label={label} className={["flex gap-0.5 rounded-[13px] bg-card p-[3px]", className].filter(Boolean).join(" ")}>
-        {options.map((option, at) => {
+        {options.map((option, index) => {
           const chosen = option.value === value;
           return (
             <button
@@ -69,11 +71,11 @@ export function Segmented<T extends string>({
               aria-controls={panelId}
               tabIndex={chosen ? 0 : -1}
               onClick={() => onChange(option.value)}
-              onKeyDown={(e) => onKeyDown(e, at)}
+              onKeyDown={(e) => moveFrom(index, e)}
               className={[
                 "relative h-9 flex-1 rounded-[10px] text-small font-semibold transition-colors",
                 "after:absolute after:inset-x-0 after:-inset-y-1",
-                chosen ? "bg-pressed text-ink" : "text-meta hover:text-sub",
+                chosen ? "bg-pressed text-ink" : "text-meta",
               ].join(" ")}
             >
               {option.label}
