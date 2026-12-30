@@ -8,7 +8,7 @@ export function WinLossMark({ won }: { won: boolean }) {
       role="img"
       aria-label={won ? "Win" : "Loss"}
       className={`flex size-6.5 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-        won ? "bg-emerald-500/14 text-emerald-400" : "bg-rose-400/14 text-rose-400"
+        won ? "bg-action/14 text-win" : "bg-loss/14 text-loss"
       }`}
     >
       {won ? "W" : "L"}

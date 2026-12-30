@@ -12,7 +12,8 @@ import { EmptyScreen } from "@/components/EmptyScreen";
 import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
 import { AlertTriangleIcon } from "@/components/VectorIcons";
 import InviteClaimButton from "./InviteClaimButton";
-import { PlayerCard, RecentMatches, matchesLabel, type RecentMatch } from "./PlayerProof";
+import { matchesLabel } from "@/lib/match-words";
+import { PlayerCard, RecentMatches, type RecentMatch } from "./PlayerProof";
 
 // An Invite (#67), in the signed-out layout (#130): who sent it, the question,
 // then the Player first, with their recent Matches. Public. Signed in with a
@@ -33,8 +34,12 @@ export default async function InvitePage(
     },
   });
 
+  const session = await getServerSession(authOptions);
+  const currentUserId = session?.user?.id ?? null;
+  const signedIn = currentUserId !== null;
+
   // One whose Club is gone, or whose Player was removed from it, doesn't work.
-  if (!invite || !(await inviteClubOf(prisma, invite))) return <UnusableInvite dead={DEAD_INVITES.unknown} />;
+  if (!invite || !(await inviteClubOf(prisma, invite))) return <UnusableInvite dead={DEAD_INVITES.unknown} signedIn={signedIn} />;
 
   const now = new Date();
   let status: "active" | "expired" | "claimed";
@@ -49,10 +54,6 @@ export default async function InvitePage(
 
   const inviterName = invite.invitedBy.displayName;
   const player = invite.player;
-
-  // Check current session for authenticated one-click claim
-  const session = await getServerSession(authOptions);
-  const currentUserId = session?.user?.id ?? null;
 
   let currentUserPlayer: { id: string; displayName: string } | null = null;
   if (currentUserId) {
@@ -71,10 +72,10 @@ export default async function InvitePage(
   // ── Terminal states ──────────────────────────────────────────────────────
 
   if (status === "claimed") {
-    return <UnusableInvite dead={DEAD_INVITES.used(inviterName)} />;
+    return <UnusableInvite dead={DEAD_INVITES.used(inviterName)} signedIn={signedIn} />;
   }
   if (status === "expired") {
-    return <UnusableInvite dead={DEAD_INVITES.expired(inviterName)} />;
+    return <UnusableInvite dead={DEAD_INVITES.expired(inviterName)} signedIn={signedIn} />;
   }
 
   // A Guest whose session ended signs back in first, so opening the Invite
@@ -102,80 +103,40 @@ export default async function InvitePage(
       })
     : 0;
 
-  // Recent matches
-  const participations = await prisma.matchParticipant.findMany({
-    where: {
-      playerId: player.id,
-      match: { voidedAt: null },
-    },
+  // The Player's latest Matches, newest first: 7 for the results, the first 3 listed.
+  const latest = await prisma.matchParticipant.findMany({
+    where: { playerId: player.id, match: { voidedAt: null } },
     include: {
       match: {
         include: {
-          participants: {
-            include: { player: { select: { displayName: true } } },
-          },
+          participants: { include: { player: { select: { displayName: true } } } },
           games: { orderBy: { gameOrder: "asc" } },
         },
       },
     },
     orderBy: { match: { matchDate: "desc" } },
-    take: 3,
+    take: 7,
   });
+  const fromTheirSide: RecentMatch[] = latest.map(({ team, match }) => ({
+    date: match.matchDate,
+    won: wonBy(team, match.games),
+    score: match.games.map((g) => (team === 1 ? `${g.team1Score}–${g.team2Score}` : `${g.team2Score}–${g.team1Score}`)).join(", "),
+    partnerName: match.participants.find((mp) => mp.team === team && mp.playerId !== player.id)?.player.displayName ?? null,
+    opponentNames: match.participants.filter((mp) => mp.team !== team).map((mp) => mp.player.displayName),
+  }));
+  const recentMatches = fromTheirSide.slice(0, 3);
+  // Oldest first, so the newest result ends the line.
+  const lastResults = fromTheirSide.map((m) => m.won).reverse();
 
-  const recentMatches: RecentMatch[] = participations.map((p) => {
-    const myTeam = p.team;
-    const games = p.match.games;
-    let t1 = 0; let t2 = 0;
-    for (const g of games) {
-      if (g.team1Score > g.team2Score) t1++;
-      else if (g.team2Score > g.team1Score) t2++;
-    }
-    const won = myTeam === 1 ? t1 > t2 : t2 > t1;
-    const scoreStr = games
-      .map((g) => myTeam === 1 ? `${g.team1Score}–${g.team2Score}` : `${g.team2Score}–${g.team1Score}`)
-      .join(", ");
-    const partner = p.match.participants.find(
-      (mp) => mp.team === myTeam && mp.playerId !== player.id,
-    );
-    const opponents = p.match.participants
-      .filter((mp) => mp.team !== myTeam)
-      .map((mp) => mp.player.displayName);
-    return {
-      date: p.match.matchDate,
-      won,
-      score: scoreStr,
-      partnerName: partner?.player.displayName ?? null,
-      opponentNames: opponents,
-    };
-  });
-
-  // Total match count
   const matchCount = await prisma.matchParticipant.count({
     where: { playerId: player.id, match: { voidedAt: null } },
   });
 
-  // Last 7 results
-  const last7 = await prisma.matchParticipant.findMany({
-    where: { playerId: player.id, match: { voidedAt: null } },
-    include: { match: { include: { games: true } } },
-    orderBy: { match: { matchDate: "desc" } },
-    take: 7,
-  });
-  const lastResults = last7.map((p) => {
-    const games = p.match.games;
-    let t1 = 0; let t2 = 0;
-    for (const g of games) {
-      if (g.team1Score > g.team2Score) t1++;
-      else if (g.team2Score > g.team1Score) t2++;
-    }
-    return p.team === 1 ? t1 > t2 : t2 > t1;
-  }).reverse();
-
   const winPct = player.winPct != null ? Math.round(player.winPct * 100) : null;
-  const together = `${inviterName} invited you${inviterMatchCount > 0 ? ` · ${matchesLabel(inviterMatchCount)} together` : ""}`;
-  const theirs = (
+  const invitedBy = `${inviterName} invited you${inviterMatchCount > 0 ? ` · ${matchesLabel(inviterMatchCount)} together` : ""}`;
+  const playerAndMatches = (
     <>
-      <PlayerCard name={player.displayName} rating={player.rating} matchCount={matchCount} winPct={winPct} last={lastResults} />
+      <PlayerCard name={player.displayName} rating={player.rating} matchCount={matchCount} winPct={winPct} lastResults={lastResults} />
       {recentMatches.length > 0 && <RecentMatches matches={recentMatches} />}
     </>
   );
@@ -184,7 +145,7 @@ export default async function InvitePage(
   if (currentUserId && currentUserId === invite.invitedByUserId) {
     return (
       <SignedOutPage above={`You invited ${player.displayName}`} title={`Send this to ${player.displayName}`}>
-        {theirs}
+        {playerAndMatches}
       </SignedOutPage>
     );
   }
@@ -192,8 +153,8 @@ export default async function InvitePage(
   // ── Signed in with a Player of their own: merge this one into it (#68) ──
   if (currentUserId && currentUserPlayer) {
     return (
-      <SignedOutPage above={together} title={`Is ${player.displayName} also you?`}>
-        {theirs}
+      <SignedOutPage above={invitedBy} title={`Is ${player.displayName} also you?`}>
+        {playerAndMatches}
         <p className="text-body text-sub">
           Their Matches join <span className="font-semibold text-ink">{currentUserPlayer.displayName}</span>&apos;s.
         </p>
@@ -206,8 +167,8 @@ export default async function InvitePage(
   // ── Signed in with no Player yet: claim this one ─────────────────────────
   if (currentUserId) {
     return (
-      <SignedOutPage above={together} title="Is this you?">
-        {theirs}
+      <SignedOutPage above={invitedBy} title="Is this you?">
+        {playerAndMatches}
         <InviteClaimButton token={token} label="Yes, this is me" />
         <NotMe />
       </SignedOutPage>
@@ -217,7 +178,7 @@ export default async function InvitePage(
   // ── Signed out: a newcomer is in at once, as a Guest who owns this Player (#67) ──
   return (
     <SignedOutPage
-      above={together}
+      above={invitedBy}
       title="Is this you?"
       otherWaysIn={
         <OtherWayIn question="Already have an Account?" href={`/sign-in?inviteToken=${token}`}>
@@ -225,7 +186,7 @@ export default async function InvitePage(
         </OtherWayIn>
       }
     >
-      {theirs}
+      {playerAndMatches}
       <InviteClaimButton token={token} label="Yes, this is me" />
       <p className="-mt-1 text-center text-caption text-meta">No email needed. You can add one later.</p>
     </SignedOutPage>
@@ -236,14 +197,30 @@ export default async function InvitePage(
 // Pieces
 // ---------------------------------------------------------------------------
 
-/** An Invite that can't be used, unknown, used or expired: the whole page is one empty screen. */
-function UnusableInvite({ dead }: { dead: DeadInvite }) {
+/** A game-by-game win count: the Team that won more Games won the Match. */
+function wonBy(team: number, games: { team1Score: number; team2Score: number }[]): boolean {
+  let team1 = 0;
+  let team2 = 0;
+  for (const g of games) {
+    if (g.team1Score > g.team2Score) team1++;
+    else if (g.team2Score > g.team1Score) team2++;
+  }
+  return team === 1 ? team1 > team2 : team2 > team1;
+}
+
+/**
+ * An Invite that can't be used, unknown, used or expired: the whole page is one empty screen, with
+ * Sign in at the bottom for someone not signed in.
+ */
+function UnusableInvite({ dead, signedIn }: { dead: DeadInvite; signedIn: boolean }) {
   return (
     <SignedOutPage
       otherWaysIn={
-        <OtherWayIn question="Already have an Account?" href="/sign-in">
-          Sign in
-        </OtherWayIn>
+        !signedIn && (
+          <OtherWayIn question="Already have an Account?" href="/sign-in">
+            Sign in
+          </OtherWayIn>
+        )
       }
     >
       <EmptyScreen icon={AlertTriangleIcon} title={dead.title}>

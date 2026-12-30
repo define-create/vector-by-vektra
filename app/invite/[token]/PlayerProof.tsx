@@ -1,6 +1,7 @@
 import { List, ListRow } from "@/components/List";
 import { StatusTag } from "@/components/StatusTag";
 import { WinLossMark } from "@/components/WinLossMark";
+import { matchesLabel } from "@/lib/match-words";
 import { clubDateLabel } from "@/lib/time/club-day";
 
 // Whose history an Invite offers (#130): the Player's card, then their recent Matches.
@@ -15,20 +16,17 @@ export interface RecentMatch {
   opponentNames: string[];
 }
 
-export function matchesLabel(count: number): string {
-  return `${count} Match${count === 1 ? "" : "es"}`;
-}
-
 /**
  * The Player the Invite is for: the Nickname (20px bold) with an Unclaimed tag, the Rating as the
  * Big number, their Matches and Win Rate, then their latest results, oldest first.
  */
-export function PlayerCard({ name, rating, matchCount, winPct, last }: {
+export function PlayerCard({ name, rating, matchCount, winPct, lastResults }: {
   name: string;
   rating: number;
   matchCount: number;
   winPct: number | null;
-  last: boolean[];
+  /** Won or lost, oldest first. */
+  lastResults: boolean[];
 }) {
   return (
     <section className="card">
@@ -44,11 +42,11 @@ export function PlayerCard({ name, rating, matchCount, winPct, last }: {
         {matchesLabel(matchCount)}
         {winPct != null && ` · ${winPct}% Win Rate`}
       </p>
-      {last.length > 0 && (
+      {lastResults.length > 0 && (
         <div className="mt-3.5 flex items-center gap-2.5 border-t border-hairline pt-3.5">
-          <span className="text-caption text-meta">Last {last.length}</span>
+          <span className="text-caption text-meta">Last {lastResults.length}</span>
           <div className="flex gap-1.5">
-            {last.map((won, i) => (
+            {lastResults.map((won, i) => (
               <WinLossMark key={i} won={won} />
             ))}
           </div>

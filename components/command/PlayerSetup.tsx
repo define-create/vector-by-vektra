@@ -14,6 +14,7 @@ import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { Field } from "@/components/Field";
 import { MAX_NAME_LENGTH } from "@/lib/names";
+import { matchesLabel } from "@/lib/match-words";
 
 interface Player {
   id: string;
@@ -193,7 +194,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
                         {p.matchCount != null
                           ? p.matchCount === 0
                             ? "No Matches yet"
-                            : `${p.matchCount} Match${p.matchCount === 1 ? "" : "es"}`
+                            : matchesLabel(p.matchCount)
                           : ""}
                       </p>
                     </div>

@@ -224,6 +224,15 @@ describe("the Player first (#130)", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("doesn't offer Sign in on a used Invite to someone already signed in", async () => {
+    jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-sam" } } as never);
+    jest.mocked(prisma.inviteToken.findUnique).mockResolvedValue(anInvite({ claimedAt: new Date("2026-12-20T12:00:00Z") }) as never);
+    await open();
+
+    expect(screen.getByRole("heading", { level: 2, name: "This Invite has already been used" })).toBeInTheDocument();
+    expect(screen.queryByText("Already have an Account?")).not.toBeInTheDocument();
+  });
 });
 
 describe("signed out", () => {

@@ -214,7 +214,7 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
   - the main button, "Yes, this is me" (or "Yes, add my Matches", with "Their Matches join <their own Nickname>'s." above it in Body), then "No email needed. You can add one later." in Caption signed out, or the secondary button "Not me" signed in;
   - "Already have an Account? Sign in" at the bottom, signed out.
   - Opened by whoever made it: "You invited <Player>", the title "Send this to <Player>", the card and the Matches, and nothing to press.
-  - An Invite that has been used, has expired or doesn't work is an empty screen saying so, with who to ask for a new one.
+  - An Invite that has been used, has expired or doesn't work is an empty screen saying so, with who to ask for a new one, and "Already have an Account? Sign in" at the bottom for someone not signed in.
 - **W or L, small.** On Invite, a Match's result is a round 26px W or L: emerald-500 or rose-400 at 14%, with 12px bold emerald-400 or rose-400 letters. Screen readers hear "Win" or "Loss".
 - **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 

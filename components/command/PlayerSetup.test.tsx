@@ -59,7 +59,7 @@ describe("claiming needs an Invite (#70)", () => {
   });
 
   it("says to ask for an Invite, with no name search to claim from", () => {
-    render(<PlayerSetup emailVerified userDisplayName="riley" />);
+    render(<PlayerSetup emailVerified userDisplayName="" />);
 
     expect(screen.getByText("Ask someone you played with, or an Admin, for your Invite.", { exact: false })).toBeInTheDocument();
     expect(screen.queryByPlaceholderText("Type your (nick) name…")).not.toBeInTheDocument();
@@ -86,7 +86,7 @@ describe("two plain cards (#129)", () => {
   });
 
   it("has the title, its line, two cards with Headline titles, and a plain 'or' between them", () => {
-    render(<PlayerSetup emailVerified userDisplayName="riley" />);
+    render(<PlayerSetup emailVerified userDisplayName="" />);
 
     expect(classesOf(screen.getByRole("heading", { level: 1, name: "Set up your Player" }))).toContain("text-title");
     expect(screen.getByText("If you've played in any recorded Matches, your stats are already here.")).toBeInTheDocument();
