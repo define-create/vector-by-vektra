@@ -23,9 +23,9 @@ const HEIGHTS: Record<1 | 2 | 3, string> = {
 };
 const MEDAL_LABEL: Record<1 | 2 | 3, string> = { 1: "Gold", 2: "Silver", 3: "Bronze" };
 const MEDAL_COLOR: Record<1 | 2 | 3, string> = {
-  1: "text-amber-400",
-  2: "text-zinc-400",
-  3: "text-orange-400",
+  1: "text-gold",
+  2: "text-silver",
+  3: "text-bronze",
 };
 
 function PodiumSlot({ players, position }: PodiumSlotProps) {
@@ -41,12 +41,12 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
             <p className="text-sm font-semibold text-zinc-100 leading-tight text-center">
               {player.displayName}
             </p>
-            <p className="text-xs text-zinc-400">
+            <p className="text-caption text-meta">
               {player.wins}W – {player.losses}L
             </p>
           </div>
         ))}
-        {hidden > 0 && <p className="text-xs text-zinc-500">+{hidden} more</p>}
+        {hidden > 0 && <p className="text-caption text-meta">+{hidden} more</p>}
       </div>
 
       {/* Podium block */}
@@ -55,7 +55,7 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
       >
         {/* An empty step (no one finished at this rank) stays blank */}
         {players.length > 0 && (
-          <span className={`text-xs font-bold uppercase tracking-wider ${MEDAL_COLOR[position]}`}>
+          <span className={`text-label ${MEDAL_COLOR[position]}`}>
             {MEDAL_LABEL[position]}
           </span>
         )}
@@ -70,7 +70,7 @@ export function Podium({ players, action }: PodiumProps) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-sm uppercase tracking-widest text-zinc-500">Podium</p>
+        <p className="text-label text-meta">Podium</p>
         {action}
       </div>
       {/* Order: Silver (2nd) · Gold (1st) · Bronze (3rd) */}

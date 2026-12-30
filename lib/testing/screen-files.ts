@@ -100,10 +100,10 @@ export function elementsIn(file: string): ScreenElement[] {
   return found;
 }
 
-/** Every class written in a file's strings, by line, wherever the string is used. */
-export function classesWritten(file: string): { cls: string; where: string }[] {
+/** Every class written in a file's strings, by line, wherever the string is used: without its variants, and as written. */
+export function classesWritten(file: string): { cls: string; written: string; where: string }[] {
   const { source, whereOf } = parse(file);
-  const found: { cls: string; where: string }[] = [];
+  const found: { cls: string; written: string; where: string }[] = [];
   const visit = (node: ts.Node) => {
     const text =
       ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
@@ -111,7 +111,7 @@ export function classesWritten(file: string): { cls: string; where: string }[] {
         : ts.isJsxText(node) ? "" : undefined;
     if (text) {
       const where = whereOf(node);
-      for (const cls of text.split(/\s+/).filter(Boolean)) found.push({ cls: withoutVariants(cls), where });
+      for (const written of text.split(/\s+/).filter(Boolean)) found.push({ cls: withoutVariants(written), written, where });
     }
     node.forEachChild(visit);
   };

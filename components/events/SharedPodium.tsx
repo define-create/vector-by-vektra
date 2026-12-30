@@ -31,7 +31,7 @@ export function SharedPodium({ snapshot }: { snapshot: PodiumSnapshot }) {
     <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
       <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
         <Wordmark size={13} />
-        <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">Podium</span>
+        <span className="font-mono text-caption text-meta">Podium</span>
       </div>
 
       <div className="w-full max-w-xl flex flex-col gap-6 px-5 py-6">
@@ -42,14 +42,14 @@ export function SharedPodium({ snapshot }: { snapshot: PodiumSnapshot }) {
 
         <Podium players={players} />
 
-        <p className="text-xs text-zinc-500">
+        <p className="text-caption text-meta">
           Shared by {snapshot.sharedBy}. Results as of {formatClubDay(snapshot.sharedOn)}.
         </p>
 
         <ButtonLink kind="main" full href="/start">
           Keep your own Club&apos;s results — join Vector
         </ButtonLink>
-        <p className="text-center font-mono text-xs text-zinc-500">
+        <p className="text-center font-mono text-caption text-meta">
           Already a member?{" "}
           <Link href="/sign-in" className="text-zinc-300 underline underline-offset-2">Sign in →</Link>
         </p>

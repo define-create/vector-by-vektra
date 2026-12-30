@@ -39,7 +39,7 @@ export default async function MatchPage({
     return (
       <div className="flex h-full flex-col items-center justify-center p-6">
         <p className="text-zinc-400">Match not found.</p>
-        <Link href="/" className="mt-4 text-sm text-zinc-500 underline">← Back</Link>
+        <Link href="/" className="mt-4 text-small text-meta underline">← Back</Link>
       </div>
     );
   }
@@ -51,7 +51,7 @@ export default async function MatchPage({
     return (
       <div className="flex h-full flex-col items-center justify-center p-6">
         <p className="text-zinc-400">Match not found.</p>
-        <Link href="/" className="mt-4 text-sm text-zinc-500 underline">← Back</Link>
+        <Link href="/" className="mt-4 text-small text-meta underline">← Back</Link>
       </div>
     );
   }
@@ -60,7 +60,7 @@ export default async function MatchPage({
     return (
       <div className="flex h-full flex-col items-center justify-center p-6">
         <p className="text-zinc-400">This match is no longer available.</p>
-        <Link href="/" className="mt-4 text-sm text-zinc-500 underline">← Back</Link>
+        <Link href="/" className="mt-4 text-small text-meta underline">← Back</Link>
       </div>
     );
   }
@@ -112,7 +112,7 @@ export default async function MatchPage({
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="px-4 pt-5 pb-2">
-        <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-300">
+        <Link href="/" className="text-small text-meta hover:text-zinc-300">
           ← Back
         </Link>
       </div>
@@ -120,11 +120,11 @@ export default async function MatchPage({
       <div className="flex flex-col gap-4 px-4 pb-6">
         {/* Header */}
         <div>
-          <p className="text-xs uppercase tracking-widest text-zinc-500">
+          <p className="text-caption text-meta">
             {formatDate(match.matchDate)}
           </p>
           {match.tag && (
-            <p className="mt-0.5 text-xs text-zinc-400">{match.tag}</p>
+            <p className="mt-0.5 text-caption text-meta">{match.tag}</p>
           )}
         </div>
 
@@ -140,16 +140,16 @@ export default async function MatchPage({
               key={teamNum}
               className={[
                 "card",
-                // The winning Team's card is chosen: an emerald edge, as well as WIN.
+                // The winning Team's card is chosen: an emerald edge, as well as Win.
                 winningTeam === teamNum && "ring-1 ring-emerald-500/70",
               ].join(" ")}
             >
               <div className="flex items-center justify-between mb-1">
-                <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">
+                <p className="text-label text-meta">
                   Team {teamNum}
                 </p>
                 {winningTeam === teamNum && (
-                  <span className="text-xs font-semibold text-emerald-400">WIN</span>
+                  <span className="text-caption font-semibold text-win">Win</span>
                 )}
               </div>
               {team.map((p) => {
@@ -176,7 +176,7 @@ export default async function MatchPage({
 
         {/* Scores */}
         <div className="card">
-          <p className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-2">Scores</p>
+          <p className="text-label text-meta mb-2">Scores</p>
           <div className="flex flex-col gap-1">
             {match.games.map((g) => (
               <div key={g.id} className="flex items-center justify-between text-sm text-zinc-300">
@@ -190,7 +190,7 @@ export default async function MatchPage({
         </div>
 
         {/* Footer */}
-        <p className="text-xs text-zinc-500">
+        <p className="text-caption text-meta">
           Entered by {match.enteredBy.displayName} on {formatDate(match.createdAt)}
         </p>
       </div>

@@ -129,7 +129,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
   return (
     <form onSubmit={join} className="space-y-3">
       <h1 className="text-2xl font-semibold">Join {clubName}</h1>
-      <p className="text-base text-zinc-500">Type your name and you&apos;re in.</p>
+      <p className="text-body text-meta">Type your name and you&apos;re in.</p>
       <Field
         label="Your name"
         value={name}
@@ -143,7 +143,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
       <Button kind="main" full type="submit" disabled={busy}>
         {busy ? "Joining…" : "Join"}
       </Button>
-      <p className="pt-3 text-sm text-zinc-500 text-center">
+      <p className="pt-3 text-small text-meta text-center">
         Already have an account?{" "}
         <Link href={signInHref} className="text-zinc-300 hover:text-white">
           Sign in

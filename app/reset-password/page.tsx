@@ -21,7 +21,7 @@ function ResetPasswordForm() {
     return (
       <div className="space-y-4">
         <Notice kind="error" title="This reset link doesn't work" stays />
-        <p className="text-sm text-zinc-500 text-center">
+        <p className="text-small text-meta text-center">
           <Link href="/forgot-password" className="text-zinc-300 hover:text-white">
             Request a new one
           </Link>
@@ -106,7 +106,7 @@ function ResetPasswordForm() {
         </Button>
       </form>
 
-      <p className="mt-6 text-sm text-zinc-500 text-center">
+      <p className="mt-6 text-small text-meta text-center">
         <Link href="/sign-in" className="text-zinc-300 hover:text-white">
           Back to sign in
         </Link>

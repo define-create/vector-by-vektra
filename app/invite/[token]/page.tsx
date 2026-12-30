@@ -43,14 +43,6 @@ interface InviteData {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function getInitials(name: string): string {
-  return name
-    .split(/\s+/)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .slice(0, 2)
-    .join("");
-}
-
 function formatMatchDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
@@ -247,14 +239,14 @@ export default async function InvitePage(
             matchCount={matchCount}
           />
           <div className="flex flex-col gap-3 pb-2">
-            <p className="font-mono text-xs text-zinc-400 text-center">
+            <p className="font-mono text-caption text-meta text-center">
               Is <span className="text-zinc-200">{player.displayName}</span> also you? Their Matches join{" "}
               <span className="text-zinc-200">{currentUserPlayer.displayName}</span>&apos;s.
             </p>
             <InviteClaimButton token={token} label={`Add ${player.displayName}'s Matches to your history →`} />
             <Link
               href="/command"
-              className="text-center font-mono text-xs text-zinc-500 hover:text-zinc-400"
+              className="text-center font-mono text-caption text-meta hover:text-sub"
             >
               Not me — dismiss
             </Link>
@@ -285,13 +277,13 @@ export default async function InvitePage(
             matchCount={matchCount}
           />
           <div className="flex flex-col gap-3 pb-2">
-            <p className="font-mono text-xs text-zinc-400 text-center">
+            <p className="font-mono text-caption text-meta text-center">
               Is <span className="text-zinc-200">{player.displayName}</span> you?
             </p>
             <InviteClaimButton token={token} label={`Claim ${player.displayName} →`} />
             <Link
               href="/command"
-              className="text-center font-mono text-xs text-zinc-500 hover:text-zinc-400"
+              className="text-center font-mono text-caption text-meta hover:text-sub"
             >
               Not me — dismiss
             </Link>
@@ -325,10 +317,10 @@ export default async function InvitePage(
         {/* A newcomer is in at once, as a Guest who owns this Player (#67). */}
         <div className="flex flex-col gap-3 pt-1 pb-2">
           <InviteClaimButton token={token} label="This is me — see my history →" />
-          <p className="text-center font-mono text-xs text-zinc-500">
+          <p className="text-center font-mono text-caption text-meta">
             No email or password needed. You can add your email later.
           </p>
-          <p className="text-center font-mono text-xs text-zinc-400">
+          <p className="text-center font-mono text-caption text-meta">
             Already have an Account?{" "}
             <Link
               href={`/sign-in?inviteToken=${token}`}
@@ -376,7 +368,7 @@ function NavBar() {
   return (
     <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
       <Wordmark size={13} />
-      <span className="font-mono text-[10px] border border-zinc-700 rounded-full px-2 py-0.5 text-zinc-400">
+      <span className="font-mono text-caption border border-zinc-700 rounded-full px-2 py-0.5 text-meta">
         Your invite
       </span>
     </div>
@@ -393,12 +385,6 @@ function HeroBlock({
   playerName: string;
   matchCount: number;
 }) {
-  const initials = inviterName
-    .split(/\s+/)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .slice(0, 2)
-    .join("");
-
   return (
     <div className="card relative overflow-hidden">
       {/* Subtle emerald radial glow */}
@@ -408,16 +394,11 @@ function HeroBlock({
       />
 
       {/* Inviter context */}
-      <div className="flex items-center gap-3 mb-5 relative z-10">
-        <div className="w-10 h-10 rounded-full bg-zinc-800 border border-zinc-700 flex items-center justify-center font-mono text-sm font-semibold text-emerald-400 flex-shrink-0">
-          {initials}
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-zinc-100">{inviterName}</p>
-          <p className="font-mono text-[10px] text-zinc-500 mt-0.5">
-            Played {inviterMatchCount} match{inviterMatchCount === 1 ? "" : "es"} with you · invited you
-          </p>
-        </div>
+      <div className="mb-5 relative z-10">
+        <p className="text-sm font-semibold text-zinc-100">{inviterName}</p>
+        <p className="font-mono text-caption text-meta mt-0.5">
+          Played {inviterMatchCount} match{inviterMatchCount === 1 ? "" : "es"} with you · invited you
+        </p>
       </div>
 
       {/* Headline */}
@@ -447,7 +428,7 @@ function PlayerProofCard({
         <span className="text-base font-semibold text-zinc-50">{player.displayName}</span>
         <div className="flex items-center gap-1.5 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          <span className="font-mono text-[9px] text-emerald-400 tracking-wide">Unclaimed</span>
+          <span className="font-mono text-caption text-action-text">Unclaimed</span>
         </div>
       </div>
 
@@ -455,24 +436,24 @@ function PlayerProofCard({
       <div className="grid grid-cols-3 divide-x divide-hairline border-b border-hairline">
         <div className="px-4 py-3.5">
           <p className="font-mono text-xl font-medium text-zinc-50">{player.matchCount}</p>
-          <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500 mt-0.5">Matches</p>
+          <p className="font-mono text-caption text-meta mt-0.5">Matches</p>
         </div>
         <div className="px-4 py-3.5">
           <p className="font-mono text-xl font-medium text-emerald-400">{player.rating.toLocaleString()}</p>
-          <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500 mt-0.5">Rating</p>
+          <p className="font-mono text-caption text-meta mt-0.5">Rating</p>
         </div>
         <div className="px-4 py-3.5">
           <p className="font-mono text-xl font-medium text-zinc-50">
             {player.winPct != null ? `${player.winPct}%` : "—"}
           </p>
-          <p className="font-mono text-[9px] uppercase tracking-widest text-zinc-500 mt-0.5">Win rate</p>
+          <p className="font-mono text-caption text-meta mt-0.5">Win rate</p>
         </div>
       </div>
 
       {/* Win streak dots */}
       {last7Results.length > 0 && (
         <div className="px-4 py-3 flex items-center gap-3">
-          <span className="font-mono text-[10px] text-zinc-500">Last {last7Results.length} results —</span>
+          <span className="font-mono text-caption text-meta">Last {last7Results.length} results —</span>
           <div className="flex gap-1">
             {last7Results.map((won, i) => (
               <div
@@ -490,7 +471,7 @@ function PlayerProofCard({
 function MatchesSection({ matches }: { matches: RecentMatch[] }) {
   return (
     <div className="flex flex-col gap-2">
-      <p className="font-mono text-[10px] uppercase tracking-widest text-zinc-500">
+      <p className="font-mono text-label text-meta">
         Recent matches
       </p>
       <List>
@@ -505,7 +486,7 @@ function MatchesSection({ matches }: { matches: RecentMatch[] }) {
           return (
             <ListRow key={i}>
               <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center font-mono text-[11px] font-medium flex-shrink-0 ${
+                className={`w-7 h-7 rounded-full flex items-center justify-center font-mono text-caption font-medium flex-shrink-0 ${
                   isWin
                     ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20"
                     : "bg-rose-400/10 text-rose-400 border border-rose-400/18"
@@ -515,13 +496,13 @@ function MatchesSection({ matches }: { matches: RecentMatch[] }) {
               </div>
               <div className="flex-1 min-w-0">
                 {vsStr && (
-                  <p className="text-xs text-zinc-300 truncate">{vsStr}</p>
+                  <p className="text-small text-sub truncate">{vsStr}</p>
                 )}
                 {m.score && (
-                  <p className="font-mono text-[10px] text-zinc-500 mt-0.5">{m.score}</p>
+                  <p className="font-mono text-caption text-meta mt-0.5">{m.score}</p>
                 )}
               </div>
-              <span className="font-mono text-[10px] text-zinc-600 flex-shrink-0">
+              <span className="font-mono text-caption text-meta flex-shrink-0">
                 {formatMatchDate(m.date)}
               </span>
             </ListRow>
@@ -534,11 +515,8 @@ function MatchesSection({ matches }: { matches: RecentMatch[] }) {
 
 function Footer() {
   return (
-    <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-[10px] tracking-wider text-zinc-600">
+    <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-caption text-meta">
       Powered by Vector · vector.app
     </div>
   );
 }
-
-// Suppress unused warning for getInitials — used in tests/utils
-void getInitials;

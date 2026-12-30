@@ -93,7 +93,7 @@ export default async function SharePage(
       {/* Top bar */}
       <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
         <Wordmark size={13} />
-        <span className="font-mono text-xs uppercase tracking-widest text-zinc-500">Projection</span>
+        <span className="font-mono text-caption text-meta">Projection</span>
       </div>
 
       {/* Body */}
@@ -109,14 +109,14 @@ export default async function SharePage(
             </span>
             <div className="flex flex-col gap-1 items-end max-w-[55%]">
               <span className="text-sm font-semibold text-zinc-50 truncate">{teamA}</span>
-              <span className="font-mono text-xs text-emerald-400 tracking-wider">win probability</span>
+              <span className="font-mono text-caption text-action-text">win probability</span>
             </div>
           </div>
 
           {/* Probability bars */}
           <div className="flex flex-col gap-2 relative z-10">
             <div className="flex flex-col gap-1">
-              <div className="flex justify-between font-mono text-xs text-zinc-400">
+              <div className="flex justify-between font-mono text-caption text-meta">
                 <span>{teamA}</span><span>{pct}%</span>
               </div>
               <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
@@ -124,7 +124,7 @@ export default async function SharePage(
               </div>
             </div>
             <div className="flex flex-col gap-1">
-              <div className="flex justify-between font-mono text-xs text-zinc-400">
+              <div className="flex justify-between font-mono text-caption text-meta">
                 <span>{teamB}</span><span>{oppPct}%</span>
               </div>
               <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
@@ -139,47 +139,47 @@ export default async function SharePage(
           <div className="flex items-center gap-2.5 px-3.5 py-3">
             <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${pct >= 50 ? "bg-emerald-400" : "bg-zinc-500"}`} />
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamA}</span>
-            <span className={`font-mono text-xs tracking-wider ${pct >= 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct >= 50 ? "Favored" : "Underdog"}</span>
+            <span className={`font-mono text-caption ${pct >= 50 ? "text-action-text" : "text-meta"}`}>{pct >= 50 ? "Favored" : "Underdog"}</span>
           </div>
           <div className="flex items-center gap-2.5 px-3.5 py-3 border-t border-hairline">
             <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${pct < 50 ? "bg-emerald-400" : "bg-zinc-500"}`} />
             <span className="text-sm font-medium text-zinc-50 flex-1">{teamB}</span>
-            <span className={`font-mono text-xs tracking-wider ${pct < 50 ? "text-emerald-400" : "text-zinc-400"}`}>{pct < 50 ? "Favored" : "Underdog"}</span>
+            <span className={`font-mono text-caption ${pct < 50 ? "text-action-text" : "text-meta"}`}>{pct < 50 ? "Favored" : "Underdog"}</span>
           </div>
         </div>
 
         {/* Stats grid */}
         <div className="grid grid-cols-3 gap-2">
           <div className="card p-3 flex flex-col gap-1">
-            <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Δ Rating</span>
+            <span className="font-mono text-caption text-meta">Δ Rating</span>
             <span className="font-mono text-base font-medium text-zinc-50">{rdDisplay}</span>
           </div>
           <div className="card p-3 flex flex-col gap-1">
-            <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Line</span>
+            <span className="font-mono text-caption text-meta">Line</span>
             <span className="font-mono text-base font-medium text-zinc-50">{formatMoneyline(snap.moneyline)}</span>
           </div>
           <div className="card p-3 flex flex-col gap-1">
-            <span className="font-mono text-xs uppercase tracking-wider text-zinc-500">Momentum</span>
+            <span className="font-mono text-caption text-meta">Momentum</span>
             <span className="font-mono text-sm font-medium text-zinc-50 leading-tight pt-0.5">{snap.momentum}</span>
           </div>
         </div>
 
         {lowConfidence && (
-          <p className="text-xs text-zinc-500 font-mono">~ Low confidence — fewer than ~10 matches on record</p>
+          <p className="text-caption text-meta font-mono">~ Low confidence — fewer than ~10 matches on record</p>
         )}
 
         {/* CTA */}
         <ButtonLink kind="main" full href="/start" className="mt-1">
           See your own stats — join Vector
         </ButtonLink>
-        <p className="text-center font-mono text-xs text-zinc-500">
+        <p className="text-center font-mono text-caption text-meta">
           Already a member?{" "}
           <Link href="/sign-in" className="text-zinc-300 underline underline-offset-2">Sign in →</Link>
         </p>
       </div>
 
       {/* Footer */}
-      <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-[10px] tracking-wider text-zinc-600">
+      <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-caption text-meta">
         Powered by Vector · vector.app
       </div>
     </div>

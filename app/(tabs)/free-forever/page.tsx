@@ -25,7 +25,7 @@ export default async function FreeForeverPage() {
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="px-5 pt-6 pb-4">
         <h1 className="text-2xl font-bold text-zinc-50">Free forever</h1>
-        <p className="mt-1 text-sm text-zinc-500">These will always be free.</p>
+        <p className="mt-1 text-small text-meta">These will always be free.</p>
       </div>
 
       <List className="mx-5 mb-3">

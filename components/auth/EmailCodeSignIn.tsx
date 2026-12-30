@@ -82,7 +82,7 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
       <div className="space-y-4">
         <div className="text-base text-zinc-300">
           <p className="font-medium">Check your email</p>
-          <p className="text-sm text-zinc-500 mt-1">
+          <p className="text-small text-meta mt-1">
             We sent a 6-digit code to <span className="text-zinc-300">{codeSentTo}</span>.
           </p>
         </div>

@@ -36,7 +36,7 @@ export default function ForgotPasswordPage() {
             <Notice kind="done" title="Check your email" stays>
               We sent you a link to reset your password.
             </Notice>
-            <p className="text-sm text-zinc-500 text-center">
+            <p className="text-small text-meta text-center">
               <Link href="/sign-in" className="text-zinc-300 hover:text-white">
                 Back to sign in
               </Link>
@@ -58,7 +58,7 @@ export default function ForgotPasswordPage() {
               </Button>
             </form>
 
-            <p className="mt-6 text-sm text-zinc-500 text-center">
+            <p className="mt-6 text-small text-meta text-center">
               <Link href="/sign-in" className="text-zinc-300 hover:text-white">
                 Back to sign in
               </Link>

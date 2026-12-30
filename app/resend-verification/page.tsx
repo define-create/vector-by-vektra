@@ -39,7 +39,7 @@ export default function ResendVerificationPage() {
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <h1 className="text-2xl font-semibold mb-2">Resend verification email</h1>
-        <p className="text-sm text-zinc-500 mb-8">
+        <p className="text-small text-meta mb-8">
           Enter your email and we&apos;ll send a new verification link.
         </p>
 
@@ -65,7 +65,7 @@ export default function ResendVerificationPage() {
           </form>
         )}
 
-        <p className="mt-6 text-sm text-zinc-500 text-center">
+        <p className="mt-6 text-small text-meta text-center">
           <Link href="/sign-in" className="text-zinc-300 hover:text-white">
             Back to sign in
           </Link>
