@@ -9,7 +9,7 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import EditableMatchesList from "./EditableMatchesList";
-import { MatchHistoryList } from "./MatchHistoryList";
+import { RecentMatchesList } from "./RecentMatchesList";
 import RecordedForYouList from "./RecordedForYouList";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import HistoryCard from "@/components/matchups/HistoryCard";
@@ -40,7 +40,7 @@ it("marks Recent Matches", () => {
     tag: null,
     ratingDelta: 4,
   });
-  render(<MatchHistoryList matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
+  render(<RecentMatchesList matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
   // Each row opens its Match (#135), so the mark is in m1's row, not a link of its own.
   const marks = screen.getAllByText("Disputed");
   expect(marks.map((m) => m.closest("a")?.getAttribute("href"))).toEqual(["/match/m1?from=home"]);

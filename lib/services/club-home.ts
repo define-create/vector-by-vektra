@@ -8,7 +8,7 @@ import { databaseSourceFor } from "@/lib/screen-data/database";
 import type { ScreenSource } from "@/lib/screen-data/source";
 import { lastEventPlayed } from "@/lib/services/pickers";
 
-const RECENT_MATCHES = 5;
+const RECENT_MATCHES_SHOWN = 5;
 const LEADERBOARD_TOP = 5;
 
 export interface ClubMatch {
@@ -26,7 +26,7 @@ export interface ClubHome {
 
 export async function getClubHome(clubId: string, source: ScreenSource = databaseSourceFor(clubId)): Promise<ClubHome> {
   const [matches, latest] = await Promise.all([
-    source.recentClubMatches(clubId, RECENT_MATCHES),
+    source.recentClubMatches(clubId, RECENT_MATCHES_SHOWN),
     source.latestClubEvent(clubId),
   ]);
 

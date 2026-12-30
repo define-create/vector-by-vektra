@@ -1,5 +1,5 @@
 import { WinLossMark } from "@/components/WinLossMark";
-import { ratingChangeLabel } from "@/lib/match-words";
+import { isRatingGain, ratingChangeLabel } from "@/lib/match-words";
 
 export type ScoreboardTeam = {
   won: boolean;
@@ -43,7 +43,7 @@ export function Scoreboard({ teams }: { teams: [ScoreboardTeam, ScoreboardTeam] 
                   {p.change != null && (
                     <>
                       {" "}
-                      <span className={`text-caption font-medium ${p.change >= 0 ? "text-win" : "text-loss"}`}>{ratingChangeLabel(p.change)}</span>
+                      <span className={`text-caption font-medium ${isRatingGain(p.change) ? "text-win" : "text-loss"}`}>{ratingChangeLabel(p.change)}</span>
                     </>
                   )}
                 </p>

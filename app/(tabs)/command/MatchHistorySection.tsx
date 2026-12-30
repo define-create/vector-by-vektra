@@ -1,7 +1,7 @@
 import { getCommandData, type CommandData } from "@/lib/services/command";
 import { disputedMatchIds } from "@/lib/services/disputes";
 import { RecentPerformanceDots } from "@/components/command/RecentPerformanceDots";
-import { MatchHistoryList } from "@/components/command/MatchHistoryList";
+import { RecentMatchesList } from "@/components/command/RecentMatchesList";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { METRIC_INFO, pct } from "./helpers";
 
@@ -38,7 +38,7 @@ export function MatchHistoryView({
         </div>
       )}
 
-      <MatchHistoryList
+      <RecentMatchesList
         matches={data.recentMatchHistory}
         disputedIds={disputedIds}
         opensMatches={opensMatches}

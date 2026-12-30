@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ListRow } from "@/components/List";
 import { WinLossMark } from "@/components/WinLossMark";
-import { ratingChangeLabel } from "@/lib/match-words";
+import { isRatingGain, ratingChangeLabel } from "@/lib/match-words";
 import type { LastMatch } from "@/lib/services/command";
 import { clubDateLabel, clubDayKey } from "@/lib/time/club-day";
 
@@ -39,7 +39,7 @@ export function MatchRow({ match, href, now, mark }: {
           {mark && <span className="mt-1 block">{mark}</span>}
         </span>
         {match.ratingDelta != null && (
-          <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${match.ratingDelta >= 0 ? "text-win" : "text-loss"}`}>
+          <span className={`shrink-0 text-[15px] font-semibold tabular-nums ${isRatingGain(match.ratingDelta) ? "text-win" : "text-loss"}`}>
             {ratingChangeLabel(match.ratingDelta)}
           </span>
         )}

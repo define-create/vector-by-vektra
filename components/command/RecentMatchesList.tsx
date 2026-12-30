@@ -4,7 +4,7 @@ import { MatchRow } from "@/components/MatchRow";
 import { type LastMatch } from "@/lib/services/command";
 
 /** Recent Matches shows this many of the newest (docs/design.md › Home). */
-export const RECENT_MATCHES = 5;
+export const RECENT_MATCHES_SHOWN = 5;
 
 interface Props {
   /** The Player's Matches, newest first. */
@@ -20,7 +20,7 @@ interface Props {
  * Home's Recent Matches (#137): the label, then the 5 newest Matches as Match rows in a list.
  * Tapping a row opens the Match's own page (#135), which has See the Matchup.
  */
-export function MatchHistoryList({ matches, disputedIds = [], opensMatches = true, now = new Date() }: Props) {
+export function RecentMatchesList({ matches, disputedIds = [], opensMatches = true, now = new Date() }: Props) {
   return (
     <section>
       <p id="recent-matches" className="mb-2.5 text-label text-meta">
@@ -30,7 +30,7 @@ export function MatchHistoryList({ matches, disputedIds = [], opensMatches = tru
         <p className="card text-small text-meta">Your Matches appear here once you record one.</p>
       ) : (
         <List labelledBy="recent-matches">
-          {matches.slice(0, RECENT_MATCHES).map((m) => (
+          {matches.slice(0, RECENT_MATCHES_SHOWN).map((m) => (
             <MatchRow
               key={m.id}
               match={m}

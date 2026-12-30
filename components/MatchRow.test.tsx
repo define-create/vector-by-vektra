@@ -47,6 +47,11 @@ it("shows a loss in the loss colour, with a real minus sign", () => {
   expect(screen.getByText("−8")).toHaveClass("text-loss");
 });
 
+it("colours a change by the number it shows, so +0 is never in the loss colour", () => {
+  row({ ratingDelta: -0.4 });
+  expect(screen.getByText("+0")).toHaveClass("text-win");
+});
+
 it("says Today for a Match played today, and gives the year for an older one", () => {
   row({ id: "m-today", matchDate: "2026-12-30T15:00:00Z" });
   expect(screen.getByText("vs Lee Ortiz & Kit Moss · Today")).toBeInTheDocument();

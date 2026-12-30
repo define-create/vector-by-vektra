@@ -126,6 +126,7 @@ export async function buildCommandData(
   ]);
 
   const filteredMatches = allFilteredParticipants;
+  // Recent Performance's dots use up to 20; Recent Matches shows the newest 5 of them.
   const historyParticipants = allFilteredParticipants.slice(0, 20);
 
   // Win % — all matches in the filter window (no date cap when unfiltered)
