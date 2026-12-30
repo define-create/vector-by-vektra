@@ -53,9 +53,18 @@ export function ListRow({ href, onClick, children }: { href?: string; onClick?: 
   return <li className={ROW}>{children}</li>;
 }
 
+/** A list whose rows are choices of one (docs/design.md): a radio group, named for screen readers. */
+export function ChoiceList({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div role="radiogroup" aria-label={label}>
+      <List>{children}</List>
+    </div>
+  );
+}
+
 /**
- * A row to choose one of the list's rows (docs/design.md): the whole row is the choice, ending in
- * a round 22px mark, filled when chosen. The list goes inside a radio group with a name.
+ * A row to choose one of a ChoiceList's rows (docs/design.md): the whole row is the choice, ending
+ * in a round 22px mark, filled when chosen.
  */
 export function ListChoice({ chosen, onChoose, children }: { chosen: boolean; onChoose: () => void; children: ReactNode }) {
   return (

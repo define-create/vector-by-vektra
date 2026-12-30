@@ -112,7 +112,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
   - it has a round 32px close button;
   - the screen behind it dims to black at 55%.
 
-Each is one piece: the `card` class, the list, its rows and its choose-one rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
+Each is one piece: the `card` class, the list, its rows, and the choose-one list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 
 - **A chosen card** keeps the card and adds an edge, a 1px ring: the winning Team on a Match's page, the driver that moved the Rating most.
 - **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx), with the same top (`SheetTop`). Where one of its own buttons already closes it (Back, Skip, Done, Keep it, Keep checking, Leave it there), it has no close button.
@@ -218,7 +218,8 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - a Dispute on a Match they recorded: a Warning notice with Accept (a Small button) and "See the Match";
   - a settled Dispute: a Done notice, shown once, with a close button;
   - the Club merge notice, with a close button;
-  - for a Guest Admin, the email ask, with "Add your email" and "Not now".
+  - for a Guest Admin, the email ask, with "Add your email" and "Not now";
+  - after joining a Club and asking its Admins to add the Matches recorded for them, "You're in <Club>": a Done notice with a close button.
 - **Their Rating** is one card:
   - "Your Rating" (15px semibold, zinc-300) with its ⓘ on the left, and a status tag for the Club average on the right;
   - the Big number;

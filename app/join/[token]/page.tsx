@@ -28,8 +28,8 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
   if (club) {
     const userId = session?.user?.id;
     // Signed in, it may first ask whether they played here under another name (#134).
-    const played = userId ? await playedHereBefore(userId, club.id) : null;
-    return <JoinClub token={token} clubName={club.name} signedIn={Boolean(userId)} played={played} />;
+    const unclaimed = userId ? await playedHereBefore(userId, club.id) : null;
+    return <JoinClub token={token} clubName={club.name} signedIn={Boolean(userId)} unclaimed={unclaimed} />;
   }
 
   // A replaced or unknown link: the whole page is one empty screen.

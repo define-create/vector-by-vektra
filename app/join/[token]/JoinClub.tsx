@@ -23,7 +23,7 @@ interface Props {
   clubName: string;
   signedIn: boolean;
   /** Signed in, and asked "Played here before?" first: the Club's Unclaimed Players (#134). */
-  played?: UnclaimedToPick[] | null;
+  unclaimed?: UnclaimedToPick[] | null;
 }
 
 /** What the visitor chose, sent with the join. */
@@ -35,8 +35,10 @@ interface NameMatch {
   found: NameMatches;
 }
 
-export default function JoinClub({ token, clubName, signedIn, played }: Props) {
+export default function JoinClub({ token, clubName, signedIn, unclaimed: unclaimedAtOpen }: Props) {
   const router = useRouter();
+  // The Club may gain Unclaimed Players after the page opened: the join then asks first.
+  const [unclaimed, setUnclaimed] = useState(unclaimedAtOpen ?? null);
   const [name, setName] = useState("");
   // A refused Nickname shows on its field; anything else that stops the join is a notice.
   const [nameProblem, setNameProblem] = useState<string | null>(null);
@@ -59,7 +61,8 @@ export default function JoinClub({ token, clubName, signedIn, played }: Props) {
       const data = (await res.json().catch(() => ({}))) as {
         status?: string;
         error?: string;
-        asked?: { playerId: string };
+        asked?: boolean;
+        players?: UnclaimedToPick[];
       } & Partial<NameMatch>;
       if (res.status === 429) {
         setError("Too many tries. Wait a minute and try again.");
@@ -68,6 +71,10 @@ export default function JoinClub({ token, clubName, signedIn, played }: Props) {
       if (!res.ok) {
         const onTheField = res.status === 400 && !signedIn && !nameMatch;
         (onTheField ? setNameProblem : setError)(data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      if (data.status === "played_here" && data.players) {
+        setUnclaimed(data.players);
         return;
       }
       if (data.status === "name_match" && data.name && data.found) {
@@ -88,8 +95,8 @@ export default function JoinClub({ token, clubName, signedIn, played }: Props) {
       router.push(
         data.status === "no_player"
           ? "/setup"
-          : data.asked
-            ? `/command?asked=${encodeURIComponent(data.asked.playerId)}`
+          : data.asked && choice && "mergePlayerId" in choice
+            ? `/command?askedAbout=${encodeURIComponent(choice.mergePlayerId)}`
             : "/command",
       );
       router.refresh();
@@ -107,11 +114,11 @@ export default function JoinClub({ token, clubName, signedIn, played }: Props) {
     </Notice>
   );
 
-  if (signedIn && played) {
+  if (signedIn && unclaimed) {
     return (
       <PlayedHereBefore
         clubName={clubName}
-        players={played}
+        players={unclaimed}
         problem={couldntJoin}
         busy={busy}
         onAsk={(mergePlayerId) => join(undefined, { mergePlayerId })}

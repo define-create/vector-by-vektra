@@ -239,7 +239,7 @@ describe("a signed-in Player joining a Club with Unclaimed Players (#134)", () =
     expect(await res.json()).toEqual({
       status: "joined",
       clubName: "Founders Club",
-      asked: { playerId: "p-quinn", name: "R. Quinn" },
+      asked: true,
     });
     expect(members).toEqual([{ clubId: "founders-club", playerId: "p-riley", leftAt: null }]);
     expect(requests).toEqual([

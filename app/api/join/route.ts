@@ -22,7 +22,7 @@ import { askToAddMatches, createGuest, findNameMatches, joinAsMember, playedHere
 //                { status: "joined" | "already_member" | "no_player", clubName }
 //                With mergePlayerId, the Club's Admins are asked to merge that
 //                Player into theirs, unless it was claimed meanwhile
-//                { ..., asked: { playerId, name } }
+//                { ..., asked: true }
 //   signed out   with a name, the Club's Members are checked for it first
 //                (#61): if any has it, nothing is made and the page asks
 //                "Is this you?" { status: "name_match", clubName, name, found }.
@@ -57,8 +57,8 @@ export async function POST(req: NextRequest) {
     }
     const status = await joinAsMember(userId, club.id);
     if (status === "joined") revalidateTag("command", "default");
-    const name = picked && status === "joined" ? await askToAddMatches(userId, club.id, picked) : null;
-    return NextResponse.json({ status, clubName: club.name, ...(name ? { asked: { playerId: picked, name } } : {}) });
+    const asked = picked !== null && status === "joined" && (await askToAddMatches(userId, club.id, picked));
+    return NextResponse.json({ status, clubName: club.name, ...(asked ? { asked: true } : {}) });
   }
 
   // This device's Guest still works: it signs back in, not a second Guest (#60).

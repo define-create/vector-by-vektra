@@ -32,7 +32,7 @@ import {
 export default async function CommandPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; tag?: string; asked?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; tag?: string; askedAbout?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/start");
@@ -56,7 +56,7 @@ export default async function CommandPage({
   const lastEvent = newPlayer.isNew ? await newPlayerLastEvent(userId, newPlayer) : null;
   const hasMatches = newPlayer.matchCount > 0;
   // Just joined a Club and asked to add the Matches recorded for them (#134).
-  const asked = params.asked ? await askedWhenJoining(userId, params.asked) : null;
+  const asked = params.askedAbout ? await askedWhenJoining(userId, params.askedAbout) : null;
 
   return (
     <div className="flex flex-col">

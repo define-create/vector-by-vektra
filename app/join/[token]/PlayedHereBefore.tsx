@@ -10,7 +10,7 @@ import { clubDateLabel } from "@/lib/time/club-day";
 import type { UnclaimedToPick } from "@/lib/services/joining";
 import { Button } from "@/components/Button";
 import { SearchField } from "@/components/Field";
-import { List, ListChoice } from "@/components/List";
+import { ChoiceList, ListChoice } from "@/components/List";
 import { SignedOutPage } from "@/components/SignedOutPage";
 
 interface Props {
@@ -25,7 +25,7 @@ interface Props {
 }
 
 /** "14 Matches · last played Dec 19". */
-function facts({ matchCount, lastPlayed }: UnclaimedToPick): string {
+function matchFacts({ matchCount, lastPlayed }: UnclaimedToPick): string {
   const matches = `${matchCount} ${matchCount === 1 ? "Match" : "Matches"}`;
   return lastPlayed ? `${matches} · last played ${clubDateLabel(new Date(lastPlayed), new Date())}` : matches;
 }
@@ -54,16 +54,14 @@ export function PlayedHereBefore({ clubName, players, problem, busy, onAsk, onNe
         autoComplete="off"
       />
       {shown.length > 0 ? (
-        <div role="radiogroup" aria-label="Players recorded in this Club">
-          <List>
-            {shown.map((p) => (
-              <ListChoice key={p.id} chosen={p.id === chosen} onChoose={() => setChosen(p.id)}>
-                <p className="truncate text-body font-semibold text-ink">{p.name}</p>
-                <p className="text-caption text-meta">{facts(p)}</p>
-              </ListChoice>
-            ))}
-          </List>
-        </div>
+        <ChoiceList label="Players recorded in this Club">
+          {shown.map((p) => (
+            <ListChoice key={p.id} chosen={p.id === chosen} onChoose={() => setChosen(p.id)}>
+              <p className="truncate text-body font-semibold text-ink">{p.name}</p>
+              <p className="text-caption text-meta">{matchFacts(p)}</p>
+            </ListChoice>
+          ))}
+        </ChoiceList>
       ) : (
         typed && <p className="text-small text-meta">No Player recorded in {clubName} has that name.</p>
       )}

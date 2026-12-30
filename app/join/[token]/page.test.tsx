@@ -320,7 +320,7 @@ describe("signed in, in a Club with Unclaimed Players (#134)", () => {
   });
 
   it("asks once one is picked, and goes Home to say so", async () => {
-    replies({ status: "joined", clubName: "Founders Club", asked: { playerId: "p-rq", name: "Riley Q" } });
+    replies({ status: "joined", clubName: "Founders Club", asked: true });
     await open();
     expect(ask()).toBeDisabled();
 
@@ -336,7 +336,7 @@ describe("signed in, in a Club with Unclaimed Players (#134)", () => {
         expect.objectContaining({ body: JSON.stringify({ token: "live-token", mergePlayerId: "p-rq" }) }),
       ),
     );
-    await waitFor(() => expect(push).toHaveBeenCalledWith("/command?asked=p-rq"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command?askedAbout=p-rq"));
   });
 
   it("can't ask about a Player the search has hidden", async () => {
@@ -370,6 +370,27 @@ describe("signed in, in a Club with Unclaimed Players (#134)", () => {
     await open();
     fireEvent.click(screen.getByRole("button", { name: "No, I'm new here" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't join Founders Club");
+  });
+});
+
+describe("signed in, when the Club gained Unclaimed Players after the page opened (#134)", () => {
+  it("asks then, rather than going Home without joining", async () => {
+    jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-riley", role: "user" } } as never);
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: "played_here",
+        clubName: "Founders Club",
+        players: [{ id: "p-rq", name: "Riley Q", matchCount: 2, lastPlayed: null, likely: true }],
+      }),
+    });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Played here before?" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /Riley Q/ })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 });
 

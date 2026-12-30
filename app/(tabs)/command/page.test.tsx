@@ -51,7 +51,7 @@ const played = (matchCount: number) =>
     displayName: "Riley",
   });
 
-async function openHome(params: { asked?: string } = {}) {
+async function openHome(params: { askedAbout?: string } = {}) {
   render(await CommandPage({ searchParams: Promise.resolve(params) }));
 }
 
@@ -122,7 +122,7 @@ describe("after asking to add the Matches recorded for you when joining (#134)",
 
   it("starts with a done notice naming the Club and the Player asked about", async () => {
     jest.mocked(askedWhenJoining).mockResolvedValue({ clubName: "Harbour Picklers", name: "R. Quinn" });
-    await openHome({ asked: "p-quinn" });
+    await openHome({ askedAbout: "p-quinn" });
 
     expect(askedWhenJoining).toHaveBeenCalledWith("user-1", "p-quinn");
     const notice = screen.getByRole("status");
@@ -133,13 +133,13 @@ describe("after asking to add the Matches recorded for you when joining (#134)",
 
   it("closes", async () => {
     jest.mocked(askedWhenJoining).mockResolvedValue({ clubName: "Harbour Picklers", name: "R. Quinn" });
-    await openHome({ asked: "p-quinn" });
+    await openHome({ askedAbout: "p-quinn" });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByText("You're in Harbour Picklers")).not.toBeInTheDocument();
   });
 
   it("shows nothing when there's no such request waiting", async () => {
-    await openHome({ asked: "p-someone" });
+    await openHome({ askedAbout: "p-someone" });
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
