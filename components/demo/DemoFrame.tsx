@@ -41,7 +41,7 @@ export function DemoFrame({
         </div>
       </div>
       <main className="mx-auto w-full min-w-0 max-w-xl flex-1 overflow-x-hidden overflow-y-auto pb-tab-rise">{children}</main>
-      <BottomNav tabs={{ home: "/demo", stats: "/demo/stats", match: "/start", open: tab }} />
+      <BottomNav links={{ home: "/demo", stats: "/demo/stats", match: "/start" }} open={tab} />
     </div>
   );
 }

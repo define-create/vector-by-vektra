@@ -193,12 +193,13 @@ describe("the demo's Matchup Projection", () => {
 });
 
 describe("the demo's screens", () => {
-  const screens = [
-    ["Home", async () => render(<DemoHome {...await loadDemoHome(NOW)} />)],
-    ["Match Stats", async () => render(<DemoStats {...await loadDemoStats(NOW)} />)],
-    ["Matchup", async () => render(<DemoMatchup {...await loadDemoMatchup(NOW)} />)],
-    ["Events", async () => render(<DemoEvents {...await loadDemoEvents(NOW)} />)],
-  ] as const;
+  const OPEN = {
+    Home: async () => render(<DemoHome {...await loadDemoHome(NOW)} />),
+    "Match Stats": async () => render(<DemoStats {...await loadDemoStats(NOW)} />),
+    Matchup: async () => render(<DemoMatchup {...await loadDemoMatchup(NOW)} />),
+    Events: async () => render(<DemoEvents {...await loadDemoEvents(NOW)} />),
+  };
+  const screens = Object.entries(OPEN);
 
   it.each(screens)("%s shows the Demo tag once, in the header, and the strip", async (_, open) => {
     await open();
@@ -213,12 +214,8 @@ describe("the demo's screens", () => {
     expect(document.body).not.toHaveTextContent(/Leaderboards/);
   });
 
-  it.each([
-    ["Match Stats", 1],
-    ["Matchup", 2],
-    ["Events", 3],
-  ] as const)("%s has the app's Stats tabs, with it chosen, and each tab opens its screen", async (name, at) => {
-    await screens[at][1]();
+  it.each(["Match Stats", "Matchup", "Events"] as const)("%s has the app's Stats tabs, with it chosen, and each tab opens its screen", async (name) => {
+    await OPEN[name]();
     const tabs = within(screen.getByRole("tablist", { name: "Stats" })).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["Match Stats", "Matchup", "Events"]);
     expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
@@ -230,7 +227,7 @@ describe("the demo's screens", () => {
   });
 
   it("Matchup uses only design.md's colours", async () => {
-    await screens[2][1]();
+    await OPEN.Matchup();
     // design.md's colours: its table, zinc-200 for chips and icons, emerald-600 for a pressed main
     // button, and amber-500 at 12% for a Warning notice.
     const allowed = /^(zinc-(50|200|300|400|600|700|800|900|950)|emerald-(400|500|600)|rose-(400|600)|amber-(400|500|600)|white|black|transparent)$/;

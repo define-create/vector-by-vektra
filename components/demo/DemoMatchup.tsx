@@ -23,8 +23,8 @@ export function DemoMatchup({ clubName, viewer, players, lineup, projection }: D
       <DemoStatsTabs open="matchup">
         <div className="flex flex-col gap-6 p-5 pb-8">
           <div>
-            <h1 className="text-title text-ink">Matchup Projection</h1>
-            <p className="mt-1 text-small text-meta">
+            <h1 className="text-3xl font-bold text-zinc-50">Matchup Projection</h1>
+            <p className="text-sm text-meta">
               {viewer.name} and a partner against two opponents: the win probability and fair-line favorite.
             </p>
           </div>

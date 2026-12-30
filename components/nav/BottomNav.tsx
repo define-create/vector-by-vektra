@@ -12,20 +12,18 @@ const TAB_CLASSES = "flex min-h-11 min-w-11 flex-1 flex-col items-center";
 
 type Tab = "home" | "stats" | "match";
 
-/** Where each tab goes, and which is open: the app's own by default, the open one found from the address. */
-export interface TabLinks {
-  home: string;
-  stats: string;
-  match: string;
-  /** The open tab. The Demo says which, since all its addresses start /demo. */
-  open?: Tab;
-}
+/** Where each tab goes. */
+export type TabLinks = Record<Tab, string>;
 
-const APP_TABS: TabLinks = { home: "/command", stats: "/stats", match: "/enter" };
+const APP_LINKS: TabLinks = { home: "/command", stats: "/stats", match: "/enter" };
 
-export default function BottomNav({ tabs = APP_TABS }: { tabs?: TabLinks }) {
+/**
+ * The app's links by default, with the open tab found from the address. The Demo gives its own
+ * links and says which tab is open, since all its addresses start /demo.
+ */
+export default function BottomNav({ links = APP_LINKS, open }: { links?: TabLinks; open?: Tab }) {
   const pathname = usePathname();
-  const isOpen = (tab: Tab) => (tabs.open ? tabs.open === tab : pathname.startsWith(tabs[tab]));
+  const isOpen = (tab: Tab) => (open ? open === tab : pathname.startsWith(links[tab]));
   const current = (tab: Tab) => (isOpen(tab) ? ("page" as const) : undefined);
 
   const [home, stats] = ([
@@ -34,7 +32,7 @@ export default function BottomNav({ tabs = APP_TABS }: { tabs?: TabLinks }) {
   ] as const).map(({ tab, label, Icon }) => (
     <Link
       key={tab}
-      href={tabs[tab]}
+      href={links[tab]}
       aria-current={current(tab)}
       className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(tab) ? "text-action-text" : "text-meta"}`}
     >
@@ -48,7 +46,7 @@ export default function BottomNav({ tabs = APP_TABS }: { tabs?: TabLinks }) {
       <div className="mx-auto w-full max-w-xl">
         <div className="flex h-17">
           {home}
-          <Link href={tabs.match} aria-current={current("match")} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
+          <Link href={links.match} aria-current={current("match")} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
             <span className="-mt-[calc(var(--spacing-tab-rise)_-_6px)] flex size-14 items-center justify-center rounded-full bg-action text-action-ink ring-6 ring-background">
               <PlusIcon size={28} line={2.25} />
             </span>

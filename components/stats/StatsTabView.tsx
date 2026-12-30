@@ -7,14 +7,7 @@ import EventsTab from "@/components/stats/EventsTab";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
 import { NoMatchupYet } from "@/components/matchups/NoMatchupYet";
 import { Segmented } from "@/components/Segmented";
-
-const TABS = [
-  { value: "stats", label: "Match Stats" },
-  { value: "matchup", label: "Matchup" },
-  { value: "events", label: "Events" },
-] as const;
-
-type Tab = (typeof TABS)[number]["value"];
+import { STATS_TABS, type StatsTab as Tab } from "@/components/stats/stats-tabs";
 
 interface RecentPlayer {
   id: string;
@@ -56,7 +49,7 @@ export default function StatsTabView({
 
   return (
     <div className="flex h-full flex-col">
-      <Segmented label="Stats" options={TABS} value={tab} onChange={setTab} className="mx-5 mt-1 shrink-0" panelClassName="flex-1 overflow-y-auto">
+      <Segmented label="Stats" options={STATS_TABS} value={tab} onChange={setTab} className="mx-5 mt-1 shrink-0" panelClassName="flex-1 overflow-y-auto">
         {tab === "stats" && <TrajectorySection previewOverride={preview} />}
         {tab === "matchup" && (
           myPlayerId ? (
