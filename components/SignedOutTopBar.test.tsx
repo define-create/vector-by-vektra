@@ -15,7 +15,8 @@ it("is 56px tall with the wordmark, and has no Back, gear or Profile without a s
   const { container } = render(<SignedOutTopBar />);
   const bar = container.firstElementChild!;
   expect(classesOf(bar)).toContain("h-14");
-  expect(screen.getByText("Vector")).toBeInTheDocument();
+  const centre = screen.getByText("Vector").closest("div")!;
+  expect(classesOf(centre)).toEqual(expect.arrayContaining(["absolute", "inset-0", "justify-center"]));
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
 });

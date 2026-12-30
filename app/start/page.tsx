@@ -26,13 +26,13 @@ export default function StartPage() {
 
           <div className="mt-auto flex flex-col gap-3 pt-8">
             <List>
-              <WayIn href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
-              <WayIn href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
+              <CardRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
+              <CardRow href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
             </List>
             <p className="text-center text-caption text-meta">Got a Club&apos;s link or QR code? Open it to join.</p>
             <p className="text-center text-caption text-meta">
               Vector is made by Vektra ·{" "}
-              <a href="https://vektrahq.com" className="text-action-text hover:text-emerald-300">
+              <a href="https://vektrahq.com" className="text-action-text">
                 vektrahq.com
               </a>
             </p>
@@ -44,7 +44,7 @@ export default function StartPage() {
 }
 
 /** A row of the card at the bottom: its icon, its name and a line saying what it is. */
-function WayIn({ href, Icon, name, line }: { href: string; Icon: VectorIcon; name: string; line: string }) {
+function CardRow({ href, Icon, name, line }: { href: string; Icon: VectorIcon; name: string; line: string }) {
   return (
     <ListRow href={href}>
       <span className="flex items-center gap-3.5">

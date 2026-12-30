@@ -205,6 +205,7 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
 - **Fields** follow the field rules: the label above, any help below in Caption.
 - **Messages** are notices, never coloured words on their own.
 - **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
+- **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 
 ## Home
 
@@ -410,6 +411,7 @@ These styles are new or changed from before:
 
 ## What changed on 2026-12-29
 
+- **Start:** a name field asking "What's your nickname (visible to others)?", and three lines of links at the bottom, before; now the top bar, a field labelled Nickname with its help line, a card that opens Sign in or the Demo, and the maker's line.
 - **Names:** initials beside names in places, such as "KM Kit Moss"; the name alone now. The Profile button keeps its initials.
 - **Enter Match:**
   - **Tiles:** an outline with a hard zinc-200 edge before; filled now, with a softer zinc-400 edge (zinc-600 in light).
