@@ -5,13 +5,15 @@ import { authOptions } from "@/lib/auth";
 import { GUEST_COOKIE } from "@/lib/guests";
 import { prisma } from "@/lib/db";
 import { DEAD_LINK_TITLE, DEAD_LINK_WORDS, clubForJoinToken } from "@/lib/services/join-link";
+import { playedHereBefore } from "@/lib/services/joining";
 import { EmptyScreen } from "@/components/EmptyScreen";
 import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
 import { AlertTriangleIcon } from "@/components/VectorIcons";
 import JoinClub from "./JoinClub";
 
 // A Club's join link (#59, #60), in the signed-out layout (#128). Public.
-// Opening it only reads: joining happens when the visitor presses Join.
+// Opening it only reads: joining happens when the visitor presses Join, or
+// answers "Played here before?" (#134).
 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -23,7 +25,12 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
     redirect(`/sign-in/guest?next=${encodeURIComponent(`/join/${token}`)}`);
   }
 
-  if (club) return <JoinClub token={token} clubName={club.name} signedIn={Boolean(session?.user?.id)} />;
+  if (club) {
+    const userId = session?.user?.id;
+    // Signed in, it may first ask whether they played here under another name (#134).
+    const played = userId ? await playedHereBefore(userId, club.id) : null;
+    return <JoinClub token={token} clubName={club.name} signedIn={Boolean(userId)} played={played} />;
+  }
 
   // A replaced or unknown link: the whole page is one empty screen.
   return (

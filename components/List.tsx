@@ -52,3 +52,23 @@ export function ListRow({ href, onClick, children }: { href?: string; onClick?: 
   }
   return <li className={ROW}>{children}</li>;
 }
+
+/**
+ * A row to choose one of the list's rows (docs/design.md): the whole row is the choice, ending in
+ * a round 22px mark, filled when chosen. The list goes inside a radio group with a name.
+ */
+export function ListChoice({ chosen, onChoose, children }: { chosen: boolean; onChoose: () => void; children: ReactNode }) {
+  return (
+    <li>
+      <button type="button" role="radio" aria-checked={chosen} onClick={onChoose} className={`${ROW} w-full text-left`}>
+        <span className="min-w-0 flex-1">{children}</span>
+        <span
+          aria-hidden
+          className={`flex size-5.5 shrink-0 items-center justify-center rounded-full ${chosen ? "ring-2 ring-action" : "ring-1 ring-line"}`}
+        >
+          {chosen && <span className="size-2.5 rounded-full bg-action" />}
+        </span>
+      </button>
+    </li>
+  );
+}

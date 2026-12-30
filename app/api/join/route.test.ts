@@ -30,6 +30,8 @@ let clubPlayers: {
   player: { id: string; displayName: string; userId: string | null; deletedAt: Date | null; user: { guestSince: Date | null } | null };
 }[];
 let users: Record<string, unknown>[];
+/** Merge review requests made (#134). */
+let requests: Record<string, unknown>[];
 let audits: Record<string, unknown>[];
 /** Each Account's open Club as joining sets it (#78). */
 let openClubs: Record<string, string>;
@@ -52,6 +54,7 @@ beforeEach(() => {
   members = [];
   clubPlayers = [];
   users = [];
+  requests = [];
   audits = [];
   openClubs = {};
   CLUB.closedAt = null;
@@ -63,7 +66,14 @@ beforeEach(() => {
       findUnique: jest.fn(async ({ where }) => (where.joinTokenHash === CLUB.joinTokenHash ? CLUB : null)),
     },
     player: {
-      findFirst: jest.fn(async ({ where }) => (where.userId === "u-riley" ? { id: "p-riley" } : null)),
+      findFirst: jest.fn(async ({ where }) => {
+        if (where.userId === "u-riley") return { id: "p-riley", displayName: "Riley Quinn" };
+        // A picked Player (#134): still Unclaimed, and a current Member of the Club.
+        const picked = clubPlayers.find(
+          (m) => m.player.id === where.id && m.clubId === where.clubMemberships?.some?.clubId && m.leftAt === null,
+        )?.player;
+        return picked && picked.userId === null && picked.deletedAt === null ? { displayName: picked.displayName } : null;
+      }),
       create: jest.fn(async ({ data }) => ({ id: `p-new-${data.userId}` })),
     },
     clubMember: {
@@ -73,7 +83,11 @@ beforeEach(() => {
       }),
       findMany: jest.fn(async ({ where }) =>
         clubPlayers.filter(
-          (m) => m.clubId === where.clubId && m.leftAt === null && m.player.deletedAt === null,
+          (m) =>
+            m.clubId === where.clubId &&
+            m.leftAt === null &&
+            m.player.deletedAt === null &&
+            (where.player?.userId !== null || m.player.userId === null),
         ),
       ),
       upsert: jest.fn(async ({ where, create, update }) => {
@@ -101,6 +115,14 @@ beforeEach(() => {
       update: jest.fn(async ({ where, data }) => {
         openClubs[where.id] = data.openClubId;
       }),
+    },
+    mergeRequest: {
+      findFirst: jest.fn(async ({ where }) =>
+        requests.find(
+          (r) => r.keepPlayerId === where.keepPlayerId && r.mergePlayerId === where.mergePlayerId && r.decidedAt === null,
+        ) ?? null,
+      ),
+      create: jest.fn(async ({ data }) => requests.push({ decidedAt: null, ...data })),
     },
     auditEvent: { create: jest.fn(async ({ data }) => audits.push(data)) },
   });
@@ -166,6 +188,114 @@ describe("a signed-in visitor", () => {
   it("makes no Guest, even with a name", async () => {
     await join({ token: LIVE_TOKEN, name: "Riley" });
     expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("a signed-in Player joining a Club with Unclaimed Players (#134)", () => {
+  /** An Unclaimed Member of the Club, with their live Matches. */
+  const unclaimed = (id: string, displayName: string, matchCount: number, lastPlayed: string | null) => ({
+    clubId: "founders-club",
+    leftAt: null,
+    player: {
+      id,
+      displayName,
+      userId: null,
+      deletedAt: null,
+      user: null,
+      _count: { matchParticipants: matchCount },
+      matchParticipants: lastPlayed ? [{ match: { matchDate: new Date(lastPlayed) } }] : [],
+    },
+  });
+
+  beforeEach(() => {
+    signIn("u-riley");
+    clubPlayers = [
+      unclaimed("p-rileigh", "Rileigh", 2, "2026-09-14T18:00:00Z"),
+      unclaimed("p-rq", "Riley Q", 14, "2026-12-19T18:00:00Z"),
+      unclaimed("p-quinn", "R. Quinn", 6, "2026-11-30T18:00:00Z"),
+      unclaimed("p-rileyb", "riley b", 3, "2026-10-02T18:00:00Z"),
+    ];
+  });
+
+  it("asks first, and lists the Club's Unclaimed Players, the likely ones first, without joining", async () => {
+    const res = await join({ token: LIVE_TOKEN });
+    expect(await res.json()).toEqual({
+      status: "played_here",
+      clubName: "Founders Club",
+      players: [
+        // Their Nickname starts with "Riley", ignoring case: the newest played first.
+        { id: "p-rq", name: "Riley Q", matchCount: 14, lastPlayed: "2026-12-19T18:00:00.000Z", likely: true },
+        { id: "p-rileyb", name: "riley b", matchCount: 3, lastPlayed: "2026-10-02T18:00:00.000Z", likely: true },
+        { id: "p-quinn", name: "R. Quinn", matchCount: 6, lastPlayed: "2026-11-30T18:00:00.000Z", likely: false },
+        { id: "p-rileigh", name: "Rileigh", matchCount: 2, lastPlayed: "2026-09-14T18:00:00.000Z", likely: false },
+      ],
+    });
+    expect(members).toEqual([]);
+    expect(requests).toEqual([]);
+  });
+
+  it("asking makes them a Member and sends one review request to this Club's Admins, with the new reason and no names", async () => {
+    const res = await join({ token: LIVE_TOKEN, mergePlayerId: "p-quinn" });
+    expect(await res.json()).toEqual({
+      status: "joined",
+      clubName: "Founders Club",
+      asked: { playerId: "p-quinn", name: "R. Quinn" },
+    });
+    expect(members).toEqual([{ clubId: "founders-club", playerId: "p-riley", leftAt: null }]);
+    expect(requests).toEqual([
+      {
+        decidedAt: null,
+        clubId: "founders-club",
+        keepUserId: "u-riley",
+        keepPlayerId: "p-riley",
+        mergeUserId: null,
+        mergePlayerId: "p-quinn",
+        inviteClaimed: false,
+        reason: "This Account asked to add this Player's Matches when it joined with the Club's link.",
+      },
+    ]);
+  });
+
+  it("never sends a second open request for the same Account and Player", async () => {
+    await join({ token: LIVE_TOKEN, mergePlayerId: "p-quinn" });
+    members.length = 0;
+    await join({ token: LIVE_TOKEN, mergePlayerId: "p-quinn" });
+    expect(requests).toHaveLength(1);
+  });
+
+  it("still joins, with no request, when the picked Player was claimed in the meantime", async () => {
+    clubPlayers.find((m) => m.player.id === "p-quinn")!.player.userId = "u-someone";
+    const res = await join({ token: LIVE_TOKEN, mergePlayerId: "p-quinn" });
+    expect(await res.json()).toEqual({ status: "joined", clubName: "Founders Club" });
+    expect(members).toHaveLength(1);
+    expect(requests).toEqual([]);
+  });
+
+  it('"No, I\'m new here" only makes them a Member', async () => {
+    const res = await join({ token: LIVE_TOKEN, newHere: true });
+    expect(await res.json()).toEqual({ status: "joined", clubName: "Founders Club" });
+    expect(members).toEqual([{ clubId: "founders-club", playerId: "p-riley", leftAt: null }]);
+    expect(requests).toEqual([]);
+  });
+
+  it("doesn't ask a Player who is already a Member", async () => {
+    members.push({ clubId: "founders-club", playerId: "p-riley", leftAt: null });
+    expect(await (await join({ token: LIVE_TOKEN })).json()).toEqual({ status: "already_member", clubName: "Founders Club" });
+  });
+
+  it("asks a Player who left and comes back", async () => {
+    members.push({ clubId: "founders-club", playerId: "p-riley", leftAt: new Date("2026-12-01") });
+    expect(await (await join({ token: LIVE_TOKEN })).json()).toMatchObject({ status: "played_here" });
+  });
+
+  it("doesn't ask in a Club with no Unclaimed Players", async () => {
+    clubPlayers = [];
+    expect(await (await join({ token: LIVE_TOKEN })).json()).toEqual({ status: "joined", clubName: "Founders Club" });
+  });
+
+  it("doesn't ask an Account with no Player yet: it joins as before (#83)", async () => {
+    signIn("u-no-player");
+    expect(await (await join({ token: LIVE_TOKEN })).json()).toEqual({ status: "joined", clubName: "Founders Club" });
   });
 });
 

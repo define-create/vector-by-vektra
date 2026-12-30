@@ -7,15 +7,22 @@ import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
 import { NICKNAME_RULE, tidyName } from "@/lib/names";
 import { checkGuestSecret } from "@/lib/services/sign-in";
 import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
-import { createGuest, findNameMatches, joinAsMember } from "@/lib/services/joining";
+import { askToAddMatches, createGuest, findNameMatches, joinAsMember, playedHereBefore } from "@/lib/services/joining";
 
 // ---------------------------------------------------------------------------
-// POST /api/join { token, name?, differentPerson? } — joins a Club with its
-// link (#59, #60, #61).
+// POST /api/join { token, name?, differentPerson?, mergePlayerId?, newHere? }
+// — joins a Club with its link (#59, #60, #61, #134).
 // Public, and limited per IP in the proxy.
 //
-//   signed in    the Account's Player becomes a Member, once
+//   signed in    a Player not yet a Member of a Club with Unclaimed Players is
+//                asked first, and nothing is made (#134)
+//                { status: "played_here", clubName, players }
+//                With mergePlayerId (one of them) or newHere: true, or when
+//                not asked, the Account's Player becomes a Member, once
 //                { status: "joined" | "already_member" | "no_player", clubName }
+//                With mergePlayerId, the Club's Admins are asked to merge that
+//                Player into theirs, unless it was claimed meanwhile
+//                { ..., asked: { playerId, name } }
 //   signed out   with a name, the Club's Members are checked for it first
 //                (#61): if any has it, nothing is made and the page asks
 //                "Is this you?" { status: "name_match", clubName, name, found }.
@@ -28,7 +35,13 @@ import { createGuest, findNameMatches, joinAsMember } from "@/lib/services/joini
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
-  const body = (await req.json().catch(() => null)) as { token?: unknown; name?: unknown; differentPerson?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as {
+    token?: unknown;
+    name?: unknown;
+    differentPerson?: unknown;
+    mergePlayerId?: unknown;
+    newHere?: unknown;
+  } | null;
   const token = typeof body?.token === "string" ? body.token : "";
 
   const club = await clubForJoinToken(prisma, token);
@@ -36,9 +49,16 @@ export async function POST(req: NextRequest) {
 
   const session = await getServerSession(authOptions);
   if (session?.user?.id) {
-    const status = await joinAsMember(session.user.id, club.id);
+    const userId = session.user.id;
+    const picked = typeof body?.mergePlayerId === "string" ? body.mergePlayerId : null;
+    if (!picked && body?.newHere !== true) {
+      const players = await playedHereBefore(userId, club.id);
+      if (players) return NextResponse.json({ status: "played_here", clubName: club.name, players });
+    }
+    const status = await joinAsMember(userId, club.id);
     if (status === "joined") revalidateTag("command", "default");
-    return NextResponse.json({ status, clubName: club.name });
+    const name = picked && status === "joined" ? await askToAddMatches(userId, club.id, picked) : null;
+    return NextResponse.json({ status, clubName: club.name, ...(name ? { asked: { playerId: picked, name } } : {}) });
   }
 
   // This device's Guest still works: it signs back in, not a second Guest (#60).

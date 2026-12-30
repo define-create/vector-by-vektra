@@ -117,6 +117,7 @@ export const REVIEW_REASONS = {
     "A Guest who claimed a Player with an Invite added the email of an Account whose Player already has Matches.",
   inviteSharedMatch: "This Account opened an Invite for a Player who played in the same Match as its own Player.",
   clubMerge: "Club merge: two Players with the same name, at least one of them Unclaimed, are now in this Club.",
+  joinedWithLink: "This Account asked to add this Player's Matches when it joined with the Club's link.",
 } as const;
 
 export type ReviewReason = (typeof REVIEW_REASONS)[keyof typeof REVIEW_REASONS];
@@ -138,23 +139,25 @@ async function sharedClubOf(keepPlayerId: string, mergePlayerId: string): Promis
 
 /**
  * Asks an Admin to decide a merge (#65, #68). One request waits per pair of
- * Players: asking again while one waits adds nothing.
+ * Players: asking again while one waits adds nothing. Given a Club, its
+ * Admins decide (#134); otherwise those of a Club both Players are in.
  */
-export async function requestMergeReview(request: {
+export async function requestMergeReview({ clubId, ...request }: {
   keepUserId: string;
   keepPlayerId: string;
   mergeUserId: string | null;
   mergePlayerId: string;
   inviteClaimed: boolean;
   reason: ReviewReason;
+  clubId?: string;
 }): Promise<void> {
   const waiting = await prisma.mergeRequest.findFirst({
     where: { keepPlayerId: request.keepPlayerId, mergePlayerId: request.mergePlayerId, decidedAt: null },
     select: { id: true },
   });
   if (waiting) return;
-  const clubId = await sharedClubOf(request.keepPlayerId, request.mergePlayerId);
-  await prisma.mergeRequest.create({ data: { clubId, ...request } });
+  const decidingClub = clubId ?? (await sharedClubOf(request.keepPlayerId, request.mergePlayerId));
+  await prisma.mergeRequest.create({ data: { clubId: decidingClub, ...request } });
 }
 
 export type MergeDecision = "approve" | "decline";

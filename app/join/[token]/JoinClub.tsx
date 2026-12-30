@@ -2,25 +2,32 @@
 
 // Joining a Club from its link (#59, #60). A newcomer types only a Nickname
 // and is in as a Guest, kept on this device. Someone signed in joins with a
-// tap. If a Member already has the Nickname, the newcomer is asked "Is this
-// you?" first (#61), and "I'm a different <Nickname>" carries on. Each is a
-// page in the signed-out layout (#128).
+// tap, or, in a Club with Unclaimed Players, is asked "Played here before?"
+// first (#134). If a Member already has the Nickname, the newcomer is asked
+// "Is this you?" first (#61), and "I'm a different <Nickname>" carries on.
+// Each is a page in the signed-out layout (#128).
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
-import type { NameMatches } from "@/lib/services/joining";
+import type { NameMatches, UnclaimedToPick } from "@/lib/services/joining";
 import { Button, ButtonLink } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
+import { PlayedHereBefore } from "./PlayedHereBefore";
 
 interface Props {
   token: string;
   clubName: string;
   signedIn: boolean;
+  /** Signed in, and asked "Played here before?" first: the Club's Unclaimed Players (#134). */
+  played?: UnclaimedToPick[] | null;
 }
+
+/** What the visitor chose, sent with the join. */
+type Choice = { differentPerson: true } | { mergePlayerId: string } | { newHere: true };
 
 /** Who in the Club already has the typed name (#61). */
 interface NameMatch {
@@ -28,7 +35,7 @@ interface NameMatch {
   found: NameMatches;
 }
 
-export default function JoinClub({ token, clubName, signedIn }: Props) {
+export default function JoinClub({ token, clubName, signedIn, played }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
   // A refused Nickname shows on its field; anything else that stops the join is a notice.
@@ -38,7 +45,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
   const [nameMatch, setNameMatch] = useState<NameMatch | null>(null);
   const signInHref = `/sign-in?next=${encodeURIComponent(`/join/${token}`)}`;
 
-  async function join(e?: React.FormEvent, differentPerson = false) {
+  async function join(e?: React.FormEvent, choice?: Choice) {
     e?.preventDefault();
     setError(null);
     setNameProblem(null);
@@ -47,9 +54,13 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
       const res = await fetch("/api/join", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(signedIn ? { token } : differentPerson ? { token, name, differentPerson } : { token, name }),
+        body: JSON.stringify(signedIn ? { token, ...choice } : { token, name, ...choice }),
       });
-      const data = (await res.json().catch(() => ({}))) as { status?: string; error?: string } & Partial<NameMatch>;
+      const data = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        error?: string;
+        asked?: { playerId: string };
+      } & Partial<NameMatch>;
       if (res.status === 429) {
         setError("Too many tries. Wait a minute and try again.");
         return;
@@ -72,8 +83,15 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
         }
       }
       // Only an Account with no Player and no name yet comes back without
-      // joining (#83): it sets up its Player first.
-      router.push(data.status === "no_player" ? "/setup" : "/command");
+      // joining (#83): it sets up its Player first. After asking its Admins,
+      // Home says so (#134).
+      router.push(
+        data.status === "no_player"
+          ? "/setup"
+          : data.asked
+            ? `/command?asked=${encodeURIComponent(data.asked.playerId)}`
+            : "/command",
+      );
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
@@ -88,6 +106,19 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
       {error}
     </Notice>
   );
+
+  if (signedIn && played) {
+    return (
+      <PlayedHereBefore
+        clubName={clubName}
+        players={played}
+        problem={couldntJoin}
+        busy={busy}
+        onAsk={(mergePlayerId) => join(undefined, { mergePlayerId })}
+        onNewHere={() => join(undefined, { newHere: true })}
+      />
+    );
+  }
 
   if (signedIn) {
     return (
@@ -127,7 +158,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
             </p>
           )}
         </div>
-        <Button kind="secondary" full onClick={() => join(undefined, true)} disabled={busy}>
+        <Button kind="secondary" full onClick={() => join(undefined, { differentPerson: true })} disabled={busy}>
           {busy ? "Joining…" : `I'm a different ${nameMatch.name}`}
         </Button>
       </SignedOutPage>

@@ -97,6 +97,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
 
 - **Card.** It is zinc-900, with a hairline edge (an inset 1px line of white at 6%), 16px corners and 16px inside. There is one kind of card, and the `card` class gives all of it. `bg-card` is its colour alone.
 - **List.** A list sits inside a card. Its rows are at least 52px tall and separated by hairline dividers. A row that opens something ends in a chevron.
+  - **Choose one:** where one row is picked, the whole row is the choice, and it ends in a round 22px mark: a 1px zinc-700 ring, or, once chosen, a 2px emerald-500 ring around a 10px emerald-500 dot. Screen readers hear a radio group.
 - **Match row.** Used wherever a Player's Matches are listed. Tapping it opens the Match's own page. From left to right it has:
   - a round 34px W or L (emerald or rose at 14%, with 14px bold emerald-400 or rose-400 letters);
   - the score "with" the partner (15px medium), and below it "vs" the opponents and the date in Caption, cut short with "…";
@@ -111,7 +112,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
   - it has a round 32px close button;
   - the screen behind it dims to black at 55%.
 
-Each is one piece: the `card` class, the list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
+Each is one piece: the `card` class, the list, its rows and its choose-one rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 
 - **A chosen card** keeps the card and adds an edge, a 1px ring: the winning Team on a Match's page, the driver that moved the Rating most.
 - **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx), with the same top (`SheetTop`). Where one of its own buttons already closes it (Back, Skip, Done, Keep it, Keep checking, Leave it there), it has no close button.
@@ -206,6 +207,7 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
 - **Fields** follow the field rules: the label above, any help below in Caption.
 - **Messages** are notices, never coloured words on their own.
 - **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
+- **Played here before?** A signed-in Player joining a Club with Unclaimed Players is asked first. Under the title and its line come the search field, then the choose-one rows, each with the Nickname (16px semibold) and "<N> Matches · last played <date>" in Caption zinc-400. Then the main button, the secondary button, and a centred note in Caption zinc-400. Before anything is typed, the list shows only the likely ones; a search that finds no one says so in one line (14px, zinc-400).
 - **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 
 ## Home
@@ -431,3 +433,11 @@ These styles are new or changed from before:
   - **The button:** "Submit Match" before; "Save Match" now.
   - **After a save:** the Saved screen with Record another and Done before; the Saved note with Undo, the next Match in one tap, and Other Players now.
   - **New:** the court colours, the Court, Baseline and Courts layouts, the glowing spot, sitting out, and the layout picker.
+
+## What changed on 2026-12-30
+
+- **Joining a Club signed in:**
+  - before: "Join <Club>" and one button, always;
+  - now: in a Club with Unclaimed Players, "Played here before?" comes first, with a search and a list to choose one Player from. Choosing ends in Ask to add their Matches; "No, I'm new here" only joins.
+  - **Home** then starts with a done notice: "You're in <Club>", and who its Admins were asked about.
+  - **New:** the choose-one row.

@@ -1,7 +1,8 @@
 /**
  * The join page (#59, #60): a newcomer types only their Nickname and is in as
- * a Guest; someone signed in joins with one tap; a replaced link says to ask a
- * member. All in the signed-out layout (#128). Every name is made up.
+ * a Guest; someone signed in joins with one tap, or, in a Club with Unclaimed
+ * Players, is first asked "Played here before?" (#134); a replaced link says
+ * to ask a member. All in the signed-out layout (#128). Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -32,9 +33,14 @@ jest.mock("@/lib/services/join-link", () => ({
   ...jest.requireActual("@/lib/services/join-link"),
   clubForJoinToken: jest.fn(),
 }));
+jest.mock("@/lib/services/joining", () => ({
+  ...jest.requireActual("@/lib/services/joining"),
+  playedHereBefore: jest.fn(),
+}));
 
 import { getServerSession } from "next-auth";
 import { clubForJoinToken } from "@/lib/services/join-link";
+import { playedHereBefore } from "@/lib/services/joining";
 import JoinPage from "./page";
 import { expectInOrder, expectNoBack } from "@/lib/testing/page-order";
 
@@ -53,6 +59,7 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
   jest.mocked(clubForJoinToken).mockResolvedValue({ id: "founders-club", name: "Founders Club" });
   jest.mocked(getServerSession).mockResolvedValue(null);
+  jest.mocked(playedHereBefore).mockResolvedValue(null);
   signIn.mockResolvedValue({ ok: true, error: null });
 });
 
@@ -252,6 +259,117 @@ describe("signed in", () => {
     fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/setup"));
+  });
+});
+
+describe("signed in, in a Club with Unclaimed Players (#134)", () => {
+  const PLAYERS = [
+    { id: "p-rq", name: "Riley Q", matchCount: 14, lastPlayed: "2026-12-19T18:00:00.000Z", likely: true },
+    { id: "p-rileyb", name: "riley b", matchCount: 1, lastPlayed: "2026-10-02T18:00:00.000Z", likely: true },
+    { id: "p-quinn", name: "R. Quinn", matchCount: 6, lastPlayed: "2026-11-30T18:00:00.000Z", likely: false },
+    { id: "p-rileigh", name: "Rileigh", matchCount: 0, lastPlayed: null, likely: false },
+  ];
+  const search = () => screen.getByRole("textbox", { name: "Find the Player recorded for you" });
+  const ask = () => screen.getByRole("button", { name: "Ask to add their Matches" });
+  const shown = () => screen.queryAllByRole("radio").map((r) => r.textContent);
+  const replies = (body: object) => fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => body });
+
+  beforeEach(() => {
+    jest.mocked(getServerSession).mockResolvedValue({ user: { id: "u-riley", role: "user" } } as never);
+    jest.mocked(playedHereBefore).mockResolvedValue(PLAYERS);
+    replies({ status: "joined", clubName: "Founders Club" });
+  });
+
+  it("asks straight away: the title and its line, the search, the likely ones, the two buttons and the note, in that order, with no Back", async () => {
+    await open();
+    expect(playedHereBefore).toHaveBeenCalledWith("u-riley", "founders-club");
+    expectInOrder([
+      screen.getByRole("heading", { level: 1, name: "Played here before?" }),
+      screen.getByText("If your Matches in Founders Club were recorded under another name, find it here."),
+      search(),
+      screen.getByRole("radiogroup"),
+      ask(),
+      screen.getByRole("button", { name: "No, I'm new here" }),
+      screen.getByText("A Club Admin checks first. You join either way."),
+    ]);
+    expect(screen.queryByRole("button", { name: "Join Founders Club" })).not.toBeInTheDocument();
+    expectNoBack();
+  });
+
+  it("lists the likely ones before anything is typed, each with its Matches and when it last played", async () => {
+    await open();
+    expect(shown()).toEqual([
+      expect.stringMatching(/^Riley Q.*14 Matches · last played Dec 19/),
+      expect.stringMatching(/^riley b.*1 Match · last played Oct 2/),
+    ]);
+  });
+
+  it("finds any of the Club's Unclaimed Players whose Nickname contains what's typed, ignoring case", async () => {
+    await open();
+    fireEvent.change(search(), { target: { value: "quinn" } });
+    expect(shown()).toEqual([expect.stringMatching(/^R\. Quinn.*6 Matches · last played Nov 30/)]);
+    fireEvent.change(search(), { target: { value: "rileigh" } });
+    expect(shown()).toEqual(["Rileigh0 Matches"]);
+  });
+
+  it("says when no one is found", async () => {
+    await open();
+    fireEvent.change(search(), { target: { value: "Zed" } });
+    expect(shown()).toEqual([]);
+    expect(screen.getByText("No Player recorded in Founders Club has that name.")).toBeInTheDocument();
+  });
+
+  it("asks once one is picked, and goes Home to say so", async () => {
+    replies({ status: "joined", clubName: "Founders Club", asked: { playerId: "p-rq", name: "Riley Q" } });
+    await open();
+    expect(ask()).toBeDisabled();
+
+    const row = screen.getByRole("radio", { name: /Riley Q/ });
+    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("radio", { name: /riley b/ })).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(ask());
+
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/join",
+        expect.objectContaining({ body: JSON.stringify({ token: "live-token", mergePlayerId: "p-rq" }) }),
+      ),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command?asked=p-rq"));
+  });
+
+  it("can't ask about a Player the search has hidden", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: /Riley Q/ }));
+    fireEvent.change(search(), { target: { value: "quinn" } });
+    expect(ask()).toBeDisabled();
+  });
+
+  it("goes Home with no notice when nothing could be asked, as the Player was claimed meanwhile", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("radio", { name: /Riley Q/ }));
+    fireEvent.click(ask());
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  });
+
+  it('"No, I\'m new here" only joins, and goes Home', async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "No, I'm new here" }));
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/join",
+        expect.objectContaining({ body: JSON.stringify({ token: "live-token", newHere: true }) }),
+      ),
+    );
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
+  });
+
+  it("says when joining failed, in a notice", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) });
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "No, I'm new here" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't join Founders Club");
   });
 });
 

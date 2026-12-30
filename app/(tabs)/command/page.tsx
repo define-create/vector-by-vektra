@@ -14,6 +14,8 @@ import { GuestAdminEmailPrompt } from "@/components/command/GuestAdminEmailPromp
 import { guestAdminEmailAsk } from "@/lib/services/guest-admin-email";
 import { ClubMergeNotices } from "@/components/command/ClubMergeNotices";
 import { unseenMergeNotices } from "@/lib/services/club-merge";
+import { askedWhenJoining } from "@/lib/services/joining";
+import { JoinAskedNotice } from "@/components/command/JoinAskedNotice";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
@@ -30,7 +32,7 @@ import {
 export default async function CommandPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; tag?: string }>;
+  searchParams: Promise<{ from?: string; to?: string; tag?: string; asked?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/start");
@@ -53,9 +55,12 @@ export default async function CommandPage({
   const newPlayer = await getNewPlayerState(userId);
   const lastEvent = newPlayer.isNew ? await newPlayerLastEvent(userId, newPlayer) : null;
   const hasMatches = newPlayer.matchCount > 0;
+  // Just joined a Club and asked to add the Matches recorded for them (#134).
+  const asked = params.asked ? await askedWhenJoining(userId, params.asked) : null;
 
   return (
     <div className="flex flex-col">
+      {asked && <JoinAskedNotice clubName={asked.clubName} name={asked.name} />}
       <Suspense fallback={null}>
         <ClubMergeNoticesLoader userId={userId} />
       </Suspense>

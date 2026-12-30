@@ -1,4 +1,6 @@
 // Joining a Club with its link (#59, #60), or as a Guest with an Invite (#67).
+// A signed-in Player joining is first asked whether they played there before
+// under another name (#134).
 
 import type { Prisma } from "@/app/generated/prisma/client";
 import { CLUB_GONE_SELECT, FOUNDERS_CLUB_ID, isClubGone } from "@/lib/clubs";
@@ -6,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { guestPlaceholderEmail, newDeviceSecret } from "@/lib/guests";
 import { nameKey } from "@/lib/name-key";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { REVIEW_REASONS, requestMergeReview } from "@/lib/services/merge-requests";
 import { generateUniqueHandle, isUniqueClash, unusablePasswordHash } from "@/lib/services/new-accounts";
 
 export type MemberJoin = "joined" | "already_member" | "no_player";
@@ -62,6 +65,114 @@ async function joinWithNewPlayer(userId: string, clubId: string): Promise<Member
     prisma,
   );
   return "joined";
+}
+
+/** One of the Club's Unclaimed Players, as "Played here before?" lists them (#134). */
+export interface UnclaimedToPick {
+  id: string;
+  name: string;
+  /** Their live Matches: Void ones aren't counted. */
+  matchCount: number;
+  /** ISO time of their newest live Match, or null for none. */
+  lastPlayed: string | null;
+  /** Their Nickname starts with the first word of the joiner's own, ignoring case. */
+  likely: boolean;
+}
+
+const LIVE_MATCH = { match: { voidedAt: null } } as const;
+
+/**
+ * Whether joining asks "Played here before?" (#134), and whom it lists: the
+ * Club's Unclaimed Players, the likely ones first, each group the newest
+ * played first. Null when it doesn't ask: the Account has no Player of its
+ * own yet, the Player is already a Member, or the Club has no Unclaimed
+ * Players. It only reads.
+ */
+export async function playedHereBefore(userId: string, clubId: string): Promise<UnclaimedToPick[] | null> {
+  const own = await prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true, displayName: true } });
+  if (!own) return null;
+  const membership = await prisma.clubMember.findUnique({
+    where: { clubId_playerId: { clubId, playerId: own.id } },
+    select: { leftAt: true },
+  });
+  if (membership && !membership.leftAt) return null;
+
+  const rows = await prisma.clubMember.findMany({
+    where: { clubId, leftAt: null, player: { userId: null, deletedAt: null } },
+    select: {
+      player: {
+        select: {
+          id: true,
+          displayName: true,
+          _count: { select: { matchParticipants: { where: LIVE_MATCH } } },
+          matchParticipants: {
+            where: LIVE_MATCH,
+            orderBy: { match: { matchDate: "desc" } },
+            take: 1,
+            select: { match: { select: { matchDate: true } } },
+          },
+        },
+      },
+    },
+  });
+  if (rows.length === 0) return null;
+
+  const firstWord = nameKey(own.displayName).split(" ")[0];
+  const players = rows.map(({ player }): UnclaimedToPick => ({
+    id: player.id,
+    name: player.displayName,
+    matchCount: player._count.matchParticipants,
+    lastPlayed: player.matchParticipants[0]?.match.matchDate.toISOString() ?? null,
+    likely: firstWord !== "" && nameKey(player.displayName).startsWith(firstWord),
+  }));
+  return players.sort(
+    (a, b) => Number(b.likely) - Number(a.likely) || (b.lastPlayed ?? "").localeCompare(a.lastPlayed ?? ""),
+  );
+}
+
+/**
+ * After joining (#134): asks the Club's Admins to merge the picked Unclaimed
+ * Player into the Account's own. Returns the picked Player's Nickname, or null
+ * when nothing was asked: it was claimed, merged or left the Club meanwhile.
+ */
+export async function askToAddMatches(
+  userId: string,
+  clubId: string,
+  pickedPlayerId: string,
+): Promise<string | null> {
+  const [own, picked] = await Promise.all([
+    prisma.player.findFirst({ where: { userId, deletedAt: null }, select: { id: true } }),
+    prisma.player.findFirst({
+      where: { id: pickedPlayerId, userId: null, deletedAt: null, clubMemberships: { some: { clubId, leftAt: null } } },
+      select: { displayName: true },
+    }),
+  ]);
+  if (!own || !picked) return null;
+  await requestMergeReview({
+    clubId,
+    keepUserId: userId,
+    keepPlayerId: own.id,
+    mergeUserId: null,
+    mergePlayerId: pickedPlayerId,
+    inviteClaimed: false,
+    reason: REVIEW_REASONS.joinedWithLink,
+  });
+  return picked.displayName;
+}
+
+/**
+ * Home's done notice after asking (#134): the Club whose Admins were asked,
+ * and the picked Player's Nickname, while the Account's request waits.
+ */
+export async function askedWhenJoining(
+  userId: string,
+  pickedPlayerId: string,
+): Promise<{ clubName: string; name: string } | null> {
+  const request = await prisma.mergeRequest.findFirst({
+    where: { keepUserId: userId, mergePlayerId: pickedPlayerId, decidedAt: null, reason: REVIEW_REASONS.joinedWithLink },
+    select: { club: { select: { name: true } }, mergePlayer: { select: { displayName: true } } },
+  });
+  return request?.club ? { clubName: request.club.name, name: request.mergePlayer.displayName } : null;
 }
 
 /**
