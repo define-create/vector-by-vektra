@@ -210,6 +210,17 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
 - **Played here before?** A signed-in Player joining a Club with Unclaimed Players is asked first. Under the title and its line come the search field, then the choose-one rows, each with the Nickname (16px semibold) and "<N> Matches · last played <date>" in Caption zinc-400. Then the main button, the secondary button, and a centred note in Caption zinc-400. Before anything is typed, the list shows only the likely ones; a search that finds no one says so in one line (14px, zinc-400).
 - **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 
+## Set up your Player
+
+An Account with no Player yet sees this, with the header with no Club yet and the tab bar.
+
+- The title "Set up your Player", then its line in Body zinc-300.
+- **Two plain cards**, each with its title in the Headline style and a line in 14px zinc-300 under it:
+  - **"Played here before?"** says to ask for an Invite and open it on this phone.
+  - **"New here?"** says "Start as a new Player.", then has the Nickname field with its help line and the main button "Create my Player".
+- **The "or" divider** sits between them: "or" in Caption zinc-400, centred between two 1px zinc-800 lines.
+- **Similar names.** When the typed Nickname looks like the names of Unclaimed Players, the second card lists them in a Warning notice, each name with its Matches in Caption, and says to ask for an Invite instead. "None of these are me — start as a new Player" is its quiet action, and brings back the main button.
+
 ## Home
 
 Home shows what needs the Player, then their Rating, then their Matches. With a Rating, it fills about one phone screen.
@@ -442,3 +453,7 @@ These styles are new or changed from before:
   - now: in a Club with Unclaimed Players, "Played here before?" comes first, with a search and a list to choose one Player from. Choosing ends in Ask to add their Matches; "No, I'm new here" only joins.
   - **Home** then starts with a done notice: "You're in <Club>", and who its Admins were asked about.
   - **New:** the choose-one row.
+- **Set up your Player:**
+  - before: numbered circles, an amber "OR" pill, a "Your display name" field and a secondary button;
+  - now: two plain cards with Headline titles, "Played here before?" and "New here?", a plain zinc "or" between them, the Nickname field with its help line, and the main button "Create my Player". Similar names still show as a Warning notice, now with Match capitalised.
+  - **New:** the "or" divider.

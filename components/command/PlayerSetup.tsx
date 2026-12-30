@@ -1,10 +1,10 @@
 "use client";
 
 // The setup screen (/setup) for an Account with no Player. An email never
-// verified is verified first, with an emailed code (#56). Then someone who has
-// played here is told to ask for their Invite, since a Claim needs an Invite or
-// an Admin (#70), and anyone else makes a new Player, warned first about
-// Unclaimed Players with a similar name.
+// verified is verified first, with an emailed code (#56). Then two plain cards
+// (#129): someone who has played here is told to ask for their Invite, since a
+// Claim needs an Invite or an Admin (#70), and anyone else makes a new Player
+// with a Nickname, warned first about Unclaimed Players with a similar name.
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
@@ -13,6 +13,7 @@ import { ASK_FOR_INVITE } from "@/lib/invites";
 import { Button } from "@/components/Button";
 import { Notice } from "@/components/Notice";
 import { Field } from "@/components/Field";
+import { MAX_NAME_LENGTH } from "@/lib/names";
 
 interface Player {
   id: string;
@@ -76,15 +77,14 @@ function UnverifiedState({ userEmail }: { userEmail?: string }) {
 }
 
 // ---------------------------------------------------------------------------
-// State B — email verified. Someone who has played here gets their history
-// with an Invite: a Claim needs an Invite or an Admin (#70). Anyone else makes
-// a new Player.
+// State B — email verified: "Played here before?" (ask for an Invite), "or",
+// then "New here?" (make a new Player).
 // ---------------------------------------------------------------------------
 
 export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props) {
   const router = useRouter();
 
-  // Card 2 — start fresh
+  // New here? — start fresh
   const [displayName, setDisplayName] = useState(userDisplayName);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -92,7 +92,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
   const [warningDismissed, setWarningDismissed] = useState(false);
   const debouncedDisplayName = useDebounce(displayName, 400);
 
-  // Warning: watch Card 2 display name for Unclaimed Players with a similar name
+  // Warning: watch the Nickname for Unclaimed Players with a similar name
   useEffect(() => {
     if (!debouncedDisplayName.trim()) {
       setWarningProfiles([]);
@@ -130,60 +130,38 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
   if (!emailVerified) return <UnverifiedState userEmail={userEmail} />;
 
   return (
-    <div className="flex flex-col gap-4 pt-10">
-      {/* Page header — outside any card */}
-      <div className="pb-1">
-        <h2 className="text-lg font-semibold text-zinc-100">Set up your Player</h2>
-        <p className="text-sm text-zinc-400 mt-1 leading-relaxed">
+    <div className="flex flex-col gap-5">
+      <div>
+        <h1 className="text-title text-ink">Set up your Player</h1>
+        <p className="mt-1.5 text-body text-sub">
           If you&apos;ve played in any recorded Matches, your stats are already here.
         </p>
       </div>
 
-      {/* Card 1 — find your stats (primary) */}
-      <div className={card}>
-        <div className="flex items-start gap-3">
-          <div className="shrink-0 w-8 h-8 rounded-full bg-zinc-200 text-zinc-900 flex items-center justify-center font-bold text-sm mt-0.5">
-            1
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-100 leading-snug">Already played here</h3>
-            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Get your stats from past Matches</p>
-          </div>
-        </div>
+      <section className="card">
+        <h2 className="text-headline text-ink">Played here before?</h2>
+        <p className="mt-1.5 text-small text-sub">
+          {ASK_FOR_INVITE} Open it on this phone and your Matches join your Account.
+        </p>
+      </section>
 
-        <div className="border-t border-zinc-700/50 pt-3 flex flex-col gap-3">
-          <p className={body}>
-            {ASK_FOR_INVITE} Open it on this phone and your Matches join your Account.
-          </p>
-        </div>
+      <div className="flex items-center gap-3">
+        <span aria-hidden className="h-px flex-1 bg-zinc-800" />
+        <p className="text-caption text-meta">or</p>
+        <span aria-hidden className="h-px flex-1 bg-zinc-800" />
       </div>
 
-      {/* Divider — amber glow pill */}
-      <div className="flex items-center gap-0">
-        <div className="flex-1 border-t border-zinc-600" />
-        <span
-          className="mx-3 border border-amber-500/60 bg-amber-950/60 text-amber-300 text-xs font-bold tracking-widest rounded-full px-5 py-2 shrink-0"
-          style={{ boxShadow: "0 0 12px 0 rgba(180, 100, 0, 0.25)" }}
-        >OR</span>
-        <div className="flex-1 border-t border-zinc-600" />
-      </div>
+      <section className="card">
+        <h2 className="text-headline text-ink">New here?</h2>
+        <p className="mt-1.5 mb-3 text-small text-sub">Start as a new Player.</p>
 
-      {/* Card 2 — new here (same treatment as Card 1) */}
-      <div className={card}>
-        <div className="flex items-start gap-3">
-          <div className="shrink-0 w-8 h-8 rounded-full bg-zinc-200 text-zinc-900 flex items-center justify-center font-bold text-sm mt-0.5">
-            2
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-100 leading-snug">New here</h3>
-            <p className="text-xs text-zinc-500 mt-0.5 leading-relaxed">Haven&apos;t played in any recorded Matches yet? Start as a new Player.</p>
-          </div>
-        </div>
-
-        <div className="border-t border-zinc-700/50 pt-3 flex flex-col gap-3">
+        <div className="flex flex-col gap-3">
           <Field
-            label="Your display name"
-            type="text"
+            label="Nickname"
+            help="Other Players see it on Matches and Leaderboards."
+            placeholder="Your nickname"
+            autoComplete="nickname"
+            maxLength={MAX_NAME_LENGTH}
             value={displayName}
             onChange={(e) => {
               setDisplayName(e.target.value);
@@ -214,8 +192,8 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
                       <p className="text-caption text-meta">
                         {p.matchCount != null
                           ? p.matchCount === 0
-                            ? "No matches yet"
-                            : `${p.matchCount} match${p.matchCount === 1 ? "" : "es"}`
+                            ? "No Matches yet"
+                            : `${p.matchCount} Match${p.matchCount === 1 ? "" : "es"}`
                           : ""}
                       </p>
                     </div>
@@ -228,7 +206,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
           {/* Show create button only when no warning or warning dismissed */}
           {(warningProfiles.length === 0 || warningDismissed) && (
             <Button
-              kind="secondary"
+              kind="main"
               full
               onClick={handleCreate}
               disabled={creating || !displayName.trim()}
@@ -237,7 +215,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
             </Button>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

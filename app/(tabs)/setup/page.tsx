@@ -21,7 +21,7 @@ export default async function SetupPage() {
   const data = await getCommandData(session.user.id);
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto p-5">
+    <div className="flex h-full flex-col overflow-y-auto px-5 py-4">
       <PlayerSetup
         emailVerified={data.emailVerified}
         userDisplayName={data.userDisplayName}
