@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
-import { Notice } from "@/components/Notice";
+import { Notice, type Problem } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 
 // ---------------------------------------------------------------------------
@@ -57,7 +57,8 @@ function getOgUrl(share: NonNullable<ShareResult["snapshot"]>, token: string): s
 
 export default function ShareButton({ player1Id, player2Id, player3Id, player4Id }: ShareButtonProps) {
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** What went wrong, and why: making the link, or copying, sharing or downloading it. */
+  const [error, setError] = useState<Problem | null>(null);
   const [shareResult, setShareResult] = useState<ShareResult | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -93,7 +94,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       setShareResult({ token, url, snapshot });
       setSheetOpen(true);
     } catch (e: unknown) {
-      setError((e as Error).message);
+      setError({ title: "Couldn't share this Projection", why: (e as Error).message });
     } finally {
       setLoading(false);
     }
@@ -111,7 +112,10 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       await navigator.clipboard.writeText(fullUrl);
       show("Link copied");
     } catch {
-      setError("Clipboard access denied");
+      setError({
+        title: "Couldn't copy the link",
+        why: canNativeShare ? "Your browser didn't allow it. Use Share instead." : "Your browser didn't allow it. Use Download Img instead.",
+      });
     }
   }
 
@@ -137,7 +141,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       }
     } catch (e: unknown) {
       if ((e as Error).name !== "AbortError") {
-        setError("Share failed");
+        setError({ title: "Couldn't share the picture", why: "Use Copy link instead." });
       }
     } finally {
       setSharing(false);
@@ -157,7 +161,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       a.click();
       URL.revokeObjectURL(blobUrl);
     } catch {
-      setError("Download failed");
+      setError({ title: "Couldn't download the picture", why: "Try again in a moment, or use Copy link." });
     }
   }
 
@@ -178,14 +182,14 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       >
         <span className="flex items-center gap-2.5">
           <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
-          <span>{loading ? "Generating…" : "Share this projection"}</span>
+          <span>{loading ? "Generating…" : "Share this Projection"}</span>
         </span>
         <span className="text-zinc-500 text-lg leading-none">›</span>
       </button>
 
       {error && !sheetOpen && (
-        <Notice kind="error" title="Couldn't share this projection" className="m-3">
-          {error}
+        <Notice kind="error" title={error.title} onClose={() => setError(null)} className="m-3">
+          {error.why}
         </Notice>
       )}
 
@@ -267,8 +271,8 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
           </div>
 
           {error && (
-            <Notice kind="error" title="Couldn't share the link" className="mt-3">
-              {error}
+            <Notice kind="error" title={error.title} onClose={() => setError(null)} className="mt-3">
+              {error.why}
             </Notice>
           )}
         </BottomSheet>

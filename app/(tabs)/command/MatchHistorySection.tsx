@@ -1,4 +1,4 @@
-import { getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
+import { filterIsOn, getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
 import { disputedMatchIds } from "@/lib/services/disputes";
 import { FilterChip } from "@/components/command/FilterChip";
 import { RecentPerformanceDots } from "@/components/command/RecentPerformanceDots";
@@ -54,7 +54,7 @@ export function MatchHistoryView({
         matches={data.recentMatchHistory}
         myPlayerId={data.myPlayerId}
         disputedIds={disputedIds}
-        filtered={Boolean(filter?.from || filter?.to || filter?.tag)}
+        filtered={filterIsOn(filter)}
       />
     </div>
   );

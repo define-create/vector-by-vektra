@@ -16,14 +16,16 @@ export default function OpenDisputeCard({
   now?: Date;
 }) {
   return (
-    <Notice kind="warning" title="Disputed">
-      <p>
-        {raisedBy} says the right result is: <b className="font-semibold text-ink">{proposed}</b>
-      </p>
-      {note && <p className="mt-1 break-words whitespace-pre-wrap">“{note}”</p>}
-      <p className="mt-1 text-caption">
-        Raised {clubMomentLabel(raisedAt, now)}. The Match keeps counting until the Dispute is settled.
-      </p>
-    </Notice>
+    <section aria-label="Disputed">
+      <Notice kind="warning" title="Disputed" stays>
+        <p>
+          {raisedBy} says the right result is: <b className="font-semibold text-ink">{proposed}</b>
+        </p>
+        {note && <p className="mt-1 break-words whitespace-pre-wrap">“{note}”</p>}
+        <p className="mt-1 text-caption">
+          Raised {clubMomentLabel(raisedAt, now)}. The Match keeps counting until the Dispute is settled.
+        </p>
+      </Notice>
+    </section>
   );
 }

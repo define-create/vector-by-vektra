@@ -81,7 +81,11 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">{clubName}</h1>
-        {error && <Notice kind="error" title={`Couldn't join ${clubName}`}>{error}</Notice>}
+        {error && (
+          <Notice kind="error" title={`Couldn't join ${clubName}`} onClose={() => setError(null)}>
+            {error}
+          </Notice>
+        )}
         <Button kind="main" full onClick={() => join()} disabled={busy}>
           {busy ? "Joining…" : `Join ${clubName}`}
         </Button>
@@ -110,7 +114,11 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
             If you joined as a Guest on another phone, ask an Admin to reconnect you.
           </p>
         )}
-        {error && <Notice kind="error" title={`Couldn't join ${clubName}`}>{error}</Notice>}
+        {error && (
+          <Notice kind="error" title={`Couldn't join ${clubName}`} onClose={() => setError(null)}>
+            {error}
+          </Notice>
+        )}
         <Button kind="secondary" full onClick={() => join(undefined, true)} disabled={busy}>
           {busy ? "Joining…" : `I'm a different ${nameMatch.name}`}
         </Button>

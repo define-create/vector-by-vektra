@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { TrophyIcon } from "@/components/VectorIcons";
+import type { VectorIcon } from "@/components/VectorIcons";
 
 /**
  * An empty screen (docs/design.md): a card with a round 52px icon, a Headline saying what will
@@ -9,7 +9,7 @@ import type { TrophyIcon } from "@/components/VectorIcons";
  */
 export function EmptyScreen({ icon: Icon, title, children, action, className }: {
   /** A Vector icon, drawn 26px in the round. */
-  icon: typeof TrophyIcon;
+  icon: VectorIcon;
   /** What will appear here. */
   title: ReactNode;
   /** The line of words below it. */

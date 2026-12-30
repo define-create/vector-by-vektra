@@ -8,6 +8,7 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useToast } from "./Toast";
+import { BottomSheet } from "./BottomSheet";
 
 const classesOf = (el: Element) => el.className.split(/\s+/);
 
@@ -21,15 +22,22 @@ function Page() {
   );
 }
 
+/** Its words go into a spot that is already there, so screen readers read them. */
+function copyAndWait(name = "Copy link") {
+  fireEvent.click(screen.getByRole("button", { name }));
+  const live = screen.getByRole("status");
+  expect(live).toBeEmptyDOMElement();
+  act(() => jest.advanceTimersByTime(100));
+  return live;
+}
+
 beforeEach(() => jest.useFakeTimers());
 afterEach(() => jest.useRealTimers());
 
 it("announces a confirmation in a 40px zinc-100 pill with zinc-900 words and a check", () => {
   render(<Page />);
-  const live = screen.getByRole("status");
-  expect(live).toBeEmptyDOMElement();
 
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  const live = copyAndWait();
 
   expect(live).toHaveTextContent("Link copied");
   const pill = screen.getByText("Link copied").closest("div")!;
@@ -39,19 +47,38 @@ it("announces a confirmation in a 40px zinc-100 pill with zinc-900 words and a c
 
 it("goes away by itself", () => {
   render(<Page />);
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  copyAndWait();
 
   act(() => jest.advanceTimersByTime(3000));
 
   expect(screen.getByRole("status")).toBeEmptyDOMElement();
 });
 
-it("stays its full time when shown again before it goes", () => {
+it("is announced again, and stays its full time, when shown again before it goes", () => {
   render(<Page />);
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
-  act(() => jest.advanceTimersByTime(2000));
-  fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
+  copyAndWait();
   act(() => jest.advanceTimersByTime(2000));
 
-  expect(screen.getByRole("status")).toHaveTextContent("Link copied");
+  const live = copyAndWait(); // empty for a moment, then the words again: heard a second time
+  act(() => jest.advanceTimersByTime(2000));
+
+  expect(live).toHaveTextContent("Link copied");
+});
+
+it("is announced inside an open sheet, where screen readers are while it's open", () => {
+  function SheetPage() {
+    const { toast, show } = useToast();
+    return (
+      <BottomSheet title="Invite Riley" onClose={() => {}}>
+        <button type="button" onClick={() => show("Link copied")}>Copy link</button>
+        {toast}
+      </BottomSheet>
+    );
+  }
+  render(<SheetPage />);
+
+  const live = copyAndWait();
+
+  expect(screen.getByRole("dialog", { name: "Invite Riley" })).toContainElement(live);
+  expect(live).toHaveTextContent("Link copied");
 });

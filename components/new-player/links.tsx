@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
 
-/** The one button to Enter, wherever there are no Matches to show yet (#95, #104). */
-export function RecordMatchButton({ children = "Record a Match" }: { children?: string }) {
+/**
+ * The one button to Enter, wherever there are no Matches to show yet (#95, #104): the full width,
+ * or its own width in an empty screen's card (#120).
+ */
+export function RecordMatchButton({ children = "Record a Match", full = true }: { children?: string; full?: boolean }) {
   return (
-    <ButtonLink kind="main" full href="/enter">
+    <ButtonLink kind="main" full={full} href="/enter">
       {children}
     </ButtonLink>
   );

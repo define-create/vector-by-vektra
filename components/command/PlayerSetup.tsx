@@ -198,6 +198,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
             <Notice
               kind="warning"
               title="Players with similar names"
+              announce
               actions={[
                 <Button key="new" kind="quiet" small onClick={() => setWarningDismissed(true)}>
                   None of these are me — start as a new Player

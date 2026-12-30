@@ -3,21 +3,22 @@
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
-import { Notice } from "@/components/Notice";
+import { Notice, type Problem } from "@/components/Notice";
 import { useToast } from "@/components/Toast";
 
 /**
  * The Podium heading's Share link (#106). Tapping it makes a frozen link to
  * the Event's Podium, then opens a sheet with its picture, Share… and Copy
  * link. Shown only to a Player who played in the Event. A copied link is
- * confirmed by the toast; a problem is an Error notice in the sheet, which
- * opens to say so even when the link couldn't be made (#120).
+ * confirmed by the toast; a problem is an Error notice in the sheet. When the
+ * link couldn't be made, the sheet opens to say so, with Try again (#120).
  */
 export function SharePodium({ tag }: { tag: string }) {
   const [link, setLink] = useState<{ token: string; url: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** What went wrong, and why: making the link, or copying or sharing it. */
+  const [error, setError] = useState<Problem | null>(null);
   const { toast, show } = useToast();
   const close = useCallback(() => setOpen(false), []);
 
@@ -34,7 +35,7 @@ export function SharePodium({ tag }: { tag: string }) {
       if (!res.ok || !body.token || !body.url) throw new Error(body.error ?? "Couldn't share the Podium. Try again.");
       setLink({ token: body.token, url: `${window.location.origin}${body.url}` });
     } catch (e) {
-      setError((e as Error).message);
+      setError({ title: "Couldn't share the Podium", why: (e as Error).message });
     } finally {
       setOpen(true);
       setBusy(false);
@@ -47,7 +48,7 @@ export function SharePodium({ tag }: { tag: string }) {
       await navigator.clipboard.writeText(link.url);
       show("Link copied");
     } catch {
-      setError("Couldn't copy the link.");
+      setError({ title: "Couldn't copy the link", why: "Your browser didn't allow it. Use Share… instead." });
     }
   }
 
@@ -58,7 +59,7 @@ export function SharePodium({ tag }: { tag: string }) {
     try {
       await navigator.share({ title: `${tag} Podium`, url: link.url });
     } catch (e) {
-      if ((e as Error).name !== "AbortError") setError("Couldn't share the link.");
+      if ((e as Error).name !== "AbortError") setError({ title: "Couldn't share the link", why: "Use Copy link instead." });
     }
   }
 
@@ -79,12 +80,17 @@ export function SharePodium({ tag }: { tag: string }) {
       </button>
       {open && !link && (
         <BottomSheet title="Share the Podium" onClose={close}>
-          <div className="flex flex-col gap-4">
-            <Notice kind="error" title="Couldn't share the Podium">{error}</Notice>
-            <Button kind="main" full onClick={start} disabled={busy}>
-              Try again
-            </Button>
-          </div>
+          <Notice
+            kind="error"
+            title={error?.title ?? "Couldn't share the Podium"}
+            actions={[
+              <Button key="again" kind="secondary" small onClick={start} disabled={busy}>
+                Try again
+              </Button>,
+            ]}
+          >
+            {error?.why}
+          </Notice>
         </BottomSheet>
       )}
 
@@ -100,7 +106,11 @@ export function SharePodium({ tag }: { tag: string }) {
               className="w-full h-auto rounded-card border border-zinc-800"
             />
             <p className="text-sm text-zinc-400">Anyone with the link sees this Podium. Nothing else from your Club.</p>
-            {error && <Notice kind="error" title="Couldn't share the link">{error}</Notice>}
+            {error && (
+              <Notice kind="error" title={error.title} onClose={() => setError(null)}>
+                {error.why}
+              </Notice>
+            )}
             <Button kind="main" full onClick={shareNative}>
               Share…
             </Button>

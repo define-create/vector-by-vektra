@@ -60,7 +60,7 @@ function GuestReturn() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-4">
-        <Notice kind="error" title="Couldn't sign you back in">
+        <Notice kind="error" title="Couldn't sign you back in" stays>
           Something went wrong just now. Try again in a moment.
         </Notice>
         <Button

@@ -7,7 +7,7 @@
 import "@testing-library/jest-dom";
 import React from "react";
 import { render, screen } from "@testing-library/react";
-import { LoadingRows } from "./LoadingRows";
+import { LoadingRows, LoadingShape } from "./LoadingRows";
 
 it("stands zinc-800 shapes in for the rows, in a card", () => {
   const { container } = render(<LoadingRows label="Loading the Event" />);
@@ -19,9 +19,23 @@ it("stands zinc-800 shapes in for the rows, in a card", () => {
   expect(screen.queryByText(/Loading…/)).not.toBeInTheDocument();
 });
 
-it("tells screen readers what is loading", () => {
+it("tells screen readers what is loading, in words they read out", () => {
   render(<LoadingRows label="Loading the Event" />);
-  expect(screen.getByRole("status", { name: "Loading the Event" })).toHaveAttribute("aria-busy", "true");
+  const status = screen.getByRole("status");
+  expect(status).toHaveTextContent("Loading the Event");
+  expect(status).not.toHaveAttribute("aria-busy");
+});
+
+it("draws one line a row, with no circle, for a list of names alone", () => {
+  const { container } = render(<LoadingRows label="Loading Events" namesOnly />);
+  for (const row of container.querySelectorAll("[data-row]")) expect(row.querySelectorAll(".bg-raised")).toHaveLength(1);
+});
+
+it("stands one shape in for something that isn't a list, and says what is loading", () => {
+  render(<LoadingShape label="Loading your Ratings" className="h-48 rounded-control" />);
+  const shape = screen.getByRole("status");
+  expect(shape).toHaveTextContent("Loading your Ratings");
+  expect(shape.className.split(/\s+/)).toEqual(expect.arrayContaining(["bg-raised", "h-48"]));
 });
 
 it("draws as many rows as asked", () => {

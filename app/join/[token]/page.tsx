@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { GUEST_COOKIE } from "@/lib/guests";
 import { prisma } from "@/lib/db";
 import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
+import { Notice } from "@/components/Notice";
 import JoinClub from "./JoinClub";
 
 // A Club's join link (#59, #60). Public. Opening it only reads: joining
@@ -28,7 +29,9 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
         ) : (
           <>
             <h1 className="text-2xl font-semibold mb-3">Join a Club</h1>
-            <p className="text-base text-zinc-400">{DEAD_LINK_MESSAGE}</p>
+            <Notice kind="error" title="This join link doesn't work" stays>
+              {DEAD_LINK_MESSAGE}
+            </Notice>
           </>
         )}
       </div>

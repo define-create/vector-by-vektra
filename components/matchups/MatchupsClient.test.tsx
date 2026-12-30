@@ -52,7 +52,7 @@ const show = (chosen: string[] = [], canInvite = true, unclaimed: string[] = [])
 };
 const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const isOpen = () => screen.queryByText("Opponents") !== null;
-const computing = () => screen.queryByRole("status", { name: "Working out the projection" });
+const computing = () => screen.queryByText("Working out the Projection");
 
 it("closes the selector once everyone is chosen, and shows Computing until the projection arrives", async () => {
   show();
@@ -84,9 +84,22 @@ it("starts closed when everyone is already chosen, and stays open once opened", 
 it("shows why a projection couldn't be loaded", async () => {
   show(["Avery", "Blake", "Casey"]);
   await asked["me avery blake casey"]!.fail("No data");
-  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't work out the projection");
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't work out the Projection");
   expect(screen.getByRole("alert")).toHaveTextContent("No data");
   expect(computing()).not.toBeInTheDocument();
+});
+
+it("asks again for the same Players with Try again", async () => {
+  show(["Avery", "Blake", "Casey"]);
+  await asked["me avery blake casey"]!.fail("No data");
+
+  tap("Try again");
+
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(computing()).toBeInTheDocument();
+  expect(global.fetch).toHaveBeenCalledTimes(2);
+  await asked["me avery blake casey"]!.ok(0.6);
+  expect(screen.getByText("projection 0.6")).toBeInTheDocument();
 });
 
 it("computes again when the same Players are chosen again", async () => {

@@ -23,7 +23,7 @@ export function NoMatchupYet({ on }: { on: "page" | "tab" }) {
           <MetricInfoSheet metric={TERM_INFO.projection} />
         </div>
       </div>
-      <EmptyScreen icon={UsersIcon} title="No Matches yet" action={<RecordMatchButton />}>
+      <EmptyScreen icon={UsersIcon} title="No Matches yet" action={<RecordMatchButton full={false} />}>
         Record a Match to see your chances with any partner, against any two Players.
       </EmptyScreen>
       <GetYourHistoryLink />

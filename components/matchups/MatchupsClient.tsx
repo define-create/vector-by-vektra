@@ -11,7 +11,8 @@ import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
 import { Switch } from "@/components/Switch";
 import { Notice } from "@/components/Notice";
-import { LoadingRows } from "@/components/LoadingRows";
+import { LoadingShape } from "@/components/LoadingRows";
+import { Button } from "@/components/Button";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -105,6 +106,8 @@ export default function MatchupsClient({
   const [opp1, setOpp1] = useState<SlotPlayer | null>(initialOpp1);
   const [opp2, setOpp2] = useState<SlotPlayer | null>(initialOpp2);
   const [answer, setAnswer] = useState<{ url: string; data?: MatchupResponse; error?: string } | null>(null);
+  /** Counts Try again, so the same Players are asked for again. */
+  const [attempt, setAttempt] = useState(0);
 
   // Collapse by default when all players are pre-populated (long-press from Command screen).
   // Expand by default when the user navigates from the bottom nav with no pre-selection.
@@ -172,7 +175,7 @@ export default function MatchupsClient({
     return () => {
       cancelled = true;
     };
-  }, [url]);
+  }, [url, attempt]);
 
   return (
     <div className="flex flex-col p-5 gap-6 pb-24">
@@ -233,11 +236,27 @@ export default function MatchupsClient({
       </div>
 
       {/* Loading state */}
-      {loading && <LoadingRows label="Working out the projection" rows={2} />}
+      {loading && <LoadingShape label="Working out the Projection" className="h-44 rounded-card" />}
 
       {/* Error state */}
       {error && (
-        <Notice kind="error" title="Couldn't work out the projection">
+        <Notice
+          kind="error"
+          title="Couldn't work out the Projection"
+          actions={[
+            <Button
+              key="again"
+              kind="secondary"
+              small
+              onClick={() => {
+                setAnswer(null);
+                setAttempt((n) => n + 1);
+              }}
+            >
+              Try again
+            </Button>,
+          ]}
+        >
           {error}
         </Notice>
       )}

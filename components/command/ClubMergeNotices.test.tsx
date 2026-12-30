@@ -19,12 +19,12 @@ beforeEach(() => {
 it("tells a Member their Club is now part of another, once", async () => {
   render(<ClubMergeNotices notices={[{ fromName: "Pier Smashers", intoName: "Harbour Lane" }]} />);
 
-  expect(screen.getByRole("status")).toHaveTextContent("Pier Smashers is now part of Harbour Lane");
-  expect(screen.getByRole("status")).toHaveTextContent("Its Matches, Members and Events are all here.");
+  expect(screen.getByText("Pier Smashers is now part of Harbour Lane")).toBeInTheDocument();
+  expect(screen.getByText("Its Matches, Members and Events are all here.")).toBeInTheDocument();
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/account/club-merge-notices", { method: "POST" }));
 
   fireEvent.click(screen.getByRole("button", { name: "Close" }));
-  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  expect(screen.queryByText("Pier Smashers is now part of Harbour Lane")).not.toBeInTheDocument();
 });
 
 it("puts each merge away by itself when there are two", () => {
@@ -38,6 +38,6 @@ it("puts each merge away by itself when there are two", () => {
   );
 
   fireEvent.click(screen.getAllByRole("button", { name: "Close" })[0]!);
-  expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByRole("status")).toHaveTextContent("Dune Dinks is now part of Harbour Lane");
+  expect(screen.queryByText("Pier Smashers is now part of Harbour Lane")).not.toBeInTheDocument();
+  expect(screen.getByText("Dune Dinks is now part of Harbour Lane")).toBeInTheDocument();
 });

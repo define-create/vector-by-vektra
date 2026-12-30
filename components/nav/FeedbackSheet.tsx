@@ -67,7 +67,7 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
   if (success) {
     return (
       /* Sent: a Done notice (#120) */
-      <Notice kind="done" title="Thanks for the feedback">
+      <Notice kind="done" title="Thanks for the feedback" stays>
         We&apos;ll reply to {userEmail}.
       </Notice>
     );
@@ -102,7 +102,11 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
     />
 
     {/* Error */}
-    {error && <Notice kind="error" title="Couldn't send your feedback">{error}</Notice>}
+    {error && (
+      <Notice kind="error" title="Couldn't send your feedback" onClose={() => setError("")}>
+        {error}
+      </Notice>
+    )}
 
     {/* Submit */}
     <Button kind="main" full type="submit" disabled={!message.trim() || submitting}>

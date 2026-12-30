@@ -40,6 +40,11 @@ export interface CommandFilter {
   tag?: string;
 }
 
+/** Whether a filter narrows the Matches at all: a date, or an Event. */
+export function filterIsOn(filter: CommandFilter | undefined): boolean {
+  return Boolean(filter?.from || filter?.to || filter?.tag);
+}
+
 export interface CommandData {
   hasPlayer: boolean;
   emailVerified: boolean;

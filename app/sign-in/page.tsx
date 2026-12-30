@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
@@ -15,6 +15,8 @@ function SignInForm() {
   const reset = searchParams.get("reset") === "true";
   const errorParam = searchParams.get("error");
   const next = searchParams.get("next");
+  const [noticeClosed, setNoticeClosed] = useState(false);
+  const closeNotice = () => setNoticeClosed(true);
 
   // Persist invite token from URL so post-login redirect picks it up
   const inviteTokenParam = searchParams.get("inviteToken");
@@ -38,20 +40,20 @@ function SignInForm() {
         </Link>
         <h1 className="mt-3 text-2xl font-semibold mb-2">Sign in</h1>
 
-        {verified && (
-          <Notice kind="done" title="Email verified" className="mb-4">
+        {verified && !noticeClosed && (
+          <Notice kind="done" title="Email verified" onClose={closeNotice} className="mb-4">
             You can now sign in.
           </Notice>
         )}
 
-        {reset && (
-          <Notice kind="done" title="Password updated" className="mb-4">
+        {reset && !noticeClosed && (
+          <Notice kind="done" title="Password updated" onClose={closeNotice} className="mb-4">
             You can now sign in.
           </Notice>
         )}
 
-        {(errorParam === "InvalidToken" || errorParam === "InvalidOrExpiredToken") && (
-          <Notice kind="error" title="That verification link has expired" className="mb-4">
+        {(errorParam === "InvalidToken" || errorParam === "InvalidOrExpiredToken") && !noticeClosed && (
+          <Notice kind="error" title="That verification link has expired" onClose={closeNotice} className="mb-4">
             Sign in with a code to verify your email.
           </Notice>
         )}

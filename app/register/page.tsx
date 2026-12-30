@@ -3,7 +3,7 @@
 // Creating an Account (#56) is the emailed-code flow: an email with no
 // Account gets one when its code is used, already verified, with no password.
 
-import { Suspense, useEffect } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
@@ -14,6 +14,7 @@ function RegisterForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const inviteToken = searchParams.get("inviteToken");
+  const [inviteNoticeClosed, setInviteNoticeClosed] = useState(false);
 
   useEffect(() => {
     if (inviteToken) localStorage.setItem("pendingInviteToken", inviteToken);
@@ -31,8 +32,8 @@ function RegisterForm() {
         <h1 className="text-2xl font-semibold mb-1">Create account</h1>
         <p className="text-base text-zinc-500 mb-6">Every match tells a story. Yours, quantified.</p>
 
-        {inviteToken && (
-          <Notice kind="info" title="Invite found" className="mb-5">
+        {inviteToken && !inviteNoticeClosed && (
+          <Notice kind="info" title="Invite found" onClose={() => setInviteNoticeClosed(true)} className="mb-5">
             Your stats will be linked once you&apos;re in.
           </Notice>
         )}

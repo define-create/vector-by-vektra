@@ -76,6 +76,11 @@ it("shows grey row shapes while a list loads, not the word Loading", () => {
   expect(linesWith(/>\s*Loading(…|\.\.\.)?\s*<|^\s*Loading(…|\.\.\.)\s*$/)).toEqual([]);
 });
 
+it("says what will appear in an empty list, not just that there's nothing yet", () => {
+  // "No Matches yet" on its own; an empty screen's Headline is its title, and words follow it.
+  expect(linesWith(/>\s*No [^<{]+ yet\.?\s*<|^\s*No [\w ]+ yet\.?\s*$/)).toEqual([]);
+});
+
 it("confirms a copy with the toast, not by changing the button's words", () => {
   expect(linesWith(/\bcopied\s*\?/)).toEqual([]);
 });

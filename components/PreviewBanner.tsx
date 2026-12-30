@@ -6,8 +6,10 @@ import { Notice } from "@/components/Notice";
  */
 export function PreviewBanner() {
   return (
-    <Notice kind="info" title="Example dashboard" className="sticky top-0 z-20 mx-4 mt-2">
-      This is what your dashboard will look like after a few matches. Start playing to make it yours.
-    </Notice>
+    <div className="sticky top-0 z-20 px-4 pt-2">
+      <Notice kind="info" title="Example dashboard" stays>
+        This is what your dashboard will look like after a few matches. Start playing to make it yours.
+      </Notice>
+    </div>
   );
 }

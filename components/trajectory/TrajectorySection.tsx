@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import RatingChart from "@/components/trajectory/RatingChart";
+import { LoadingShape } from "@/components/LoadingRows";
 import { ExampleTag } from "@/components/command/ExampleTag";
 import { DemoTag } from "@/components/demo/DemoTag";
 
@@ -120,7 +121,7 @@ export function TrajectorySection({
       <div className="card px-2">
         {loading ? (
           // A grey shape stands in for the chart while it loads (#120).
-          <div role="status" aria-label="Loading your Ratings" aria-busy="true" className="h-48 rounded-control bg-raised motion-safe:animate-pulse" />
+          <LoadingShape label="Loading your Ratings" className="h-48 rounded-control" />
         ) : (
           <RatingChart ratingSeries={data?.ratingSeries ?? []} />
         )}

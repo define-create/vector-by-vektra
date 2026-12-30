@@ -77,7 +77,7 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
         {isOpen && (
           <>
             {done && (
-              <Notice kind="done" title="Dispute settled" className="mx-4 mb-2">
+              <Notice kind="done" title="Dispute settled" onClose={() => setDone(null)} className="mx-4 mb-2">
                 {done}
               </Notice>
             )}
@@ -165,12 +165,12 @@ function OpenRow({
       </p>
 
       {error && (
-        <Notice kind="error" title="Couldn't accept the Dispute" className="mt-2">
+        <Notice kind="error" title="Couldn't accept the Dispute" onClose={() => setError(null)} className="mt-2">
           {error}
         </Notice>
       )}
       {duplicate && (
-        <Notice kind="warning" title="Recorded already?" className="mt-2">
+        <Notice kind="warning" title="Recorded already?" announce onClose={() => setDuplicate(null)} className="mt-2">
           {duplicate} If they played twice, accept it anyway. If it was recorded twice, leave this one to an Admin.
         </Notice>
       )}

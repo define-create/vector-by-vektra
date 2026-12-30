@@ -60,7 +60,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
         </p>
       </div>
       {error && (
-        <Notice kind="error" title="Couldn't change your Badges" className="mb-3">
+        <Notice kind="error" title="Couldn't change your Badges" onClose={() => setError(null)} className="mb-3">
           {error}
         </Notice>
       )}

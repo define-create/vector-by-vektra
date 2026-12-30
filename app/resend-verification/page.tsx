@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 export default function ResendVerificationPage() {
   const [email, setEmail] = useState("");
@@ -43,9 +44,9 @@ export default function ResendVerificationPage() {
         </p>
 
         {submitted ? (
-          <div className="card text-base text-zinc-300">
-            Check your inbox for a new verification link.
-          </div>
+          <Notice kind="done" title="Check your email" stays>
+            We sent you a new verification link.
+          </Notice>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3">
             <Field

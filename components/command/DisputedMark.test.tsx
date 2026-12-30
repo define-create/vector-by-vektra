@@ -121,7 +121,7 @@ it("shows the other Players who disputes it, the proposal and the note", () => {
       now={new Date(DATE)}
     />,
   );
-  const card = screen.getByRole("status");
+  const card = screen.getByRole("region", { name: "Disputed" });
   expect(card).toHaveTextContent("Disputed");
   expect(card).toHaveTextContent("Casey says the right result is: Casey & Drew beat Avery & Blake 11–9");
   expect(card).toHaveTextContent("“We won this one”");

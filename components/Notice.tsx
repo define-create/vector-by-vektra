@@ -1,41 +1,55 @@
 import type { ReactNode } from "react";
 import { CloseButton } from "@/components/Button";
-import { AlertCircleIcon, AlertTriangleIcon, CircleCheckIcon, InfoCircleIcon } from "@/components/VectorIcons";
+import { AlertTriangleIcon, CheckIcon, InfoCircleIcon, type VectorIcon } from "@/components/VectorIcons";
 
 export type NoticeKind = "info" | "done" | "warning" | "error";
 
+/** What went wrong, and why: an Error notice's title and words. */
+export type Problem = { title: string; why: string };
+
 /**
- * Each kind's look and icon. Information is a card; the others are tinted at 12%. Each has its own
- * icon, named for screen readers, so a notice never relies on colour alone.
+ * Each kind's look and icon, as the style board draws them. Information is a card; the others are
+ * tinted at 12%. The icon is named for screen readers, and the title says what happened, so a
+ * notice never relies on colour alone.
  */
-const KINDS: Record<NoticeKind, { box: string; icon: string; Icon: typeof InfoCircleIcon; name: string }> = {
+const KINDS: Record<NoticeKind, { box: string; icon: string; Icon: VectorIcon; name: string }> = {
   info: { box: "card", icon: "text-sub", Icon: InfoCircleIcon, name: "Information" },
-  done: { box: "rounded-card p-4 bg-emerald-500/12", icon: "text-emerald-400", Icon: CircleCheckIcon, name: "Done" },
+  done: { box: "rounded-card p-4 bg-emerald-500/12", icon: "text-emerald-400", Icon: CheckIcon, name: "Done" },
   warning: { box: "rounded-card p-4 bg-amber-500/12", icon: "text-amber-400", Icon: AlertTriangleIcon, name: "Warning" },
-  error: { box: "rounded-card p-4 bg-rose-500/12", icon: "text-rose-400", Icon: AlertCircleIcon, name: "Error" },
+  error: { box: "rounded-card p-4 bg-rose-500/12", icon: "text-rose-400", Icon: AlertTriangleIcon, name: "Error" },
 };
 
-/** Up to two actions in a row: a Small button, then a quiet action. Or, with nothing to do, a close button. */
+/**
+ * How a notice ends: up to two actions in a row (a Small button, then a quiet action), or, with
+ * nothing to do, a close button. A notice that is the screen's own message stays, with neither:
+ * a Match under Dispute, a link that no longer works, the words a sheet ends on once it's sent.
+ * It goes when its screen or its state does.
+ */
 type Ending =
-  | { actions?: readonly [ReactNode] | readonly [ReactNode, ReactNode]; onClose?: never }
-  | { onClose: () => void; actions?: never };
+  | { actions: readonly [ReactNode] | readonly [ReactNode, ReactNode]; onClose?: never; stays?: never }
+  | { onClose: () => void; actions?: never; stays?: never }
+  | { stays: true; actions?: never; onClose?: never };
 
 /**
  * A notice (docs/design.md): an icon, a title (15px semibold) and words (14px, zinc-300), with
- * 16px corners. An error is announced at once; the others politely. There is no "OK" button: a
- * notice with nothing to do has a round 32px close button at its top right.
+ * 16px corners. There is no "OK" button. Screen readers announce an error at once and a Done
+ * notice politely; any other notice that comes in reply to something the Player did says so with
+ * `announce`.
  */
-export function Notice({ kind, title, children, actions, onClose, className }: Ending & {
+export function Notice({ kind, title, children, actions, onClose, announce, className }: Ending & {
   kind: NoticeKind;
   title: ReactNode;
   /** The words below the title. */
   children?: ReactNode;
+  /** It appears in reply to something the Player did, so screen readers announce it. */
+  announce?: boolean;
   /** The screen's spacing only (margins), never colours or sizes. */
   className?: string;
 }) {
   const { box, icon, Icon, name } = KINDS[kind];
+  const role = kind === "error" ? "alert" : (announce ?? kind === "done") ? "status" : undefined;
   return (
-    <div role={kind === "error" ? "alert" : "status"} className={["relative flex gap-3", box, className].filter(Boolean).join(" ")}>
+    <div role={role} className={["relative flex gap-3", box, className].filter(Boolean).join(" ")}>
       <Icon label={name} className={`mt-px shrink-0 ${icon}`} />
       <div className={`min-w-0 flex-1 ${onClose ? "pr-8" : ""}`}>
         <p className="text-[15px] leading-5 font-semibold text-ink">{title}</p>

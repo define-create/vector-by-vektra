@@ -130,7 +130,7 @@ function OpenFilterSheet({ onClose, currentFilter, tags, tagsLoaded }: OpenProps
         {/* Event Tag panel */}
         {tab === "tag" && (
           <div className="flex flex-col gap-2">
-            {!tagsLoaded && <LoadingRows label="Loading Events" />}
+            {!tagsLoaded && <LoadingRows label="Loading Events" namesOnly />}
             {tagsLoaded && tags.length === 0 && (
               <p className="text-small text-meta">No Events yet. They appear here once a Match is recorded under one.</p>
             )}

@@ -13,7 +13,8 @@ import { TERM_INFO } from "@/lib/explanations";
 import { Notice } from "@/components/Notice";
 import { EmptyScreen } from "@/components/EmptyScreen";
 import { LoadingRows } from "@/components/LoadingRows";
-import { ButtonLink } from "@/components/Button";
+import { Button } from "@/components/Button";
+import { RecordMatchButton } from "@/components/new-player/links";
 import { CalendarIcon, TrophyIcon } from "@/components/VectorIcons";
 
 interface EventsTabProps {
@@ -81,7 +82,7 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerI
 
       {/* Empty screens (#120): no Events yet, or none chosen */}
       {!selectedTag && initialTags.length === 0 && (
-        <EmptyScreen icon={TrophyIcon} title="No Events yet" action={<ButtonLink kind="main" href="/enter">Record a Match</ButtonLink>}>
+        <EmptyScreen icon={TrophyIcon} title="No Events yet" action={<RecordMatchButton full={false} />}>
           A day of play becomes an Event, with its own Leaderboard and Podium.
         </EmptyScreen>
       )}
@@ -99,7 +100,15 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerI
 
       {/* Error */}
       {error && (
-        <Notice kind="error" title="Couldn't load this Event">
+        <Notice
+          kind="error"
+          title="Couldn't load this Event"
+          actions={[
+            <Button key="again" kind="secondary" small onClick={() => selectedTag && void loadTag(selectedTag)}>
+              Try again
+            </Button>,
+          ]}
+        >
           {error}
         </Notice>
       )}

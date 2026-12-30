@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
 
         {submitted ? (
           <div className="space-y-4">
-            <Notice kind="done" title="Check your email">
+            <Notice kind="done" title="Check your email" stays>
               We sent you a link to reset your password.
             </Notice>
             <p className="text-sm text-zinc-500 text-center">

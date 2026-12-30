@@ -38,8 +38,11 @@ export type IconProps = {
   className?: string;
 };
 
+/** One of the icons below. */
+export type VectorIcon = (props: IconProps) => ReactElement;
+
 /** An icon from its Tabler shapes. */
-function iconFrom(shapes: readonly string[]) {
+function iconFrom(shapes: readonly string[]): VectorIcon {
   return function Icon({ size = 20, label, line = 1.75, className }: IconProps): ReactElement {
     const forScreenReaders: SVGProps<SVGSVGElement> = label
       ? { role: "img", "aria-label": label }
@@ -110,12 +113,6 @@ export const ChevronRightIcon = iconFrom(["M9 6l6 6l-6 6"]);
 export const XIcon = iconFrom(["M18 6l-12 12", "M6 6l12 12"]);
 
 export const CheckIcon = iconFrom(["M5 12l5 5l10 -10"]);
-
-/** A Done notice's icon. */
-export const CircleCheckIcon = iconFrom(["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M9 12l2 2l4 -4"]);
-
-/** An Error notice's icon: a circle, so it differs from a Warning's triangle by shape as well as colour. */
-export const AlertCircleIcon = iconFrom(["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 8v4", "M12 16h.01"]);
 
 export const AlertTriangleIcon = iconFrom([
   "M12 9v4",

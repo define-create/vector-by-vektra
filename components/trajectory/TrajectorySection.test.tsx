@@ -33,13 +33,13 @@ const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name 
 
 it("shows a grey shape for the chart while each time range loads, until its numbers arrive (#120)", async () => {
   render(<TrajectorySection />);
-  expect(screen.getByRole("status", { name: "Loading your Ratings" })).toBeInTheDocument();
+  expect(screen.getByText("Loading your Ratings")).toBeInTheDocument();
   await asked["10games"]!.resolve(stats(5));
-  expect(screen.queryByRole("status", { name: "Loading your Ratings" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Loading your Ratings")).not.toBeInTheDocument();
   expect(screen.getByText("5–2")).toBeInTheDocument();
 
   tap("7 Days");
-  expect(screen.getByRole("status", { name: "Loading your Ratings" })).toBeInTheDocument();
+  expect(screen.getByText("Loading your Ratings")).toBeInTheDocument();
   expect(screen.queryByText("5–2")).not.toBeInTheDocument();
   await asked["7days"]!.resolve(stats(1));
   expect(screen.getByText("1–2")).toBeInTheDocument();
@@ -48,7 +48,7 @@ it("shows a grey shape for the chart while each time range loads, until its numb
 it("stops loading when the numbers can't be fetched", async () => {
   render(<TrajectorySection />);
   await asked["10games"]!.reject();
-  expect(screen.queryByRole("status", { name: "Loading your Ratings" })).not.toBeInTheDocument();
+  expect(screen.queryByText("Loading your Ratings")).not.toBeInTheDocument();
   expect(screen.getByText("chart")).toBeInTheDocument();
 });
 

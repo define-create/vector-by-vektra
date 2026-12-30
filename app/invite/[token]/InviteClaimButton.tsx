@@ -21,7 +21,8 @@ export default function InviteClaimButton({ token, label }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  /** What happened once it worked: its Matches merged, or an Admin to check first (#68). */
+  const [done, setDone] = useState<{ merged: boolean; message: string } | null>(null);
 
   async function handleClaim() {
     setLoading(true);
@@ -45,7 +46,7 @@ export default function InviteClaimButton({ token, label }: Props) {
         router.refresh();
         return;
       }
-      if (data.message) setDone(data.message);
+      if (data.message) setDone({ merged: data.outcome === "merged", message: data.message });
       else router.push("/command");
     } catch {
       setError("Network error. Please try again.");
@@ -57,9 +58,15 @@ export default function InviteClaimButton({ token, label }: Props) {
   if (done) {
     return (
       <div className="flex flex-col gap-3">
-        <p role="status" className="card text-sm text-zinc-200 leading-relaxed">
-          {done}
-        </p>
+        {done.merged ? (
+          <Notice kind="done" title="Matches added" stays>
+            {done.message}
+          </Notice>
+        ) : (
+          <Notice kind="info" title="An Admin will check first" announce stays>
+            {done.message}
+          </Notice>
+        )}
         <ButtonLink kind="main" full href="/command">
           Go to Home →
         </ButtonLink>
@@ -72,7 +79,11 @@ export default function InviteClaimButton({ token, label }: Props) {
       <Button kind="main" full onClick={handleClaim} disabled={loading}>
         {loading ? "Working…" : label}
       </Button>
-      {error && <Notice kind="error" title="Couldn't use this Invite">{error}</Notice>}
+      {error && (
+        <Notice kind="error" title="Couldn't use this Invite" onClose={() => setError(null)}>
+          {error}
+        </Notice>
+      )}
     </div>
   );
 }

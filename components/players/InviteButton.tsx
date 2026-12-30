@@ -11,7 +11,8 @@ import QRCode from "qrcode";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button, buttonClass } from "@/components/Button";
 import { Field } from "@/components/Field";
-import { Notice } from "@/components/Notice";
+import { Notice, type Problem } from "@/components/Notice";
+import { LoadingShape } from "@/components/LoadingRows";
 import { useToast } from "@/components/Toast";
 
 // ---------------------------------------------------------------------------
@@ -55,7 +56,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   /** What went wrong, and why: making the Invite, or copying its link. */
-  const [error, setError] = useState<{ title: string; why: string } | null>(null);
+  const [error, setError] = useState<Problem | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [email, setEmail] = useState("");
@@ -143,7 +144,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
             Show them this code at the court, or send them the link.
           </p>
 
-          {loading && <p className="font-mono text-xs text-zinc-500 mb-5">Making the Invite…</p>}
+          {loading && <LoadingShape label="Making the Invite" className="mx-auto mb-4 size-54 rounded-card" />}
 
           {link && (
             <>
@@ -175,7 +176,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
 
               {/* Send by email */}
               {emailSent ? (
-                <Notice kind="done" title="Invite sent">
+                <Notice kind="done" title="Invite sent" onClose={() => setEmailSent(false)}>
                   They&apos;ll get an email with the link.
                 </Notice>
               ) : (
@@ -201,7 +202,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
           )}
 
           {error && (
-            <Notice kind="error" title={error.title} className="mt-3">
+            <Notice kind="error" title={error.title} onClose={() => setError(null)} className="mt-3">
               {error.why}
             </Notice>
           )}

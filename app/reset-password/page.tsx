@@ -3,7 +3,7 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 
@@ -20,7 +20,7 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="space-y-4">
-        <Notice kind="error" title="This reset link doesn't work" />
+        <Notice kind="error" title="This reset link doesn't work" stays />
         <p className="text-sm text-zinc-500 text-center">
           <Link href="/forgot-password" className="text-zinc-300 hover:text-white">
             Request a new one
@@ -88,11 +88,16 @@ function ResetPasswordForm() {
         />
 
         {error && (
-          <Notice kind="error" title="Couldn't reset your password">
-            {error}{" "}
-            <Link href="/forgot-password" className="font-semibold text-action-text">
-              Request a new link
-            </Link>
+          <Notice
+            kind="error"
+            title="Couldn't reset your password"
+            actions={[
+              <ButtonLink key="new" kind="secondary" small href="/forgot-password">
+                Request a new link
+              </ButtonLink>,
+            ]}
+          >
+            {error}
           </Notice>
         )}
 

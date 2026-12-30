@@ -53,7 +53,7 @@ export default function SignInLinkPage() {
 
         {failed ? (
           <>
-            <Notice kind="error" title="This link doesn't work">
+            <Notice kind="error" title="This link doesn't work" stays>
               It has expired or was already used. Each link works once, for 15 minutes.
             </Notice>
             <ButtonLink kind="main" full href="/sign-in">

@@ -99,7 +99,11 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
           disabled={loading}
           problem={wrongCode ? error : null}
         />
-        {error && !wrongCode && <Notice kind="error" title="Couldn't sign you in">{error}</Notice>}
+        {error && !wrongCode && (
+          <Notice kind="error" title="Couldn't sign you in" onClose={() => setError(null)}>
+            {error}
+          </Notice>
+        )}
         <div className="flex justify-between">
           <Button kind="quiet" small onClick={() => askForCode()} disabled={loading}>
             Send a new code
@@ -125,7 +129,11 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   return (
     <form onSubmit={askForCode} className="space-y-3">
       {fixedEmail ? (
-        error && <Notice kind="error" title="Couldn't send the code">{error}</Notice>
+        error && (
+          <Notice kind="error" title="Couldn't send the code" onClose={() => setError(null)}>
+            {error}
+          </Notice>
+        )
       ) : (
         <Field
           label="Email"

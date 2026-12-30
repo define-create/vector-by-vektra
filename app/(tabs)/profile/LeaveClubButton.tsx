@@ -52,7 +52,7 @@ export function LeaveClubButton({ clubId, clubName }: { clubId: string; clubName
         Leave {clubName}? Your Matches stay in its history. You can come back only with its join link.
       </p>
       {error && (
-        <Notice kind="error" title={`Couldn't leave ${clubName}`}>
+        <Notice kind="error" title={`Couldn't leave ${clubName}`} onClose={() => setError(null)}>
           {error}
         </Notice>
       )}

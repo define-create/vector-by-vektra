@@ -31,8 +31,8 @@ export default function RatingChart({ ratingSeries }: RatingChartProps) {
 
   if (ratingSeries.length === 0) {
     return (
-      <div className="flex h-48 items-center justify-center text-zinc-500 text-sm">
-        No rating data yet
+      <div className="flex h-48 items-center justify-center px-6 text-center text-small text-meta">
+        Your Ratings appear here once you record a Match.
       </div>
     );
   }
