@@ -1,7 +1,7 @@
 /**
  * Home's Recent Matches (#135, #137): the 5 newest Matches as Match rows. Tapping a Match opens its
  * own page, where See the Matchup now lives, so the long-press that opened the Matchup is gone.
- * Every name is made up.
+ * See all opens Your Matches, every Match, inside the Home tab (#138). Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -36,6 +36,16 @@ it("shows the 5 newest Matches as Match rows, newest first, under its label", ()
   expect(rows.map((r) => r.getAttribute("href"))).toEqual(["m-7", "m-6", "m-5", "m-4", "m-3"].map((id) => `/match/${id}?from=home`));
 });
 
+it("has See all beside its label, which opens Your Matches with Home lit", () => {
+  render(<RecentMatchesList matches={[MATCH]} />);
+  expect(screen.getByRole("link", { name: "See all" })).toHaveAttribute("href", "/matches?from=home");
+});
+
+it("has no See all before the first Match", () => {
+  render(<RecentMatchesList matches={[]} />);
+  expect(screen.queryByRole("link", { name: "See all" })).toBeNull();
+});
+
 it("opens a Match's page when its row is tapped", () => {
   render(<RecentMatchesList matches={[MATCH]} />);
   const row = screen.getByRole("link", { name: /with Jo Park/ });
@@ -58,10 +68,10 @@ it("keeps the Disputed mark in the row without a link inside the link", () => {
   const row = screen.getByRole("link", { name: /Disputed/ });
   expect(row).toHaveAttribute("href", "/match/m-1?from=home");
   expect(row.querySelector("a")).toBeNull();
-  expect(screen.getAllByRole("link")).toHaveLength(1);
+  expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(1);
 });
 
-it("can leave the rows plain where there are no Match pages, as in the Demo", () => {
+it("can leave the rows plain, with no See all, where there are no Match pages, as in the Demo", () => {
   render(<RecentMatchesList matches={[MATCH]} opensMatches={false} />);
   expect(screen.getByText(/^11–7/)).toHaveTextContent("11–7 with Jo Park");
   expect(screen.queryByRole("link")).toBeNull();

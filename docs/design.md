@@ -251,7 +251,7 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
 - **Key Drivers** is one card with three columns, for Win Rate, Form and Stability. Each column has the name in Caption, the value in the Number style, and its change below (13px medium, win or loss colour). One ⓘ beside the section's title explains all three.
 - **Recent Matches** shows the 5 newest Match rows in a list, newest first, with "See all" as a quiet action.
   - A Match with a mark whose date is older than those 5, such as one they recorded today for Dec 3, goes at the top of the list until its mark ends.
-  - "See all" opens **Your Matches**, a page inside the Home tab, so Home stays lit in the tab bar. It has the top bar of a page opened from a tab, then every Match by month, newest first: each month's name as a Label above a list of Match rows. "Show more" (a quiet action) ends the page. Back returns to Home.
+  - "See all" opens **Your Matches**, a page inside the Home tab, so Home stays lit in the tab bar. It has the top bar of a page opened from a tab, then every Match by month, newest first: each month's name as a Label above a list of Match rows. "Show more" (a quiet action) ends the page while there are older Matches, and adds the next 30. Back returns to Home; Back from a Match opened here returns to the same place in Your Matches.
 - **ⓘ.** Home has two: one for the Rating and one for Key Drivers. Each opens a sheet of a few short sentences.
 - **A New Player, before their first Match:**
   - the header with no Club yet;
@@ -503,3 +503,6 @@ These styles are new or changed from before:
   - before: a filter button ("All Matches", which opened a sheet of dates and Events), then up to 20 Matches, each a line of the date, WIN or LOSS, "Rating Δ" and the score, over "with … · vs. …" in small grey words;
   - now: the label "Recent Matches" and the 5 newest Matches as Match rows in a list. The filter is gone. A Disputed Match keeps its mark on a third line until the status tag replaces it.
   - **New:** the Match row in use.
+- **Your Matches:**
+  - before: none; Home's list was the only one;
+  - now: "See all" beside Recent Matches' label (a quiet Small action) opens Your Matches, a page inside the Home tab: the top bar titled "Your Matches", then every Match by month, newest first, each month a Label above a list of Match rows, and "Show more" (a quiet action) while there are older ones, 30 at a time. Back from a Match's page returns to the same place, with the same Matches shown. The Demo has no See all, as it has no Match pages.
