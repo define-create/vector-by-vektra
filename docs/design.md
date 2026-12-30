@@ -203,11 +203,19 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so they have no Club header and no tab bar. They share one layout, signed in or not:
 
 - **Top bar.** It is 56px tall, with the wordmark (13px) centred. A Back button sits on the left where there's a step to go back to: a 24px zinc-300 chevron, 44px to tap. There is no gear, Club or Profile.
-- **Title first.** The page starts with its title (the Title style), then a line in Body, zinc-300. A page that is only a message with nothing to do, such as a Club's link that no longer works, is an empty screen instead, with no title above it.
+- **Title first.** The page starts with its title (the Title style), then a line in Body, zinc-300. A line in Caption zinc-400 may come just above the title, such as who sent an Invite. A page that is only a message with nothing to do, such as a Club's link that no longer works, is an empty screen instead, with no title above it.
 - **Fields** follow the field rules: the label above, any help below in Caption.
 - **Messages** are notices, never coloured words on their own.
 - **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
 - **Played here before?** A signed-in Player joining a Club with Unclaimed Players is asked first. Under the title and its line come the search field, then the choose-one rows, each with the Nickname (16px semibold) and "<N> Matches · last played <date>" in Caption zinc-400. Then the main button, the secondary button, and a centred note in Caption zinc-400. Before anything is typed, the list shows only the likely ones; a search that finds no one says so in one line (14px, zinc-400).
+- **Invite.** "<Inviter> invited you · <N> Matches together" above the title (the "together" part only when there is at least one), then "Is this you?", or "Is <Nickname> also you?" for a Player signed in with their own. Then:
+  - **the Player card:** the Nickname (20px bold) with a Plain status tag, "Unclaimed"; the Rating in the Big number style, with "Rating" beside it (14px zinc-400); "<N> Matches · <W>% Win Rate" (15px zinc-300); and, under a hairline, "Last 7" in Caption with a 26px W or L for each, oldest first;
+  - **Recent Matches:** the Label, then a list of the Player's 3 latest Matches, newest first. Each row has a 26px W or L, the score "with" the partner (15px medium, "with" in zinc-400), and "vs" the opponents and the date in Caption;
+  - the main button, "Yes, this is me" (or "Yes, add my Matches", with "Their Matches join <their own Nickname>'s." above it in Body), then "No email needed. You can add one later." in Caption signed out, or the secondary button "Not me" signed in;
+  - "Already have an Account? Sign in" at the bottom, signed out.
+  - Opened by whoever made it: "You invited <Player>", the title "Send this to <Player>", the card and the Matches, and nothing to press.
+  - An Invite that has been used, has expired or doesn't work is an empty screen saying so, with who to ask for a new one.
+- **W or L, small.** On Invite, a Match's result is a round 26px W or L: emerald-500 or rose-400 at 14%, with 12px bold emerald-400 or rose-400 letters. Screen readers hear "Win" or "Loss".
 - **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 
 ## Set up your Player
@@ -457,3 +465,7 @@ These styles are new or changed from before:
   - before: numbered circles, an amber "OR" pill, a "Your display name" field and a secondary button;
   - now: two plain cards with Headline titles, "Played here before?" and "New here?", a plain zinc "or" between them, the Nickname field with its help line, and the main button "Create my Player". Similar names still show as a Warning notice, now with Match capitalised.
   - **New:** the "or" divider.
+- **Invite:**
+  - before: its own mono look, a "Your invite" pill and a "Powered by Vector · vector.app" footer; the inviter with their initials, "Your pickleball stats are already here.", the buttons, a card with three stat columns and dots for the last results, and then the Matches;
+  - now: the signed-out layout. "<Inviter> invited you · <N> Matches together" above "Is this you?", the Player card (the Nickname, an Unclaimed tag, the Rating as the Big number, Matches and Win Rate, and the Last 7 as W and L marks), Recent Matches, then the button. Signed in, "Not me" is a secondary button. A used or expired Invite is an empty screen.
+  - **New:** the Plain status tag in use, the 26px W or L, and a Caption line above a signed-out page's title.

@@ -1,55 +1,22 @@
 import crypto from "crypto";
-import Link from "next/link";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { Wordmark } from "@/components/Wordmark";
 import { prisma } from "@/lib/db";
 import { GUEST_COOKIE } from "@/lib/guests";
-import { INVITE_REFUSALS, isTaken } from "@/lib/invites";
+import { DEAD_INVITES, isTaken, type DeadInvite } from "@/lib/invites";
 import { inviteClubOf } from "@/lib/services/joining";
+import { ButtonLink } from "@/components/Button";
+import { EmptyScreen } from "@/components/EmptyScreen";
+import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
+import { AlertTriangleIcon } from "@/components/VectorIcons";
 import InviteClaimButton from "./InviteClaimButton";
-import { List, ListRow } from "@/components/List";
+import { PlayerCard, RecentMatches, matchesLabel, type RecentMatch } from "./PlayerProof";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
-interface RecentMatch {
-  date: string;
-  result: "W" | "L";
-  score: string;
-  partnerName: string | null;
-  opponentNames: string[];
-}
-
-interface InviteData {
-  status: "active" | "expired" | "claimed";
-  inviterName: string;
-  inviterMatchCount: number;
-  player: {
-    id: string;
-    displayName: string;
-    matchCount: number;
-    rating: number;
-    winPct: number | null;
-  };
-  recentMatches: RecentMatch[];
-  last7Results: boolean[];
-}
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-function formatMatchDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-}
-
-// ---------------------------------------------------------------------------
-// Page
-// ---------------------------------------------------------------------------
+// An Invite (#67), in the signed-out layout (#130): who sent it, the question,
+// then the Player first, with their recent Matches. Public. Signed in with a
+// Player of their own, its Matches join theirs (#68).
 
 export default async function InvitePage(
   { params }: { params: Promise<{ token: string }> },
@@ -67,10 +34,10 @@ export default async function InvitePage(
   });
 
   // One whose Club is gone, or whose Player was removed from it, doesn't work.
-  if (!invite || !(await inviteClubOf(prisma, invite))) return <UnusableInvite message={INVITE_REFUSALS.unknown} />;
+  if (!invite || !(await inviteClubOf(prisma, invite))) return <UnusableInvite dead={DEAD_INVITES.unknown} />;
 
   const now = new Date();
-  let status: InviteData["status"];
+  let status: "active" | "expired" | "claimed";
   // A Player claimed some other way, or merged away, has no use for an older Invite.
   if (invite.claimedAt || isTaken(invite.player)) {
     status = "claimed";
@@ -104,10 +71,10 @@ export default async function InvitePage(
   // ── Terminal states ──────────────────────────────────────────────────────
 
   if (status === "claimed") {
-    return <UnusableInvite message={INVITE_REFUSALS.used(inviterName)} />;
+    return <UnusableInvite dead={DEAD_INVITES.used(inviterName)} />;
   }
   if (status === "expired") {
-    return <UnusableInvite message={INVITE_REFUSALS.expired(inviterName)} />;
+    return <UnusableInvite dead={DEAD_INVITES.expired(inviterName)} />;
   }
 
   // A Guest whose session ended signs back in first, so opening the Invite
@@ -174,8 +141,8 @@ export default async function InvitePage(
       .filter((mp) => mp.team !== myTeam)
       .map((mp) => mp.player.displayName);
     return {
-      date: p.match.matchDate.toISOString(),
-      result: won ? "W" : "L",
+      date: p.match.matchDate,
+      won,
       score: scoreStr,
       partnerName: partner?.player.displayName ?? null,
       opponentNames: opponents,
@@ -194,7 +161,7 @@ export default async function InvitePage(
     orderBy: { match: { matchDate: "desc" } },
     take: 7,
   });
-  const last7Results = last7.map((p) => {
+  const lastResults = last7.map((p) => {
     const games = p.match.games;
     let t1 = 0; let t2 = 0;
     for (const g of games) {
@@ -205,318 +172,92 @@ export default async function InvitePage(
   }).reverse();
 
   const winPct = player.winPct != null ? Math.round(player.winPct * 100) : null;
+  const together = `${inviterName} invited you${inviterMatchCount > 0 ? ` · ${matchesLabel(inviterMatchCount)} together` : ""}`;
+  const theirs = (
+    <>
+      <PlayerCard name={player.displayName} rating={player.rating} matchCount={matchCount} winPct={winPct} last={lastResults} />
+      {recentMatches.length > 0 && <RecentMatches matches={recentMatches} />}
+    </>
+  );
 
   // ── Signed in as whoever made the Invite: it's for someone else ─────────
   if (currentUserId && currentUserId === invite.invitedByUserId) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-        <NavBar />
-        <div className="w-full max-w-xl px-4 py-8 flex flex-col gap-4">
-          <div className="card text-small text-meta leading-relaxed">
-            You made this Invite. Send it to <span className="text-zinc-200 font-medium">{player.displayName}</span> so
-            they can claim their history.
-          </div>
-          <PlayerProofCard
-            player={{ ...player, matchCount, winPct }}
-            last7Results={last7Results}
-          />
-        </div>
-        <Footer />
-      </div>
+      <SignedOutPage above={`You invited ${player.displayName}`} title={`Send this to ${player.displayName}`}>
+        {theirs}
+      </SignedOutPage>
     );
   }
 
-  // ── Authenticated: already has a player → merge this one into it (#68) ─
+  // ── Signed in with a Player of their own: merge this one into it (#68) ──
   if (currentUserId && currentUserPlayer) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-        <NavBar />
-        <div className="w-full max-w-xl px-4 py-6 flex flex-col gap-4">
-          <HeroBlock
-            inviterName={inviterName}
-            inviterMatchCount={inviterMatchCount}
-            playerName={player.displayName}
-            matchCount={matchCount}
-          />
-          <div className="flex flex-col gap-3 pb-2">
-            <p className="font-mono text-caption text-meta text-center">
-              Is <span className="text-zinc-200">{player.displayName}</span> also you? Their Matches join{" "}
-              <span className="text-zinc-200">{currentUserPlayer.displayName}</span>&apos;s.
-            </p>
-            <InviteClaimButton token={token} label={`Add ${player.displayName}'s Matches to your history →`} />
-            <Link
-              href="/command"
-              className="text-center font-mono text-caption text-meta hover:text-sub"
-            >
-              Not me — dismiss
-            </Link>
-          </div>
-          <PlayerProofCard
-            player={{ ...player, matchCount, winPct }}
-            last7Results={last7Results}
-          />
-          {recentMatches.length > 0 && (
-            <MatchesSection matches={recentMatches} />
-          )}
-        </div>
-        <Footer />
-      </div>
+      <SignedOutPage above={together} title={`Is ${player.displayName} also you?`}>
+        {theirs}
+        <p className="text-body text-sub">
+          Their Matches join <span className="font-semibold text-ink">{currentUserPlayer.displayName}</span>&apos;s.
+        </p>
+        <InviteClaimButton token={token} label="Yes, add my Matches" />
+        <NotMe />
+      </SignedOutPage>
     );
   }
 
-  // ── Authenticated: no player yet → one-click claim ───────────────────────
-  if (currentUserId && !currentUserPlayer) {
+  // ── Signed in with no Player yet: claim this one ─────────────────────────
+  if (currentUserId) {
     return (
-      <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-        <NavBar />
-        <div className="w-full max-w-xl px-4 py-6 flex flex-col gap-4">
-          <HeroBlock
-            inviterName={inviterName}
-            inviterMatchCount={inviterMatchCount}
-            playerName={player.displayName}
-            matchCount={matchCount}
-          />
-          <div className="flex flex-col gap-3 pb-2">
-            <p className="font-mono text-caption text-meta text-center">
-              Is <span className="text-zinc-200">{player.displayName}</span> you?
-            </p>
-            <InviteClaimButton token={token} label={`Claim ${player.displayName} →`} />
-            <Link
-              href="/command"
-              className="text-center font-mono text-caption text-meta hover:text-sub"
-            >
-              Not me — dismiss
-            </Link>
-          </div>
-          <PlayerProofCard
-            player={{ ...player, matchCount, winPct }}
-            last7Results={last7Results}
-          />
-          {recentMatches.length > 0 && (
-            <MatchesSection matches={recentMatches} />
-          )}
-          
-        </div>
-        <Footer />
-      </div>
+      <SignedOutPage above={together} title="Is this you?">
+        {theirs}
+        <InviteClaimButton token={token} label="Yes, this is me" />
+        <NotMe />
+      </SignedOutPage>
     );
   }
 
-  // ── Unauthenticated ───────────────────────────────────────────────────────
+  // ── Signed out: a newcomer is in at once, as a Guest who owns this Player (#67) ──
   return (
-    <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-      <NavBar />
-      <div className="w-full max-w-xl px-4 py-6 flex flex-col gap-4">
-        <HeroBlock
-          inviterName={inviterName}
-          inviterMatchCount={inviterMatchCount}
-          playerName={player.displayName}
-          matchCount={matchCount}
-        />
-
-        {/* A newcomer is in at once, as a Guest who owns this Player (#67). */}
-        <div className="flex flex-col gap-3 pt-1 pb-2">
-          <InviteClaimButton token={token} label="This is me — see my history →" />
-          <p className="text-center font-mono text-caption text-meta">
-            No email or password needed. You can add your email later.
-          </p>
-          <p className="text-center font-mono text-caption text-meta">
-            Already have an Account?{" "}
-            <Link
-              href={`/sign-in?inviteToken=${token}`}
-              className="text-emerald-400 hover:text-emerald-300"
-            >
-              Sign in →
-            </Link>
-          </p>
-        </div>
-
-        <PlayerProofCard
-          player={{ ...player, matchCount, winPct }}
-          last7Results={last7Results}
-        />
-
-        {recentMatches.length > 0 && (
-          <MatchesSection matches={recentMatches} />
-        )}
-
-       
-      </div>
-      <Footer />
-    </div>
+    <SignedOutPage
+      above={together}
+      title="Is this you?"
+      otherWaysIn={
+        <OtherWayIn question="Already have an Account?" href={`/sign-in?inviteToken=${token}`}>
+          Sign in
+        </OtherWayIn>
+      }
+    >
+      {theirs}
+      <InviteClaimButton token={token} label="Yes, this is me" />
+      <p className="-mt-1 text-center text-caption text-meta">No email needed. You can add one later.</p>
+    </SignedOutPage>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Sub-components
+// Pieces
 // ---------------------------------------------------------------------------
 
-/** An Invite that can't be used: unknown, used or expired. */
-function UnusableInvite({ message }: { message: string }) {
+/** An Invite that can't be used, unknown, used or expired: the whole page is one empty screen. */
+function UnusableInvite({ dead }: { dead: DeadInvite }) {
   return (
-    <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
-      <NavBar />
-      <div className="w-full max-w-xl px-4 py-16 flex flex-col items-center gap-3">
-        <p className="text-zinc-300 text-center">{message}</p>
-      </div>
-      <Footer />
-    </div>
+    <SignedOutPage
+      otherWaysIn={
+        <OtherWayIn question="Already have an Account?" href="/sign-in">
+          Sign in
+        </OtherWayIn>
+      }
+    >
+      <EmptyScreen icon={AlertTriangleIcon} title={dead.title}>
+        {dead.line}
+      </EmptyScreen>
+    </SignedOutPage>
   );
 }
 
-function NavBar() {
+/** "Not me" leaves the Invite as it is and goes Home. */
+function NotMe() {
   return (
-    <div className="w-full max-w-xl border-b border-zinc-800 flex items-center justify-between px-5 py-3">
-      <Wordmark size={13} />
-      <span className="font-mono text-caption border border-zinc-700 rounded-full px-2 py-0.5 text-meta">
-        Your invite
-      </span>
-    </div>
-  );
-}
-
-function HeroBlock({
-  inviterName,
-  inviterMatchCount,
-  matchCount,
-}: {
-  inviterName: string;
-  inviterMatchCount: number;
-  playerName: string;
-  matchCount: number;
-}) {
-  return (
-    <div className="card relative overflow-hidden">
-      {/* Subtle emerald radial glow */}
-      <div
-        className="absolute top-0 left-0 right-0 bottom-0 pointer-events-none"
-        style={{ background: "radial-gradient(ellipse 200px 120px at 20% 0%, rgba(52,211,153,0.07) 0%, transparent 70%)" }}
-      />
-
-      {/* Inviter context */}
-      <div className="mb-5 relative z-10">
-        <p className="text-sm font-semibold text-zinc-100">{inviterName}</p>
-        <p className="font-mono text-caption text-meta mt-0.5">
-          Played {inviterMatchCount} Match{inviterMatchCount === 1 ? "" : "es"} with you · invited you
-        </p>
-      </div>
-
-      {/* Headline */}
-      <div className="relative z-10">
-        <h1 className="text-[22px] font-bold leading-tight tracking-tight text-zinc-50">
-          Your pickleball stats<br />are{" "}
-          <span className="text-emerald-400">already here</span>.
-        </h1>
-        <p className="text-small text-meta mt-2 leading-relaxed">
-          {inviterName} thinks this Player is you. {matchCount} Match{matchCount === 1 ? "" : "es"}. Real Ratings. All tracked.
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function PlayerProofCard({
-  player,
-  last7Results,
-}: {
-  player: { displayName: string; rating: number; matchCount: number; winPct: number | null };
-  last7Results: boolean[];
-}) {
-  return (
-    <div className="card p-0 overflow-hidden">
-      <div className="px-4 py-3.5 flex items-center justify-between border-b border-hairline">
-        <span className="text-base font-semibold text-zinc-50">{player.displayName}</span>
-        <div className="flex items-center gap-1.5 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1">
-          <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          <span className="font-mono text-caption font-semibold text-action-text">Unclaimed</span>
-        </div>
-      </div>
-
-      {/* Stats grid */}
-      <div className="grid grid-cols-3 divide-x divide-hairline border-b border-hairline">
-        <div className="px-4 py-3.5">
-          <p className="font-mono text-xl font-medium text-zinc-50">{player.matchCount}</p>
-          <p className="font-mono text-caption text-meta mt-0.5">Matches</p>
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="font-mono text-xl font-medium text-emerald-400">{player.rating.toLocaleString()}</p>
-          <p className="font-mono text-caption text-meta mt-0.5">Rating</p>
-        </div>
-        <div className="px-4 py-3.5">
-          <p className="font-mono text-xl font-medium text-zinc-50">
-            {player.winPct != null ? `${player.winPct}%` : "—"}
-          </p>
-          <p className="font-mono text-caption text-meta mt-0.5">Win rate</p>
-        </div>
-      </div>
-
-      {/* Win streak dots */}
-      {last7Results.length > 0 && (
-        <div className="px-4 py-3 flex items-center gap-3">
-          <span className="font-mono text-caption text-meta">Last {last7Results.length} results —</span>
-          <div className="flex gap-1">
-            {last7Results.map((won, i) => (
-              <div
-                key={i}
-                className={`w-2 h-2 rounded-full ${won ? "bg-emerald-500" : "bg-rose-500/70"}`}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function MatchesSection({ matches }: { matches: RecentMatch[] }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="font-mono text-label text-meta">
-        Recent matches
-      </p>
-      <List>
-        {matches.map((m, i) => {
-          const isWin = m.result === "W";
-          const vsStr = [
-            m.partnerName ? `w/ ${m.partnerName}` : null,
-            m.opponentNames.length > 0 ? `vs ${m.opponentNames.join(" / ")}` : null,
-          ]
-            .filter(Boolean)
-            .join(" ");
-          return (
-            <ListRow key={i}>
-              <div
-                className={`w-7 h-7 rounded-full flex items-center justify-center font-mono text-caption font-medium flex-shrink-0 ${
-                  isWin
-                    ? "bg-emerald-400/10 text-emerald-400 border border-emerald-400/20"
-                    : "bg-rose-400/10 text-rose-400 border border-rose-400/18"
-                }`}
-              >
-                {m.result}
-              </div>
-              <div className="flex-1 min-w-0">
-                {vsStr && (
-                  <p className="text-small text-sub truncate">{vsStr}</p>
-                )}
-                {m.score && (
-                  <p className="font-mono text-caption text-meta mt-0.5">{m.score}</p>
-                )}
-              </div>
-              <span className="font-mono text-caption text-meta flex-shrink-0">
-                {formatMatchDate(m.date)}
-              </span>
-            </ListRow>
-          );
-        })}
-      </List>
-    </div>
-  );
-}
-
-function Footer() {
-  return (
-    <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-caption text-meta">
-      Powered by Vector · vector.app
-    </div>
+    <ButtonLink kind="secondary" full href="/command">
+      Not me
+    </ButtonLink>
   );
 }

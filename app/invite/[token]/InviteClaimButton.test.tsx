@@ -64,7 +64,7 @@ it("says the history was merged", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Add Jo's Matches to your history →" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent("Jo's Matches are now part of your history.");
-  expect(screen.getByRole("link", { name: "Go to Home →" })).toHaveAttribute("href", "/command");
+  expect(screen.getByRole("link", { name: "Go to Home" })).toHaveAttribute("href", "/command");
   expect(push).not.toHaveBeenCalled();
 });
 

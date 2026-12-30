@@ -68,7 +68,7 @@ export default function InviteClaimButton({ token, label }: Props) {
           </Notice>
         )}
         <ButtonLink kind="main" full href="/command">
-          Go to Home →
+          Go to Home
         </ButtonLink>
       </div>
     );

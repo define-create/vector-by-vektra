@@ -4,10 +4,25 @@
 /** How someone who has played here gets their history: a Claim needs an Invite or an Admin (#70). */
 export const ASK_FOR_INVITE = "Ask someone you played with, or an Admin, for your Invite.";
 
+/** An Invite that can't be used, as the Invite page's empty screen says it: a title and a line (#130). */
+export interface DeadInvite {
+  title: string;
+  line: string;
+}
+
+export const DEAD_INVITES = {
+  unknown: { title: "This Invite doesn't work", line: "Ask whoever sent it for a new one." },
+  used: (inviterName: string): DeadInvite => ({ title: "This Invite has already been used", line: `Ask ${inviterName} for a new one.` }),
+  expired: (inviterName: string): DeadInvite => ({ title: "This Invite has expired", line: `Ask ${inviterName} for a new one.` }),
+} as const;
+
+/** The same, in one sentence, as the claim route answers. */
+const inOne = ({ title, line }: DeadInvite) => `${title}. ${line}`;
+
 export const INVITE_REFUSALS = {
-  unknown: "This Invite doesn't work. Ask whoever sent it for a new one.",
-  used: (inviterName: string) => `This Invite has already been used. Ask ${inviterName} for a new one.`,
-  expired: (inviterName: string) => `This Invite has expired. Ask ${inviterName} for a new one.`,
+  unknown: inOne(DEAD_INVITES.unknown),
+  used: (inviterName: string) => inOne(DEAD_INVITES.used(inviterName)),
+  expired: (inviterName: string) => inOne(DEAD_INVITES.expired(inviterName)),
   claimed: "This Player has already been claimed.",
 };
 
