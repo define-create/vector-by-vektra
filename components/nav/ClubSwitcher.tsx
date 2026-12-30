@@ -8,6 +8,10 @@ import { clubNameFor } from "@/lib/clubs";
 import { deviceTimeZone } from "@/lib/time/club-day";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { ChevronDownIcon } from "@/components/VectorIcons";
+
+/** The Club's name in the header: 18px semibold zinc-50, cut short with "…" when long. */
+const NAME = "truncate text-headline text-ink";
 
 /**
  * The open Club's name at the top of the screen (#78). It opens a list of the
@@ -41,7 +45,7 @@ export function ClubSwitcher({
   const [startError, setStartError] = useState<string | null>(null);
 
   if (clubs.length === 0 || (clubs.length === 1 && !canStart)) {
-    return <span className="text-sm font-medium text-zinc-400">{clubName ?? ""}</span>;
+    return <span className={`block max-w-full ${NAME}`}>{clubName}</span>;
   }
 
   function close() {
@@ -95,17 +99,17 @@ export function ClubSwitcher({
   }
 
   return (
-    <div className="relative">
+    <div className="relative flex min-w-0 max-w-full justify-center">
       <button
         type="button"
         onClick={() => (open ? close() : setOpen(true))}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={switching}
-        className="flex items-center gap-1 text-sm font-medium text-zinc-300 hover:text-zinc-100 disabled:opacity-50"
+        className="flex min-w-0 max-w-full items-center gap-1 disabled:opacity-50"
       >
-        {clubName ?? ""}
-        <span aria-hidden="true" className="text-xs text-zinc-500">▾</span>
+        <span className={NAME}>{clubName ?? ""}</span>
+        <ChevronDownIcon size={18} className="shrink-0 text-meta" />
       </button>
       {open && (
         <>
@@ -113,7 +117,7 @@ export function ClubSwitcher({
           {newName !== null ? (
             <form
               onSubmit={start}
-              className="absolute left-1/2 z-50 mt-2 w-64 -translate-x-1/2 space-y-2 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-lg"
+              className="absolute top-full left-1/2 z-50 mt-2 w-64 -translate-x-1/2 space-y-2 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-lg"
             >
               <Field
                 label="Club name"
@@ -138,7 +142,7 @@ export function ClubSwitcher({
           <div
             role="menu"
             aria-label="Your Clubs"
-            className="absolute left-1/2 z-50 mt-2 min-w-48 -translate-x-1/2 rounded-xl border border-zinc-700 bg-zinc-900 py-1 shadow-lg"
+            className="absolute top-full left-1/2 z-50 mt-2 min-w-48 -translate-x-1/2 rounded-xl border border-zinc-700 bg-zinc-900 py-1 shadow-lg"
           >
             {clubs.map((c) => (
               <button

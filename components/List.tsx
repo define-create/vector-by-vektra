@@ -20,15 +20,35 @@ export function List({ className, children }: {
 
 const ROW = "flex min-h-13 items-center gap-3 py-2";
 
-/** A row, at least 52px tall. Given href, the whole row opens it and ends in a chevron. */
-export function ListRow({ href, children }: { href?: string; children: ReactNode }) {
-  if (!href) return <li className={ROW}>{children}</li>;
-  return (
-    <li>
-      <Link href={href} className={ROW}>
-        <span className="min-w-0 flex-1">{children}</span>
-        <ChevronRightIcon className="shrink-0 text-meta" />
-      </Link>
-    </li>
+/**
+ * A row, at least 52px tall. Given href, the whole row opens that page; given onClick, the whole
+ * row is a button that opens something on this screen, such as a sheet. Either way it ends in a
+ * chevron.
+ */
+export function ListRow({ href, onClick, children }: { href?: string; onClick?: () => void; children: ReactNode }) {
+  const inside = (
+    <>
+      <span className="min-w-0 flex-1">{children}</span>
+      <ChevronRightIcon className="shrink-0 text-meta" />
+    </>
   );
+  if (href) {
+    return (
+      <li>
+        <Link href={href} className={ROW}>
+          {inside}
+        </Link>
+      </li>
+    );
+  }
+  if (onClick) {
+    return (
+      <li>
+        <button type="button" onClick={onClick} className={`${ROW} w-full text-left`}>
+          {inside}
+        </button>
+      </li>
+    );
+  }
+  return <li className={ROW}>{children}</li>;
 }

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Wordmark } from "@/components/Wordmark";
+import { HeaderBar } from "@/components/nav/HeaderBar";
 import { DemoTag } from "./DemoTag";
 
 const TABS = [
@@ -25,13 +25,16 @@ export function DemoFrame({
 }) {
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-800 bg-zinc-950">
-        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between px-5">
-          <Wordmark size={13} />
-          <span className="text-sm font-medium text-zinc-400">{clubName}</span>
-          <DemoTag />
-        </div>
-      </header>
+      {/* The app's header (#114), with the Demo tag where Profile would be: no gear, no Profile.
+          The tag is wider than Profile, so it sits 8px nearer the edge to stay clear of a long name. */}
+      <HeaderBar
+        club={<span className="block max-w-full truncate text-headline text-ink">{clubName}</span>}
+        right={
+          <span className="-mr-2">
+            <DemoTag />
+          </span>
+        }
+      />
 
       <div className="mx-auto w-full max-w-xl">
         <div className="mx-4 mt-2 rounded-card bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex items-start gap-3">

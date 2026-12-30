@@ -155,75 +155,100 @@ it("doesn't switch to the Club that's already open", () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-describe("Feedback for a Guest (#103)", () => {
-  const guest = (): MockSession => ({ user: { name: "Sam", role: "user", guest: true, email: null } });
+describe("the layout (#114)", () => {
+  /** The smallest element holding both. */
+  const commonParent = (a: HTMLElement, b: HTMLElement) => {
+    let el: HTMLElement | null = a.parentElement;
+    while (el && !el.contains(b)) el = el.parentElement;
+    return el!;
+  };
+  const classesOf = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
 
-  it("opens \"Add your email to send Feedback\" with the email form, not nothing", () => {
-    mockSession = guest();
-    render(<TopHeader clubName="Founders Club" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-
-    const sheet = screen.getByRole("dialog", { name: "Add your email to send Feedback" });
-    expect(within(sheet).getByRole("textbox", { name: "Email" })).toBeInTheDocument();
-    expect(within(sheet).getByRole("button", { name: "Email me a code" })).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Send Feedback" })).not.toBeInTheDocument();
-  });
-
-  it("opens Feedback once the email is added", async () => {
-    mockSession = guest();
-    fetchMock.mockImplementation(async (url: string) =>
-      url === "/api/account/email/code"
-        ? { ok: true, status: 200, json: async () => ({ ok: true }) }
-        : { ok: true, status: 200, json: async () => ({ message: "Your email is added.", signInToken: "t" }) },
+  it("puts the 12px zinc-300 wordmark on its own row above the Club, centred, 60px from each edge", () => {
+    render(<TopHeader clubName="Founders Club" clubs={[FOUNDERS, RIVERSIDE]} openClubId={FOUNDERS.id} />);
+    const wordmark = screen.getByText("Vector");
+    const club = screen.getByRole("button", { name: /Founders Club/ });
+    expect(wordmark).toHaveStyle({ fontSize: "12px" });
+    expect(wordmark).toHaveClass("text-sub");
+    expect(Boolean(wordmark.compareDocumentPosition(club) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(classesOf(commonParent(wordmark, club))).toEqual(
+      expect.arrayContaining(["absolute", "inset-x-15", "flex-col", "items-center", "justify-center"]),
     );
-    mockSignIn.mockImplementation(async () => {
-      mockSession = { user: { name: "Sam", role: "user", guest: false, email: "sam@example.com" } };
-      return { ok: true, error: undefined };
-    });
-    render(<TopHeader clubName="Founders Club" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-    const sheet = screen.getByRole("dialog", { name: "Add your email to send Feedback" });
-    fireEvent.change(within(sheet).getByRole("textbox", { name: "Email" }), { target: { value: "sam@example.com" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Email me a code" }));
-    fireEvent.change(await within(sheet).findByRole("textbox", { name: "Digit 1" }), { target: { value: "123456" } });
-    fireEvent.click(await screen.findByRole("button", { name: "Done" }));
-
-    const feedback = await screen.findByRole("dialog", { name: "Send Feedback" });
-    expect(feedback).toHaveTextContent("We'll reply to: sam@example.com");
-    expect(screen.queryByRole("dialog", { name: "Add your email to send Feedback" })).not.toBeInTheDocument();
   });
 
-  it("doesn't open Feedback when the sign-in with the new email didn't work", async () => {
-    mockSession = guest();
-    fetchMock.mockImplementation(async (url: string) =>
-      url === "/api/account/email/code"
-        ? { ok: true, status: 200, json: async () => ({ ok: true }) }
-        : { ok: true, status: 200, json: async () => ({ message: "Your email is added.", signInToken: "t" }) },
+  it("is 64px tall, with no line under it", () => {
+    render(<TopHeader clubName="Founders Club" />);
+    const header = screen.getByRole("banner");
+    expect(classesOf(header)).not.toContain("border-b");
+    expect(classesOf(header.firstElementChild!)).toContain("h-16");
+  });
+
+  it("shows the Club in 18px semibold zinc-50 with a zinc-400 chevron, cut short with \"…\" when long", () => {
+    render(<TopHeader clubName="The Riverside Tuesday Evening Pickleball Club" clubs={[FOUNDERS, RIVERSIDE]} openClubId={FOUNDERS.id} />);
+    const club = screen.getByRole("button", { name: /Riverside Tuesday/ });
+    const name = screen.getByText("The Riverside Tuesday Evening Pickleball Club");
+    expect(classesOf(name)).toEqual(expect.arrayContaining(["truncate", "text-headline", "text-ink"]));
+    expect(classesOf(club)).toEqual(expect.arrayContaining(["max-w-full", "min-w-0"]));
+    expect(classesOf(club.querySelector("svg")!)).toContain("text-meta");
+  });
+
+  it("cuts a long Club name short when it isn't a switcher too", () => {
+    mockSession = { user: { name: "Sam", role: "user", guest: true } };
+    render(<TopHeader clubName="The Riverside Tuesday Evening Pickleball Club" clubs={[FOUNDERS]} openClubId={FOUNDERS.id} />);
+    expect(screen.queryByRole("button", { name: /Riverside Tuesday/ })).not.toBeInTheDocument();
+    const name = screen.getByText("The Riverside Tuesday Evening Pickleball Club");
+    expect(classesOf(name)).toEqual(expect.arrayContaining(["truncate", "max-w-full", "text-headline", "text-ink"]));
+  });
+
+  it("holds the 13px wordmark alone when there's no Club yet", () => {
+    render(<TopHeader clubName={null} />);
+    const wordmark = screen.getByText("Vector");
+    expect(wordmark).toHaveStyle({ fontSize: "13px" });
+    expect(wordmark).toHaveClass("text-ink");
+  });
+
+  it("shows the Admin gear on the left to Admins: a 22px zinc-400 icon, 40px to tap", () => {
+    mockSession = { user: { name: "Sam Rivera", role: "admin" } };
+    render(<TopHeader clubName="Founders Club" />);
+    const gear = screen.getByRole("link", { name: "Admin" });
+    expect(gear).toHaveAttribute("href", "/admin");
+    expect(classesOf(gear)).toEqual(expect.arrayContaining(["size-10", "text-meta"]));
+    expect(gear.querySelector("svg")).toHaveAttribute("width", "22");
+    expect(Boolean(gear.compareDocumentPosition(screen.getByText("Vector")) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  });
+
+  it("shows no gear to anyone else", () => {
+    mockSession = { user: { name: "Sam Rivera", role: "user" } };
+    render(<TopHeader clubName="Founders Club" />);
+    expect(screen.queryByRole("link", { name: "Admin" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["Riley Chen", "RC"],
+    ["Riley", "R"],
+    ["kit van moss", "KV"],
+    ["  Jo   Lane ", "JL"],
+  ])("shows %s's initials, %s, on a round 36px zinc-800 Profile button", (name, initials) => {
+    render(<TopHeader clubName="Founders Club" playerName={name} />);
+    const profile = screen.getByRole("link", { name: "Profile" });
+    expect(profile).toHaveAttribute("href", "/profile");
+    expect(profile).toHaveTextContent(initials);
+    expect(profile.textContent).toBe(initials);
+    expect(classesOf(profile)).toEqual(
+      expect.arrayContaining(["size-9", "rounded-full", "bg-raised", "text-zinc-200", "text-caption", "font-semibold"]),
     );
-    mockSignIn.mockResolvedValue({ ok: false, error: "CredentialsSignin" });
-    render(<TopHeader clubName="Founders Club" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-    const sheet = screen.getByRole("dialog", { name: "Add your email to send Feedback" });
-    fireEvent.change(within(sheet).getByRole("textbox", { name: "Email" }), { target: { value: "sam@example.com" } });
-    fireEvent.click(within(sheet).getByRole("button", { name: "Email me a code" }));
-    fireEvent.change(await within(sheet).findByRole("textbox", { name: "Digit 1" }), { target: { value: "123456" } });
-    expect(await within(sheet).findByText(/Sign in with your email to carry on/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Done" }));
-
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens Feedback straight away for an Account with an email, as before", () => {
+  it("shows the user icon on the Profile button when there's no name to use", () => {
+    render(<TopHeader clubName="Founders Club" playerName={null} />);
+    const profile = screen.getByRole("link", { name: "Profile" });
+    expect(profile.textContent).toBe("");
+    expect(profile.querySelector("svg")).not.toBeNull();
+  });
+
+  it("has no Feedback button: Feedback is on Profile", () => {
     mockSession = { user: { name: "Sam", role: "user", guest: false, email: "sam@example.com" } };
     render(<TopHeader clubName="Founders Club" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Send feedback" }));
-
-    expect(screen.queryByRole("dialog", { name: /add your email/i })).not.toBeInTheDocument();
-    const feedback = screen.getByRole("dialog", { name: "Send Feedback" });
-    expect(feedback).toHaveTextContent("sam@example.com");
+    expect(screen.queryByRole("button", { name: "Send feedback" })).not.toBeInTheDocument();
   });
 });

@@ -14,12 +14,16 @@ function wordmarkStyle(size: number) {
   return { gap: Math.round(size * 0.45), dot, word };
 }
 
-export function Wordmark({ size }: { size: number }) {
+export function Wordmark({ size, muted = false }: {
+  size: number;
+  /** zinc-300 words instead of zinc-50, as above the Club in the header. */
+  muted?: boolean;
+}) {
   const { gap, dot, word } = wordmarkStyle(size);
   return (
     <span className="inline-flex shrink-0 items-center" style={{ gap }}>
       <span aria-hidden="true" className="rounded-full bg-action" style={dot} />
-      <span className="text-ink" style={word}>
+      <span className={muted ? "text-sub" : "text-ink"} style={word}>
         Vector
       </span>
     </span>

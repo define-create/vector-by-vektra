@@ -15,7 +15,7 @@ jest.mock("next/navigation", () => ({
   redirect: (to: string) => redirect(to),
 }));
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
-jest.mock("next-auth/react", () => ({ signOut: jest.fn() }));
+jest.mock("next-auth/react", () => ({ signOut: jest.fn(), useSession: () => ({ data: null }) }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({ prisma: {} }));
 
@@ -64,4 +64,6 @@ it("is linked from Profile", async () => {
   render(await ProfilePage());
 
   expect(screen.getByRole("link", { name: "Free forever" })).toHaveAttribute("href", "/free-forever");
+  // Beside "Send feedback", moved here from the header (#114).
+  expect(screen.getByRole("button", { name: "Send feedback" })).toBeInTheDocument();
 });

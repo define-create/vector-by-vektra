@@ -13,6 +13,7 @@ import { badgesHeldBy } from "@/lib/services/honours";
 import { BadgesHeld } from "@/components/players/BadgesHeld";
 import { ButtonLink } from "@/components/Button";
 import { List, ListRow } from "@/components/List";
+import { SendFeedback } from "@/components/nav/SendFeedback";
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);
@@ -74,8 +75,9 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      {/* What will always be free (#89) */}
+      {/* Feedback, moved here from the header (#114), and what will always be free (#89) */}
       <List className="mx-5 mb-3">
+        <SendFeedback />
         <ListRow href="/free-forever">
           <span className="text-sm text-zinc-200">Free forever</span>
         </ListRow>

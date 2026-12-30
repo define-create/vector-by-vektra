@@ -171,7 +171,7 @@ It is one piece, in [components/Wordmark.tsx](../components/Wordmark.tsx), sized
 
 ## The header
 
-The header is 64px tall:
+The header is 64px tall, with no line under it. Its frame is one piece, [components/nav/HeaderBar.tsx](../components/nav/HeaderBar.tsx), shared by the app and the Demo:
 
 - **Centre.** The wordmark (12px) is on its own row, above the Club switcher (18px semibold zinc-50, with a zinc-400 chevron). Both are centred on the screen. The centre keeps 60px from each edge, and a long Club name is cut short with "…".
 - **The Club switcher.** Tapping the Club opens a menu under it:
@@ -182,7 +182,9 @@ The header is 64px tall:
 - **Left.** The Admin gear (a 22px zinc-400 icon, 40px to tap) is shown to Admins only. Anyone else sees nothing there.
 - **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200). It is the one place initials appear.
 - **Feedback** is in Profile, not in the header.
-- **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone.
+- **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone, at 13px.
+- **With no name to use,** Profile shows the user icon in place of initials. The initials are the first letters of the first two words of the Player's name: RC for Riley Chen, R for Riley.
+- **The Demo** has the same header: the wordmark above the invented Club's name, and the Demo tag on the right, with no gear and no Profile.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
 - **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
 

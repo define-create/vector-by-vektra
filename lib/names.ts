@@ -20,3 +20,10 @@ export function tidyName(raw: unknown, max = MAX_NAME_LENGTH): string | null {
 export function andList(parts: string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
+
+/** The first letters of a name's first two words, such as "RC" for Riley Chen; null with no name. */
+export function initialsOf(name: string | null | undefined): string | null {
+  const words = (name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  if (words.length === 0) return null;
+  return words.map((w) => Array.from(w)[0].toUpperCase()).join("");
+}
