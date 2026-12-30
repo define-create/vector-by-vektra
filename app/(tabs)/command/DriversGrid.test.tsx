@@ -40,8 +40,9 @@ it("shows each change below its value, in the win or loss colour", () => {
   render(<DriversGridView data={data} />);
   expect(within(column("Win Rate")).getByText("↑ 4.0%")).toHaveClass("text-win");
   expect(within(column("Stability")).getByText("↓ 0.1")).toHaveClass("text-loss");
-  // No change worked out yet: a dash in the quiet colour.
-  expect(within(column("Form")).getByText("─")).toHaveClass("text-meta");
+  // No change worked out yet: a dash in the quiet colour, which screen readers hear as "No change".
+  expect(within(column("Form")).getByText("─")).toHaveAttribute("aria-hidden", "true");
+  expect(within(column("Form")).getByText("No change").parentElement).toHaveClass("text-meta");
 });
 
 it("has no sparklines and no second number for Form", () => {

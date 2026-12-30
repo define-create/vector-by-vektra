@@ -32,9 +32,9 @@ interface Props {
 
 const WIDTH = 350;
 const HEIGHT = 76;
-/** The line keeps clear of the top, and of the foot, where the fill fades out. */
+/** The line runs between these heights: clear of the top, and of the foot, where the fill fades out. */
 const TOP = 8;
-const LOW = 60;
+const BOTTOM = 60;
 
 /**
  * The Trajectory on Home (#139): the Rating over the last 15 Matches as an emerald-400 line over
@@ -50,7 +50,7 @@ export function TrajectoryGraph({ history }: Props) {
   const range = Math.max(...ratings) - min;
   const pts: Point[] = slice.map((h, i) => ({
     x: (i / (slice.length - 1)) * WIDTH,
-    y: range === 0 ? (TOP + LOW) / 2 : LOW - ((h.rating - min) / range) * (LOW - TOP),
+    y: range === 0 ? (TOP + BOTTOM) / 2 : BOTTOM - ((h.rating - min) / range) * (BOTTOM - TOP),
   }));
 
   const line = smoothPath(pts);

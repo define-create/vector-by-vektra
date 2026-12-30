@@ -31,7 +31,10 @@ it.each([
   [1030, "Near Club average"],
   [970, "Near Club average"],
   [969, "Below Club average"],
-])("a Rating of %i is tagged %s", (rating, words) => {
+  // As before #139: the gap is rounded as a distance, so 30.5 either way is outside Near.
+  [969.5, "Below Club average"],
+  [1030.5, "Above Club average"],
+])("a Rating of %d is tagged %s", (rating, words) => {
   render(<RatingCardView data={withRating(rating)} />);
   expect(screen.getByText(words)).toBeInTheDocument();
 });

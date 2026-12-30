@@ -37,9 +37,9 @@ export function MetricInfoSheet({ metric, tone = "app" }: Props) {
 
       {open && (
         <BottomSheet title={metric.label} label={`About ${metric.label}`} onClose={() => setOpen(false)}>
-          {metric.body && <p className="text-sm text-zinc-400 leading-relaxed">{metric.body}</p>}
-          {metric.note && <p className="mt-2 text-caption text-meta">{metric.note}</p>}
-          {metric.rows && (
+          {"body" in metric && <p className="text-sm text-zinc-400 leading-relaxed">{metric.body}</p>}
+          {"note" in metric && metric.note && <p className="mt-2 text-caption text-meta">{metric.note}</p>}
+          {"rows" in metric && (
             <div className="divide-y divide-hairline">
               {metric.rows.map((row) => (
                 <div key={row.name} className="py-3">

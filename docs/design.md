@@ -153,7 +153,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
   - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
-  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx).
+  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). The Disputed mark on a Match row keeps its own amber pill until the Match rows' marks change over to it.
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;

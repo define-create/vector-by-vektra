@@ -1,13 +1,20 @@
-/** A word or number and its plain explanation, shown in an ⓘ info sheet. */
-export interface MetricInfo {
-  label: string;
-  /** The explanation, in a few short sentences. */
-  body?: string;
-  /** A short note under it, in Caption. */
-  note?: string;
-  /** One row each for several words explained together, such as the Key Drivers. */
-  rows?: readonly { readonly name: string; readonly body: string }[];
-}
+/**
+ * A word or number and its plain explanation, shown in an ⓘ info sheet: a few short sentences,
+ * with a note under them, or a row each for several words explained together.
+ */
+export type MetricInfo =
+  | {
+      label: string;
+      /** The explanation, in a few short sentences. */
+      body: string;
+      /** A short note under it, in Caption. */
+      note?: string;
+    }
+  | {
+      label: string;
+      /** One row each for several words explained together, such as the Key Drivers. */
+      rows: readonly { readonly name: string; readonly body: string }[];
+    };
 
 /**
  * The ⓘ explanations of words a New Player meets (#105), in plain words that
