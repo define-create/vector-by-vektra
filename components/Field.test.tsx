@@ -91,6 +91,21 @@ describe("a field", () => {
     render(<Field label={<>Subject <span>(optional)</span></>} />);
     expect(screen.getByRole("textbox", { name: "Subject (optional)" })).toBeInTheDocument();
   });
+
+  it("can have a help line below it, in Caption zinc-400, that screen readers read with it", () => {
+    render(<Field label="Nickname" help="Other Players see it on Matches." />);
+    const field = screen.getByRole("textbox", { name: "Nickname" });
+    expect(field).toHaveAccessibleDescription("Other Players see it on Matches.");
+    const help = screen.getByText("Other Players see it on Matches.");
+    expect(labelBefore(field, help)).toBe(true);
+    expect(classesOf(help)).toEqual(expect.arrayContaining(["text-caption", "text-meta"]));
+  });
+
+  it("shows a problem in place of its help line", () => {
+    render(<Field label="Nickname" help="Other Players see it on Matches." problem="Type your nickname" />);
+    expect(screen.queryByText("Other Players see it on Matches.")).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Nickname" })).toHaveAccessibleDescription("Type your nickname");
+  });
 });
 
 describe("a search field", () => {

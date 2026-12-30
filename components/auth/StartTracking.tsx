@@ -51,7 +51,8 @@ export default function StartTracking() {
   return (
     <form onSubmit={start} className="flex flex-col gap-3">
       <Field
-        label={<>What&apos;s your nickname (visible to others)?</>}
+        label="Nickname"
+        help="Other Players see it on Matches and Leaderboards."
         placeholder="Your nickname"
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -63,7 +64,7 @@ export default function StartTracking() {
       <Button kind="main" full type="submit" disabled={busy}>
         Start tracking your games
       </Button>
-      <p className="text-center text-small text-meta">
+      <p className="text-center text-caption text-meta">
         No email needed. Add one later to keep your Account on every phone.
       </p>
     </form>

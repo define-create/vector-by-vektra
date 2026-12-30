@@ -12,6 +12,8 @@ type Labelled = {
   label: ReactNode;
   /** What is wrong, in words. It shows below the field, and screen readers read it with the field. */
   problem?: string | null;
+  /** A line below the field that says more about it, in Caption zinc-400. A problem shows in its place. */
+  help?: ReactNode;
   /** The screen's spacing only (margins, width), never colours or sizes. */
   className?: string;
 };
@@ -28,23 +30,24 @@ export const FIELD_TYPING = "focus:border-transparent focus:ring-2 focus:ring-ac
 export const FIELD_PROBLEM = "border-transparent ring-2 ring-rose-400 focus:ring-rose-400";
 
 /** The field's id, its look, and what tells screen readers about a problem. */
-function useWiring(id: string | undefined, problem: string | null | undefined, describedBy: string | undefined) {
+function useWiring(id: string | undefined, problem: string | null | undefined, help: ReactNode, describedBy: string | undefined) {
   const made = useId();
   const fieldId = id ?? made;
   const problemId = `${fieldId}-problem`;
+  const below = problem ? problemId : help ? `${fieldId}-help` : undefined;
   return {
     fieldId,
     problemId,
     look: problem ? FIELD_PROBLEM : FIELD_TYPING,
     aria: {
       "aria-invalid": problem ? true : undefined,
-      "aria-describedby": [describedBy, problem ? problemId : undefined].filter(Boolean).join(" ") || undefined,
+      "aria-describedby": [describedBy, below].filter(Boolean).join(" ") || undefined,
     },
   };
 }
 
-/** The label above, the field, and the problem's reason below. */
-function Frame({ fieldId, problemId, label, hideLabel, problem, className, children }: Labelled & {
+/** The label above, the field, and the problem's reason or the help line below. */
+function Frame({ fieldId, problemId, label, hideLabel, problem, help, className, children }: Labelled & {
   fieldId: string;
   problemId: string;
   hideLabel?: boolean;
@@ -56,43 +59,47 @@ function Frame({ fieldId, problemId, label, hideLabel, problem, className, child
         {label}
       </label>
       {children}
-      {problem && (
+      {problem ? (
         <p id={problemId} className="text-caption text-rose-400">
           {problem}
         </p>
-      )}
+      ) : help ? (
+        <p id={`${fieldId}-help`} className="text-caption text-meta">
+          {help}
+        </p>
+      ) : null}
     </div>
   );
 }
 
 /** A field: 48px tall, its label above it. */
-export function Field({ label, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & Omit<ComponentProps<"input">, "className">) {
-  const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
+export function Field({ label, problem, help, className, id, "aria-describedby": describedBy, ...rest }: Labelled & Omit<ComponentProps<"input">, "className">) {
+  const { fieldId, problemId, look, aria } = useWiring(id, problem, help, describedBy);
   return (
-    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} className={className}>
+    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} help={help} className={className}>
       <input id={fieldId} {...rest} {...aria} className={`h-12 ${BOX} ${look}`} />
     </Frame>
   );
 }
 
 /** A box for longer words, such as a message: a field that grows to the rows it is given. */
-export function TextArea({ label, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & Omit<ComponentProps<"textarea">, "className">) {
-  const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
+export function TextArea({ label, problem, help, className, id, "aria-describedby": describedBy, ...rest }: Labelled & Omit<ComponentProps<"textarea">, "className">) {
+  const { fieldId, problemId, look, aria } = useWiring(id, problem, help, describedBy);
   return (
-    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} className={className}>
+    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} help={help} className={className}>
       <textarea id={fieldId} {...rest} {...aria} className={`min-h-12 resize-none py-3 ${BOX} ${look}`} />
     </Frame>
   );
 }
 
 /** A field with the search icon at its start. */
-export function SearchField({ label, hideLabel, problem, className, id, "aria-describedby": describedBy, ...rest }: Labelled & {
+export function SearchField({ label, hideLabel, problem, help, className, id, "aria-describedby": describedBy, ...rest }: Labelled & {
   /** The label for screen readers only, where the screen already shows what the search is for (Admin's Teams, until its review; the Events tab's heading). */
   hideLabel?: boolean;
 } & Omit<ComponentProps<"input">, "className">) {
-  const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
+  const { fieldId, problemId, look, aria } = useWiring(id, problem, help, describedBy);
   return (
-    <Frame fieldId={fieldId} problemId={problemId} label={label} hideLabel={hideLabel} problem={problem} className={className}>
+    <Frame fieldId={fieldId} problemId={problemId} label={label} hideLabel={hideLabel} problem={problem} help={help} className={className}>
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-meta" />
         <input id={fieldId} type="text" {...rest} {...aria} className={`h-12 pl-11 ${BOX} ${look}`} />
@@ -102,10 +109,10 @@ export function SearchField({ label, hideLabel, problem, className, id, "aria-de
 }
 
 /** A picker, for choosing one of many: it looks like a field, with a chevron at its end. */
-export function Picker({ label, problem, className, id, "aria-describedby": describedBy, children, ...rest }: Labelled & Omit<ComponentProps<"select">, "className">) {
-  const { fieldId, problemId, look, aria } = useWiring(id, problem, describedBy);
+export function Picker({ label, problem, help, className, id, "aria-describedby": describedBy, children, ...rest }: Labelled & Omit<ComponentProps<"select">, "className">) {
+  const { fieldId, problemId, look, aria } = useWiring(id, problem, help, describedBy);
   return (
-    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} className={className}>
+    <Frame fieldId={fieldId} problemId={problemId} label={label} problem={problem} help={help} className={className}>
       <div className="relative">
         <select id={fieldId} {...rest} {...aria} className={`h-12 appearance-none pr-11 ${BOX} ${look}`}>
           {children}
