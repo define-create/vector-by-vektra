@@ -1,17 +1,11 @@
-import { getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
+import { getCommandData, type CommandData } from "@/lib/services/command";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TrajectoryGraph } from "@/components/command/TrajectoryGraph";
 import { RatingContext } from "@/components/command/RatingContext";
 import { METRIC_INFO } from "./helpers";
 
-export default async function RatingCard({
-  userId,
-  filter,
-}: {
-  userId: string;
-  filter?: CommandFilter;
-}) {
-  const data = await getCommandData(userId, filter);
+export default async function RatingCard({ userId }: { userId: string }) {
+  const data = await getCommandData(userId);
   return <RatingCardView data={data} />;
 }
 

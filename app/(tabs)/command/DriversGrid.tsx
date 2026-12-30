@@ -1,15 +1,9 @@
-import { getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
+import { getCommandData, type CommandData } from "@/lib/services/command";
 import { DriverTile } from "@/components/command/DriverTile";
 import { METRIC_INFO, pct, signedFixed, ciToFormState } from "./helpers";
 
-export default async function DriversGrid({
-  userId,
-  filter,
-}: {
-  userId: string;
-  filter?: CommandFilter;
-}) {
-  const data = await getCommandData(userId, filter);
+export default async function DriversGrid({ userId }: { userId: string }) {
+  const data = await getCommandData(userId);
   return <DriversGridView data={data} />;
 }
 

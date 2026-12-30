@@ -109,7 +109,7 @@ export default function MatchupsClient({
   /** Counts Try again, so the same Players are asked for again. */
   const [attempt, setAttempt] = useState(0);
 
-  // Collapse by default when all players are pre-populated (long-press from Command screen).
+  // Collapse by default when all players are pre-populated (See the Matchup on a Match's page).
   // Expand by default when the user navigates from the bottom nav with no pre-selection.
   const [isCollapsed, setIsCollapsed] = useState(
     initialPartner !== null && initialOpp1 !== null && initialOpp2 !== null,

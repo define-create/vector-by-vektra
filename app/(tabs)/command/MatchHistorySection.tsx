@@ -1,43 +1,28 @@
-import { filterIsOn, getCommandData, type CommandFilter, type CommandData } from "@/lib/services/command";
+import { getCommandData, type CommandData } from "@/lib/services/command";
 import { disputedMatchIds } from "@/lib/services/disputes";
-import { FilterChip } from "@/components/command/FilterChip";
 import { RecentPerformanceDots } from "@/components/command/RecentPerformanceDots";
 import { MatchHistoryList } from "@/components/command/MatchHistoryList";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { METRIC_INFO, pct } from "./helpers";
 
-export default async function MatchHistorySection({
-  userId,
-  filter,
-}: {
-  userId: string;
-  filter?: CommandFilter;
-}) {
-  const [data, disputed] = await Promise.all([getCommandData(userId, filter), disputedMatchIds(userId)]);
-  return <MatchHistoryView data={data} disputedIds={[...disputed]} filter={filter} />;
+export default async function MatchHistorySection({ userId }: { userId: string }) {
+  const [data, disputed] = await Promise.all([getCommandData(userId), disputedMatchIds(userId)]);
+  return <MatchHistoryView data={data} disputedIds={[...disputed]} />;
 }
 
-/**
- * The card itself, for data from any source. The demo shows it without the
- * filter, which opens the signed-in Home (#74).
- */
+/** Home's Matches, for data from any source: the Demo shows them too (#74). */
 export function MatchHistoryView({
   data,
   disputedIds = [],
-  filter,
-  showFilter = true,
   opensMatches = true,
 }: {
   data: CommandData;
   disputedIds?: string[];
-  filter?: CommandFilter;
-  showFilter?: boolean;
   /** Whether tapping a Match opens its page; the Demo has none. */
   opensMatches?: boolean;
 }) {
   return (
     <div className="px-5 pb-5 flex flex-col gap-4 pt-4">
-      {showFilter && <FilterChip filter={filter} />}
 
       {data.recentMatchHistory.length > 0 && (
         <div>
@@ -56,7 +41,6 @@ export function MatchHistoryView({
       <MatchHistoryList
         matches={data.recentMatchHistory}
         disputedIds={disputedIds}
-        filtered={filterIsOn(filter)}
         opensMatches={opensMatches}
       />
     </div>

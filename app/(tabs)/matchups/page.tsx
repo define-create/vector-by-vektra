@@ -31,7 +31,7 @@ export default async function MatchupsPage({
 
   const recentOpponentList = await recentOpponents(databaseSource, myPlayer.id, { skipOptedOut: true });
 
-  // Pre-population from URL params (e.g., long-press from Command screen)
+  // Pre-population from URL params (e.g., See the Matchup on a Match's page)
   const params = await searchParams;
   const p2Id = typeof params.player2 === "string" ? params.player2 : undefined;
   const p3Id = typeof params.player3 === "string" ? params.player3 : undefined;

@@ -1,4 +1,5 @@
 import { WinLossMark } from "@/components/WinLossMark";
+import { ratingChangeLabel } from "@/lib/match-words";
 
 export type ScoreboardTeam = {
   won: boolean;
@@ -7,12 +8,6 @@ export type ScoreboardTeam = {
   /** The Team's points in each Game, in order. */
   points: number[];
 };
-
-/** A Rating change as "+12" or "−10", with a real minus sign. */
-function signed(change: number): string {
-  const r = Math.round(change);
-  return r >= 0 ? `+${r}` : `−${-r}`;
-}
 
 /** One Game's column is 34px wide, so up to 3 Games fit beside the names on a phone. */
 const COLUMN = "w-8.5 shrink-0 text-center";
@@ -48,7 +43,7 @@ export function Scoreboard({ teams }: { teams: [ScoreboardTeam, ScoreboardTeam] 
                   {p.change != null && (
                     <>
                       {" "}
-                      <span className={`text-caption font-medium ${p.change >= 0 ? "text-win" : "text-loss"}`}>{signed(p.change)}</span>
+                      <span className={`text-caption font-medium ${p.change >= 0 ? "text-win" : "text-loss"}`}>{ratingChangeLabel(p.change)}</span>
                     </>
                   )}
                 </p>

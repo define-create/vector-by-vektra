@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { type CommandFilter } from "@/lib/services/command";
 import { getNewPlayerState, type NewPlayerState } from "@/lib/services/preview-mode";
 import { getLastEvent } from "@/lib/services/club-home";
 import { prisma } from "@/lib/db";
@@ -32,21 +31,12 @@ import {
 export default async function CommandPage({
   searchParams,
 }: {
-  searchParams: Promise<{ from?: string; to?: string; tag?: string; askedAbout?: string }>;
+  searchParams: Promise<{ askedAbout?: string }>;
 }) {
   const session = await getServerSession(authOptions);
   if (!session?.user?.id) redirect("/start");
 
   const params = await searchParams;
-
-  const filter: CommandFilter | undefined =
-    params.from || params.to || params.tag
-      ? {
-          from: params.from ? new Date(params.from) : undefined,
-          to: params.to ? new Date(params.to) : undefined,
-          tag: params.tag,
-        }
-      : undefined;
 
   const userId = session.user.id;
   // A New Player (fewer than 5 Matches, or no Player yet) sees what comes
@@ -78,11 +68,11 @@ export default async function CommandPage({
       ) : (
         <>
           <Suspense fallback={<RatingCardSkeleton />}>
-            <RatingCard userId={userId} filter={filter} />
+            <RatingCard userId={userId} />
           </Suspense>
 
           <Suspense fallback={<DriversGridSkeleton />}>
-            <DriversGrid userId={userId} filter={filter} />
+            <DriversGrid userId={userId} />
           </Suspense>
 
           <div className="border-t border-zinc-800/40" />
@@ -101,11 +91,11 @@ export default async function CommandPage({
       {hasMatches && (
         <>
           <Suspense fallback={<MatchHistorySectionSkeleton />}>
-            <MatchHistorySection userId={userId} filter={filter} />
+            <MatchHistorySection userId={userId} />
           </Suspense>
 
           <Suspense fallback={<EditableMatchesSkeleton />}>
-            <EditableMatchesSection userId={userId} filter={filter} />
+            <EditableMatchesSection userId={userId} />
           </Suspense>
         </>
       )}

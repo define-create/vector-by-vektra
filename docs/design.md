@@ -499,3 +499,7 @@ These styles are new or changed from before:
 - **Disputing, editing and accepting from a Match's page:**
   - before: Dispute in the Recorded-for-you card, Edit in Today's Matches, and Accept in the Disputes card; a Match's page showed a Dispute as "<Nickname> says the right result is: …" with when it was raised;
   - now: the page ends with "Dispute the score" or "Edit the score" when the Player can do that, and its Dispute notice says "<Nickname> disputes the score", with Accept for the Recorder. The Home cards keep theirs until Home's marks and notices replace them.
+- **Home's Recent Matches:**
+  - before: a filter button ("All Matches", which opened a sheet of dates and Events), then up to 20 Matches, each a line of the date, WIN or LOSS, "Rating Δ" and the score, over "with … · vs. …" in small grey words;
+  - now: the label "Recent Matches" and the 5 newest Matches as Match rows in a list. The filter is gone. A Disputed Match keeps its mark on a third line until the status tag replaces it.
+  - **New:** the Match row in use.
