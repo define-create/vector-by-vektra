@@ -228,8 +228,9 @@ describe("the layout (#114)", () => {
     ["Riley", "R"],
     ["kit van moss", "KV"],
     ["  Jo   Lane ", "JL"],
+    ["(Riley) - Chen", "RC"],
   ])("shows %s's initials, %s, on a round 36px zinc-800 Profile button", (name, initials) => {
-    render(<TopHeader clubName="Founders Club" playerName={name} />);
+    render(<TopHeader clubName="Founders Club" nickname={name} />);
     const profile = screen.getByRole("link", { name: "Profile" });
     expect(profile).toHaveAttribute("href", "/profile");
     expect(profile).toHaveTextContent(initials);
@@ -239,8 +240,8 @@ describe("the layout (#114)", () => {
     );
   });
 
-  it("shows the user icon on the Profile button when there's no name to use", () => {
-    render(<TopHeader clubName="Founders Club" playerName={null} />);
+  it.each([null, "", "  ", "--"])("shows the user icon on the Profile button when there's no name to use (%p)", (name) => {
+    render(<TopHeader clubName="Founders Club" nickname={name} />);
     const profile = screen.getByRole("link", { name: "Profile" });
     expect(profile.textContent).toBe("");
     expect(profile.querySelector("svg")).not.toBeNull();

@@ -21,9 +21,15 @@ export function andList(parts: string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** The first letters of a name's first two words, such as "RC" for Riley Chen; null with no name. */
+/**
+ * The first letters of a name's first two words, such as "RC" for Riley Chen, skipping anything
+ * that isn't a letter or digit; null with nothing to use.
+ */
 export function initialsOf(name: string | null | undefined): string | null {
-  const words = (name ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 2);
-  if (words.length === 0) return null;
-  return words.map((w) => Array.from(w)[0].toUpperCase()).join("");
+  const firsts = (name ?? "")
+    .split(/\s+/)
+    .map((word) => word.match(/[\p{L}\p{N}]/u)?.[0])
+    .filter((first): first is string => Boolean(first))
+    .slice(0, 2);
+  return firsts.length > 0 ? firsts.join("").toUpperCase() : null;
 }

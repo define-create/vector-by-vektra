@@ -19,18 +19,18 @@ export default function TopHeader({
   clubs = [],
   openClubId = null,
   closed = false,
-  playerName = null,
+  nickname = null,
 }: {
   clubName: string | null;
   clubs?: ClubChoice[];
   openClubId?: string | null;
   closed?: boolean;
-  /** The Player's name, for the initials on the Profile button. */
-  playerName?: string | null;
+  /** The Player's Nickname, for the initials on the Profile button. */
+  nickname?: string | null;
 }) {
   const { data: session, update } = useSession();
   const isAdmin = session?.user?.role === "admin";
-  const initials = initialsOf(playerName);
+  const initials = initialsOf(nickname);
 
   return (
     <HeaderBar

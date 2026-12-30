@@ -9,9 +9,7 @@ import { deviceTimeZone } from "@/lib/time/club-day";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { ChevronDownIcon } from "@/components/VectorIcons";
-
-/** The Club's name in the header: 18px semibold zinc-50, cut short with "…" when long. */
-const NAME = "truncate text-headline text-ink";
+import { CLUB_NAME_CLASS } from "@/components/nav/HeaderBar";
 
 /**
  * The open Club's name at the top of the screen (#78). It opens a list of the
@@ -45,7 +43,7 @@ export function ClubSwitcher({
   const [startError, setStartError] = useState<string | null>(null);
 
   if (clubs.length === 0 || (clubs.length === 1 && !canStart)) {
-    return <span className={`block max-w-full ${NAME}`}>{clubName}</span>;
+    return <span className={CLUB_NAME_CLASS}>{clubName}</span>;
   }
 
   function close() {
@@ -108,7 +106,7 @@ export function ClubSwitcher({
         disabled={switching}
         className="flex min-w-0 max-w-full items-center gap-1 disabled:opacity-50"
       >
-        <span className={NAME}>{clubName ?? ""}</span>
+        <span className={CLUB_NAME_CLASS}>{clubName ?? ""}</span>
         <ChevronDownIcon size={18} className="shrink-0 text-meta" />
       </button>
       {open && (

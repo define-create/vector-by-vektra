@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { HeaderBar } from "@/components/nav/HeaderBar";
+import { CLUB_NAME_CLASS, HeaderBar } from "@/components/nav/HeaderBar";
 import { DemoTag } from "./DemoTag";
 
 const TABS = [
@@ -28,7 +28,7 @@ export function DemoFrame({
       {/* The app's header (#114), with the Demo tag where Profile would be: no gear, no Profile.
           The tag is wider than Profile, so it sits 8px nearer the edge to stay clear of a long name. */}
       <HeaderBar
-        club={<span className="block max-w-full truncate text-headline text-ink">{clubName}</span>}
+        club={<span className={CLUB_NAME_CLASS}>{clubName}</span>}
         right={
           <span className="-mr-2">
             <DemoTag />

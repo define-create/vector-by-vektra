@@ -27,7 +27,6 @@ it("puts the wordmark above the invented Club's name, centred, with the Demo tag
   expect(centre).not.toBeNull();
   expect(centre).toContainElement(club);
   const tag = screen.getByText("Demo", { selector: "header span" });
-  expect(tag).toHaveTextContent("Demo");
   expect(centre).not.toContainElement(tag as HTMLElement);
 });
 

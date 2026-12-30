@@ -104,3 +104,13 @@ export async function findOrCreateShadowPlayer(
 
   return prisma.player.create({ data: unclaimedPlayerData(normalised, clubId) });
 }
+
+/** The Nickname an Account goes by: its Player's, or the name it gave before it had one. */
+export async function nicknameOf(db: PrismaClient, userId: string): Promise<string | null> {
+  const user = await db.user.findUnique({
+    where: { id: userId },
+    select: { displayName: true, player: { select: { displayName: true, deletedAt: true } } },
+  });
+  const player = user?.player && !user.player.deletedAt ? user.player : null;
+  return player?.displayName ?? user?.displayName ?? null;
+}

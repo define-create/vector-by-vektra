@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/Wordmark";
 
+/** The Club's name in the header: 18px semibold zinc-50, cut short with "…" when long. */
+export const CLUB_NAME_CLASS = "block max-w-full truncate text-headline text-ink";
+
 /**
  * The header's frame (docs/design.md), for the app and the Demo: 64px tall, the wordmark on its
  * own row above the Club, both centred on the screen, with a 40px place on the left and one on

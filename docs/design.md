@@ -167,7 +167,7 @@ The wordmark is used in all of these places:
 - the shared Podium page;
 - both share pictures.
 
-It is one piece, in [components/Wordmark.tsx](../components/Wordmark.tsx), sized by its letters: 13px in a top bar, 12px above the Club in the header, and 28px in the share pictures. The word is written "Vector" and shown in capitals by its style, so screen readers say the name rather than spell it.
+It is one piece, in [components/Wordmark.tsx](../components/Wordmark.tsx), sized by its letters: 13px in a top bar and alone in the header before there's a Club, 12px above the Club in the header, and 28px in the share pictures. The word is written "Vector" and shown in capitals by its style, so screen readers say the name rather than spell it.
 
 ## The header
 
@@ -183,7 +183,7 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 - **Right.** Profile is a round 36px zinc-800 button with the Player's initials (13px semibold, zinc-200). It is the one place initials appear.
 - **Feedback** is in Profile, not in the header.
 - **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone, at 13px.
-- **With no name to use,** Profile shows the user icon in place of initials. The initials are the first letters of the first two words of the Player's name: RC for Riley Chen, R for Riley.
+- **With no name to use,** Profile shows the user icon in place of initials. The initials are the first letters of the first two words of the Player's Nickname: RC for Riley Chen, R for Riley.
 - **The Demo** has the same header: the wordmark above the invented Club's name, and the Demo tag on the right, with no gear and no Profile.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
 - **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
