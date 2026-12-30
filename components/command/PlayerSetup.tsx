@@ -85,29 +85,29 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
   const router = useRouter();
 
   // New here? — start fresh
-  const [displayName, setDisplayName] = useState(userDisplayName);
+  const [nickname, setNickname] = useState(userDisplayName);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [warningProfiles, setWarningProfiles] = useState<Player[]>([]);
   const [warningDismissed, setWarningDismissed] = useState(false);
-  const debouncedDisplayName = useDebounce(displayName, 400);
+  const debouncedNickname = useDebounce(nickname, 400);
 
   // Warning: watch the Nickname for Unclaimed Players with a similar name
   useEffect(() => {
-    if (!debouncedDisplayName.trim()) {
+    if (!debouncedNickname.trim()) {
       setWarningProfiles([]);
       return;
     }
     fetch(
-      `/api/players/search?q=${encodeURIComponent(debouncedDisplayName)}&unclaimed=true&includeStats=true`,
+      `/api/players/search?q=${encodeURIComponent(debouncedNickname)}&unclaimed=true&includeStats=true`,
     )
       .then((r) => r.json())
       .then((data: { players: Player[] }) => setWarningProfiles(data.players ?? []))
       .catch(() => setWarningProfiles([]));
-  }, [debouncedDisplayName]);
+  }, [debouncedNickname]);
 
   async function handleCreate() {
-    const name = displayName.trim();
+    const name = nickname.trim();
     if (!name) return;
     setCreating(true);
     setCreateError(null);
@@ -162,16 +162,16 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
             placeholder="Your nickname"
             autoComplete="nickname"
             maxLength={MAX_NAME_LENGTH}
-            value={displayName}
+            value={nickname}
             onChange={(e) => {
-              setDisplayName(e.target.value);
+              setNickname(e.target.value);
               setCreateError(null);
               setWarningDismissed(false);
             }}
             problem={createError}
           />
 
-          {/* Warning — similar unclaimed profiles found */}
+          {/* Warning — Unclaimed Players with a similar name */}
           {warningProfiles.length > 0 && !warningDismissed && (
             <Notice
               kind="warning"
@@ -209,7 +209,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
               kind="main"
               full
               onClick={handleCreate}
-              disabled={creating || !displayName.trim()}
+              disabled={creating || !nickname.trim()}
             >
               {creating ? "Creating…" : "Create my Player"}
             </Button>
