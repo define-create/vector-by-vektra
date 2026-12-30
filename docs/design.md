@@ -272,6 +272,10 @@ Tapping a Match row anywhere opens the Match's own page, in the tab where it was
 - the top bar of a page opened from a tab, titled "Match";
 - the Event's name in the Headline style, with the date below it in Caption. A Match of more than one Game adds the number of Games, as in "Dec 12 · 3 Games". A Match with no Event has its date as the headline, with "3 Games" under it when it has more than one Game;
 - while a Dispute is open, a Warning notice: who disputes the score, the score they say is right, their note, and that the Match counts as recorded until the Dispute is settled. For the Match's Recorder, it ends with "Accept" and that score, as a Small button;
+  - its title is "<Nickname> disputes the score", or "You dispute the score" for the Player who disputes it;
+  - the score they say is right is in the scoreboard's order, as in "They say Riley & Jo 7–11 Lee & Kit, not 11–7." The recorded score follows "not" only when the Players stay where they were; a Dispute that changes Players just names them. Their note goes on a line of its own, in quotation marks;
+  - then who settles it: "Accept by midnight, or an Admin settles it." for the Recorder on the day they recorded it, "<Recorder> can accept it by midnight, or an Admin settles it." for anyone else that day, and "An Admin settles it." after that. "Until then the Match counts as recorded." follows;
+  - Accept opens the corrected Match's page, since accepting replaces this Match with it;
 - the **scoreboard**, a card with a row for each Team, the winners first, with a hairline between them:
   - the round W or L, big: 34px, with 14px bold letters, in the colours of the small one;
   - the two Players' Nicknames (15px), each followed by its Rating change (13px medium, win or loss colour), with a real minus sign, as in "−10". The winners' names are semibold zinc-50, the others zinc-300. A Rating change the Ratings don't have yet is left out;
@@ -280,7 +284,7 @@ Tapping a Match row anywhere opens the Match's own page, in the tab where it was
   - the winners are the Team that won more Games; a Match whose Games are split evenly goes to the Team with more points;
 - "Recorded by", the Recorder's Nickname (or "you") and when, in Caption, as in "Recorded by Jo Park today at 10:42 AM.";
 - "See the Matchup", a list row in a card, with the users icon (20px zinc-400), "See the Matchup" (15px semibold) and the two Teams below it in Caption zinc-400, cut short with "…", ending in a chevron. It opens Stats › Matchup with the four Players picked. Only the Match's four Players see it, since a Matchup starts from your own Player;
-- at the bottom, the one thing the Player can do on it, if there is one: a Caption line, then a secondary button.
+- at the bottom, the one thing the Player can do on it, if there is one: a Caption line (centred, zinc-400), then a full-width secondary button, at the bottom of the screen when the page is shorter than it.
   - On a Match someone else recorded for them, up to 7 days after its date and if it hasn't been disputed: "Wrong score? You can dispute it until" and the last day, then "Dispute the score".
   - On a Match they recorded today: "You can edit it until midnight. After that, ask an Admin.", then "Edit the score".
 
@@ -492,3 +496,6 @@ These styles are new or changed from before:
   - now: the top bar titled "Match" with the tab bar under the page, the Event and date, the scoreboard, "Recorded by", and See the Matchup.
   - **Home's Recent Matches:** tapping a row opens its Match's page. The long-press that opened the Matchup is gone, since See the Matchup is on the page. The rows keep their look until they become Match rows.
   - **New:** the big W or L, the scoreboard, and the top bar's title in place of the wordmark.
+- **Disputing, editing and accepting from a Match's page:**
+  - before: Dispute in the Recorded-for-you card, Edit in Today's Matches, and Accept in the Disputes card; a Match's page showed a Dispute as "<Nickname> says the right result is: …" with when it was raised;
+  - now: the page ends with "Dispute the score" or "Edit the score" when the Player can do that, and its Dispute notice says "<Nickname> disputes the score", with Accept for the Recorder. The Home cards keep theirs until Home's marks and notices replace them.

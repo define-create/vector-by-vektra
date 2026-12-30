@@ -42,6 +42,41 @@ export function disputeBar(
 
 type Games = { team1Score: number; team2Score: number }[];
 
+/** A Team of a proposed result: its Players (an existing one's id, or null for a new name) and points. */
+export interface ProposedSide {
+  players: { playerId: string | null; name: string }[];
+  points: number;
+}
+
+/**
+ * A proposed result in the order a Match's two Teams are shown (their Players' ids, in order):
+ * "Riley & Jo 7–11 Lee & Kit", and its score alone, "7–11". Each proposed Team goes against the
+ * shown Team it shares more Players with. `samePlayers` says it keeps every Player where they were.
+ */
+export function proposalAsShown(
+  shown: [string[], string[]],
+  sides: [ProposedSide, ProposedSide],
+): { text: string; score: string; samePlayers: boolean } {
+  const shared = (side: ProposedSide, ids: string[]) => side.players.filter((p) => p.playerId && ids.includes(p.playerId)).length;
+  const lead = shared(sides[0], shown[0]) - shared(sides[1], shown[0]);
+  const turned = lead < 0 || (lead === 0 && sides[1].players.some((p) => p.playerId === shown[0][0]));
+  const [first, second] = turned ? [sides[1], sides[0]] : sides;
+  // Each Team's Players in the order they're shown, any new one last.
+  const place = (ids: string[]) => (p: ProposedSide["players"][number]) => {
+    const i = p.playerId ? ids.indexOf(p.playerId) : -1;
+    return i < 0 ? ids.length : i;
+  };
+  const names = (side: ProposedSide, ids: string[]) =>
+    [...side.players].sort((a, b) => place(ids)(a) - place(ids)(b)).map((p) => p.name).join(" & ");
+  const same = (side: ProposedSide, ids: string[]) => side.players.length === ids.length && shared(side, ids) === ids.length;
+  const score = `${first.points}–${second.points}`;
+  return {
+    text: `${names(first, shown[0])} ${score} ${names(second, shown[1])}`,
+    score,
+    samePlayers: same(first, shown[0]) && same(second, shown[1]),
+  };
+}
+
 /** "Sam & Jordan beat Riley & Casey 11–7", with every Game's score from the winners' side. */
 export function resultText(team1: string[], team2: string[], games: Games): string {
   const won = games.filter((g) => g.team1Score > g.team2Score).length;

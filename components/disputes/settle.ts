@@ -11,7 +11,8 @@ export interface SettleRequest {
 }
 
 export type SettleReply =
-  | { kind: "settled"; message: string }
+  /** `correctionId`: the corrected Match that replaces it, if one does. */
+  | { kind: "settled"; message: string; correctionId: string | null }
   | { kind: "duplicate"; text: string }
   | { kind: "refused"; message: string };
 
@@ -45,7 +46,7 @@ export async function sendSettlement(url: string, request: SettleRequest): Promi
       const message = alreadyRight
         ? "Accepted. The Match already had this result, so nothing changed."
         : (DONE[data.outcome ?? ""] ?? "Settled.");
-      return { kind: "settled", message };
+      return { kind: "settled", message, correctionId: data.correctionId ?? null };
     }
     const message = data.message ?? FAILED;
     if (data.error !== "duplicate_match") return { kind: "refused", message };

@@ -8,7 +8,7 @@
 
 import { Prisma, type DisputeStatus, type PrismaClient } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db";
-import { resultText } from "@/lib/dispute";
+import { resultText, type ProposedSide } from "@/lib/dispute";
 import { writeAuditEvent } from "@/lib/services/audit";
 
 /** For a Match query: its open Dispute, and any that expired. Either bars a new one. */
@@ -50,6 +50,10 @@ export function matchResult(match: Prisma.MatchGetPayload<{ select: typeof MATCH
   return resultText(namesOf(1), namesOf(2), match.games);
 }
 
+/** A Player of a proposed result: an existing one's Nickname, or a new name marked "(new)". */
+const proposedName = (p: { player: { displayName: string } | null; newName: string | null }) =>
+  p.player?.displayName ?? `${p.newName ?? "Unknown"} (new)`;
+
 type DisputeRow = Prisma.DisputeGetPayload<{ select: typeof DISPUTE_SELECT }>;
 
 export interface OpenDispute {
@@ -65,7 +69,7 @@ export function toOpenDispute(row: DisputeRow): OpenDispute {
   const team = (n: number) =>
     row.players
       .filter((p) => p.team === n)
-      .map((p) => p.player?.displayName ?? `${p.newName ?? "Unknown"} (new)`)
+      .map(proposedName)
       .sort();
   return {
     id: row.id,
@@ -117,9 +121,29 @@ export async function raiseDispute(matchId: string, userId: string, proposal: Pr
   }
 }
 
-export async function getOpenDispute(matchId: string): Promise<OpenDispute | null> {
-  const row = await prisma.dispute.findFirst({ where: { matchId, status: "open" }, select: DISPUTE_SELECT });
-  return row && toOpenDispute(row);
+/** An open Dispute as a Match's page shows it (#136): also who raised it, and its two Teams. */
+export interface DisputeOnMatch extends OpenDispute {
+  raisedByUserId: string;
+  /** The proposed result: its Team 1, then its Team 2. */
+  sides: [ProposedSide, ProposedSide];
+}
+
+const DISPUTE_ON_MATCH_SELECT = {
+  ...DISPUTE_SELECT,
+  raisedByUserId: true,
+  players: { select: { team: true, playerId: true, newName: true, player: { select: { displayName: true } } } },
+} as const;
+
+export async function getOpenDispute(matchId: string): Promise<DisputeOnMatch | null> {
+  const row = await prisma.dispute.findFirst({ where: { matchId, status: "open" }, select: DISPUTE_ON_MATCH_SELECT });
+  if (!row) return null;
+  const side = (team: number, points: number): ProposedSide => ({
+    points,
+    players: row.players
+      .filter((p) => p.team === team)
+      .map((p) => ({ playerId: p.playerId, name: proposedName(p) })),
+  });
+  return { ...toOpenDispute(row), raisedByUserId: row.raisedByUserId, sides: [side(1, row.team1Score), side(2, row.team2Score)] };
 }
 
 /** An open Dispute as an Admin settles it (#48). */

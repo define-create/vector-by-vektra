@@ -10,7 +10,6 @@ import React from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import EditableMatchesList from "./EditableMatchesList";
 import { MatchHistoryList } from "./MatchHistoryList";
-import OpenDisputeCard from "./OpenDisputeCard";
 import RecordedForYouList from "./RecordedForYouList";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import HistoryCard from "@/components/matchups/HistoryCard";
@@ -114,21 +113,4 @@ it("marks Recorded for you, and offers Dispute only where it's possible", () => 
   expect(within(second!).getByRole("link", { name: "Dispute the loss 9–11 with Blake" })).toHaveAttribute("href", "/enter/dispute/m2");
   expect(within(third!).queryByRole("link")).not.toBeInTheDocument();
   expect(screen.getAllByText("Dispute")).toHaveLength(1);
-});
-
-it("shows the other Players who disputes it, the proposal and the note", () => {
-  render(
-    <OpenDisputeCard
-      raisedBy="Casey"
-      raisedAt={new Date(DATE)}
-      proposed="Casey & Drew beat Avery & Blake 11–9"
-      note="We won this one"
-      now={new Date(DATE)}
-    />,
-  );
-  const card = screen.getByRole("region", { name: "Disputed" });
-  expect(card).toHaveTextContent("Disputed");
-  expect(card).toHaveTextContent("Casey says the right result is: Casey & Drew beat Avery & Blake 11–9");
-  expect(card).toHaveTextContent("“We won this one”");
-  expect(card).toHaveTextContent("Raised today at 1:00 PM. The Match keeps counting until the Dispute is settled.");
 });

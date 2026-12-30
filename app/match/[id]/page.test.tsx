@@ -1,20 +1,23 @@
 /**
  * A Match's page (#135, docs/design.md › A Match's page): the top bar titled "Match" with Back,
  * the Event and date, the scoreboard, Recorded by and See the Matchup, with the tab bar under it.
- * Who can open it stays as before. Every name is made up.
+ * Who can open it stays as before. At the bottom, the one thing the Player can do on it, and while a
+ * Dispute is open, a Warning notice with Accept for the Recorder (#136). Every name is made up.
  * @jest-environment jsdom
  */
 
 import "@testing-library/jest-dom";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 const push = jest.fn();
 const back = jest.fn();
+const replace = jest.fn();
+const refresh = jest.fn();
 const redirect = jest.fn((to: string) => {
   throw new Error(`redirect:${to}`);
 });
 jest.mock("next/navigation", () => ({
-  useRouter: () => ({ push, back, refresh: jest.fn() }),
+  useRouter: () => ({ push, back, replace, refresh }),
   usePathname: () => "/match/m-1",
   redirect: (to: string) => redirect(to),
 }));
@@ -27,7 +30,7 @@ jest.mock("@/lib/db", () => ({
   },
 }));
 jest.mock("@/lib/services/open-club", () => ({ seesClub: jest.fn(), actsAsAdminOf: jest.fn() }));
-jest.mock("@/lib/services/disputes", () => ({ getOpenDispute: jest.fn() }));
+jest.mock("@/lib/services/disputes", () => ({ getOpenDispute: jest.fn(), BARRING_DISPUTES: {} }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
@@ -89,6 +92,27 @@ function meets(row: Record<string, unknown>, where: Record<string, unknown>): bo
 const latestFirst = (a: Snapshot, b: Snapshot) =>
   b.matchDate.getTime() - a.matchDate.getTime() || b.match.createdAt.getTime() - a.match.createdAt.getTime();
 
+/**
+ * An open Dispute by Kit: Lee and Kit won 11–7, they say, where Riley and Jo's 11–7 win is
+ * recorded. The proposal lists the disputer's Team first.
+ */
+function aDispute(extra: Record<string, unknown> = {}) {
+  const side = (points: number, ...players: (typeof PLAYERS)[keyof typeof PLAYERS][]) => ({
+    points,
+    players: players.map((p) => ({ playerId: p.id, name: p.displayName })),
+  });
+  return {
+    id: "d-1",
+    raisedAt: new Date("2026-12-30T14:00:00Z"),
+    raisedBy: "Kit Moss",
+    raisedByUserId: "u-kit",
+    proposed: "Kit Moss & Lee Ortiz beat Jo Park & Riley Chen 11–7",
+    note: "Game 1 was ours.",
+    sides: [side(11, PLAYERS.lee, PLAYERS.kit), side(7, PLAYERS.riley, PLAYERS.jo)],
+    ...extra,
+  };
+}
+
 function aMatch(extra: Record<string, unknown> = {}) {
   const p = (team: number, player: (typeof PLAYERS)[keyof typeof PLAYERS]) => ({ team, playerId: player.id, player });
   return {
@@ -102,6 +126,7 @@ function aMatch(extra: Record<string, unknown> = {}) {
     enteredBy: { displayName: "Jo Park" },
     participants: [p(1, PLAYERS.riley), p(1, PLAYERS.jo), p(2, PLAYERS.lee), p(2, PLAYERS.kit)],
     games: [{ id: "g-1", gameOrder: 1, team1Score: 11, team2Score: 7 }],
+    disputes: [],
     ...extra,
   };
 }
@@ -304,9 +329,7 @@ describe("who can open it, as before", () => {
   });
 
   it("shows an open Dispute to the Match's Players", async () => {
-    (getOpenDispute as jest.Mock).mockResolvedValue({
-      raisedBy: "Kit Moss", raisedAt: new Date("2026-12-30T14:00:00Z"), proposed: "7–11", note: null,
-    });
+    (getOpenDispute as jest.Mock).mockResolvedValue(aDispute());
     await open();
     expect(screen.getByRole("region", { name: "Disputed" })).toBeInTheDocument();
   });
@@ -350,5 +373,181 @@ describe("Back and the tab bar", () => {
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(push).toHaveBeenCalledWith("/command");
+  });
+});
+
+/** The page's content, top to bottom, under the top bar. */
+const lastOnPage = () => screen.getByRole("main").firstElementChild!.lastElementChild!;
+
+describe("the one thing to do, at the bottom (#136)", () => {
+  // Today is Dec 30. A Match can be disputed until the end of the 7th day after its date.
+  const DEC_24 = new Date("2026-12-24T17:00:00Z");
+
+  it("offers a Player whose Match someone else recorded to dispute it, until its last day", async () => {
+    await open(aMatch({ matchDate: DEC_24 }), { as: "u-riley" });
+    const line = screen.getByText("Wrong score? You can dispute it until Dec 31.");
+    expect(classesOf(line)).toEqual(expect.arrayContaining(["text-caption", "text-meta", "text-center"]));
+    const dispute = screen.getByRole("link", { name: "Dispute the score" });
+    expect(dispute).toHaveAttribute("href", "/enter/dispute/m-1");
+    expect(classesOf(dispute)).toEqual(expect.arrayContaining(["bg-raised", "w-full"]));
+    // It ends the page, below See the Matchup.
+    expect(lastOnPage()).toContainElement(dispute);
+    expect(screen.queryByRole("link", { name: "Edit the score" })).toBeNull();
+  });
+
+  it("still offers it on its last day", async () => {
+    await open(aMatch({ matchDate: new Date("2026-12-23T22:00:00Z") }), { as: "u-riley" });
+    expect(screen.getByText("Wrong score? You can dispute it until Dec 30.")).toBeInTheDocument();
+  });
+
+  it("offers nothing after its last day, so the page ends at See the Matchup", async () => {
+    await open(aMatch(), { as: "u-riley" });
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+    expect(screen.queryByText(/Wrong score/)).toBeNull();
+    expect(lastOnPage()).toContainElement(screen.getByRole("link", { name: /See the Matchup/ }));
+  });
+
+  it("offers nothing once it's been disputed, or a Dispute on it expired", async () => {
+    await open(aMatch({ matchDate: DEC_24, disputes: [{ status: "open" }] }), { as: "u-riley" });
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+    cleanup();
+    await open(aMatch({ matchDate: DEC_24, disputes: [{ status: "expired" }] }), { as: "u-riley" });
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+  });
+
+  it("offers nothing to a Club member who didn't play in it", async () => {
+    await open(aMatch({ matchDate: DEC_24 }), { as: "u-sam" });
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+  });
+
+  it("offers the Recorder to edit it on the day they recorded it, and not to dispute it", async () => {
+    // Recorded today at 10:42 AM.
+    await open(aMatch({ matchDate: DEC_24 }), { as: "u-jo" });
+    expect(screen.getByText("You can edit it until midnight. After that, ask an Admin.")).toBeInTheDocument();
+    const editLink = screen.getByRole("link", { name: "Edit the score" });
+    expect(editLink).toHaveAttribute("href", "/enter/edit/m-1");
+    expect(classesOf(editLink)).toEqual(expect.arrayContaining(["bg-raised", "w-full"]));
+    expect(lastOnPage()).toContainElement(editLink);
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+  });
+
+  it("offers the Recorder nothing after midnight", async () => {
+    await open(aMatch({ matchDate: DEC_24, createdAt: new Date("2026-12-29T23:00:00Z") }), { as: "u-jo" });
+    expect(screen.queryByRole("link", { name: "Edit the score" })).toBeNull();
+    expect(screen.queryByText(/edit it until midnight/)).toBeNull();
+  });
+});
+
+describe("an open Dispute, under the Event's name (#136)", () => {
+  const disputed = (extra: Record<string, unknown> = {}) => aMatch({ disputes: [{ status: "open" }], ...extra });
+  const notice = () => screen.getByRole("region", { name: "Disputed" });
+
+  beforeEach(() => (getOpenDispute as jest.Mock).mockResolvedValue(aDispute()));
+
+  it("says who disputes the score and the score they say is right, in the scoreboard's order, with their note", async () => {
+    await open(disputed(), { as: "u-riley" });
+    expect(within(notice()).getByRole("img", { name: "Warning" })).toBeInTheDocument();
+    expect(notice()).toHaveTextContent("Kit Moss disputes the score");
+    // Riley and Jo are first on the scoreboard, at 11 and 7.
+    expect(notice()).toHaveTextContent("They say Riley Chen & Jo Park 7–11 Lee Ortiz & Kit Moss, not 11–7.");
+    expect(notice()).toHaveTextContent("“Game 1 was ours.”");
+    expect(notice()).toHaveTextContent("Jo Park can accept it by midnight, or an Admin settles it. Until then the Match counts as recorded.");
+    // It sits under the Event's name, above the scoreboard, and only the Recorder can accept.
+    expect(screen.getByRole("heading", { level: 2, name: "Sunday Social" }).parentElement!.nextElementSibling).toBe(notice());
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  });
+
+  it("says You to the Player who disputes it", async () => {
+    await open(disputed(), { as: "u-kit" });
+    expect(notice()).toHaveTextContent("You dispute the score");
+    expect(notice()).toHaveTextContent("You say Riley Chen & Jo Park 7–11 Lee Ortiz & Kit Moss, not 11–7.");
+  });
+
+  it("names the Players a Dispute changes, with no recorded score to compare", async () => {
+    (getOpenDispute as jest.Mock).mockResolvedValue(aDispute({
+      sides: [
+        { points: 11, players: [{ playerId: "p-riley", name: "Riley Chen" }, { playerId: null, name: "Sam Lee (new)" }] },
+        { points: 9, players: [{ playerId: "p-lee", name: "Lee Ortiz" }, { playerId: "p-kit", name: "Kit Moss" }] },
+      ],
+    }));
+    await open(disputed(), { as: "u-riley" });
+    expect(notice()).toHaveTextContent("They say Riley Chen & Sam Lee (new) 11–9 Lee Ortiz & Kit Moss.");
+  });
+
+  it("compares every Game's score when more than one was recorded", async () => {
+    await open(disputed({
+      games: [
+        { id: "g-1", gameOrder: 1, team1Score: 11, team2Score: 7 },
+        { id: "g-2", gameOrder: 2, team1Score: 9, team2Score: 11 },
+        { id: "g-3", gameOrder: 3, team1Score: 11, team2Score: 5 },
+      ],
+    }), { as: "u-riley" });
+    expect(notice()).toHaveTextContent("7–11 Lee Ortiz & Kit Moss, not 11–7, 9–11, 11–5.");
+  });
+
+  it("says only an Admin can settle it once its Recorder's day is over", async () => {
+    await open(disputed({ createdAt: new Date("2026-12-29T23:00:00Z") }), { as: "u-jo" });
+    expect(notice()).toHaveTextContent("An Admin settles it. Until then the Match counts as recorded.");
+    expect(screen.queryByRole("button", { name: /Accept/ })).toBeNull();
+  });
+
+  describe("for its Recorder, on the day they recorded it", () => {
+    const reply = (status: number, body: unknown) =>
+      jest.fn(async () => ({ ok: status < 300, status, json: async () => body }));
+
+    it("ends with Accept and that score, a Small button", async () => {
+      await open(disputed(), { as: "u-jo" });
+      expect(notice()).toHaveTextContent("Accept by midnight, or an Admin settles it. Until then the Match counts as recorded.");
+      const accept = within(notice()).getByRole("button", { name: "Accept 7–11" });
+      expect(classesOf(accept)).toEqual(expect.arrayContaining(["bg-action", "min-h-9"]));
+    });
+
+    it("accepts it as the Disputes card does, then opens the corrected Match", async () => {
+      global.fetch = reply(200, { ok: true, outcome: "accepted", correctionId: "m-2" }) as unknown as typeof fetch;
+      await open(disputed(), { as: "u-jo", from: "home" });
+      fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));
+      await screen.findByRole("button", { name: "Accepting…" });
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/match/m-2?from=home"));
+      expect(global.fetch).toHaveBeenCalledWith("/api/disputes/d-1/accept", expect.objectContaining({
+        method: "POST", body: JSON.stringify({ action: "accept", keep: false }),
+      }));
+    });
+
+    it("keeps a page opened from outside the app that way", async () => {
+      global.fetch = reply(200, { ok: true, outcome: "accepted", correctionId: "m-2" }) as unknown as typeof fetch;
+      await open(disputed(), { as: "u-jo" });
+      fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/match/m-2"));
+    });
+
+    it("stays on the Match when it already had that result", async () => {
+      global.fetch = reply(200, { ok: true, outcome: "accepted", correctionId: null }) as unknown as typeof fetch;
+      await open(disputed(), { as: "u-jo" });
+      fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));
+      await waitFor(() => expect(refresh).toHaveBeenCalled());
+      expect(replace).not.toHaveBeenCalled();
+    });
+
+    it("asks first when the score it gives seems recorded already, then accepts it anyway", async () => {
+      global.fetch = reply(409, { error: "duplicate_match", message: "Recorded already." }) as unknown as typeof fetch;
+      await open(disputed(), { as: "u-jo" });
+      fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));
+      expect(await screen.findByText("Recorded already?")).toBeInTheDocument();
+      global.fetch = reply(200, { ok: true, outcome: "accepted", correctionId: "m-2" }) as unknown as typeof fetch;
+      fireEvent.click(screen.getByRole("button", { name: "Accept anyway" }));
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/match/m-2"));
+      expect(global.fetch).toHaveBeenCalledWith("/api/disputes/d-1/accept", expect.objectContaining({
+        body: JSON.stringify({ action: "accept", keep: true }),
+      }));
+    });
+
+    it("says why when it couldn't accept it", async () => {
+      global.fetch = reply(403, { error: "window_closed", message: "An Admin will settle it." }) as unknown as typeof fetch;
+      await open(disputed(), { as: "u-jo" });
+      fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't accept the Dispute");
+      expect(screen.getByRole("alert")).toHaveTextContent("An Admin will settle it.");
+      expect(replace).not.toHaveBeenCalled();
+    });
   });
 });

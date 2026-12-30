@@ -3,14 +3,17 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { actsAsAdminOf, seesClub } from "@/lib/services/open-club";
-import OpenDisputeCard from "@/components/command/OpenDisputeCard";
-import { getOpenDispute } from "@/lib/services/disputes";
+import { DisputeNotice } from "@/components/match/DisputeNotice";
+import { BARRING_DISPUTES, getOpenDispute } from "@/lib/services/disputes";
+import { DISPUTE_DAYS, disputeBar, proposalAsShown } from "@/lib/dispute";
+import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { TabPage } from "@/components/nav/TabPage";
 import { fromTab } from "@/components/nav/from-tab";
-import { clubDateLabel, clubMomentLabel } from "@/lib/time/club-day";
+import { clubDateLabel, clubMomentLabel, startOfClubDayBefore } from "@/lib/time/club-day";
 import { List, ListRow } from "@/components/List";
 import { AlertTriangleIcon, UsersIcon } from "@/components/VectorIcons";
 import { EmptyScreen } from "@/components/EmptyScreen";
+import { ButtonLink } from "@/components/Button";
 import { Scoreboard, type ScoreboardTeam } from "@/components/match/Scoreboard";
 
 export default async function MatchPage({
@@ -31,7 +34,7 @@ export default async function MatchPage({
   /** The page, in its top bar and tab bar. */
   const frame = (children: React.ReactNode) => (
     <TabPage title="Match" tab={tab} openedInApp={from !== undefined}>
-      <div className="flex flex-col gap-5 px-5 pt-2 pb-7">{children}</div>
+      <div className="flex min-h-full flex-col gap-5 px-5 pt-2 pb-7">{children}</div>
     </TabPage>
   );
 
@@ -41,6 +44,7 @@ export default async function MatchPage({
       participants: { include: { player: true }, orderBy: { team: "asc" } },
       games: { orderBy: { gameOrder: "asc" } },
       enteredBy: { select: { displayName: true } },
+      disputes: BARRING_DISPUTES,
     },
   });
 
@@ -130,7 +134,10 @@ export default async function MatchPage({
   const date = clubDateLabel(match.matchDate, now);
   const gameCount = match.games.length > 1 ? `${match.games.length} Games` : null;
   const underHeadline = [match.tag && date, gameCount].filter(Boolean).join(" · ");
-  const recordedBy = match.enteredByUserId === session.user.id ? "you" : match.enteredBy.displayName;
+  const isRecorder = match.enteredByUserId === session.user.id;
+  const recordedBy = isRecorder ? "you" : match.enteredBy.displayName;
+  // Its Recorder can fix it, and accept a Dispute on it, until midnight on the day they recorded it.
+  const recorderCanFix = isCorrectionWindowOpen(match.createdAt, now);
 
   // See the Matchup is for the four Players: it starts from the viewer, with the other three picked.
   const me = match.participants.find((p) => p.player.userId === session.user.id);
@@ -141,6 +148,46 @@ export default async function MatchPage({
       ? `/stats?${new URLSearchParams({ player2: partner.playerId, player3: opponents[0].playerId, player4: opponents[1].playerId })}`
       : null;
   const teamNames = teams.map((t) => t.players.map((p) => p.name).join(" & ")).join(" vs ");
+
+  // The one thing to do on it, if there is one: its Recorder edits it on the day, and a Player it
+  // was recorded for disputes it within its 7 days. Who can, and until when, are as everywhere else.
+  const todo = isRecorder
+    ? recorderCanFix && {
+        line: "You can edit it until midnight. After that, ask an Admin.",
+        label: "Edit the score",
+        href: `/enter/edit/${match.id}`,
+      }
+    : disputeBar(match, { userId: session.user.id, playerId: me?.playerId ?? null }, now) === null && {
+        line: `Wrong score? You can dispute it until ${clubDateLabel(lastDayToDispute(match.matchDate), now)}.`,
+        label: "Dispute the score",
+        href: `/enter/dispute/${match.id}`,
+      };
+
+  // An open Dispute's score goes in the scoreboard's order, beside the one recorded when only the
+  // score changes. Its Recorder accepts it on the day; after that an Admin settles it.
+  const disputeNotice = dispute && (() => {
+    const proposal = proposalAsShown([teams[0].players.map((p) => p.id), teams[1].players.map((p) => p.id)], dispute.sides);
+    const recordedScore = teams[0].points.map((p, g) => `${p}–${teams[1].points[g]}`).join(", ");
+    const mine = dispute.raisedByUserId === session.user.id;
+    const settles = !recorderCanFix
+      ? "An Admin settles it."
+      : isRecorder
+        ? "Accept by midnight, or an Admin settles it."
+        : `${match.enteredBy.displayName} can accept it by midnight, or an Admin settles it.`;
+    return (
+      <DisputeNotice
+        title={mine ? "You dispute the score" : `${dispute.raisedBy} disputes the score`}
+        said={`${mine ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recordedScore}` : ""}.`}
+        note={dispute.note}
+        settles={`${settles} Until then the Match counts as recorded.`}
+        accept={
+          isRecorder && recorderCanFix
+            ? { disputeId: dispute.id, label: `Accept ${proposal.score}`, query: from === undefined ? "" : `?from=${tab}` }
+            : undefined
+        }
+      />
+    );
+  })();
   return frame(
     <>
       <div>
@@ -148,7 +195,7 @@ export default async function MatchPage({
         {underHeadline && <p className="mt-0.5 text-caption text-meta">{underHeadline}</p>}
       </div>
 
-      {dispute && <OpenDisputeCard {...dispute} />}
+      {disputeNotice}
 
       <Scoreboard teams={teams} />
 
@@ -169,6 +216,20 @@ export default async function MatchPage({
           </ListRow>
         </List>
       )}
+
+      {todo && (
+        <div className="mt-auto flex flex-col gap-2">
+          <p className="text-center text-caption text-meta">{todo.line}</p>
+          <ButtonLink kind="secondary" full href={todo.href}>
+            {todo.label}
+          </ButtonLink>
+        </div>
+      )}
     </>,
   );
+}
+
+/** A moment in the last Club Day a Match played at `matchDate` can be disputed: the 7th after its own. */
+function lastDayToDispute(matchDate: Date): Date {
+  return new Date(startOfClubDayBefore(matchDate, -DISPUTE_DAYS).getTime() + 12 * 60 * 60 * 1000);
 }

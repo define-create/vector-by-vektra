@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { amberPill } from "@/components/command/DisputedMark";
-import { acceptButton, sendSettlement } from "@/components/disputes/settle";
+import { acceptButton } from "@/components/disputes/settle";
+import { DUPLICATE_ADVICE, useAcceptDispute } from "@/components/disputes/useAcceptDispute";
 import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
 import { clubMomentLabel } from "@/lib/time/club-day";
 import { Notice } from "@/components/Notice";
@@ -131,24 +132,10 @@ function OpenRow({
   onAccepted: (message: string) => void;
 }) {
   const router = useRouter();
-  const [sending, setSending] = useState(false);
-  const [refreshing, startRefresh] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState<string | null>(null);
-  const busy = sending || refreshing;
-
-  async function accept(keep: boolean) {
-    setSending(true);
-    setError(null);
-    setDuplicate(null);
-    const reply = await sendSettlement(`/api/disputes/${d.id}/accept`, { action: "accept", keep });
-    if (reply.kind === "settled") {
-      onAccepted(reply.message);
-      startRefresh(() => router.refresh());
-    } else if (reply.kind === "duplicate") setDuplicate(reply.text);
-    else setError(reply.message);
-    setSending(false);
-  }
+  const { accept, busy, error, duplicate, dismissError, dismissDuplicate } = useAcceptDispute(d.id, ({ message }) => {
+    onAccepted(message);
+    router.refresh();
+  });
 
   return (
     <li className="px-4 py-2.5">
@@ -165,18 +152,18 @@ function OpenRow({
       </p>
 
       {error && (
-        <Notice kind="error" title="Couldn't accept the Dispute" onClose={() => setError(null)} className="mt-2">
+        <Notice kind="error" title="Couldn't accept the Dispute" onClose={dismissError} className="mt-2">
           {error}
         </Notice>
       )}
       {duplicate && (
-        <Notice kind="warning" title="Recorded already?" announce onClose={() => setDuplicate(null)} className="mt-2">
-          {duplicate} If they played twice, accept it anyway. If it was recorded twice, leave this one to an Admin.
+        <Notice kind="warning" title="Recorded already?" announce onClose={dismissDuplicate} className="mt-2">
+          {duplicate} {DUPLICATE_ADVICE}
         </Notice>
       )}
       {d.canAccept ? (
         <div className="mt-2 flex items-center gap-3">
-          <button type="button" disabled={busy} onClick={() => accept(duplicate !== null)} className={`${acceptButton} shrink-0`}>
+          <button type="button" disabled={busy} onClick={() => void accept()} className={`${acceptButton} shrink-0`}>
             {busy ? "Accepting…" : duplicate ? "Accept anyway" : "Accept"}
           </button>
           <p className="text-xs text-zinc-400">Until midnight. After that, an Admin settles it.</p>
