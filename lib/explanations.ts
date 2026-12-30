@@ -1,7 +1,12 @@
 /** A word or number and its plain explanation, shown in an ⓘ info sheet. */
 export interface MetricInfo {
   label: string;
-  body: string;
+  /** The explanation, in a few short sentences. */
+  body?: string;
+  /** A short note under it, in Caption. */
+  note?: string;
+  /** One row each for several words explained together, such as the Key Drivers. */
+  rows?: readonly { readonly name: string; readonly body: string }[];
 }
 
 /**

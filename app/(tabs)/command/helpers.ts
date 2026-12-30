@@ -1,25 +1,44 @@
+import type { MetricInfo } from "@/lib/explanations";
+import type { StatusTone } from "@/components/StatusTag";
+
+/** Home's two ⓘ (#139): the Rating, and the three Key Drivers in one sheet. */
 export const METRIC_INFO = {
   rating: {
     label: "Rating",
-    body: "Your rating is a number that represents your current skill level, calculated from every match you've played. Players start at 1000. Winning against stronger opponents raises it more; losing to weaker opponents drops it more. The higher your rating, the stronger the system considers you.",
+    body: "Your Rating estimates how strongly you play, from every Match you've played. Everyone starts at 1000. Beating stronger Players raises it more, and losing to weaker ones lowers it more.",
+    note: "One Rating across all your Clubs.",
   },
-  winPct: {
-    label: "Win Rate or %",
-    body: "The percentage of matches you won. A 50% win rate means you're winning and losing about equally. Above 50% means you're outperforming expectations. Use the filter chip on Home screen to scope this to a specific period or event.",
+  keyDrivers: {
+    label: "Key Drivers",
+    rows: [
+      { name: "Win Rate", body: "The share of your Matches you won. Over 50% means you win more than you lose." },
+      { name: "Form", body: "Whether your recent results build on each other. Strong, Steady or Fading." },
+      { name: "Stability", body: "How far your results run ahead of what your Rating expects. Above 0, your Rating is likely to rise." },
+    ],
   },
-  ci: {
-    label: "Form",
-    body: "Measures whether your recent improvements are building on each other or just oscillating. A positive number means your wins are producing increasingly larger rating gains — your momentum is reinforcing. A negative number means losses are outpacing gains. Near zero means your results are flat or random.",
-  },
-  drift: {
-    label: "Stability or Drift Score",
-    body: "Measures how much your actual results diverge from what the rating model predicts. A positive Drift means you're consistently winning more than expected — your rating is likely to rise soon. A negative Drift means you're losing more than expected — a rating drop may follow.",
-  },
-  winProb: {
-    label: "Next Match Win Probability",
-    body: "An estimate of your chances of winning your next Match, based on your Rating versus the opponents you've faced recently. For a more precise Projection against a specific lineup, go to Stats → Matchup and select the Teams.",
-  },
-} as const;
+} as const satisfies Record<string, MetricInfo>;
+
+/** Within this many points of the Club average, a Rating is near it. */
+const NEAR_CLUB_AVERAGE = 30;
+
+/** Where a Rating stands against its Club's average, as the words and kind of its status tag. */
+export function clubAverageStanding(rating: number, average: number): { words: string; tone: StatusTone } {
+  const gap = Math.round(rating - average);
+  if (Math.abs(gap) <= NEAR_CLUB_AVERAGE) return { words: "Near Club average", tone: "plain" };
+  return gap > 0 ? { words: "Above Club average", tone: "good" } : { words: "Below Club average", tone: "plain" };
+}
+
+/**
+ * How far the Rating moved over the last 10 Matches: the Rating after the newest less the Rating
+ * after the 11th newest, or after the oldest when there are fewer. Null before a second Match.
+ */
+export function lastTenChange(history: readonly { rating: number }[]): number | null {
+  if (history.length < 2) return null;
+  const newest = history[history.length - 1]!.rating;
+  const before = history[Math.max(0, history.length - 11)]!.rating;
+  return Math.round(newest - before);
+}
+
 
 export function pct(value: number | null, decimals = 0): string {
   if (value === null) return "—";
@@ -28,13 +47,13 @@ export function pct(value: number | null, decimals = 0): string {
 
 export function signedFixed(value: number | null, decimals = 1): string {
   if (value === null) return "—";
-  const sign = value >= 0 ? "+" : "";
-  return `${sign}${value.toFixed(decimals)}`;
+  const sign = value >= 0 ? "+" : "\u2212";
+  return `${sign}${Math.abs(value).toFixed(decimals)}`;
 }
 
 export function ciToFormState(ci: number | null): { label: string; colorClass: string } {
-  if (ci === null) return { label: "—", colorClass: "text-zinc-500" };
-  if (ci > 20) return { label: "Strong", colorClass: "text-emerald-400" };
-  if (ci < -20) return { label: "Fading", colorClass: "text-rose-400" };
-  return { label: "Steady", colorClass: "text-zinc-300" };
+  if (ci === null) return { label: "—", colorClass: "text-meta" };
+  if (ci > 20) return { label: "Strong", colorClass: "text-win" };
+  if (ci < -20) return { label: "Fading", colorClass: "text-loss" };
+  return { label: "Steady", colorClass: "text-sub" };
 }

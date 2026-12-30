@@ -71,8 +71,12 @@ describe("the demo's Home", () => {
   it("shows the invented Player's Home, laid out as the app's: Rating, Drivers and Matches", async () => {
     render(<DemoHome {...await loadDemoHome(NOW)} />);
     expect(screen.getByText("Maple Court Club")).toBeInTheDocument();
-    expect(screen.getAllByText("Rating").length).toBeGreaterThan(0);
-    expect(screen.getByText("Recent Performance")).toBeInTheDocument();
+    expect(screen.getByText("Your Rating")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Key Drivers" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Recent Matches" })).toBeInTheDocument();
+    // Two ⓘ (#139): one for the Rating and one for the three Key Drivers.
+    expect(screen.getAllByRole("button", { name: /^About / }).map((b) => b.getAttribute("aria-label"))).toEqual(["About Rating", "About Key Drivers"]);
+    expect(screen.queryByText("Recent Performance")).not.toBeInTheDocument();
     // The app's Home has no Club snapshot and no line saying whose Home it is.
     expect(screen.queryByRole("region", { name: /leaderboard/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/looking around as/i)).not.toBeInTheDocument();

@@ -22,3 +22,10 @@ it("lists Recent Matches with no filter to narrow them", () => {
   expect(screen.getByRole("list", { name: "Recent Matches" })).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /All Matches/ })).toBeNull();
 });
+
+it("has no Recent Performance dots, no win-probability line and no ⓘ (#139)", () => {
+  render(<MatchHistoryView data={data} />);
+  expect(screen.queryByText("Recent Performance")).toBeNull();
+  expect(screen.queryByText(/win probability/i)).toBeNull();
+  expect(screen.queryByRole("button", { name: /^About / })).toBeNull();
+});

@@ -74,8 +74,6 @@ export default async function CommandPage({
           <Suspense fallback={<DriversGridSkeleton />}>
             <DriversGrid userId={userId} />
           </Suspense>
-
-          <div className="border-t border-zinc-800/40" />
         </>
       )}
 

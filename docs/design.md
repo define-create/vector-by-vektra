@@ -115,7 +115,6 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
 
 Each is one piece: the `card` class, the list, its rows, and the choose-one list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 
-- **A chosen card** keeps the card and adds an edge, a 1px ring: the driver that moved the Rating most.
 - **Enter Match's sheet** is the same sheet in Enter Match's colours, in [components/enter/match/Sheet.tsx](../components/enter/match/Sheet.tsx), with the same top (`SheetTop`). Where one of its own buttons already closes it (Back, Skip, Done, Keep it, Keep checking, Leave it there), it has no close button.
 
 ## Fields and controls
@@ -154,6 +153,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
   - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
+  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx).
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;
@@ -247,7 +247,7 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - "Your Rating" (15px semibold, zinc-300) with its ⓘ on the left, and a status tag for the Club average on the right;
   - the Big number;
   - the change over the last 10 Matches: the number (15px semibold, win or loss colour), then "last 10 Matches" (14px, zinc-400);
-  - the Trajectory across the foot of the card, edge to edge.
+  - the Trajectory across the foot of the card, edge to edge: the Rating over the last 15 Matches as a 2px emerald-400 line over an emerald-500 fill that fades from 28% to nothing, 76px tall. Before a second Match, the card has no change and no Trajectory.
 - **Key Drivers** is one card with three columns, for Win Rate, Form and Stability. Each column has the name in Caption, the value in the Number style, and its change below (13px medium, win or loss colour). One ⓘ beside the section's title explains all three.
 - **Recent Matches** shows the 5 newest Match rows in a list, newest first, with "See all" as a quiet action.
   - A Match with a mark whose date is older than those 5, such as one they recorded today for Dec 3, goes at the top of the list until its mark ends.
@@ -506,3 +506,7 @@ These styles are new or changed from before:
 - **Your Matches:**
   - before: none; Home's list was the only one;
   - now: "See all" beside Recent Matches' label (a quiet Small action) opens Your Matches, a page inside the Home tab: the top bar titled "Your Matches", then every Match by month, newest first, each month a Label above a list of Match rows, and "Show more" (a quiet action) while there are older ones, 30 at a time. Back from a Match's page returns to the same place, with the same Matches shown. The Demo has no See all, as it has no Match pages.
+- **Home's Rating and Key Drivers:**
+  - before: "RATING" centred over the number, a grey line of win and loss dots with the first and last Rating, then "+N in last 10 matches" and "Near community average" in small grey words; three Key Driver cards, each with its own ⓘ, a second number for Form, a sparkline and a grey ring on the one that moved most; then Recent Performance dots and "Next match win probability" with its ⓘ, under a divider;
+  - now: one Rating card: "Your Rating" with its ⓘ and a status tag (Above, Near or Below Club average), the Big number with its change over the last 10 Matches beside it, and the Trajectory across its foot. Key Drivers is one card of three columns with one ⓘ for the three. The dots, the win-probability line, the divider, the sparklines and the ring are gone, here and in the Demo, and Home has two ⓘ. Each ⓘ sheet says it in a few short sentences.
+  - **New:** the Good status tag, the Trajectory's look, and an ⓘ sheet with a row for each word it explains.

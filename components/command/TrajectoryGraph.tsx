@@ -1,5 +1,7 @@
 "use client";
 
+import { useId } from "react";
+
 interface Point {
   x: number;
   y: number;
@@ -23,69 +25,65 @@ function smoothPath(pts: Point[]): string {
   return d;
 }
 
-interface HistoryEntry {
-  rating: number;
-  outcome: "win" | "loss";
-}
-
 interface Props {
-  history: HistoryEntry[];
+  /** The Player's Rating after each Match, oldest first. */
+  history: { rating: number }[];
 }
 
+const WIDTH = 350;
+const HEIGHT = 76;
+/** The line keeps clear of the top, and of the foot, where the fill fades out. */
+const TOP = 8;
+const LOW = 60;
+
+/**
+ * The Trajectory on Home (#139): the Rating over the last 15 Matches as an emerald-400 line over
+ * an emerald-500 fill that fades to nothing, drawn across the foot of the Rating card edge to edge.
+ */
 export function TrajectoryGraph({ history }: Props) {
+  const fade = useId();
   const slice = history.slice(-15);
   if (slice.length < 2) return null;
 
   const ratings = slice.map((h) => h.rating);
   const min = Math.min(...ratings);
-  const max = Math.max(...ratings);
-  const range = max - min;
+  const range = Math.max(...ratings) - min;
+  const pts: Point[] = slice.map((h, i) => ({
+    x: (i / (slice.length - 1)) * WIDTH,
+    y: range === 0 ? (TOP + LOW) / 2 : LOW - ((h.rating - min) / range) * (LOW - TOP),
+  }));
 
-  const pts: Point[] = slice.map((h, i) => {
-    const x = slice.length === 1 ? 110 : 30 + (i / (slice.length - 1)) * 160;
-    const y = range === 0 ? 35 : 62 - ((h.rating - min) / range) * 52;
-    return { x, y };
-  });
-
-  const firstPt = pts[0]!;
-  const lastPt = pts[pts.length - 1]!;
-  const firstRating = Math.round(slice[0]!.rating);
-  const lastRating = Math.round(slice[slice.length - 1]!.rating);
-
-  const labelY1 = Math.max(12, Math.min(65, firstPt.y));
-  const labelY2 = Math.max(12, Math.min(65, lastPt.y));
+  const line = smoothPath(pts);
+  const first = ratings[0]!;
+  const last = ratings[ratings.length - 1]!;
+  const trend = last > first ? "rising" : last < first ? "falling" : "level";
 
   return (
-    <svg viewBox="0 0 220 70" width="100%">
+    <svg
+      role="img"
+      aria-label={`Rating over time: ${trend}`}
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      preserveAspectRatio="none"
+      width="100%"
+      height={HEIGHT}
+      className="block"
+    >
+      <defs>
+        <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="var(--color-emerald-500)" stopOpacity="0.28" />
+          <stop offset="1" stopColor="var(--color-emerald-500)" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={`${line} L ${WIDTH} ${HEIGHT} L 0 ${HEIGHT} Z`} fill={`url(#${fade})`} />
       <path
-        d={smoothPath(pts)}
+        d={line}
         fill="none"
-        stroke="#78716c"
+        stroke="var(--color-emerald-400)"
         strokeWidth="2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        vectorEffect="non-scaling-stroke"
       />
-      {slice.map((h, i) => {
-        const pt = pts[i]!;
-        const isLast = i === slice.length - 1;
-        const isWin = h.outcome === "win";
-        const fill = isLast
-          ? isWin ? "#34d399" : "#fb7185"
-          : isWin ? "#10b981" : "#f43f5e";
-        return (
-          <circle
-            key={i}
-            cx={pt.x}
-            cy={pt.y}
-            r={isLast ? 5.5 : 4}
-            fill={fill}
-          />
-        );
-      })}
-      <text x="2" y={labelY1} fontSize="10" fill="#71717a" dominantBaseline="middle">
-        {firstRating}
-      </text>
-      <text x="218" y={labelY2} fontSize="10" fill="#71717a" textAnchor="end" dominantBaseline="middle">
-        {lastRating}
-      </text>
     </svg>
   );
 }

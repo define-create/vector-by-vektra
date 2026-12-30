@@ -10,7 +10,6 @@ export function DemoHome({ clubName, data }: DemoHomeData) {
     <DemoFrame clubName={clubName} tab="home">
       <RatingCardView data={data} />
       <DriversGridView data={data} />
-      <div className="border-t border-zinc-800/40" />
       <MatchHistoryView data={data} opensMatches={false} />
     </DemoFrame>
   );
