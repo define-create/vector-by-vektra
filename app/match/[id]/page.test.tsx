@@ -97,7 +97,7 @@ const latestFirst = (a: Snapshot, b: Snapshot) =>
  * recorded. The proposal lists the disputer's Team first.
  */
 function aDispute(extra: Record<string, unknown> = {}) {
-  const side = (points: number, ...players: (typeof PLAYERS)[keyof typeof PLAYERS][]) => ({
+  const team = (points: number, ...players: (typeof PLAYERS)[keyof typeof PLAYERS][]) => ({
     points,
     players: players.map((p) => ({ playerId: p.id, name: p.displayName })),
   });
@@ -108,7 +108,7 @@ function aDispute(extra: Record<string, unknown> = {}) {
     raisedByUserId: "u-kit",
     proposed: "Kit Moss & Lee Ortiz beat Jo Park & Riley Chen 11–7",
     note: "Game 1 was ours.",
-    sides: [side(11, PLAYERS.lee, PLAYERS.kit), side(7, PLAYERS.riley, PLAYERS.jo)],
+    teams: [team(11, PLAYERS.lee, PLAYERS.kit), team(7, PLAYERS.riley, PLAYERS.jo)],
     ...extra,
   };
 }
@@ -415,6 +415,14 @@ describe("the one thing to do, at the bottom (#136)", () => {
     expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
   });
 
+  it("offers nothing to a Player who was removed, as the Dispute screen refuses them", async () => {
+    const removed = { ...PLAYERS.riley, deletedAt: new Date("2026-12-29T12:00:00Z") };
+    const match = aMatch({ matchDate: DEC_24 });
+    match.participants[0] = { team: 1, playerId: removed.id, player: removed };
+    await open(match, { as: "u-riley" });
+    expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
+  });
+
   it("offers nothing to a Club member who didn't play in it", async () => {
     await open(aMatch({ matchDate: DEC_24 }), { as: "u-sam" });
     expect(screen.queryByRole("link", { name: "Dispute the score" })).toBeNull();
@@ -465,7 +473,7 @@ describe("an open Dispute, under the Event's name (#136)", () => {
 
   it("names the Players a Dispute changes, with no recorded score to compare", async () => {
     (getOpenDispute as jest.Mock).mockResolvedValue(aDispute({
-      sides: [
+      teams: [
         { points: 11, players: [{ playerId: "p-riley", name: "Riley Chen" }, { playerId: null, name: "Sam Lee (new)" }] },
         { points: 9, players: [{ playerId: "p-lee", name: "Lee Ortiz" }, { playerId: "p-kit", name: "Kit Moss" }] },
       ],

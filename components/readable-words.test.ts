@@ -34,7 +34,7 @@ const IN_THIS_BATCH = [
   /^components\/(BottomSheet|Toast|PreviewBanner|ProLabel|StatusTag|TestSiteStrip|WinLossMark|Chip|Segmented|Switch|EmptyScreen|LoadingRows|SignedOutPage|TopBar)\.tsx$/,
   // #135: a Match's page and its scoreboard. #136: its Dispute notice, and accepting a Dispute.
   /^components\/match\//,
-  /^components\/disputes\/useAcceptDispute\.ts$/,
+  /^components\/disputes\/(useAcceptDispute\.ts|AcceptProblems\.tsx)$/,
 ];
 
 const files = screenFiles().filter((file) => IN_THIS_BATCH.some((pattern) => pattern.test(fromRoot(file))));

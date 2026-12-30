@@ -5,11 +5,11 @@ import { prisma } from "@/lib/db";
 import { actsAsAdminOf, seesClub } from "@/lib/services/open-club";
 import { DisputeNotice } from "@/components/match/DisputeNotice";
 import { BARRING_DISPUTES, getOpenDispute } from "@/lib/services/disputes";
-import { DISPUTE_DAYS, disputeBar, proposalAsShown } from "@/lib/dispute";
+import { disputeBar, lastDayToDispute, proposalAsShown } from "@/lib/dispute";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { TabPage } from "@/components/nav/TabPage";
 import { fromTab } from "@/components/nav/from-tab";
-import { clubDateLabel, clubMomentLabel, startOfClubDayBefore } from "@/lib/time/club-day";
+import { clubDateLabel, clubMomentLabel } from "@/lib/time/club-day";
 import { List, ListRow } from "@/components/List";
 import { AlertTriangleIcon, UsersIcon } from "@/components/VectorIcons";
 import { EmptyScreen } from "@/components/EmptyScreen";
@@ -138,6 +138,7 @@ export default async function MatchPage({
   const recordedBy = isRecorder ? "you" : match.enteredBy.displayName;
   // Its Recorder can fix it, and accept a Dispute on it, until midnight on the day they recorded it.
   const recorderCanFix = isCorrectionWindowOpen(match.createdAt, now);
+  const youCanAccept = isRecorder && recorderCanFix;
 
   // See the Matchup is for the four Players: it starts from the viewer, with the other three picked.
   const me = match.participants.find((p) => p.player.userId === session.user.id);
@@ -151,13 +152,15 @@ export default async function MatchPage({
 
   // The one thing to do on it, if there is one: its Recorder edits it on the day, and a Player it
   // was recorded for disputes it within its 7 days. Who can, and until when, are as everywhere else.
-  const todo = isRecorder
+  // The Dispute screen goes by the viewer's own Player, which a removed one no longer is.
+  const myPlayerId = me && !me.player.deletedAt ? me.playerId : null;
+  const nextStep = isRecorder
     ? recorderCanFix && {
         line: "You can edit it until midnight. After that, ask an Admin.",
         label: "Edit the score",
         href: `/enter/edit/${match.id}`,
       }
-    : disputeBar(match, { userId: session.user.id, playerId: me?.playerId ?? null }, now) === null && {
+    : disputeBar(match, { userId: session.user.id, playerId: myPlayerId }, now) === null && {
         line: `Wrong score? You can dispute it until ${clubDateLabel(lastDayToDispute(match.matchDate), now)}.`,
         label: "Dispute the score",
         href: `/enter/dispute/${match.id}`,
@@ -166,22 +169,22 @@ export default async function MatchPage({
   // An open Dispute's score goes in the scoreboard's order, beside the one recorded when only the
   // score changes. Its Recorder accepts it on the day; after that an Admin settles it.
   const disputeNotice = dispute && (() => {
-    const proposal = proposalAsShown([teams[0].players.map((p) => p.id), teams[1].players.map((p) => p.id)], dispute.sides);
+    const proposal = proposalAsShown([teams[0].players.map((p) => p.id), teams[1].players.map((p) => p.id)], dispute.teams);
     const recordedScore = teams[0].points.map((p, g) => `${p}–${teams[1].points[g]}`).join(", ");
-    const mine = dispute.raisedByUserId === session.user.id;
+    const raisedByYou = dispute.raisedByUserId === session.user.id;
     const settles = !recorderCanFix
       ? "An Admin settles it."
-      : isRecorder
+      : youCanAccept
         ? "Accept by midnight, or an Admin settles it."
         : `${match.enteredBy.displayName} can accept it by midnight, or an Admin settles it.`;
     return (
       <DisputeNotice
-        title={mine ? "You dispute the score" : `${dispute.raisedBy} disputes the score`}
-        said={`${mine ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recordedScore}` : ""}.`}
+        title={raisedByYou ? "You dispute the score" : `${dispute.raisedBy} disputes the score`}
+        said={`${raisedByYou ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recordedScore}` : ""}.`}
         note={dispute.note}
         settles={`${settles} Until then the Match counts as recorded.`}
         accept={
-          isRecorder && recorderCanFix
+          youCanAccept
             ? { disputeId: dispute.id, label: `Accept ${proposal.score}`, query: from === undefined ? "" : `?from=${tab}` }
             : undefined
         }
@@ -217,11 +220,11 @@ export default async function MatchPage({
         </List>
       )}
 
-      {todo && (
+      {nextStep && (
         <div className="mt-auto flex flex-col gap-2">
-          <p className="text-center text-caption text-meta">{todo.line}</p>
-          <ButtonLink kind="secondary" full href={todo.href}>
-            {todo.label}
+          <p className="text-center text-caption text-meta">{nextStep.line}</p>
+          <ButtonLink kind="secondary" full href={nextStep.href}>
+            {nextStep.label}
           </ButtonLink>
         </div>
       )}
@@ -229,7 +232,3 @@ export default async function MatchPage({
   );
 }
 
-/** A moment in the last Club Day a Match played at `matchDate` can be disputed: the 7th after its own. */
-function lastDayToDispute(matchDate: Date): Date {
-  return new Date(startOfClubDayBefore(matchDate, -DISPUTE_DAYS).getTime() + 12 * 60 * 60 * 1000);
-}

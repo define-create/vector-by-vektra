@@ -5,6 +5,8 @@
 
 import { startOfClubDayBefore } from "@/lib/time/club-day";
 
+const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
+
 /** A Match can be disputed until the end of the 7th Club Day after its match date. */
 export const DISPUTE_DAYS = 7;
 
@@ -40,10 +42,15 @@ export function disputeBar(
   return null;
 }
 
+/** Midday on the last Club Day a Match played at `matchDate` can be disputed: the 7th after its own. */
+export function lastDayToDispute(matchDate: Date): Date {
+  return new Date(startOfClubDayBefore(matchDate, -DISPUTE_DAYS).getTime() + TWELVE_HOURS_MS);
+}
+
 type Games = { team1Score: number; team2Score: number }[];
 
 /** A Team of a proposed result: its Players (an existing one's id, or null for a new name) and points. */
-export interface ProposedSide {
+export interface ProposedTeam {
   players: { playerId: string | null; name: string }[];
   points: number;
 }
@@ -55,25 +62,25 @@ export interface ProposedSide {
  */
 export function proposalAsShown(
   shown: [string[], string[]],
-  sides: [ProposedSide, ProposedSide],
+  teams: [ProposedTeam, ProposedTeam],
 ): { text: string; score: string; samePlayers: boolean } {
-  const shared = (side: ProposedSide, ids: string[]) => side.players.filter((p) => p.playerId && ids.includes(p.playerId)).length;
-  const lead = shared(sides[0], shown[0]) - shared(sides[1], shown[0]);
-  const turned = lead < 0 || (lead === 0 && sides[1].players.some((p) => p.playerId === shown[0][0]));
-  const [first, second] = turned ? [sides[1], sides[0]] : sides;
+  const shared = (team: ProposedTeam, ids: string[]) => team.players.filter((p) => p.playerId && ids.includes(p.playerId)).length;
+  const lead = shared(teams[0], shown[0]) - shared(teams[1], shown[0]);
+  const swapped = lead < 0 || (lead === 0 && teams[1].players.some((p) => p.playerId === shown[0][0]));
+  const [first, second] = swapped ? [teams[1], teams[0]] : teams;
   // Each Team's Players in the order they're shown, any new one last.
-  const place = (ids: string[]) => (p: ProposedSide["players"][number]) => {
+  const shownAt = (ids: string[]) => (p: ProposedTeam["players"][number]) => {
     const i = p.playerId ? ids.indexOf(p.playerId) : -1;
     return i < 0 ? ids.length : i;
   };
-  const names = (side: ProposedSide, ids: string[]) =>
-    [...side.players].sort((a, b) => place(ids)(a) - place(ids)(b)).map((p) => p.name).join(" & ");
-  const same = (side: ProposedSide, ids: string[]) => side.players.length === ids.length && shared(side, ids) === ids.length;
+  const names = (team: ProposedTeam, ids: string[]) =>
+    [...team.players].sort((a, b) => shownAt(ids)(a) - shownAt(ids)(b)).map((p) => p.name).join(" & ");
+  const keepsPlayers = (team: ProposedTeam, ids: string[]) => team.players.length === ids.length && shared(team, ids) === ids.length;
   const score = `${first.points}–${second.points}`;
   return {
     text: `${names(first, shown[0])} ${score} ${names(second, shown[1])}`,
     score,
-    samePlayers: same(first, shown[0]) && same(second, shown[1]),
+    samePlayers: keepsPlayers(first, shown[0]) && keepsPlayers(second, shown[1]),
   };
 }
 

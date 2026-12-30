@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { amberPill } from "@/components/command/DisputedMark";
 import { acceptButton } from "@/components/disputes/settle";
-import { DUPLICATE_ADVICE, useAcceptDispute } from "@/components/disputes/useAcceptDispute";
+import { useAcceptDispute } from "@/components/disputes/useAcceptDispute";
+import { AcceptProblems } from "@/components/disputes/AcceptProblems";
 import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
 import { clubMomentLabel } from "@/lib/time/club-day";
 import { Notice } from "@/components/Notice";
@@ -132,7 +133,7 @@ function OpenRow({
   onAccepted: (message: string) => void;
 }) {
   const router = useRouter();
-  const { accept, busy, error, duplicate, dismissError, dismissDuplicate } = useAcceptDispute(d.id, ({ message }) => {
+  const { accept, busy, duplicate, ...problems } = useAcceptDispute(d.id, ({ message }) => {
     onAccepted(message);
     router.refresh();
   });
@@ -151,16 +152,7 @@ function OpenRow({
         {d.event && ` · ${d.event}`}
       </p>
 
-      {error && (
-        <Notice kind="error" title="Couldn't accept the Dispute" onClose={dismissError} className="mt-2">
-          {error}
-        </Notice>
-      )}
-      {duplicate && (
-        <Notice kind="warning" title="Recorded already?" announce onClose={dismissDuplicate} className="mt-2">
-          {duplicate} {DUPLICATE_ADVICE}
-        </Notice>
-      )}
+      <AcceptProblems duplicate={duplicate} {...problems} className="mt-2" />
       {d.canAccept ? (
         <div className="mt-2 flex items-center gap-3">
           <button type="button" disabled={busy} onClick={() => void accept()} className={`${acceptButton} shrink-0`}>

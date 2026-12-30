@@ -3,7 +3,16 @@
 import { useRouter } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { Button } from "@/components/Button";
-import { DUPLICATE_ADVICE, useAcceptDispute } from "@/components/disputes/useAcceptDispute";
+import { useAcceptDispute } from "@/components/disputes/useAcceptDispute";
+import { AcceptProblems } from "@/components/disputes/AcceptProblems";
+
+/** Accept on the notice, for the Recorder who can still accept it. `query`: what the corrected Match's page opens with. */
+export interface AcceptOffer {
+  disputeId: string;
+  /** "Accept 7–11". */
+  label: string;
+  query: string;
+}
 
 /**
  * On a disputed Match's page (#136): a Warning notice (#120) with who disputes the score, the score
@@ -23,8 +32,7 @@ export function DisputeNotice({
   note: string | null;
   /** Who settles it, and that the Match counts until then. */
   settles: string;
-  /** For the Recorder who can still accept it. `query`: what the corrected Match's page opens with. */
-  accept?: { disputeId: string; label: string; query: string };
+  accept?: AcceptOffer;
 }) {
   const words = (
     <>
@@ -54,12 +62,12 @@ function AcceptableNotice({
   children,
 }: {
   title: string;
-  accept: NonNullable<Parameters<typeof DisputeNotice>[0]["accept"]>;
+  accept: AcceptOffer;
   children: React.ReactNode;
 }) {
   const router = useRouter();
   // Accepting Voids this Match for a corrected one, so the page moves to it.
-  const { accept, busy, error, duplicate, dismissError, dismissDuplicate } = useAcceptDispute(disputeId, ({ correctionId }) =>
+  const { accept, busy, duplicate, ...problems } = useAcceptDispute(disputeId, ({ correctionId }) =>
     correctionId ? router.replace(`/match/${correctionId}${query}`) : router.refresh(),
   );
   return (
@@ -75,16 +83,7 @@ function AcceptableNotice({
       >
         {children}
       </Notice>
-      {error && (
-        <Notice kind="error" title="Couldn't accept the Dispute" onClose={dismissError}>
-          {error}
-        </Notice>
-      )}
-      {duplicate && (
-        <Notice kind="warning" title="Recorded already?" announce onClose={dismissDuplicate}>
-          {duplicate} {DUPLICATE_ADVICE}
-        </Notice>
-      )}
+      <AcceptProblems duplicate={duplicate} {...problems} />
     </>
   );
 }
