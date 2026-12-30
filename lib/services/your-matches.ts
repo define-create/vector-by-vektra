@@ -7,7 +7,11 @@ import { databaseSourceFor } from "@/lib/screen-data/database";
 import { prisma } from "@/lib/db";
 import { openClubIdOf } from "@/lib/services/open-club";
 import type { ScreenSource } from "@/lib/screen-data/source";
-import { matchRowsOf, type LastMatch } from "@/lib/services/command";
+import type { LastMatch } from "@/lib/services/command";
+import { matchRowsOf } from "@/lib/services/match-rows";
+
+/** The most Matches Your Matches will show, however many it's asked for. */
+export const MOST_SHOWN = 3000;
 
 export interface YourMatches {
   /** The newest Matches, as many as are shown, newest first. */
@@ -16,13 +20,15 @@ export interface YourMatches {
   hasMore: boolean;
 }
 
-/** The newest `shown` of an Account's Matches, read through a ScreenSource. */
-export async function buildYourMatches(source: ScreenSource, userId: string, shown: number): Promise<YourMatches> {
+/** The newest `asked` of an Account's Matches, up to the most it shows, read through a ScreenSource. */
+export async function buildYourMatches(source: ScreenSource, userId: string, asked: number): Promise<YourMatches> {
+  const shown = Math.min(asked, MOST_SHOWN);
   const player = await source.playerOfAccount(userId);
   if (!player) return { matches: [], hasMore: false };
   // Every Match, so the oldest one shown still gets its change from the Match before it.
   const rows = matchRowsOf(await source.homeMatches(player.id), player.id);
-  return { matches: rows.slice(0, shown), hasMore: rows.length > shown };
+  // At the most it shows, there's no more to ask for, so Show more goes.
+  return { matches: rows.slice(0, shown), hasMore: rows.length > shown && shown < MOST_SHOWN };
 }
 
 /** Your Matches in the Account's open Club. */

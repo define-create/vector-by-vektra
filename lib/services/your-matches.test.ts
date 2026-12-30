@@ -66,6 +66,12 @@ it("gives the newest Matches first, as many as are shown, and says whether there
   expect(all.hasMore).toBe(false);
 });
 
+it("stops at the most it will show, so Show more goes rather than asking for more forever", async () => {
+  const most = await buildYourMatches(sourceWith(3005), "u1", 3030);
+  expect(most.matches).toHaveLength(3000);
+  expect(most.hasMore).toBe(false);
+});
+
 it("keeps each Match's Rating change right at the end of a page, and older than Home's 20", async () => {
   const { matches } = await buildYourMatches(sourceWith(65), "u1", 30);
   // m35 is the last shown; its change comes from m34, which isn't shown yet: 35² − 34² = 69.

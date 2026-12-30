@@ -45,8 +45,13 @@ it("groups the Matches by month, newest first, each under its month's name", () 
 });
 
 it("ends with Show more while there are older Matches, which shows the next 30", () => {
-  render(<YourMatchesList matches={MATCHES} hasMore shown={30} now={NOW} />);
+  render(<YourMatchesList matches={MATCHES} hasMore shown={30} openedFrom="home" now={NOW} />);
   expect(screen.getByRole("link", { name: "Show more" })).toHaveAttribute("href", "/matches?from=home&shown=60");
+});
+
+it("keeps Show more opened from outside the app as such, so Back still never leaves Vector", () => {
+  render(<YourMatchesList matches={MATCHES} hasMore shown={30} openedFrom={undefined} now={NOW} />);
+  expect(screen.getByRole("link", { name: "Show more" })).toHaveAttribute("href", "/matches?shown=60");
 });
 
 it("has no Show more once every Match is shown", () => {

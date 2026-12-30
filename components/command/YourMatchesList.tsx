@@ -1,20 +1,20 @@
-import DisputedMark from "@/components/command/DisputedMark";
 import { ButtonLink } from "@/components/Button";
-import { List } from "@/components/List";
-import { MatchRow } from "@/components/MatchRow";
+import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
 import { type LastMatch } from "@/lib/services/command";
 import { clubMonthLabel } from "@/lib/time/club-day";
 
 /** How many Matches Your Matches shows at first, and how many more Show more adds. */
-export const YOUR_MATCHES_PAGE = 30;
+export const YOUR_MATCHES_PAGE_SIZE = 30;
 
 interface Props {
   /** The Matches shown, newest first. */
   matches: LastMatch[];
   /** Whether there are older Matches still to show. */
   hasMore: boolean;
-  /** How many Matches the page asked for. */
+  /** How many Matches the page asked for; Show more asks for 30 more. */
   shown: number;
+  /** The tab that opened the page (`from`), or none from outside the app; Show more keeps it. */
+  openedFrom?: string;
   /** The Matches with an open Dispute. */
   disputedIds?: string[];
   now?: Date;
@@ -38,10 +38,10 @@ function byMonth(matches: LastMatch[]): { month: string; matches: LastMatch[] }[
  * rather than adding one, so Back still returns to Home, and a Match opened from here comes back
  * to the same Matches.
  */
-export function YourMatchesList({ matches, hasMore, shown, disputedIds = [], now = new Date() }: Props) {
-  if (matches.length === 0) {
-    return <p className="card text-small text-meta">Your Matches appear here once you record one.</p>;
-  }
+export function YourMatchesList({ matches, hasMore, shown, openedFrom, disputedIds = [], now = new Date() }: Props) {
+  if (matches.length === 0) return <p className="card text-small text-meta">{NO_MATCHES_YET}</p>;
+  // Opened from outside the app, Show more stays that way, so Back still never leaves Vector.
+  const more = new URLSearchParams({ ...(openedFrom ? { from: openedFrom } : {}), shown: String(shown + YOUR_MATCHES_PAGE_SIZE) });
   return (
     <div className="flex flex-col gap-6">
       {byMonth(matches).map(({ month, matches: inMonth }, i) => (
@@ -49,21 +49,11 @@ export function YourMatchesList({ matches, hasMore, shown, disputedIds = [], now
           <p id={`month-${i}`} className="mb-2.5 text-label text-meta">
             {month}
           </p>
-          <List labelledBy={`month-${i}`}>
-            {inMonth.map((m) => (
-              <MatchRow
-                key={m.id}
-                match={m}
-                href={`/match/${m.id}?from=home`}
-                now={now}
-                mark={disputedIds.includes(m.id) && <DisputedMark matchId={m.id} linked={false} />}
-              />
-            ))}
-          </List>
+          <MatchList labelledBy={`month-${i}`} matches={inMonth} disputedIds={disputedIds} now={now} />
         </section>
       ))}
       {hasMore && (
-        <ButtonLink href={`/matches?from=home&shown=${shown + YOUR_MATCHES_PAGE}`} replace scroll={false} kind="quiet" full>
+        <ButtonLink href={`/matches?${more}`} replace scroll={false} kind="quiet" full>
           Show more
         </ButtonLink>
       )}

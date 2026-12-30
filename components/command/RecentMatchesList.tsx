@@ -1,14 +1,12 @@
-import DisputedMark from "@/components/command/DisputedMark";
 import { ButtonLink } from "@/components/Button";
-import { List } from "@/components/List";
-import { MatchRow } from "@/components/MatchRow";
+import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
 import { type LastMatch } from "@/lib/services/command";
 
 /** Recent Matches shows this many of the newest (docs/design.md › Home). */
 export const RECENT_MATCHES_SHOWN = 5;
 
 /** Your Matches, every Match, opened from Home so Home stays lit (#138). */
-export const YOUR_MATCHES_HREF = "/matches?from=home";
+const YOUR_MATCHES_HREF = "/matches?from=home";
 
 interface Props {
   /** The Player's Matches, newest first. */
@@ -39,19 +37,15 @@ export function RecentMatchesList({ matches, disputedIds = [], opensMatches = tr
         )}
       </div>
       {matches.length === 0 ? (
-        <p className="card text-small text-meta">Your Matches appear here once you record one.</p>
+        <p className="card text-small text-meta">{NO_MATCHES_YET}</p>
       ) : (
-        <List labelledBy="recent-matches">
-          {matches.slice(0, RECENT_MATCHES_SHOWN).map((m) => (
-            <MatchRow
-              key={m.id}
-              match={m}
-              href={opensMatches ? `/match/${m.id}?from=home` : null}
-              now={now}
-              mark={disputedIds.includes(m.id) && <DisputedMark matchId={m.id} linked={false} />}
-            />
-          ))}
-        </List>
+        <MatchList
+          labelledBy="recent-matches"
+          matches={matches.slice(0, RECENT_MATCHES_SHOWN)}
+          disputedIds={disputedIds}
+          opensMatches={opensMatches}
+          now={now}
+        />
       )}
     </section>
   );
