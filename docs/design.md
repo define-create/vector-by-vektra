@@ -144,7 +144,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Error:** rose at 12%, with a rose-400 icon.
   - **Actions:** a notice can end with up to two actions in a row: a Small button, then a quiet action (14px semibold, zinc-300 or emerald-400).
   - **Close:** a notice with nothing to do has a round 32px close button at its top right instead. There is no "OK" button.
-  - **Staying:** a notice that is the screen's own message stays, with no close button: a Match under Dispute, the words a sheet ends on once it's sent. Where the message is the whole page, it is the page's title and line instead, as on a sign-in link that no longer works. It goes when its screen or its state does.
+  - **Staying:** a notice that is the screen's own message stays, with no close button: a Match under Dispute, the words a sheet ends on once it's sent. Where the message is the whole page, it is the page's title and line instead, as on a sign-in link that no longer works, which offers "Email me a new code". Where there is nothing to do there, it is an empty screen, as on a Club's link that no longer works. It goes when its screen or its state does.
   - **Icons:** as the style board draws them: info-circle for Information, check for Done, and alert-triangle for Warning and Error. Each icon is named for screen readers ("Warning", "Error") and the title says what happened, so a notice never relies on colour alone.
   - **Screen readers** hear an Error notice at once and a Done notice politely. Any other notice is announced only when it comes in reply to something the Player did, such as "Recorded already?".
   - **Problems:** a problem with a field shows on the field. Any other problem, such as an action that failed, is an Error notice: its title says what failed ("Couldn't leave the Club") and its words say why, or what to do.
@@ -158,6 +158,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - a line of words (14px, zinc-400);
   - the one action that makes it appear.
   - It is for a whole screen, tab or section with nothing yet. A list inside a card says in one line what will appear there instead, so there's no card inside a card.
+  - A page whose whole message is that something can't be used, with nothing to do there, is an empty screen too: the alert icon, a Headline saying what's wrong, and the line saying what to do instead, with no action. A Club's link that no longer works is one.
 - **Toast.** For small confirmations ("Link copied"): a 40px zinc-100 pill with zinc-900 words and a check. It sits above the tab bar and any sheet, goes away by itself after a moment, and screen readers announce it each time, inside the sheet when one is open. A button keeps its own words: Copy link stays Copy link.
 - **Loading.** zinc-800 shapes stand in for the rows while a list loads: a circle and two lines a row, in a card, or one line a row for a list of names alone, such as Events. Screen readers hear what is loading. Something that isn't a list, such as a chart, a QR code or a Projection, gets one shape its size.
 

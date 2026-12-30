@@ -3,10 +3,11 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { writeAuditEvent } from "@/lib/services/audit";
+import { MAX_NAME_LENGTH, NICKNAME_RULE } from "@/lib/names";
 
 // ---------------------------------------------------------------------------
 // PATCH /api/players/me/display-name
-// Authenticated user: change their own player's display name.
+// Authenticated user: change their own Player's Nickname (#128).
 // ---------------------------------------------------------------------------
 
 export async function PATCH(req: NextRequest) {
@@ -31,24 +32,14 @@ export async function PATCH(req: NextRequest) {
   }
 
   const { displayName } = body;
-  if (typeof displayName !== "string" || !displayName.trim()) {
-    return NextResponse.json(
-      { error: "displayName must be a non-empty string" },
-      { status: 400 },
-    );
+  if (typeof displayName !== "string" || !displayName.trim() || displayName.trim().length > MAX_NAME_LENGTH) {
+    return NextResponse.json({ error: NICKNAME_RULE }, { status: 400 });
   }
 
   const trimmed = displayName.trim();
 
-  if (trimmed.length > 50) {
-    return NextResponse.json(
-      { error: "displayName must be 50 characters or fewer" },
-      { status: 400 },
-    );
-  }
-
   if (trimmed === player.displayName) {
-    return NextResponse.json({ error: "Display name is unchanged" }, { status: 400 });
+    return NextResponse.json({ error: "That's already your Nickname." }, { status: 400 });
   }
 
   await prisma.player.update({

@@ -239,6 +239,7 @@ describe("a signed-out visitor (#60)", () => {
   it.each([{}, { name: "" }, { name: "   " }, { name: "x".repeat(51) }])("asks for a name first: %p", async (extra) => {
     const res = await join({ token: LIVE_TOKEN, ...extra });
     expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Enter a nickname, up to 50 characters.");
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 });

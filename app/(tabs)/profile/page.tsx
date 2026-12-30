@@ -62,7 +62,7 @@ export default async function ProfilePage() {
 
       {/* Nickname (#128) */}
       <div className="card mx-5 mb-3 flex items-center justify-between">
-        <span className="text-sm text-zinc-400">Nickname</span>
+        <span className="text-small text-meta">Nickname</span>
         <DisplayNameEdit displayName={displayName} />
       </div>
 

@@ -3,6 +3,9 @@
 
 export const MAX_NAME_LENGTH = 50;
 
+/** What's said when a typed Nickname can't be used (#128). */
+export const NICKNAME_RULE = `Enter a nickname, up to ${MAX_NAME_LENGTH} characters.`;
+
 /** A Club's name (#83): long enough for "<a full name>'s games 2". */
 export const MAX_CLUB_NAME_LENGTH = 60;
 

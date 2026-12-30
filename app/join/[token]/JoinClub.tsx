@@ -31,6 +31,8 @@ interface NameMatch {
 export default function JoinClub({ token, clubName, signedIn }: Props) {
   const router = useRouter();
   const [name, setName] = useState("");
+  // A refused Nickname shows on its field; anything else that stops the join is a notice.
+  const [nameProblem, setNameProblem] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [nameMatch, setNameMatch] = useState<NameMatch | null>(null);
@@ -39,6 +41,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
   async function join(e?: React.FormEvent, differentPerson = false) {
     e?.preventDefault();
     setError(null);
+    setNameProblem(null);
     setBusy(true);
     try {
       const res = await fetch("/api/join", {
@@ -52,7 +55,8 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
         return;
       }
       if (!res.ok) {
-        setError(data.error ?? "Something went wrong. Please try again.");
+        const onTheField = res.status === 400 && !signedIn && !nameMatch;
+        (onTheField ? setNameProblem : setError)(data.error ?? "Something went wrong. Please try again.");
         return;
       }
       if (data.status === "name_match" && data.name && data.found) {
@@ -140,6 +144,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
         </OtherWayIn>
       }
     >
+      {couldntJoin}
       <form onSubmit={join} className="flex flex-col gap-3">
         <Field
           label="Nickname"
@@ -148,9 +153,9 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
           onChange={(e) => setName(e.target.value)}
           required
           maxLength={MAX_NAME_LENGTH}
-          autoComplete="name"
+          autoComplete="nickname"
           autoFocus
-          problem={error}
+          problem={nameProblem}
         />
         <Button kind="main" full type="submit" disabled={busy}>
           {joinLabel}

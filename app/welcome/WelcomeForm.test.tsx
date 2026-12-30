@@ -15,6 +15,7 @@ const update = jest.fn();
 jest.mock("next-auth/react", () => ({ useSession: () => ({ data: null, update }) }));
 
 import WelcomeForm from "./WelcomeForm";
+import { expectInOrder, expectNoBack } from "@/lib/testing/page-order";
 
 const WelcomePage = () => <WelcomeForm initialName="jordan.lee" />;
 
@@ -27,23 +28,16 @@ beforeEach(() => {
   update.mockResolvedValue({});
 });
 
-const inOrder = (els: HTMLElement[]) => {
-  for (let i = 1; i < els.length; i++) {
-    expect(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-};
-
 it("shows the wordmark, the title and its line, Nickname and Continue, in that order, with no Back", () => {
   render(<WelcomePage />);
-  inOrder([
+  expectInOrder([
     screen.getByText("Vector"),
     screen.getByRole("heading", { level: 1, name: "Pick a nickname" }),
     screen.getByText("Other Players see it on Matches and Leaderboards."),
     screen.getByRole("textbox", { name: "Nickname" }),
     screen.getByRole("button", { name: "Continue" }),
   ]);
-  expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  expectNoBack();
 });
 
 it("asks for a Nickname, starting from the one made from the email", () => {
@@ -66,12 +60,27 @@ it("saves the name, stops asking, and goes Home", async () => {
   await waitFor(() => expect(push).toHaveBeenCalledWith("/command"));
 });
 
-it("says why a name was refused, and stays", async () => {
-  fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter your name, up to 50 characters." }) });
+it("says on the field why a Nickname was refused, and stays", async () => {
+  fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter a nickname, up to 50 characters." }) });
   render(<WelcomePage />);
   fireEvent.click(screen.getByRole("button", { name: "Continue" }));
 
-  expect(await screen.findByText("Enter your name, up to 50 characters.")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.getByRole("textbox", { name: "Nickname" })).toHaveAccessibleDescription("Enter a nickname, up to 50 characters."),
+  );
+  expect(screen.queryByRole("alert", { name: /Couldn't save/ })).toBeNull();
   expect(update).not.toHaveBeenCalled();
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("says in a notice when saving failed for another reason, leaving the field alone", async () => {
+  fetchMock.mockRejectedValue(new Error("offline"));
+  render(<WelcomePage />);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+
+  const notice = await screen.findByRole("alert");
+  expect(notice).toHaveTextContent("Couldn't save your Nickname");
+  expect(notice).toHaveTextContent("Something went wrong. Please try again.");
+  expect(screen.getByRole("textbox", { name: "Nickname" })).not.toHaveAttribute("aria-invalid", "true");
   expect(push).not.toHaveBeenCalled();
 });

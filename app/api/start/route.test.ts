@@ -94,7 +94,7 @@ it("records that a Guest started, in no Club", async () => {
 it("asks for a name", async () => {
   const res = await start({ name: "   " });
   expect(res.status).toBe(400);
-  expect((await res.json()).error).toMatch(/Enter your name/);
+  expect((await res.json()).error).toBe("Enter a nickname, up to 50 characters.");
   expect(prisma.user.create).not.toHaveBeenCalled();
 });
 

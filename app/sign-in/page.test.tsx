@@ -22,6 +22,7 @@ const signIn = jest.fn();
 jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
 
 import SignInPage from "./page";
+import { expectInOrder } from "@/lib/testing/page-order";
 
 const fetchMock = jest.fn();
 
@@ -43,17 +44,11 @@ async function askForCode(email = "riley@example.com") {
 
 const boxes = () => screen.getAllByRole("textbox", { name: /digit/i });
 const classesOf = (el: Element) => el.className.split(/\s+/);
-const inOrder = (els: HTMLElement[]) => {
-  for (let i = 1; i < els.length; i++) {
-    expect(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-};
-
 it("starts with Back to Start, the title and its line, then Email and Email me a code, and New here? Start tracking at the bottom", () => {
   render(<SignInPage />);
   const back = screen.getByRole("link", { name: "Back" });
   expect(back).toHaveAttribute("href", "/start");
-  inOrder([
+  expectInOrder([
     back,
     screen.getByRole("heading", { level: 1, name: "Sign in" }),
     screen.getByText("We'll email you a 6-digit code. No password to remember."),
@@ -80,7 +75,7 @@ it("has Send a new code, then Use a different email in zinc-300, which goes back
   await askForCode();
   const again = screen.getByRole("button", { name: "Send a new code" });
   const other = screen.getByRole("button", { name: "Use a different email" });
-  inOrder([boxes()[5], again, other]);
+  expectInOrder([boxes()[5], again, other]);
   expect(classesOf(again)).toContain("text-action-text");
   expect(classesOf(other)).toContain("text-sub");
 
@@ -111,7 +106,7 @@ it("shows Too many tries as an error notice above the form, not on the field", a
   const notice = await screen.findByRole("alert");
   expect(notice).toHaveTextContent("Too many tries");
   expect(notice).toHaveTextContent("Wait a minute and try again.");
-  inOrder([notice, screen.getByRole("textbox", { name: "Email" })]);
+  expectInOrder([notice, screen.getByRole("textbox", { name: "Email" })]);
   expect(screen.getByRole("textbox", { name: "Email" })).not.toHaveAttribute("aria-invalid");
 });
 
@@ -135,7 +130,7 @@ it.each([
   const notice = screen.getByRole(role);
   expect(notice).toHaveTextContent(title);
   expect(notice.querySelector("svg")).not.toBeNull();
-  inOrder([notice, screen.getByRole("textbox", { name: "Email" })]);
+  expectInOrder([notice, screen.getByRole("textbox", { name: "Email" })]);
 });
 
 it("asks for a code for the email and then shows six code boxes", async () => {

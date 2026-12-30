@@ -121,7 +121,7 @@ export function tokenFromJoinLink(link: string): string {
   return match ? match[1] : /^[A-Za-z0-9_-]+$/.test(text) ? text : "";
 }
 
-/** What someone sees when a join link doesn't work: the join page shows it as a title and a line. */
+/** What someone sees when a join link doesn't work: the join page shows it as an empty screen's Headline and words. */
 export const DEAD_LINK_TITLE = "This link no longer works";
 export const DEAD_LINK_WORDS = "Ask a member for the current one.";
 export const DEAD_LINK_MESSAGE = `${DEAD_LINK_TITLE}. ${DEAD_LINK_WORDS}`;

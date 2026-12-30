@@ -19,6 +19,7 @@ const signIn = jest.fn();
 jest.mock("next-auth/react", () => ({ signIn: (...args: unknown[]) => signIn(...args) }));
 
 import StartPage from "./page";
+import { expectInOrder, expectNoBack } from "@/lib/testing/page-order";
 
 const fetchMock = jest.fn();
 
@@ -28,15 +29,9 @@ beforeEach(() => {
   signIn.mockResolvedValue({ ok: true, error: null });
 });
 
-const inOrder = (els: HTMLElement[]) => {
-  for (let i = 1; i < els.length; i++) {
-    expect(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-};
-
 it("shows the wordmark, the title and its line, Nickname, Start tracking, the card, the Join line and the maker's line, in that order", () => {
   render(<StartPage />);
-  inOrder([
+  expectInOrder([
     screen.getByText("Vector"),
     screen.getByRole("heading", { level: 1, name: "Track your doubles games." }),
     screen.getByText("Record a Match in seconds. Ratings, Leaderboards and Podiums build as you play."),
@@ -52,8 +47,7 @@ it("shows the wordmark, the title and its line, Nickname, Start tracking, the ca
 
 it("has no Back, as there's no step before Start", () => {
   render(<StartPage />);
-  expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
+  expectNoBack();
 });
 
 it("labels the field Nickname, with its placeholder and help line", () => {
@@ -98,10 +92,10 @@ it("makes a Guest with the name, signs in, and opens the first Match", async () 
 });
 
 it("says what went wrong, and stays", async () => {
-  fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter your name, up to 50 characters." }) });
+  fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter a nickname, up to 50 characters." }) });
   render(<StartPage />);
   fireEvent.change(screen.getByRole("textbox", { name: "Nickname" }), { target: { value: "x" } });
   fireEvent.click(screen.getByRole("button", { name: "Start tracking your games" }));
-  expect(await screen.findByText("Enter your name, up to 50 characters.")).toBeInTheDocument();
+  expect(await screen.findByText("Enter a nickname, up to 50 characters.")).toBeInTheDocument();
   expect(push).not.toHaveBeenCalled();
 });

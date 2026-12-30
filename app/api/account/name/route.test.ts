@@ -38,7 +38,9 @@ it("saves the Account's name, tidied", async () => {
 it.each([{}, { name: "" }, { name: "   " }, { name: 42 }, { name: "x".repeat(51) }])(
   "refuses a missing or unusable name: %p",
   async (body) => {
-    expect((await give(body)).status).toBe(400);
+    const res = await give(body);
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("Enter a nickname, up to 50 characters.");
     expect(update).not.toHaveBeenCalled();
   },
 );

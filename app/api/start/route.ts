@@ -2,7 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { GUEST_COOKIE, guestCookieOptions } from "@/lib/guests";
-import { MAX_NAME_LENGTH, tidyName } from "@/lib/names";
+import { NICKNAME_RULE, tidyName } from "@/lib/names";
 import { checkGuestSecret } from "@/lib/services/sign-in";
 import { createGuest } from "@/lib/services/joining";
 
@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { name?: unknown } | null;
   const name = tidyName(body?.name);
   if (!name) {
-    return NextResponse.json({ error: `Enter your name, up to ${MAX_NAME_LENGTH} characters.` }, { status: 400 });
+    return NextResponse.json({ error: NICKNAME_RULE }, { status: 400 });
   }
 
   const { secret } = await createGuest(name, null, new Date());

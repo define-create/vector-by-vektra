@@ -58,7 +58,7 @@ export default function StartTracking() {
         onChange={(e) => setName(e.target.value)}
         required
         maxLength={MAX_NAME_LENGTH}
-        autoComplete="name"
+        autoComplete="nickname"
         problem={error}
       />
       <Button kind="main" full type="submit" disabled={busy}>

@@ -36,6 +36,7 @@ jest.mock("@/lib/services/join-link", () => ({
 import { getServerSession } from "next-auth";
 import { clubForJoinToken } from "@/lib/services/join-link";
 import JoinPage from "./page";
+import { expectInOrder, expectNoBack } from "@/lib/testing/page-order";
 
 const fetchMock = jest.fn();
 
@@ -43,17 +44,7 @@ async function open(token = "live-token") {
   render(await JoinPage({ params: Promise.resolve({ token }) }));
 }
 
-const inOrder = (els: HTMLElement[]) => {
-  for (let i = 1; i < els.length; i++) {
-    expect(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  }
-};
-
 const nickname = () => screen.getByRole("textbox", { name: "Nickname" });
-const noBack = () => {
-  expect(screen.queryByRole("link", { name: "Back" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
-};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -68,7 +59,7 @@ beforeEach(() => {
 describe("signed out", () => {
   it("shows the wordmark, the title and its line, Nickname, Join <Club> and the way to sign in, in that order, with no Back", async () => {
     await open();
-    inOrder([
+    expectInOrder([
       screen.getByText("Vector"),
       screen.getByRole("heading", { level: 1, name: "Join Founders Club" }),
       screen.getByText("Type your nickname and you're in."),
@@ -77,7 +68,7 @@ describe("signed out", () => {
       screen.getByText("Already have an Account?"),
       screen.getByRole("link", { name: "Sign in" }),
     ]);
-    noBack();
+    expectNoBack();
   });
 
   it("labels the field Nickname, with its help line", async () => {
@@ -107,17 +98,32 @@ describe("signed out", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in?next=%2Fjoin%2Flive-token");
   });
 
-  it("says why joining was refused", async () => {
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 410,
-      json: async () => ({ error: "This link no longer works. Ask a member for the current one." }),
-    });
+  it("says on the field why a Nickname was refused", async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 400, json: async () => ({ error: "Enter a nickname, up to 50 characters." }) });
     await open();
     fireEvent.change(nickname(), { target: { value: "Sam" } });
     fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
 
-    expect(await screen.findByText("This link no longer works. Ask a member for the current one.")).toBeInTheDocument();
+    await waitFor(() => expect(nickname()).toHaveAccessibleDescription("Enter a nickname, up to 50 characters."));
+    expect(nickname()).toHaveAttribute("aria-invalid", "true");
+    expect(screen.queryByRole("alert", { name: /Couldn't join/ })).toBeNull();
+    expect(signIn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the link was replaced", { status: 410, error: "This link no longer works. Ask a member for the current one." }, "This link no longer works. Ask a member for the current one."],
+    ["too many tries", { status: 429, error: undefined }, "Too many tries. Wait a minute and try again."],
+    ["something went wrong", { status: 500, error: undefined }, "Something went wrong. Please try again."],
+  ])("says in a notice why joining failed when %s, leaving the field alone", async (_, { status, error }, words) => {
+    fetchMock.mockResolvedValue({ ok: false, status, json: async () => (error ? { error } : {}) });
+    await open();
+    fireEvent.change(nickname(), { target: { value: "Sam" } });
+    fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
+
+    const notice = await screen.findByRole("alert");
+    expect(notice).toHaveTextContent("Couldn't join Founders Club");
+    expect(notice).toHaveTextContent(words);
+    expect(nickname()).not.toHaveAttribute("aria-invalid", "true");
     expect(signIn).not.toHaveBeenCalled();
   });
 });
@@ -140,7 +146,7 @@ describe('"Is this you?" (#61)', () => {
     fetchMock.mockResolvedValueOnce(nameMatch({ account: true, unclaimed: true, guest: false }));
     await joinAs("Ed Park");
 
-    inOrder([
+    expectInOrder([
       await screen.findByRole("button", { name: "Back" }),
       screen.getByRole("heading", { level: 1, name: "Is this you?" }),
       screen.getByText("Someone in Founders Club is already called Ed Park."),
@@ -226,7 +232,7 @@ describe("signed in", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Join Founders Club" })).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByText("Already have an Account?")).not.toBeInTheDocument();
-    noBack();
+    expectNoBack();
 
     fireEvent.click(screen.getByRole("button", { name: "Join Founders Club" }));
 
@@ -266,12 +272,12 @@ describe("a replaced or unknown link", () => {
   it("ends with the way to sign in, and no Back", async () => {
     await open("old-token");
 
-    inOrder([
+    expectInOrder([
       screen.getByRole("heading", { name: "This link no longer works" }),
       screen.getByText("Already have an Account?"),
       screen.getByRole("link", { name: "Sign in" }),
     ]);
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/sign-in");
-    noBack();
+    expectNoBack();
   });
 });

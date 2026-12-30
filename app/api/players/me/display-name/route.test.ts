@@ -91,7 +91,7 @@ describe("PATCH /api/players/me/display-name — validation", () => {
     const res = await PATCH(makeRequest({ displayName: "" }));
     expect(res.status).toBe(400);
     const body = await res.json() as { error: string };
-    expect(body.error).toMatch(/non-empty/i);
+    expect(body.error).toBe("Enter a nickname, up to 50 characters.");
   });
 
   it("returns 400 when displayName is whitespace-only", async () => {
@@ -104,7 +104,7 @@ describe("PATCH /api/players/me/display-name — validation", () => {
     const res = await PATCH(makeRequest({ displayName: "A".repeat(51) }));
     expect(res.status).toBe(400);
     const body = await res.json() as { error: string };
-    expect(body.error).toMatch(/50 characters/i);
+    expect(body.error).toBe("Enter a nickname, up to 50 characters.");
   });
 
   it("accepts displayName of exactly 50 characters", async () => {
@@ -116,7 +116,7 @@ describe("PATCH /api/players/me/display-name — validation", () => {
     const res = await PATCH(makeRequest({ displayName: "Alice" }));
     expect(res.status).toBe(400);
     const body = await res.json() as { error: string };
-    expect(body.error).toMatch(/unchanged/i);
+    expect(body.error).toBe("That's already your Nickname.");
   });
 
   it("returns 400 when displayName is missing from body", async () => {
