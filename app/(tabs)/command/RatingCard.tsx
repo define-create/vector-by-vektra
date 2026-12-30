@@ -12,7 +12,7 @@ export default async function RatingCard({ userId }: { userId: string }) {
 
 /**
  * Your Rating, one card (#139): the Club average tag, the Big number, the change over the last
- * 10 Matches and the Trajectory across its foot. For data from any source: the Demo shows it too.
+ * 10 Matches and the Trajectory across its foot, a dot on each Match. For data from any source: the Demo shows it too.
  */
 export function RatingCardView({ data }: { data: CommandData }) {
   const standing =
@@ -44,7 +44,7 @@ export function RatingCardView({ data }: { data: CommandData }) {
           )}
         </div>
         {hasTrajectory && (
-          <div className="-mx-4 mt-3">
+          <div className="mt-3">
             <TrajectoryGraph history={data.ratingHistory} />
           </div>
         )}

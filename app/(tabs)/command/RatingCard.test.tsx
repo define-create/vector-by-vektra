@@ -69,6 +69,27 @@ it("draws the Trajectory, and leaves it and the change out before a second Match
   expect(screen.queryByText("last 10 Matches")).toBeNull();
 });
 
+it("marks each of the last 15 Matches on the Trajectory: green for a win, red for a loss, the newest larger", () => {
+  // 20 Matches, every third a loss; the Trajectory shows the last 15, the newest a loss.
+  const ratingHistory = Array.from({ length: 20 }, (_, i) => ({
+    date: `2026-12-${String(i + 1).padStart(2, "0")}T12:00:00Z`,
+    rating: 1000 + i * 3,
+    outcome: (i % 3 === 1 ? "loss" : "win") as "win" | "loss",
+  }));
+  render(<RatingCardView data={{ ...withRating(1057), ratingHistory }} />);
+  const trajectory = screen.getByRole("img", { name: /Rating over time/ });
+  const wins = trajectory.querySelectorAll(".bg-win");
+  const losses = trajectory.querySelectorAll(".bg-loss");
+  // Matches 6 to 20 (i = 5..19): losses at i = 7, 10, 13, 16, 19.
+  expect(wins).toHaveLength(10);
+  expect(losses).toHaveLength(5);
+  const newest = losses[losses.length - 1]!;
+  expect(newest).toHaveClass("size-3");
+  expect(wins[0]).toHaveClass("size-2");
+  // The line is grey, not the green it was in #139, and there's no fill beneath it.
+  expect(trajectory.querySelector("linearGradient")).toBeNull();
+});
+
 it("has no tag while the Club has too few Players for an average", () => {
   render(<RatingCardView data={{ ...withRating(1083), communityStats: null }} />);
   expect(screen.queryByText(/Club average/)).toBeNull();

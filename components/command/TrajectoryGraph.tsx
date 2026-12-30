@@ -1,7 +1,5 @@
 "use client";
 
-import { useId } from "react";
-
 interface Point {
   x: number;
   y: number;
@@ -26,64 +24,64 @@ function smoothPath(pts: Point[]): string {
 }
 
 interface Props {
-  /** The Player's Rating after each Match, oldest first. */
-  history: { rating: number }[];
+  /** The Player's Rating after each Match, oldest first, and whether they won it. */
+  history: { rating: number; outcome: "win" | "loss" }[];
 }
 
-const WIDTH = 350;
 const HEIGHT = 76;
-/** The line runs between these heights: clear of the top, and of the foot, where the fill fades out. */
-const TOP = 8;
-const BOTTOM = 60;
+/** The line runs between these heights, so the largest dot clears the top and the foot. */
+const TOP = 10;
+const BOTTOM = 62;
 
 /**
- * The Trajectory on Home (#139): the Rating over the last 15 Matches as an emerald-400 line over
- * an emerald-500 fill that fades to nothing, drawn across the foot of the Rating card edge to edge.
+ * The Trajectory on Home: the Rating over the last 15 Matches as a grey line with a dot on each
+ * Match, green for a win and red for a loss, the newest larger. The line stretches to any width;
+ * the dots are drawn over it so they stay round.
  */
 export function TrajectoryGraph({ history }: Props) {
-  const fade = useId();
   const slice = history.slice(-15);
   if (slice.length < 2) return null;
 
   const ratings = slice.map((h) => h.rating);
   const min = Math.min(...ratings);
   const range = Math.max(...ratings) - min;
+  // x is a percentage of the width, y a height in pixels.
   const pts: Point[] = slice.map((h, i) => ({
-    x: (i / (slice.length - 1)) * WIDTH,
+    x: (i / (slice.length - 1)) * 100,
     y: range === 0 ? (TOP + BOTTOM) / 2 : BOTTOM - ((h.rating - min) / range) * (BOTTOM - TOP),
   }));
 
-  const line = smoothPath(pts);
   const first = ratings[0]!;
   const last = ratings[ratings.length - 1]!;
   const trend = last > first ? "rising" : last < first ? "falling" : "level";
 
   return (
-    <svg
-      role="img"
-      aria-label={`Rating over time: ${trend}`}
-      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-      preserveAspectRatio="none"
-      width="100%"
-      height={HEIGHT}
-      className="block"
-    >
-      <defs>
-        <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="var(--color-emerald-500)" stopOpacity="0.28" />
-          <stop offset="1" stopColor="var(--color-emerald-500)" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <path d={`${line} L ${WIDTH} ${HEIGHT} L 0 ${HEIGHT} Z`} fill={`url(#${fade})`} />
-      <path
-        d={line}
-        fill="none"
-        stroke="var(--color-emerald-400)"
-        strokeWidth="2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
+    <div role="img" aria-label={`Rating over time: ${trend}`} className="relative" style={{ height: HEIGHT }}>
+      <svg
+        viewBox={`0 0 100 ${HEIGHT}`}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute inset-0 block h-full w-full overflow-visible"
+      >
+        <path
+          d={smoothPath(pts)}
+          fill="none"
+          stroke="var(--color-zinc-500)"
+          strokeWidth="2"
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      {slice.map((h, i) => {
+        const newest = i === slice.length - 1;
+        return (
+          <span
+            key={i}
+            aria-hidden="true"
+            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full ${newest ? "size-3" : "size-2"} ${h.outcome === "win" ? "bg-win" : "bg-loss"}`}
+            style={{ left: `${pts[i]!.x}%`, top: pts[i]!.y }}
+          />
+        );
+      })}
+    </div>
   );
 }
