@@ -177,7 +177,6 @@ export default async function SharePage(
           <Link href="/sign-in" className="text-zinc-300 underline underline-offset-2">Sign in →</Link>
         </p>
       </div>
-
     </div>
   );
 }

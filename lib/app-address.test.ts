@@ -6,32 +6,20 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { filesUnder, fromRoot, ROOT } from "@/lib/testing/screen-files";
 import { APP_ADDRESS } from "./app-address";
 
-const ROOT = path.join(__dirname, "..");
-const SKIP = new Set(["node_modules", ".next", "generated"]);
-
-function codeFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return SKIP.has(entry.name) ? [] : codeFiles(full);
-    if (!/\.(tsx?|css|json)$/.test(entry.name) || /\.test\.tsx?$/.test(entry.name)) return [];
-    return [full];
-  });
-}
-
-const files = ["app", "components", "lib", "public"].flatMap((dir) => codeFiles(path.join(ROOT, dir)));
-const within = (needle: string) =>
-  files.filter((f) => fs.readFileSync(f, "utf8").includes(needle)).map((f) => path.relative(ROOT, f).split(path.sep).join("/"));
+const files = ["app", "components", "lib", "public"].flatMap((dir) => filesUnder(path.join(ROOT, dir), /\.(tsx?|css|json)$/));
+const filesContaining = (text: string) => files.filter((f) => fs.readFileSync(f, "utf8").includes(text)).map(fromRoot);
 
 it("is vectorbyvektra.com", () => {
   expect(APP_ADDRESS).toBe("vectorbyvektra.com");
 });
 
 it("is written once in the code", () => {
-  expect(within("vectorbyvektra.com")).toEqual(["lib/app-address.ts"]);
+  expect(filesContaining("vectorbyvektra.com")).toEqual(["lib/app-address.ts"]);
 });
 
 it("leaves the old vector.app address nowhere", () => {
-  expect(within("vector.app")).toEqual([]);
+  expect(filesContaining("vector.app")).toEqual([]);
 });

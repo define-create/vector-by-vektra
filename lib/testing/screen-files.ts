@@ -14,7 +14,7 @@ export const ROOT = path.join(__dirname, "..", "..");
 export const fromRoot = (file: string) => path.relative(ROOT, file).replace(/\\/g, "/");
 
 /** Every file under a folder whose name fits, tests and generated code left out. */
-function filesUnder(dir: string, name: RegExp): string[] {
+export function filesUnder(dir: string, name: RegExp): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) return entry.name === "generated" ? [] : filesUnder(full, name);
