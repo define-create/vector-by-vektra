@@ -1,5 +1,6 @@
 /**
- * Podium — tied players share a step; ranks below a tie move up.
+ * Podium — tied players share a step; ranks below a tie move up. A Podium is for Players, not
+ * Teams: partners who played every Match together are split by Rating (#118 follow-up).
  * @jest-environment jsdom
  */
 
@@ -7,7 +8,10 @@ import "@testing-library/jest-dom";
 import React from "react";
 import { render, screen } from "@testing-library/react";
 import { Podium } from "./Podium";
-import { type EventPlayer } from "@/lib/services/events";
+
+jest.mock("@/lib/db", () => ({ prisma: {} }));
+jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
+import { rankPlayers, type EventPlayer, type MatchRow } from "@/lib/services/events";
 
 function p(displayName: string, rank: number, tied: boolean, wins = 3, losses = 1): EventPlayer {
   return { id: displayName, displayName, rating: 1000, wins, losses, rank, tied };
@@ -74,5 +78,36 @@ describe("Podium", () => {
     expect(screen.queryByText("Bronze")).not.toBeInTheDocument();
     expect(column(0).textContent).toBe(""); // Silver column
     expect(column(2).textContent).toBe(""); // Bronze column
+  });
+
+  it("gives partners who played every Match together a step each, the higher Rating above", () => {
+    // Every name is made up. Riley and Jo won both their Matches together; Lee and Sam partnered
+    // too, beating Kit and Ash and losing to Riley and Jo.
+    const together = (id: string, team1: string[], team2: string[], t1: number, t2: number): MatchRow => ({
+      id,
+      matchDate: new Date("2026-12-21T22:00:00Z"),
+      participants: [
+        ...team1.map((playerId) => ({ playerId, team: 1, player: { displayName: playerId } })),
+        ...team2.map((playerId) => ({ playerId, team: 2, player: { displayName: playerId } })),
+      ],
+      games: [{ team1Score: t1, team2Score: t2 }],
+    });
+    const entry = (name: string, wins: number, losses: number, rating: number) => ({ id: name, displayName: name, rating, wins, losses });
+    const players = rankPlayers(
+      [entry("Riley", 2, 0, 1041), entry("Jo", 2, 0, 1087), entry("Lee", 1, 1, 990), entry("Sam", 1, 1, 1010)],
+      [
+        together("m1", ["Riley", "Jo"], ["Lee", "Sam"], 11, 7),
+        together("m2", ["Riley", "Jo"], ["Kit", "Ash"], 11, 4),
+        together("m3", ["Lee", "Sam"], ["Kit", "Ash"], 11, 9),
+      ],
+    );
+
+    render(<Podium players={players} />);
+
+    expect(step("Gold")).toHaveTextContent("Jo");
+    expect(step("Gold")).not.toHaveTextContent("Riley");
+    expect(step("Silver")).toHaveTextContent("Riley");
+    expect(step("Bronze")).toHaveTextContent("Sam");
+    expect(step("Bronze")).not.toHaveTextContent("Lee");
   });
 });

@@ -94,7 +94,7 @@ export function computeTeam1Won(games: GameRow[]): boolean {
  *         team (only matches where A and B were on opposite teams count).
  * Step 3: H2H point differential — net points scored vs conceded across all
  *         H2H matches between tied players.
- * Step 4: persistent tie — players still equal share the same sub-group.
+ * Step 4: Rating — see byRating, applied by rankPlayers to each sub-group.
  */
 function breakTie(group: PlayerEntry[], matches: MatchRow[]): PlayerEntry[][] {
   if (group.length <= 1) return [group];
@@ -159,9 +159,27 @@ function breakTie(group: PlayerEntry[], matches: MatchRow[]): PlayerEntry[][] {
 }
 
 /**
+ * Players still level after Head-to-Head, split by Rating, higher first. A Podium is for Players,
+ * not Teams: partners who played every Match together have the same wins and never met, so only
+ * Rating can split them. Ratings are compared as shown, in whole numbers; the same shown Rating
+ * stays a shared place.
+ */
+function byRating(level: PlayerEntry[]): PlayerEntry[][] {
+  const shown = (p: PlayerEntry) => Math.round(p.rating);
+  const sorted = [...level].sort((a, b) => shown(b) - shown(a));
+  const subGroups: PlayerEntry[][] = [];
+  for (const p of sorted) {
+    const last = subGroups.at(-1);
+    if (last && shown(last[0]!) === shown(p)) last.push(p);
+    else subGroups.push([p]);
+  }
+  return subGroups;
+}
+
+/**
  * Assign ranks to all players.
  * Primary sort: wins descending.
- * Tiebreakers: H2H wins → H2H point diff → persistent tie (shared rank).
+ * Tiebreakers: H2H wins → H2H point diff → Rating → persistent tie (shared rank).
  * Dense ranks: each distinct finishing level is one rank below the level
  * above it, however many players share that level — three tied 2nds means
  * the next player is 3rd (1, 2, 2, 2, 3), so the podium always has a Bronze.
@@ -182,8 +200,8 @@ export function rankPlayers(players: PlayerEntry[], matches: MatchRow[]): EventP
     while (j < sorted.length && sorted[j]!.wins === sorted[i]!.wins) j++;
     const group = sorted.slice(i, j);
 
-    // Apply H2H tiebreakers; each still-tied sub-group is one finishing level
-    for (const level of breakTie(group, matches)) {
+    // Apply H2H, then Rating; each still-tied sub-group is one finishing level
+    for (const level of breakTie(group, matches).flatMap(byRating)) {
       for (const p of level) {
         ranked.push({ ...p, rank });
       }

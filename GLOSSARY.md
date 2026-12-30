@@ -156,11 +156,11 @@ The **Matches** played at the same time, one on each **Court**, before the **Pla
 _Avoid_: heat, rotation, set
 
 **Leaderboard**:
-The **Players** of an **Event** ranked by **Match** wins, with ties broken by **Head-to-Head**. Players still level share a rank.
+The **Players** of an **Event** ranked by **Match** wins, with ties broken by **Head-to-Head**, then by **Rating**. Players still level share a rank.
 _Avoid_: standings, results
 
 **Podium**:
-The top three ranks of a **Leaderboard**. Several **Players** can share a step.
+The top three ranks of a **Leaderboard**. It is for **Players**, not **Teams**: partners with the same record are split by **Rating**. **Players** share a step only when their **Ratings** are the same too.
 
 **Head-to-Head**:
 The **Matches** in which given **Players** were on opposite **Teams**.

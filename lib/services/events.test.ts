@@ -3,8 +3,8 @@ jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
 
 import { rankPlayers, type MatchRow, type PlayerEntry } from "./events";
 
-function player(name: string, wins: number, losses = 0): PlayerEntry {
-  return { id: name, displayName: name, rating: 1000, wins, losses };
+function player(name: string, wins: number, losses = 0, rating = 1000): PlayerEntry {
+  return { id: name, displayName: name, rating, wins, losses };
 }
 
 let matchSeq = 0;
@@ -99,6 +99,47 @@ describe("rankPlayers", () => {
       ["B", 2, false],
       ["C", 3, false],
     ]);
+  });
+
+  describe("a Podium is for Players, not Teams: Rating breaks what's left", () => {
+    it("puts the higher Rating ahead when partners played every Match together", () => {
+      // Riley and Jo partnered all day: same wins, never opponents, so Head-to-Head can't split them.
+      const matches = [match(["Riley", "Jo"], ["Lee", "Sam"], 11, 7), match(["Riley", "Jo"], ["Kit", "Ash"], 11, 4)];
+      const ranked = rankPlayers(
+        [player("Riley", 2, 0, 1041), player("Jo", 2, 0, 1087), player("Lee", 1, 1, 990), player("Sam", 1, 1, 1010)],
+        matches,
+      );
+
+      expect(places(ranked)).toEqual([
+        ["Jo", 1, false],
+        ["Riley", 2, false],
+        ["Sam", 3, false],
+        ["Lee", 4, false],
+      ]);
+    });
+
+    it("uses Rating only after wins and Head-to-Head", () => {
+      // Ann beat Ben head to head, so Ann is ahead despite the lower Rating; Zed has more wins than both.
+      const matches = [match(["Ann", "X1"], ["Ben", "X2"], 11, 9)];
+      const ranked = rankPlayers([player("Ann", 3, 1, 950), player("Ben", 3, 1, 1200), player("Zed", 4, 0, 900)], matches);
+
+      expect(places(ranked)).toEqual([
+        ["Zed", 1, false],
+        ["Ann", 2, false],
+        ["Ben", 3, false],
+      ]);
+    });
+
+    it("still shares a place when the Ratings shown are the same", () => {
+      // 1083.2 and 1082.6 both show as 1083.
+      const ranked = rankPlayers([player("Riley", 2, 0, 1083.2), player("Jo", 2, 0, 1082.6), player("Lee", 1, 1, 1100)], []);
+
+      expect(places(ranked)).toEqual([
+        ["Riley", 1, true],
+        ["Jo", 1, true],
+        ["Lee", 2, false],
+      ]);
+    });
   });
 
   it("returns an empty list for no players", () => {
