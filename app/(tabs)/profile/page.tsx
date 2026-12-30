@@ -60,9 +60,9 @@ export default async function ProfilePage() {
         {session.user.guest && <AddEmailButton />}
       </div>
 
-      {/* Display Name */}
+      {/* Nickname (#128) */}
       <div className="card mx-5 mb-3 flex items-center justify-between">
-        <span className="text-sm text-zinc-400">Display name</span>
+        <span className="text-sm text-zinc-400">Nickname</span>
         <DisplayNameEdit displayName={displayName} />
       </div>
 

@@ -4,12 +4,14 @@ import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { GUEST_COOKIE } from "@/lib/guests";
 import { prisma } from "@/lib/db";
-import { DEAD_LINK_MESSAGE, clubForJoinToken } from "@/lib/services/join-link";
-import { Notice } from "@/components/Notice";
+import { DEAD_LINK_TITLE, DEAD_LINK_WORDS, clubForJoinToken } from "@/lib/services/join-link";
+import { EmptyScreen } from "@/components/EmptyScreen";
+import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
+import { AlertTriangleIcon } from "@/components/VectorIcons";
 import JoinClub from "./JoinClub";
 
-// A Club's join link (#59, #60). Public. Opening it only reads: joining
-// happens when the visitor presses Join.
+// A Club's join link (#59, #60), in the signed-out layout (#128). Public.
+// Opening it only reads: joining happens when the visitor presses Join.
 
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -21,20 +23,20 @@ export default async function JoinPage({ params }: { params: Promise<{ token: st
     redirect(`/sign-in/guest?next=${encodeURIComponent(`/join/${token}`)}`);
   }
 
+  if (club) return <JoinClub token={token} clubName={club.name} signedIn={Boolean(session?.user?.id)} />;
+
+  // A replaced or unknown link: the whole page is one empty screen.
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        {club ? (
-          <JoinClub token={token} clubName={club.name} signedIn={Boolean(session?.user?.id)} />
-        ) : (
-          <>
-            <h1 className="text-2xl font-semibold mb-3">Join a Club</h1>
-            <Notice kind="error" title="This join link doesn't work" stays>
-              {DEAD_LINK_MESSAGE}
-            </Notice>
-          </>
-        )}
-      </div>
-    </div>
+    <SignedOutPage
+      otherWaysIn={
+        <OtherWayIn question="Already have an Account?" href="/sign-in">
+          Sign in
+        </OtherWayIn>
+      }
+    >
+      <EmptyScreen icon={AlertTriangleIcon} title={DEAD_LINK_TITLE}>
+        {DEAD_LINK_WORDS}
+      </EmptyScreen>
+    </SignedOutPage>
   );
 }

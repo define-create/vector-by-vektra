@@ -1,7 +1,8 @@
 /**
  * Profile offers a Guest "Add your email", the same flow as the Saved
  * screen's (#103); an Account with an email isn't offered it. It lists the
- * Badges the Player holds under "Your Badges" (#110). Every name is made up.
+ * Badges the Player holds under "Your Badges" (#110). The name edit is
+ * labelled Nickname (#128). Every name is made up.
  * @jest-environment jsdom
  */
 
@@ -56,6 +57,15 @@ it("doesn't offer it to an Account with an email", async () => {
 
   expect(screen.getByText("sam@example.com")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
+});
+
+it("labels the Player's name Nickname, and its edit too (#128)", async () => {
+  await openProfile({ guest: false, email: "sam@example.com" });
+
+  expect(screen.getByText("Nickname")).toBeInTheDocument();
+  expect(screen.queryByText(/display name/i)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Edit Nickname" }));
+  expect(screen.getByRole("textbox", { name: "Nickname" })).toHaveValue("Sam");
 });
 
 it("offers no password to change (#97)", async () => {

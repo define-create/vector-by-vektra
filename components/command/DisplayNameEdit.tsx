@@ -57,7 +57,7 @@ export function DisplayNameEdit({ displayName }: Props) {
         <button
           type="button"
           onClick={startEdit}
-          aria-label="Edit display name"
+          aria-label="Edit Nickname"
           className="text-zinc-500 hover:text-zinc-300 text-base leading-none"
         >
           ✎
@@ -69,7 +69,7 @@ export function DisplayNameEdit({ displayName }: Props) {
   return (
     <div className="flex flex-col gap-2">
       <Field
-        label="Display name"
+        label="Nickname"
         type="text"
         value={value}
         onChange={(e) => { setValue(e.target.value); setError(null); }}

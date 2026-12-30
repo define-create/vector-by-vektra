@@ -1,7 +1,8 @@
 "use client";
 
-// A new Account is asked for its name once (#56), straight after its first
-// code sign-in. Until it's given, every page comes here (proxy.ts).
+// A new Account is asked for its Nickname once (#56), straight after its
+// first code sign-in, in the signed-out layout (#128). Until it's given,
+// every page comes here (proxy.ts).
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
@@ -9,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { SignedOutPage } from "@/components/SignedOutPage";
 
 export default function WelcomeForm({ initialName }: { initialName: string }) {
   const router = useRouter();
@@ -43,11 +45,10 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <form onSubmit={save} className="w-full max-w-sm space-y-3">
-        <h1 className="text-2xl font-semibold">What&apos;s your nickname (visible to others)?</h1>
+    <SignedOutPage title="Pick a nickname" line="Other Players see it on Matches and Leaderboards.">
+      <form onSubmit={save} className="flex flex-col gap-3">
         <Field
-          label="Your nickname"
+          label="Nickname"
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="name"
@@ -59,6 +60,6 @@ export default function WelcomeForm({ initialName }: { initialName: string }) {
           {saving ? "Saving…" : "Continue"}
         </Button>
       </form>
-    </div>
+    </SignedOutPage>
   );
 }

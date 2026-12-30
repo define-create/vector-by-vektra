@@ -3,9 +3,8 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CodeForm, EmailForm, useEmailCode } from "@/components/auth/EmailCodeSignIn";
-import { ButtonLink } from "@/components/Button";
 import { Notice } from "@/components/Notice";
-import { SignedOutPage } from "@/components/SignedOutPage";
+import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 
 /**
@@ -54,12 +53,9 @@ function SignInForm() {
       title="Sign in"
       line="We'll email you a 6-digit code. No password to remember."
       otherWaysIn={
-        <p className="flex items-center justify-center gap-1 text-small text-meta">
-          New here?
-          <ButtonLink kind="quiet" small href="/start">
-            Start tracking
-          </ButtonLink>
-        </p>
+        <OtherWayIn question="New here?" href="/start">
+          Start tracking
+        </OtherWayIn>
       }
     >
       <ArrivalNotice />

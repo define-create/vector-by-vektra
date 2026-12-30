@@ -1,19 +1,20 @@
 "use client";
 
-// Joining a Club from its link (#59, #60). A newcomer types only a name and
-// is in as a Guest, kept on this device. Someone signed in joins with a tap.
-// If a Member already has the name, the newcomer is asked "Is this you?"
-// first (#61), and "I'm a different <name>" carries on.
+// Joining a Club from its link (#59, #60). A newcomer types only a Nickname
+// and is in as a Guest, kept on this device. Someone signed in joins with a
+// tap. If a Member already has the Nickname, the newcomer is asked "Is this
+// you?" first (#61), and "I'm a different <Nickname>" carries on. Each is a
+// page in the signed-out layout (#128).
 
 import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { MAX_NAME_LENGTH } from "@/lib/names";
 import type { NameMatches } from "@/lib/services/joining";
 import { Button, ButtonLink } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
+import { OtherWayIn, SignedOutPage } from "@/components/SignedOutPage";
 
 interface Props {
   token: string;
@@ -77,78 +78,84 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
     }
   }
 
+  const joinLabel = busy ? "Joining…" : `Join ${clubName}`;
+  const couldntJoin = error && (
+    <Notice kind="error" title={`Couldn't join ${clubName}`} onClose={() => setError(null)}>
+      {error}
+    </Notice>
+  );
+
   if (signedIn) {
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">{clubName}</h1>
-        {error && (
-          <Notice kind="error" title={`Couldn't join ${clubName}`} onClose={() => setError(null)}>
-            {error}
-          </Notice>
-        )}
+      <SignedOutPage title={`Join ${clubName}`}>
+        {couldntJoin}
         <Button kind="main" full onClick={() => join()} disabled={busy}>
-          {busy ? "Joining…" : `Join ${clubName}`}
+          {joinLabel}
         </Button>
-      </div>
+      </SignedOutPage>
     );
   }
 
   if (nameMatch) {
     const { found } = nameMatch;
     return (
-      <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Is this you?</h1>
-        <p className="text-base text-zinc-400">
-          Someone in {clubName} is already called {nameMatch.name}.
-        </p>
-        {found.account && (
-          <ButtonLink kind="main" full href={signInHref}>
-            Sign in with your email
-          </ButtonLink>
-        )}
-        {found.unclaimed && (
-          <p className="text-base text-zinc-400">If that&apos;s you, ask a member or Admin for your Invite.</p>
-        )}
-        {found.guest && (
-          <p className="text-base text-zinc-400">
-            If you joined as a Guest on another phone, ask an Admin to reconnect you.
-          </p>
-        )}
-        {error && (
-          <Notice kind="error" title={`Couldn't join ${clubName}`} onClose={() => setError(null)}>
-            {error}
-          </Notice>
-        )}
+      <SignedOutPage
+        back={() => {
+          setNameMatch(null);
+          setError(null);
+        }}
+        title="Is this you?"
+        line={`Someone in ${clubName} is already called ${nameMatch.name}.`}
+      >
+        {couldntJoin}
+        <div className="flex flex-col gap-3">
+          {found.account && (
+            <ButtonLink kind="main" full href={signInHref}>
+              Sign in with your email
+            </ButtonLink>
+          )}
+          {found.unclaimed && (
+            <p className="text-caption text-meta">If that&apos;s you, ask a member or an Admin for your Invite.</p>
+          )}
+          {found.guest && (
+            <p className="text-caption text-meta">
+              If you joined as a Guest on another phone, ask an Admin to reconnect you.
+            </p>
+          )}
+        </div>
         <Button kind="secondary" full onClick={() => join(undefined, true)} disabled={busy}>
           {busy ? "Joining…" : `I'm a different ${nameMatch.name}`}
         </Button>
-      </div>
+      </SignedOutPage>
     );
   }
 
   return (
-    <form onSubmit={join} className="space-y-3">
-      <h1 className="text-2xl font-semibold">Join {clubName}</h1>
-      <p className="text-body text-meta">Type your name and you&apos;re in.</p>
-      <Field
-        label="Your name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        required
-        maxLength={MAX_NAME_LENGTH}
-        autoComplete="name"
-        autoFocus
-        problem={error}
-      />
-      <Button kind="main" full type="submit" disabled={busy}>
-        {busy ? "Joining…" : "Join"}
-      </Button>
-      <p className="pt-3 text-small text-meta text-center">
-        Already have an account?{" "}
-        <Link href={signInHref} className="text-zinc-300 hover:text-white">
+    <SignedOutPage
+      title={`Join ${clubName}`}
+      line="Type your nickname and you're in."
+      otherWaysIn={
+        <OtherWayIn question="Already have an Account?" href={signInHref}>
           Sign in
-        </Link>
-      </p>
-    </form>
+        </OtherWayIn>
+      }
+    >
+      <form onSubmit={join} className="flex flex-col gap-3">
+        <Field
+          label="Nickname"
+          help="Other Players see it on Matches and Leaderboards."
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          required
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="name"
+          autoFocus
+          problem={error}
+        />
+        <Button kind="main" full type="submit" disabled={busy}>
+          {joinLabel}
+        </Button>
+      </form>
+    </SignedOutPage>
   );
 }

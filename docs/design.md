@@ -201,7 +201,7 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so they have no Club header and no tab bar. They share one layout, signed in or not:
 
 - **Top bar.** It is 56px tall, with the wordmark (13px) centred. A Back button sits on the left where there's a step to go back to: a 24px zinc-300 chevron, 44px to tap. There is no gear, Club or Profile.
-- **Title first.** The page starts with its title (the Title style), then a line in Body, zinc-300.
+- **Title first.** The page starts with its title (the Title style), then a line in Body, zinc-300. A page that is only a message with nothing to do, such as a Club's link that no longer works, is an empty screen instead, with no title above it.
 - **Fields** follow the field rules: the label above, any help below in Caption.
 - **Messages** are notices, never coloured words on their own.
 - **The other way in** goes at the bottom: a zinc-400 question with a quiet action after it, such as "New here? Start tracking" or "Already have an Account? Sign in".
@@ -416,6 +416,10 @@ These styles are new or changed from before:
   - now: Email and Check your email are each a page in the signed-out layout, with Back. Check your email shows the email it went to in zinc-50 semibold, inside its line. "Send a new code" and "Use a different email" stand one above the other, the second a quiet button in zinc-300. A wrong code rings every box in rose-400, is announced, and puts the cursor back in the first box. "Too many tries" is an error notice. A link that no longer works says so in the page's title and line.
   - Create account and Player setup keep their look.
 - **Start:** a name field asking "What's your nickname (visible to others)?", and three lines of links at the bottom, before; now the top bar, a field labelled Nickname with its help line, a card that opens Sign in or the Demo, and the maker's line.
+- **Welcome and Join:**
+  - before: centred on the screen, with "Your nickname" or "Your name" in the field, and a Club link that no longer works as a staying error notice;
+  - now: the signed-out layout, with the field labelled Nickname. Join's button names the Club, and its help line says who sees the Nickname. "Is this you?" has Back, and its Invite and Guest lines are in Caption zinc-400. Joining while signed in has the same layout, with its title and the main button. A Club link that no longer works is an empty screen with the alert icon, and "Already have an Account? Sign in" at the bottom.
+  - Profile labels the name Nickname, not "Display name".
 - **Names:** initials beside names in places, such as "KM Kit Moss"; the name alone now. The Profile button keeps its initials.
 - **Enter Match:**
   - **Tiles:** an outline with a hard zinc-200 edge before; filled now, with a softer zinc-400 edge (zinc-600 in light).
