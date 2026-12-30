@@ -68,9 +68,12 @@ it("opens the Match's page, with the 34px mark and a chevron", () => {
   row();
   const link = screen.getByRole("link", { name: /with Jo Park/ });
   expect(link).toHaveAttribute("href", "/match/m-1?from=home");
-  expect(link).toHaveClass("min-h-13");
+  // The link covers the whole row, so a tap anywhere on it opens the Match (#140).
+  expect(link).toHaveClass("after:absolute", "after:inset-0");
+  const whole = link.closest("li")!;
+  expect(whole).toHaveClass("relative", "min-h-13");
   expect(screen.getByRole("img", { name: "Win" })).toHaveClass("size-8.5");
-  expect(link.querySelector("svg")).not.toBeNull();
+  expect(whole.querySelector("svg")).not.toBeNull();
 });
 
 it("cuts long names short with … so nothing overlaps", () => {

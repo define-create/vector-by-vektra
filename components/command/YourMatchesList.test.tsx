@@ -60,8 +60,14 @@ it("has no Show more once every Match is shown", () => {
 });
 
 it("marks a Disputed Match in its row", () => {
-  render(<YourMatchesList matches={MATCHES} hasMore={false} shown={30} disputedIds={["m-dec-2"]} now={NOW} />);
+  render(<YourMatchesList matches={MATCHES} hasMore={false} shown={30} marks={new Map([["m-dec-2", "disputed"]])} now={NOW} />);
   expect(screen.getByRole("link", { name: /Disputed/ })).toHaveAttribute("href", "/match/m-dec-2?from=home");
+  expect(screen.getByText("Disputed")).toHaveClass("text-warn");
+});
+
+it("marks a Match recorded today Edit, in its place", () => {
+  render(<YourMatchesList matches={MATCHES} hasMore={false} shown={30} marks={new Map([["m-dec-2", "edit"]])} now={NOW} />);
+  expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/enter/edit/m-dec-2");
 });
 
 it("says where the Matches will be before the first one", () => {

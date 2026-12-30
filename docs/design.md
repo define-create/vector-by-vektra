@@ -103,7 +103,7 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
   - the score "with" the partner (15px medium), and below it "vs" the opponents and the date in Caption, cut short with "…";
   - the Rating change (15px semibold, win or loss colour) and a chevron.
   - A third line marks a Match that needs the Player:
-    - "Edit · until midnight" on a Match they recorded today, with Edit as an emerald-400 link;
+    - "Edit · until midnight" (13px, zinc-400) on a Match they recorded today, with Edit as a semibold emerald-400 link to the Edit screen. Tapping Edit opens the Edit screen; tapping anywhere else on the row opens the Match's page. The mark goes at midnight;
     - a Disputed status tag while a Dispute on it is open. A row has one mark at most: Disputed, when both apply.
 - **Menu.** A short list that drops from what opened it. It is zinc-900, with 16px corners, a hairline edge and a shadow, and its rows are 48px tall. The screen below the header dims to black at 45%.
 - **Sheet.** A sheet slides up from the bottom:
@@ -153,7 +153,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Good:** emerald-500 at 14%, with emerald-400 words ("+23 Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
   - **Plain:** zinc-800, with zinc-300 words ("−12 Below Club average", "Level with Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
-  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). The Disputed mark on a Match row keeps its own amber pill until the Match rows' marks change over to it.
+  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). Every Disputed mark is the Warning tag: in a Match row, in an Event's Matches and in a Head-to-Head's history.
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;
@@ -510,3 +510,7 @@ These styles are new or changed from before:
   - before: "RATING" centred over the number, a grey line of win and loss dots with the first and last Rating, then "+N in last 10 matches" and "Near community average" in small grey words; three Key Driver cards, each with its own ⓘ, a second number for Form, a sparkline and a grey ring on the one that moved most; then Recent Performance dots and "Next match win probability" with its ⓘ, under a divider;
   - now: one Rating card: "Your Rating" with its ⓘ and a status tag saying how far above or below the Club average it is, with no "Near", the Big number with its change over the last 10 Matches beside it, and the Trajectory across its foot, still a grey line with a win or loss dot on each Match. Key Drivers is one card of three columns with one ⓘ for the three. The Recent Performance dots, the win-probability line, the divider, the sparklines and the ring are gone, here and in the Demo, and Home has two ⓘ. Each ⓘ sheet says it in a few short sentences.
   - **New:** the Good status tag, and an ⓘ sheet with a row for each word it explains. A green line and fill for the Trajectory was tried and dropped: the owner kept the win and loss dots.
+- **Marks on Match rows:**
+  - before: Today's Matches, a card at the foot of Home listing the Matches you recorded today, each opening the Edit screen, under a countdown to midnight; Recorded for you, a card that opened to list the Matches others recorded for you, with Dispute; the Disputed mark a small amber pill with a border;
+  - now: both cards are gone. A Match you recorded today has "Edit · until midnight" under its row in Recent Matches and Your Matches, and a Match with an open Dispute has the Disputed status tag; a row has one at most, Disputed when both apply. A marked Match older than the 5 newest goes at the top of Recent Matches while its mark lasts. Disputing starts from the Match's page. Every Disputed mark is now the Warning status tag. A Match you recorded but didn't play in has no row on your Home; you edit it from its page.
+  - **New:** the Edit mark's line, and the Warning status tag in use.

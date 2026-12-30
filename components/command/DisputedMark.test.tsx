@@ -2,15 +2,13 @@
  * @jest-environment jsdom
  *
  * The Disputed mark on every list that shows a Match to its Players, and the
- * proposal it opens (#47).
+ * proposal it opens (#47): the Warning status tag everywhere (#140).
  */
 
 import "@testing-library/jest-dom";
 import React from "react";
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import EditableMatchesList from "./EditableMatchesList";
+import { render, screen } from "@testing-library/react";
 import { RecentMatchesList } from "./RecentMatchesList";
-import RecordedForYouList from "./RecordedForYouList";
 import { EventMatchList } from "@/components/events/EventMatchList";
 import HistoryCard from "@/components/matchups/HistoryCard";
 
@@ -25,6 +23,7 @@ const DATE = "2026-12-18T18:00:00.000Z";
 function expectOnlyM1Marked(from: "home" | "stats" = "home") {
   const marks = screen.getAllByRole("link", { name: "Disputed" });
   expect(marks.map((a) => a.getAttribute("href"))).toEqual([`/match/m1?from=${from}`]);
+  expect(screen.getByText("Disputed")).toHaveClass("bg-amber-400/14", "text-warn");
 }
 
 it("marks Recent Matches", () => {
@@ -40,25 +39,11 @@ it("marks Recent Matches", () => {
     tag: null,
     ratingDelta: 4,
   });
-  render(<RecentMatchesList matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
+  render(<RecentMatchesList matches={[match("m1"), match("m2")]} marks={new Map([["m1", "disputed"]])} />);
   // Each row opens its Match (#135), so the mark is in m1's row, not a link of its own.
   const marks = screen.getAllByText("Disputed");
   expect(marks.map((m) => m.closest("a")?.getAttribute("href"))).toEqual(["/match/m1?from=home"]);
-});
-
-it("marks Today's matches, beside the link to edit", () => {
-  const match = (id: string) => ({
-    id,
-    recordedAt: DATE,
-    expiresAt: "2026-12-19T05:00:00.000Z",
-    team1: ["Avery", "Blake"],
-    team2: ["Casey", "Drew"],
-    score: "11–9",
-    event: null,
-  });
-  render(<EditableMatchesList now={new Date(DATE)} matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
-  expectOnlyM1Marked();
-  expect(screen.getAllByRole("link", { name: /Edit/ })).toHaveLength(2);
+  expect(marks[0]).toHaveClass("bg-amber-400/14", "text-warn");
 });
 
 it("marks an Event's Matches", () => {
@@ -86,31 +71,4 @@ it("marks Head-to-Head history", () => {
   });
   render(<HistoryCard history={[row("m1", true), row("m2", false)]} record="2–0" avgMargin={1} />);
   expectOnlyM1Marked("stats");
-});
-
-it("marks Recorded for you, and offers Dispute only where it's possible", () => {
-  global.fetch = jest.fn().mockResolvedValue({ ok: false });
-  const match = (id: string, disputed: boolean, canDispute: boolean) => ({
-    id,
-    matchDate: DATE,
-    recordedAt: DATE,
-    recordedBy: "Gray",
-    event: null,
-    outcome: "loss" as const,
-    partner: "Blake",
-    opponents: ["Casey", "Drew"],
-    score: "9–11",
-    disputed,
-    canDispute,
-  });
-  render(
-    <RecordedForYouList matches={[match("m1", true, false), match("m2", false, true), match("m3", false, false)]} unseen={0} />,
-  );
-  fireEvent.click(screen.getByRole("button", { name: /Recorded for you/ }));
-
-  expectOnlyM1Marked();
-  const [, second, third] = screen.getAllByRole("listitem");
-  expect(within(second!).getByRole("link", { name: "Dispute the loss 9–11 with Blake" })).toHaveAttribute("href", "/enter/dispute/m2");
-  expect(within(third!).queryByRole("link")).not.toBeInTheDocument();
-  expect(screen.getAllByText("Dispute")).toHaveLength(1);
 });

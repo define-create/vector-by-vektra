@@ -18,14 +18,11 @@ import { JoinAskedNotice } from "@/components/command/JoinAskedNotice";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
-import EditableMatchesSection from "./EditableMatchesSection";
 import DisputesSection from "./DisputesSection";
-import RecordedForYouSection from "./RecordedForYouSection";
 import {
   RatingCardSkeleton,
   DriversGridSkeleton,
   MatchHistorySectionSkeleton,
-  EditableMatchesSkeleton,
 } from "./skeletons";
 
 export default async function CommandPage({
@@ -77,25 +74,16 @@ export default async function CommandPage({
         </>
       )}
 
-      {/* No skeletons: these two cards are there only when there's something in them. */}
+      {/* No skeleton: this card is there only when there's something in it. */}
       <Suspense fallback={null}>
         <DisputesSection userId={userId} />
       </Suspense>
 
-      <Suspense fallback={null}>
-        <RecordedForYouSection userId={userId} />
-      </Suspense>
-
+      {/* Today's Matches and Recorded for you are marked here now (#140). */}
       {hasMatches && (
-        <>
-          <Suspense fallback={<MatchHistorySectionSkeleton />}>
-            <MatchHistorySection userId={userId} />
-          </Suspense>
-
-          <Suspense fallback={<EditableMatchesSkeleton />}>
-            <EditableMatchesSection userId={userId} />
-          </Suspense>
-        </>
+        <Suspense fallback={<MatchHistorySectionSkeleton />}>
+          <MatchHistorySection userId={userId} />
+        </Suspense>
       )}
     </div>
   );

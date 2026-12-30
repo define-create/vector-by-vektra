@@ -63,12 +63,31 @@ it("no longer opens the Matchup on a long press", () => {
   jest.useRealTimers();
 });
 
-it("keeps the Disputed mark in the row without a link inside the link", () => {
-  render(<RecentMatchesList matches={[MATCH]} disputedIds={["m-1"]} />);
-  const row = screen.getByRole("link", { name: /Disputed/ });
+it("marks a Disputed Match with the Warning status tag, in a row that still opens the Match", () => {
+  render(<RecentMatchesList matches={[MATCH]} marks={new Map([["m-1", "disputed"]])} />);
+  const row = screen.getByRole("link", { name: /with Jo Park/ });
   expect(row).toHaveAttribute("href", "/match/m-1?from=home");
-  expect(row.querySelector("a")).toBeNull();
+  expect(screen.getByText("Disputed")).toHaveClass("bg-amber-400/14", "text-warn");
+  expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
   expect(within(screen.getByRole("list")).getAllByRole("link")).toHaveLength(1);
+});
+
+it("marks a Match recorded today Edit until midnight, and Edit opens the Edit screen", () => {
+  render(<RecentMatchesList matches={[MATCH]} marks={new Map([["m-1", "edit"]])} />);
+  const edit = screen.getByRole("link", { name: "Edit" });
+  expect(edit).toHaveAttribute("href", "/enter/edit/m-1");
+  expect(edit.parentElement).toHaveTextContent(/^Edit · until midnight$/);
+  // Beside the row's link, not inside it: the rest of the row still opens the Match's page.
+  const row = screen.getByRole("link", { name: /with Jo Park/ });
+  expect(row).toHaveAttribute("href", "/match/m-1?from=home");
+  expect(row).not.toContainElement(edit);
+});
+
+it("puts a marked Match older than the 5 newest on top while its mark lasts", () => {
+  const seven = ["m-7", "m-6", "m-5", "m-4", "m-3", "m-2", "m-1"].map((id) => ({ ...MATCH, id, partnerName: `Partner ${id}` }));
+  render(<RecentMatchesList matches={seven} marks={new Map([["m-1", "edit"]])} />);
+  const rows = screen.getAllByRole("link", { name: /with Partner/ });
+  expect(rows.map((r) => r.getAttribute("href"))).toEqual(["m-1", "m-7", "m-6", "m-5", "m-4", "m-3"].map((id) => `/match/${id}?from=home`));
 });
 
 it("can leave the rows plain, with no See all, where there are no Match pages, as in the Demo", () => {

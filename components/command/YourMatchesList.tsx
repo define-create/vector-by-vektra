@@ -1,5 +1,6 @@
 import { ButtonLink } from "@/components/Button";
 import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
+import type { MatchMarks } from "@/lib/match-marks";
 import { type LastMatch } from "@/lib/services/command";
 import { clubMonthLabel } from "@/lib/time/club-day";
 
@@ -15,8 +16,8 @@ interface Props {
   shown: number;
   /** The tab that opened the page (`from`), or none from outside the app; Show more keeps it. */
   openedFrom?: string;
-  /** The Matches with an open Dispute. */
-  disputedIds?: string[];
+  /** The marks on the Matches that need the Player, shown in place (#140). */
+  marks?: MatchMarks;
   now?: Date;
 }
 
@@ -38,7 +39,7 @@ function byMonth(matches: LastMatch[]): { month: string; matches: LastMatch[] }[
  * rather than adding one, so Back still returns to Home, and a Match opened from here comes back
  * to the same Matches.
  */
-export function YourMatchesList({ matches, hasMore, shown, openedFrom, disputedIds = [], now = new Date() }: Props) {
+export function YourMatchesList({ matches, hasMore, shown, openedFrom, marks = new Map(), now = new Date() }: Props) {
   if (matches.length === 0) return <p className="card text-small text-meta">{NO_MATCHES_YET}</p>;
   // Opened from outside the app, Show more stays that way, so Back still never leaves Vector.
   const more = new URLSearchParams({ ...(openedFrom ? { from: openedFrom } : {}), shown: String(shown + YOUR_MATCHES_PAGE_SIZE) });
@@ -49,7 +50,7 @@ export function YourMatchesList({ matches, hasMore, shown, openedFrom, disputedI
           <p id={`month-${i}`} className="mb-2.5 text-label text-meta">
             {month}
           </p>
-          <MatchList labelledBy={`month-${i}`} matches={inMonth} disputedIds={disputedIds} now={now} />
+          <MatchList labelledBy={`month-${i}`} matches={inMonth} marks={marks} now={now} />
         </section>
       ))}
       {hasMore && (

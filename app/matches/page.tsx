@@ -5,6 +5,7 @@ import { TabPage } from "@/components/nav/TabPage";
 import { YOUR_MATCHES_PAGE_SIZE, YourMatchesList } from "@/components/command/YourMatchesList";
 import { getYourMatches } from "@/lib/services/your-matches";
 import { disputedMatchIds } from "@/lib/services/disputes";
+import { matchMarks } from "@/lib/match-marks";
 
 /** How many Matches to show: the address's `shown`, or the first 30. */
 function shownOf(shown: string | string[] | undefined): number {
@@ -28,7 +29,8 @@ export default async function YourMatchesPage({
 
   const { from, shown: shownParam } = await searchParams;
   const shown = shownOf(shownParam);
-  const [{ matches, hasMore }, disputed] = await Promise.all([getYourMatches(userId, shown), disputedMatchIds(userId)]);
+  const [{ matches, hasMore, recordedToday }, disputed] = await Promise.all([getYourMatches(userId, shown), disputedMatchIds(userId)]);
+  const now = new Date();
 
   return (
     <TabPage title="Your Matches" tab="home" openedInApp={from !== undefined} keepsPlace>
@@ -38,7 +40,8 @@ export default async function YourMatchesPage({
           hasMore={hasMore}
           shown={shown}
           openedFrom={typeof from === "string" ? from : undefined}
-          disputedIds={[...disputed]}
+          marks={matchMarks({ editable: recordedToday, disputedIds: disputed, now })}
+          now={now}
         />
       </div>
     </TabPage>

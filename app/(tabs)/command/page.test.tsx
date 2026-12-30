@@ -29,9 +29,7 @@ const card = (name: string) => {
 jest.mock("./RatingCard", () => card("Rating"));
 jest.mock("./DriversGrid", () => card("Drivers"));
 jest.mock("./MatchHistorySection", () => card("Match history"));
-jest.mock("./EditableMatchesSection", () => card("Editable Matches"));
 jest.mock("./DisputesSection", () => card("Disputes"));
-jest.mock("./RecordedForYouSection", () => card("Recorded for you"));
 
 import { getServerSession } from "next-auth";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
@@ -83,7 +81,7 @@ it("with no Matches: one button and what's to come, and none of the cards", asyn
 
   expect(screen.getByRole("link", { name: "Record your first Match" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "What you'll get" })).toBeInTheDocument();
-  for (const name of ["Rating", "Drivers", "Match history", "Editable Matches"]) {
+  for (const name of ["Rating", "Drivers", "Match history"]) {
     expect(screen.queryByText(`${name} card`)).not.toBeInTheDocument();
   }
   expect(getLastEvent).not.toHaveBeenCalled();
@@ -105,9 +103,12 @@ it("with 5 or more Matches: Home as before, with no New Player parts", async () 
   played(NEW_PLAYER_MATCHES);
   await openHome();
 
-  for (const name of ["Rating", "Drivers", "Match history", "Editable Matches"]) {
+  for (const name of ["Rating", "Drivers", "Match history"]) {
     expect(screen.getByText(`${name} card`)).toBeInTheDocument();
   }
+  // Today's Matches and Recorded for you are gone: their Matches are marked in Recent Matches (#140).
+  expect(screen.queryByText("Editable Matches card")).not.toBeInTheDocument();
+  expect(screen.queryByText("Recorded for you card")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Your Rating" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "What you'll get" })).not.toBeInTheDocument();
   expect(screen.queryByText(/example/i)).not.toBeInTheDocument();
