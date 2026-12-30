@@ -35,9 +35,7 @@ export function PlayerBadges({ name, badges, className = "" }: { name: string; b
         className={`flex items-center gap-1 -my-1 py-1 cursor-pointer ${className}`}
       >
         {shown.map((badge) => (
-          <span key={badge.id} className="flex">
-            <BadgeIcon id={badge.id} kind={badge.kind} name={badge.name} description={badge.description} size={18} />
-          </span>
+          <BadgeIcon key={badge.id} id={badge.id} kind={badge.kind} name={badge.name} description={badge.description} size={18} />
         ))}
         {/* How many more, written after them in Caption (#121). */}
         {more > 0 && (

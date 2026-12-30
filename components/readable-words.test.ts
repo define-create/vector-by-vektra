@@ -28,7 +28,8 @@ const IN_THIS_BATCH = [
   // #121: Profile and its sheets, Badges and invites, and the parts every screen shares.
   /^app\/\(tabs\)\/profile\//,
   /^app\/(\(tabs\)\/)?layout\.tsx$/,
-  /^components\/command\/DisplayNameEdit\.tsx$/,
+  /^components\/command\/(DisplayNameEdit|MetricInfoSheet)\.tsx$/,
+  /^components\/auth\/GuestEmailSheet\.tsx$/,
   /^components\/players\//,
   /^components\/nav\//,
   /^components\/(BottomSheet|Toast|PreviewBanner|ProLabel|StatusTag|TestSiteStrip|WinLossMark|Chip|Segmented|Switch|EmptyScreen|LoadingRows|SignedOutPage|SignedOutTopBar)\.tsx$/,
@@ -40,7 +41,8 @@ const files = screenFiles().filter((file) => IN_THIS_BATCH.some((pattern) => pat
 const placesThat = (breaks: (cls: string, written: string) => boolean) =>
   files.flatMap((file) => classesWritten(file).filter(({ cls, written }) => breaks(cls, written)).map(({ written, where }) => `${where} ${written}`));
 
-const tooSmall = (cls: string) => cls === "text-xs" || /^text-\[(9|10|11)px\]$/.test(cls);
+/** 12px is for section labels only, and they are written text-label. */
+const tooSmall = (cls: string) => cls === "text-xs" || /^text-\[(9|10|11|12)px\]$/.test(cls);
 /** zinc-500 or zinc-600 words, at any opacity; zinc-600 may stay on a disabled control. */
 const tooFaint = (cls: string, written: string) => /^text-zinc-(500|600)(\/\d+)?$/.test(cls) && !(/^text-zinc-600/.test(cls) && written.startsWith("disabled:"));
 
@@ -56,7 +58,7 @@ describe("readable words: the batches so far", () => {
     }
   });
 
-  it("writes no words smaller than 13px: text-xs goes, and so do 9, 10 and 11px", () => {
+  it("writes no words smaller than 13px: text-xs goes, and so do 9, 10, 11 and 12px", () => {
     expect(placesThat(tooSmall)).toEqual([]);
   });
 

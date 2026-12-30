@@ -200,6 +200,7 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 - **The Demo's Match** opens a sheet, "Record a Match", since the Demo saves nothing. It says, in Body zinc-300: "In your own Club, this is where a Match goes in: pick the four Players, type the score, done. The Demo saves nothing, so it stops here." Under it come the main button "Start tracking your games", which opens Start, and a quiet "Keep looking around" in zinc-300, which closes the sheet, as its round close button does. The page under it stays as it was.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
 - **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
+- **The test-site strip.** Outside production, every page starts with a 28px amber-400 strip saying "Test site, not real results", in 13px semibold zinc-950. Full-screen layouts leave room for it.
 
 ## Signed-out pages
 
@@ -483,4 +484,5 @@ These styles are new or changed from before:
   - "+N" for more Badges beside a name: a 9px count on the last Badge's corner before, "+N" after the Badges in Caption zinc-400 now;
   - the Pro label: a 12px zinc-400 pill on zinc-700 before, a Plain status tag now;
   - the test-site strip: 12px before, 13px now;
+  - the ✎ that edits the Nickname on Profile: zinc-500 before, zinc-400 now;
   - a Badge's "given for" line, the Badge count on Profile, Send Feedback's reply line and the Invite sheet's line: 12px zinc-500 before (the Invite one in mono type), Caption zinc-400 now.

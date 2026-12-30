@@ -42,7 +42,13 @@ it("shows each Player's first two Badges as icons next to their name on the Lead
 it("counts the Badges that don't fit, out loud too, and shows no count when they all fit", () => {
   render(<LeaderboardTable players={players} />);
 
-  expect(badges("Joel").getByText("+2")).toBeVisible();
+  const more = badges("Joel").getByText("+2");
+  expect(more).toBeVisible();
+  // After the Badges in Caption zinc-400, not on a corner pill (#121).
+  expect(more.getAttribute("class")!.split(/\s+/)).toEqual(expect.arrayContaining(["text-caption", "text-meta"]));
+  expect(more.getAttribute("class")).not.toMatch(/\babsolute\b/);
+  const icons = badges("Joel").getAllByRole("img");
+  expect(Boolean(icons.at(-1)!.compareDocumentPosition(more) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   expect(screen.getByRole("button", { name: "Joel's Badges" })).toHaveAccessibleDescription("Founders, Club Champion and 2 more Badges");
   expect(screen.getByRole("button", { name: "Ava's Badges" })).toHaveAccessibleDescription("Good Sport, Ten Wins");
   expect(iconsOf("Ava")).toEqual(["Good Sport", "Ten Wins"]);
