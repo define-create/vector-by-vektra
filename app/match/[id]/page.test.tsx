@@ -282,7 +282,11 @@ describe("who can open it, as before", () => {
   it("is not found for someone outside its Club who isn't in it", async () => {
     (seesClub as jest.Mock).mockResolvedValue(false);
     await open(aMatch(), { as: "u-sam" });
-    expect(screen.getByText("Match not found.")).toBeInTheDocument();
+    // An empty screen, in the page's own top bar and tab bar.
+    expect(screen.getByRole("heading", { level: 2, name: "Match not found" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Match" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("region", { name: "Scoreboard" })).toBeNull();
   });
 
@@ -294,7 +298,9 @@ describe("who can open it, as before", () => {
 
   it("says a Void Match is no longer there", async () => {
     await open(aMatch({ voidedAt: new Date("2026-12-29T12:00:00Z") }));
-    expect(screen.getByText("This match is no longer available.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "This Match is no longer available" })).toBeInTheDocument();
+    expect(screen.getByText("It was Voided, so it no longer counts.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Match" })).toBeInTheDocument();
   });
 
   it("shows an open Dispute to the Match's Players", async () => {
@@ -312,12 +318,20 @@ describe("who can open it, as before", () => {
 });
 
 describe("Back and the tab bar", () => {
-  it("goes back to where the page was opened", async () => {
-    window.history.pushState({}, "", "/match/m-1");
-    await open();
+  it("goes back to where the page was opened in the app", async () => {
+    jest.spyOn(window.history, "length", "get").mockReturnValue(3);
+    await open(aMatch(), { from: "home" });
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(back).toHaveBeenCalledTimes(1);
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it("goes to Home for a page opened from outside the app, so Back never leaves Vector", async () => {
+    jest.spyOn(window.history, "length", "get").mockReturnValue(3);
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(push).toHaveBeenCalledWith("/command");
+    expect(back).not.toHaveBeenCalled();
   });
 
   it("goes to the lit tab's first screen when there's nowhere to go back to", async () => {

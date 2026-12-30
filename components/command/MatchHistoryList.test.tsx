@@ -29,7 +29,7 @@ const MATCH: LastMatch = {
 it("opens a Match's page when its row is tapped", () => {
   render(<MatchHistoryList matches={[MATCH]} />);
   const row = screen.getByRole("link", { name: /with Jo Park/ });
-  expect(row).toHaveAttribute("href", "/match/m-1");
+  expect(row).toHaveAttribute("href", "/match/m-1?from=home");
 });
 
 it("no longer opens the Matchup on a long press", () => {
@@ -46,7 +46,7 @@ it("no longer opens the Matchup on a long press", () => {
 it("keeps the Disputed mark in the row without a link inside the link", () => {
   render(<MatchHistoryList matches={[MATCH]} disputedIds={["m-1"]} />);
   const row = screen.getByRole("link", { name: /Disputed/ });
-  expect(row).toHaveAttribute("href", "/match/m-1");
+  expect(row).toHaveAttribute("href", "/match/m-1?from=home");
   expect(row.querySelector("a")).toBeNull();
   expect(screen.getAllByRole("link")).toHaveLength(1);
 });

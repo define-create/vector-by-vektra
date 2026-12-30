@@ -42,7 +42,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
                 {m.disputed && (
                   <>
                     {" "}
-                    <DisputedMark matchId={m.id} />
+                    <DisputedMark matchId={m.id} from="stats" />
                   </>
                 )}
               </span>

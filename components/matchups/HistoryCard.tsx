@@ -62,7 +62,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
                 {row.result === "W" ? "WIN" : "LOSS"}
               </span>
               <span className="flex-1" />
-              {row.disputed && <DisputedMark matchId={row.matchId} />}
+              {row.disputed && <DisputedMark matchId={row.matchId} from="stats" />}
               <span className="text-sm text-meta tabular-nums shrink-0">{row.score}</span>
             </ListRow>
           ))}

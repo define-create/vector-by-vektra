@@ -42,7 +42,7 @@ export function MatchHistoryList({ matches, disputedIds = [], filtered = false, 
           </p>
         ) : (
           matches.map((m) => (
-            <MatchRow key={m.id} href={opensMatches ? `/match/${m.id}` : null}>
+            <MatchRow key={m.id} href={opensMatches ? `/match/${m.id}?from=home` : null}>
               {/* Row 1: date · WIN/LOSS (fixed width) · Rating Δ (flex) · score */}
               <div className="flex items-center gap-2">
                 <span className="text-sm text-zinc-500 shrink-0">{formatDate(m.matchDate)}</span>

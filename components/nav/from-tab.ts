@@ -6,7 +6,11 @@ export const TAB_HOME = { home: "/command", stats: "/stats" } as const;
 
 export type FromTab = keyof typeof TAB_HOME;
 
-/** The tab named by a page's `from` address part: Stats when it says so, Home otherwise. */
+/**
+ * The tab named by a page's `from` address part: Stats when it says so, Home otherwise. The app's
+ * own links to such a page always say which tab they're on, so a page with no `from` was opened
+ * from outside the app.
+ */
 export function fromTab(from: string | string[] | undefined): FromTab {
   return from === "stats" ? "stats" : "home";
 }

@@ -19,10 +19,13 @@ jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn(), refre
 
 const DATE = "2026-12-18T18:00:00.000Z";
 
-/** Two Matches are listed, and only m1 is disputed. */
-function expectOnlyM1Marked() {
+/**
+ * Two Matches are listed, and only m1 is disputed. Its mark opens the Match, with the tab it was
+ * opened from lit (#135).
+ */
+function expectOnlyM1Marked(from: "home" | "stats" = "home") {
   const marks = screen.getAllByRole("link", { name: "Disputed" });
-  expect(marks.map((a) => a.getAttribute("href"))).toEqual(["/match/m1"]);
+  expect(marks.map((a) => a.getAttribute("href"))).toEqual([`/match/m1?from=${from}`]);
 }
 
 it("marks Recent Matches", () => {
@@ -41,7 +44,7 @@ it("marks Recent Matches", () => {
   render(<MatchHistoryList matches={[match("m1"), match("m2")]} disputedIds={["m1"]} />);
   // Each row opens its Match (#135), so the mark is in m1's row, not a link of its own.
   const marks = screen.getAllByText("Disputed");
-  expect(marks.map((m) => m.closest("a")?.getAttribute("href"))).toEqual(["/match/m1"]);
+  expect(marks.map((m) => m.closest("a")?.getAttribute("href"))).toEqual(["/match/m1?from=home"]);
 });
 
 it("marks Today's matches, beside the link to edit", () => {
@@ -70,7 +73,7 @@ it("marks an Event's Matches", () => {
     disputed,
   });
   render(<EventMatchList matches={[match("m1", true), match("m2", false)]} />);
-  expectOnlyM1Marked();
+  expectOnlyM1Marked("stats");
 });
 
 it("marks Head-to-Head history", () => {
@@ -83,7 +86,7 @@ it("marks Head-to-Head history", () => {
     delta: 1,
   });
   render(<HistoryCard history={[row("m1", true), row("m2", false)]} record="2–0" avgMargin={1} />);
-  expectOnlyM1Marked();
+  expectOnlyM1Marked("stats");
 });
 
 it("marks Recorded for you, and offers Dispute only where it's possible", () => {
