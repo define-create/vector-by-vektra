@@ -54,6 +54,13 @@ describe("a button", () => {
     expect(quiet).toEqual(expect.arrayContaining(["text-action-text", "min-h-11", "text-base", "font-semibold"]));
     expect(quiet.filter((c) => /^bg-/.test(c))).toEqual([]);
   });
+
+  it("Quiet can have zinc-300 words instead, for the second of two quiet actions", () => {
+    render(<Button kind="quiet" muted>Use a different email</Button>);
+    const quiet = classesOf(screen.getByRole("button", { name: "Use a different email" }));
+    expect(quiet).toEqual(expect.arrayContaining(["text-sub", "min-h-11", "text-base", "font-semibold"]));
+    expect(quiet).not.toContain("text-action-text");
+  });
 });
 
 describe("placement", () => {

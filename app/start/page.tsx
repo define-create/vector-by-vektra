@@ -1,6 +1,6 @@
 import StartTracking from "@/components/auth/StartTracking";
 import { List, ListRow } from "@/components/List";
-import { SignedOutTopBar } from "@/components/SignedOutTopBar";
+import { SignedOutPage } from "@/components/SignedOutPage";
 import { TrophyIcon, UserIcon, type VectorIcon } from "@/components/VectorIcons";
 
 /**
@@ -11,35 +11,27 @@ import { TrophyIcon, UserIcon, type VectorIcon } from "@/components/VectorIcons"
  */
 export default function StartPage() {
   return (
-    <div className="flex min-h-[calc(100dvh_-_var(--test-strip-height,0px))] justify-center">
-      <div className="flex w-full max-w-sm flex-col">
-        <SignedOutTopBar />
-        <main className="flex flex-1 flex-col px-5 pb-7 pt-3">
-          <h1 className="mt-3 text-title">Track your doubles games.</h1>
-          <p className="mt-2.5 text-body text-sub">
-            Record a Match in seconds. Ratings, Leaderboards and Podiums build as you play.
+    <SignedOutPage
+      title="Track your doubles games."
+      line="Record a Match in seconds. Ratings, Leaderboards and Podiums build as you play."
+      bottom={
+        <>
+          <List>
+            <CardRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
+            <CardRow href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
+          </List>
+          <p className="text-center text-caption text-meta">Got a Club&apos;s link or QR code? Open it to join.</p>
+          <p className="text-center text-caption text-meta">
+            Vector is made by Vektra ·{" "}
+            <a href="https://vektrahq.com" className="text-action-text">
+              vektrahq.com
+            </a>
           </p>
-
-          <div className="mt-8">
-            <StartTracking />
-          </div>
-
-          <div className="mt-auto flex flex-col gap-3 pt-8">
-            <List>
-              <CardRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
-              <CardRow href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
-            </List>
-            <p className="text-center text-caption text-meta">Got a Club&apos;s link or QR code? Open it to join.</p>
-            <p className="text-center text-caption text-meta">
-              Vector is made by Vektra ·{" "}
-              <a href="https://vektrahq.com" className="text-action-text">
-                vektrahq.com
-              </a>
-            </p>
-          </div>
-        </main>
-      </div>
-    </div>
+        </>
+      }
+    >
+      <StartTracking />
+    </SignedOutPage>
   );
 }
 

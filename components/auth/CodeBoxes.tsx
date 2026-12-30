@@ -15,7 +15,7 @@ interface Props {
   onChange: (digits: string[]) => void;
   onComplete: (code: string) => void;
   disabled?: boolean;
-  /** What is wrong with the code, in words: below the boxes, and read with them. */
+  /** What is wrong with the code, in words: below the boxes, announced and read with them. */
   problem?: string | null;
   /** Each box's look, where the page has its own palette (Enter Match's). */
   boxClassName?: string;
@@ -88,7 +88,7 @@ export default function CodeBoxes({ digits, onChange, onComplete, disabled, prob
         ))}
       </div>
       {problem && (
-        <p id={problemId} className="text-caption text-rose-400">
+        <p id={problemId} role="alert" className="text-caption text-rose-400">
           {problem}
         </p>
       )}

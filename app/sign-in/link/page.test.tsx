@@ -56,10 +56,23 @@ it("offers a new code when the link is refused", async () => {
   render(<SignInLinkPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
 
-  expect(await screen.findByRole("alert")).toHaveTextContent("This link doesn't work");
-  expect(screen.getByRole("alert")).toHaveTextContent("It has expired or was already used.");
+  expect(await screen.findByRole("heading", { level: 1, name: "This link doesn't work any more" })).toBeInTheDocument();
+  expect(screen.getByText("It has expired or was already used. Each link works once, for 15 minutes.")).toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Email me a new code" })).toHaveAttribute("href", "/sign-in");
   expect(push).not.toHaveBeenCalled();
+});
+
+it("gives a link that doesn't work the signed-out layout, with no Back", async () => {
+  window.history.replaceState(null, "", "/sign-in/link");
+  render(<SignInLinkPage />);
+  const title = await screen.findByRole("heading", { level: 1, name: "This link doesn't work any more" });
+  const line = screen.getByText("It has expired or was already used. Each link works once, for 15 minutes.");
+  const button = screen.getByRole("link", { name: "Email me a new code" });
+  expect(title.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText("Vector")).toBeInTheDocument();
+  expect(screen.queryByRole("link", { name: "Back" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("offers a new code when the link has no token", async () => {

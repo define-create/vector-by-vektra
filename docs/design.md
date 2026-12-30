@@ -82,7 +82,7 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
 |---|---|---|
 | Main | emerald-500, zinc-950 words | the thing to do next; one per screen |
 | Secondary | zinc-800, zinc-50 words | any other choice beside it |
-| Quiet | no fill, emerald-400 words, 44px | a link-like action in a list or sheet ("See all") |
+| Quiet | no fill, emerald-400 words, 44px | a link-like action in a list or sheet ("See all"). Beside a green one, a second quiet action can have zinc-300 words ("Use a different email") |
 | Destructive | rose-600, white words | leave, void or delete, on its confirm sheet only |
 | Small | 36px tall, 14px words, 10px corners | inside a row or card (Approve, Decline); the tap area stays 44px |
 

@@ -19,6 +19,9 @@ const COLOURS: Record<ButtonKind, string> = {
   destructive: `bg-danger text-white active:bg-rose-700 ${FILLED_DISABLED}`,
 };
 
+/** A quiet button in zinc-300 words, zinc-50 when pressed: the second of two quiet actions. */
+const QUIET_MUTED = "text-sub active:text-ink disabled:text-disabled";
+
 /**
  * Heights are minimums: words that need a second line make the button taller instead of spilling
  * out of it. A Small button is 36px tall, and reaches 4px further above and below for a 44px tap.
@@ -36,16 +39,18 @@ type Look = {
   small?: boolean;
   /** Full width, at the bottom of a form or sheet. Inline everywhere else. */
   full?: boolean;
+  /** A quiet button only: zinc-300 words instead of green, beside a green one. */
+  muted?: boolean;
   /** The screen's spacing only (margins, flex), never colours or sizes. */
   className?: string;
 };
 
 /** The classes for a button of this kind. */
-export function buttonClass({ kind, small = false, full = false, className }: Look): string {
+export function buttonClass({ kind, small = false, full = false, muted = false, className }: Look): string {
   return [
     "inline-flex items-center justify-center gap-2 text-center font-semibold disabled:cursor-not-allowed",
     size(kind, small),
-    COLOURS[kind],
+    muted && kind === "quiet" ? QUIET_MUTED : COLOURS[kind],
     full && "w-full",
     className,
   ]
@@ -54,9 +59,9 @@ export function buttonClass({ kind, small = false, full = false, className }: Lo
 }
 
 export function Button({
-  kind, small, full, className, type = "button", ...rest
+  kind, small, full, muted, className, type = "button", ...rest
 }: Look & Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className">) {
-  return <button type={type} {...rest} className={buttonClass({ kind, small, full, className })} />;
+  return <button type={type} {...rest} className={buttonClass({ kind, small, full, muted, className })} />;
 }
 
 /** A round button holding an icon: the icon button, and the close button. */
@@ -116,7 +121,7 @@ export function CloseButton({ onClick, label = "Close", tone = "app" }: {
 
 /** A link that looks like a button, for an action that opens another page. */
 export function ButtonLink({
-  kind, small, full, className, ...rest
+  kind, small, full, muted, className, ...rest
 }: Look & Omit<ComponentProps<typeof Link>, "className">) {
-  return <Link {...rest} className={buttonClass({ kind, small, full, className })} />;
+  return <Link {...rest} className={buttonClass({ kind, small, full, muted, className })} />;
 }

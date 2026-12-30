@@ -9,7 +9,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 import { Button, ButtonLink } from "@/components/Button";
-import { Notice } from "@/components/Notice";
+import { SignedOutPage } from "@/components/SignedOutPage";
 
 export default function SignInLinkPage() {
   const router = useRouter();
@@ -44,30 +44,27 @@ export default function SignInLinkPage() {
     }
   }
 
-  const failed = refused || token === "";
+  // Link expired (#127): the page says so in its title, with no Back, as there's no step before it.
+  if (refused || token === "") {
+    return (
+      <SignedOutPage
+        title="This link doesn't work any more"
+        line="It has expired or was already used. Each link works once, for 15 minutes."
+      >
+        <ButtonLink kind="main" full href="/sign-in">
+          Email me a new code
+        </ButtonLink>
+      </SignedOutPage>
+    );
+  }
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4">
-      <div className="w-full max-w-sm space-y-4">
-        <h1 className="text-2xl font-semibold">Sign in to Vector</h1>
-
-        {failed ? (
-          <>
-            <Notice kind="error" title="This link doesn't work" stays>
-              It has expired or was already used. Each link works once, for 15 minutes.
-            </Notice>
-            <ButtonLink kind="main" full href="/sign-in">
-              Email me a new code
-            </ButtonLink>
-          </>
-        ) : (
-          token !== undefined && (
-            <Button kind="main" full onClick={signInWithLink} disabled={loading}>
-              {loading ? "Signing in…" : "Sign in"}
-            </Button>
-          )
-        )}
-      </div>
-    </div>
+    <SignedOutPage title="Sign in to Vector">
+      {token !== undefined && (
+        <Button kind="main" full onClick={signInWithLink} disabled={loading}>
+          {loading ? "Signing in…" : "Sign in"}
+        </Button>
+      )}
+    </SignedOutPage>
   );
 }
