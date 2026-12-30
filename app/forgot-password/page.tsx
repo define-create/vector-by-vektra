@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -32,9 +33,9 @@ export default function ForgotPasswordPage() {
 
         {submitted ? (
           <div className="space-y-4">
-            <div className="card text-base text-green-400">
-              Check your email for a reset link.
-            </div>
+            <Notice kind="done" title="Check your email">
+              We sent you a link to reset your password.
+            </Notice>
             <p className="text-sm text-zinc-500 text-center">
               <Link href="/sign-in" className="text-zinc-300 hover:text-white">
                 Back to sign in

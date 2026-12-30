@@ -144,6 +144,8 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Error:** rose at 12%, with a rose-400 icon.
   - **Actions:** a notice can end with up to two actions in a row: a Small button, then a quiet action (14px semibold, zinc-300 or emerald-400).
   - **Close:** a notice with nothing to do has a round 32px close button at its top right instead. There is no "OK" button.
+  - **Icons:** info-circle, circle-check, alert-triangle and alert-circle, one for each kind, so a notice never relies on colour alone. Screen readers hear an error at once and the others politely.
+  - **Problems:** a problem with a field shows on the field. Any other problem, such as an action that failed, is an Error notice: its title says what failed ("Couldn't leave the Club") and its words say why, or what to do.
 - **Status tag.** A 22px pill beside words, for a state: 13px semibold words, 8px at each side.
   - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
@@ -153,8 +155,11 @@ Each is one piece: the field, the box for longer words, the search field and the
   - a Headline saying what will appear here;
   - a line of words (14px, zinc-400);
   - the one action that makes it appear.
-- **Toast.** For small confirmations ("Link copied"): a 40px zinc-100 pill with zinc-900 words and a check.
-- **Loading.** zinc-800 shapes stand in for the rows while a list loads.
+  - It is for a whole screen, tab or section with nothing yet. A list inside a card says in one line what will appear there instead, so there's no card inside a card.
+- **Toast.** For small confirmations ("Link copied"): a 40px zinc-100 pill with zinc-900 words and a check. It sits above the tab bar and any sheet, goes away by itself after a moment, and screen readers announce it. A button keeps its own words: Copy link stays Copy link.
+- **Loading.** zinc-800 shapes stand in for the rows while a list loads: a circle and two lines a row, in a card. Screen readers hear what is loading. A chart gets one shape its size.
+
+Each is one piece: the notice in [components/Notice.tsx](../components/Notice.tsx), the empty screen in [components/EmptyScreen.tsx](../components/EmptyScreen.tsx), the toast in [components/Toast.tsx](../components/Toast.tsx), and the loading rows in [components/LoadingRows.tsx](../components/LoadingRows.tsx).
 
 ## The wordmark
 
@@ -265,7 +270,7 @@ The tab bar is 68px tall: zinc-950, with a zinc-800 line along its top.
 
 Vector's icons are about 20 [Tabler](https://tabler.io/icons) outline icons, drawn on a 24px grid with a 1.75 line. They are copied into one Vector icons file, together with Tabler's MIT licence notice. There is no icon package.
 
-- **The icons:** home, circle-plus, plus, chart-bar, user, settings, message, info-circle, share-2, chevron-down, chevron-right, x, check, alert-triangle, search, trophy, calendar, users, copy, flag, bolt.
+- **The icons:** home, circle-plus, plus, chart-bar, user, settings, message, info-circle, share-2, chevron-down, chevron-right, x, check, circle-check, alert-triangle, alert-circle, search, trophy, calendar, users, copy, flag, bolt.
 - **Enter Match adds:** history, layout-bottombar, keyboard, sun, moon, map-pin, minus, circle-check, user-plus, repeat, arrows-exchange.
 - **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words. An icon is 20px unless given a `size`.
 - **Screen readers** skip an icon unless it's given a name, as in `<SettingsIcon label="Settings" />`. An icon beside words that say the same thing needs no name.

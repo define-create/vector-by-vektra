@@ -9,6 +9,7 @@ import { signIn } from "next-auth/react";
 import CodeBoxes, { emptyCode } from "@/components/auth/CodeBoxes";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 interface Props {
   /** Called once the code has signed someone in. */
@@ -98,7 +99,7 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
           disabled={loading}
           problem={wrongCode ? error : null}
         />
-        {error && !wrongCode && <p className="text-caption text-rose-400">{error}</p>}
+        {error && !wrongCode && <Notice kind="error" title="Couldn't sign you in">{error}</Notice>}
         <div className="flex justify-between">
           <Button kind="quiet" small onClick={() => askForCode()} disabled={loading}>
             Send a new code
@@ -124,7 +125,7 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   return (
     <form onSubmit={askForCode} className="space-y-3">
       {fixedEmail ? (
-        error && <p className="text-caption text-rose-400">{error}</p>
+        error && <Notice kind="error" title="Couldn't send the code">{error}</Notice>
       ) : (
         <Field
           label="Email"

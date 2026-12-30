@@ -46,14 +46,14 @@ it("says thanks, closes by itself after 2 seconds, and opens with the form again
   const { rerender } = render(sheet(true));
   type(message(), "More courts");
   await send();
-  expect(screen.getByText("Thanks for the feedback!")).toBeInTheDocument();
+  expect(screen.getByText("Thanks for the feedback")).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
   act(() => jest.advanceTimersByTime(2000));
   expect(onClose).toHaveBeenCalledTimes(1);
 
   rerender(sheet(false));
   rerender(sheet(true));
-  expect(screen.queryByText("Thanks for the feedback!")).not.toBeInTheDocument();
+  expect(screen.queryByText("Thanks for the feedback")).not.toBeInTheDocument();
   expect(message()).toHaveValue("");
 });
 

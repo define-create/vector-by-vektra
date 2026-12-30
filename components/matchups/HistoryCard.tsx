@@ -46,7 +46,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
       </p>
 
       {history.length === 0 ? (
-        <p className="card text-sm text-zinc-500">No head-to-head history found.</p>
+        <p className="card text-small text-meta">Matches these Players play against each other appear here.</p>
       ) : (
         <List>
           {history.map((row, i) => (

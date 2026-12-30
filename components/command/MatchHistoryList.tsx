@@ -10,6 +10,8 @@ interface Props {
   myPlayerId: string | null;
   /** The Matches with an open Dispute. */
   disputedIds?: string[];
+  /** Whether a filter is on: an empty list then says so (#120). */
+  filtered?: boolean;
 }
 
 const LONG_PRESS_MS = 500;
@@ -30,7 +32,7 @@ function signedInt(n: number): string {
  *
  * Long-press on a row navigates to /matchups with all 4 player IDs pre-populated.
  */
-export function MatchHistoryList({ matches, myPlayerId, disputedIds = [] }: Props) {
+export function MatchHistoryList({ matches, myPlayerId, disputedIds = [], filtered = false }: Props) {
   const router = useRouter();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -59,7 +61,9 @@ export function MatchHistoryList({ matches, myPlayerId, disputedIds = [] }: Prop
 
       <div className="card p-0 divide-y divide-hairline">
         {matches.length === 0 ? (
-          <p className="px-4 py-3 text-sm text-zinc-500">No matches yet.</p>
+          <p className="px-4 py-3 text-small text-meta">
+            {filtered ? "No Matches in this filter. Change it to see more." : "Your Matches appear here once you record one."}
+          </p>
         ) : (
           matches.map((m, i) => (
             <div

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
+import { Notice } from "@/components/Notice";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 
 function SignInForm() {
@@ -38,21 +39,21 @@ function SignInForm() {
         <h1 className="mt-3 text-2xl font-semibold mb-2">Sign in</h1>
 
         {verified && (
-          <div className="card mb-4 text-base text-green-400">
-            Email verified. You can now sign in.
-          </div>
+          <Notice kind="done" title="Email verified" className="mb-4">
+            You can now sign in.
+          </Notice>
         )}
 
         {reset && (
-          <div className="card mb-4 text-base text-green-400">
-            Password updated. You can now sign in.
-          </div>
+          <Notice kind="done" title="Password updated" className="mb-4">
+            You can now sign in.
+          </Notice>
         )}
 
         {(errorParam === "InvalidToken" || errorParam === "InvalidOrExpiredToken") && (
-          <div className="card mb-4 text-base text-red-400">
-            That verification link has expired. Sign in with a code to verify your email.
-          </div>
+          <Notice kind="error" title="That verification link has expired" className="mb-4">
+            Sign in with a code to verify your email.
+          </Notice>
         )}
 
         <p className="mb-6 text-base text-zinc-400">

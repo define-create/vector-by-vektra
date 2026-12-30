@@ -141,7 +141,8 @@ it("warns when the right result is already recorded, and accepts it anyway", asy
   );
   show({ onMyMatches: [open()] });
   await tap("Accept");
-  expect(screen.getByRole("alert")).toHaveTextContent("Riley already recorded this Match today at 12:00 PM.");
+  expect(screen.getByRole("status")).toHaveTextContent("Recorded already?");
+  expect(screen.getByRole("status")).toHaveTextContent("Riley already recorded this Match today at 12:00 PM.");
   expect(refresh).not.toHaveBeenCalled();
   await tap("Accept anyway");
   expect(JSON.parse(accepts()[1]![1]!.body as string).keep).toBe(true);

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Notice } from "@/components/Notice";
+import { useToast } from "@/components/Toast";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -58,8 +60,8 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
   const [error, setError] = useState<string | null>(null);
   const [shareResult, setShareResult] = useState<ShareResult | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
+  const { toast, show } = useToast();
 
   async function openSheet() {
     if (shareResult) {
@@ -99,7 +101,6 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
 
   function closeSheet() {
     setSheetOpen(false);
-    setCopied(false);
     setError(null);
   }
 
@@ -108,8 +109,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
     const fullUrl = `${window.location.origin}${shareResult.url}`;
     try {
       await navigator.clipboard.writeText(fullUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      show("Link copied");
     } catch {
       setError("Clipboard access denied");
     }
@@ -184,7 +184,9 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
       </button>
 
       {error && !sheetOpen && (
-        <p className="text-xs text-red-400 px-1">{error}</p>
+        <Notice kind="error" title="Couldn't share this projection" className="m-3">
+          {error}
+        </Notice>
       )}
 
       {sheetOpen && (
@@ -252,7 +254,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
                 <rect x="4" y="4" width="10" height="10" rx="1.5" />
                 <path d="M2 12V2h10" />
               </svg>
-              {copied ? "Copied!" : "Copy link"}
+              Copy link
             </Button>
             {snap && (
               <Button kind="secondary" onClick={downloadPng} className="flex-1">
@@ -265,10 +267,13 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
           </div>
 
           {error && (
-            <p className="text-xs text-red-400 text-center mt-3">{error}</p>
+            <Notice kind="error" title="Couldn't share the link" className="mt-3">
+              {error}
+            </Notice>
           )}
         </BottomSheet>
       )}
+      {toast}
     </>
   );
 }

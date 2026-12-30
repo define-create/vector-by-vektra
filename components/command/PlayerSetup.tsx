@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import EmailCodeSignIn from "@/components/auth/EmailCodeSignIn";
 import { ASK_FOR_INVITE } from "@/lib/invites";
 import { Button } from "@/components/Button";
+import { Notice } from "@/components/Notice";
 import { Field } from "@/components/Field";
 
 interface Player {
@@ -194,16 +195,22 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
 
           {/* Warning — similar unclaimed profiles found */}
           {warningProfiles.length > 0 && !warningDismissed && (
-            <div className="rounded-card border border-amber-800/60 bg-amber-900/10 p-4 flex flex-col gap-3">
-              <p className="text-sm text-amber-300">
-                We found Players with similar names. If one of these is you, ask for your Invite instead.
-              </p>
-              <ul className="flex flex-col gap-2">
+            <Notice
+              kind="warning"
+              title="Players with similar names"
+              actions={[
+                <Button key="new" kind="quiet" small onClick={() => setWarningDismissed(true)}>
+                  None of these are me — start as a new Player
+                </Button>,
+              ]}
+            >
+              <p>If one of these is you, ask for your Invite instead.</p>
+              <ul className="mt-3 flex flex-col gap-2">
                 {warningProfiles.map((p) => (
                   <li key={p.id}>
                     <div>
-                      <p className="text-sm text-zinc-200">{p.displayName}</p>
-                      <p className="text-xs text-zinc-500">
+                      <p className="text-ink">{p.displayName}</p>
+                      <p className="text-caption text-meta">
                         {p.matchCount != null
                           ? p.matchCount === 0
                             ? "No matches yet"
@@ -214,14 +221,7 @@ export function PlayerSetup({ emailVerified, userDisplayName, userEmail }: Props
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                onClick={() => setWarningDismissed(true)}
-                className="self-start text-xs text-zinc-400 underline underline-offset-2 hover:text-zinc-200"
-              >
-                None of these are me — start as a new Player
-              </button>
-            </div>
+            </Notice>
           )}
 
           {/* Show create button only when no warning or warning dismissed */}

@@ -13,6 +13,7 @@ import { MAX_NAME_LENGTH } from "@/lib/names";
 import type { NameMatches } from "@/lib/services/joining";
 import { Button, ButtonLink } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 interface Props {
   token: string;
@@ -80,7 +81,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
     return (
       <div className="space-y-4">
         <h1 className="text-2xl font-semibold">{clubName}</h1>
-        {error && <p className="text-red-400 text-sm">{error}</p>}
+        {error && <Notice kind="error" title={`Couldn't join ${clubName}`}>{error}</Notice>}
         <Button kind="main" full onClick={() => join()} disabled={busy}>
           {busy ? "Joining…" : `Join ${clubName}`}
         </Button>
@@ -109,7 +110,7 @@ export default function JoinClub({ token, clubName, signedIn }: Props) {
             If you joined as a Guest on another phone, ask an Admin to reconnect you.
           </p>
         )}
-        {error && <p className="text-red-400 text-sm">{error}</p>}
+        {error && <Notice kind="error" title={`Couldn't join ${clubName}`}>{error}</Notice>}
         <Button kind="secondary" full onClick={() => join(undefined, true)} disabled={busy}>
           {busy ? "Joining…" : `I'm a different ${nameMatch.name}`}
         </Button>

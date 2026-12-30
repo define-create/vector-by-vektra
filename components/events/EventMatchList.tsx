@@ -15,7 +15,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
     <div>
       <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Matches</p>
       {matches.length === 0 ? (
-        <p className="card text-sm text-zinc-500">No matches yet.</p>
+        <p className="card text-small text-meta">Matches recorded under this Event appear here.</p>
       ) : (
         <List>
           {matches.map((m) => (

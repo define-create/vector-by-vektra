@@ -9,6 +9,7 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { forgetGuestOnThisDevice, pathAfterSignIn } from "@/lib/after-sign-in";
 import { Button, ButtonLink } from "@/components/Button";
+import { Notice } from "@/components/Notice";
 
 export default function SignInLinkPage() {
   const router = useRouter();
@@ -52,9 +53,9 @@ export default function SignInLinkPage() {
 
         {failed ? (
           <>
-            <p className="text-base text-zinc-400">
-              This link has expired or was already used. Each link works once, for 15 minutes.
-            </p>
+            <Notice kind="error" title="This link doesn't work">
+              It has expired or was already used. Each link works once, for 15 minutes.
+            </Notice>
             <ButtonLink kind="main" full href="/sign-in">
               Email me a new code
             </ButtonLink>

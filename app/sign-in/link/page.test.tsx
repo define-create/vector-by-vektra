@@ -56,7 +56,8 @@ it("offers a new code when the link is refused", async () => {
   render(<SignInLinkPage />);
   fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
 
-  expect(await screen.findByText(/this link has expired or was already used/i)).toBeInTheDocument();
+  expect(await screen.findByRole("alert")).toHaveTextContent("This link doesn't work");
+  expect(screen.getByRole("alert")).toHaveTextContent("It has expired or was already used.");
   expect(screen.getByRole("link", { name: "Email me a new code" })).toHaveAttribute("href", "/sign-in");
   expect(push).not.toHaveBeenCalled();
 });

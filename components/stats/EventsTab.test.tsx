@@ -32,7 +32,7 @@ it("opens on the last Event played, marked as such", async () => {
   expect(fetchMock).toHaveBeenCalledWith("/api/events?tag=Holiday%20Cup");
   expect(screen.getByText("Your last Event")).toBeInTheDocument();
   expect(screen.getByDisplayValue("Holiday Cup")).toBeInTheDocument();
-  expect(screen.queryByText("Select an event to view results.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Choose an Event" })).not.toBeInTheDocument();
 });
 
 it("lets the picker change the Event, which is then not marked", async () => {
@@ -47,11 +47,19 @@ it("lets the picker change the Event, which is then not marked", async () => {
   expect(screen.queryByText("Your last Event")).not.toBeInTheDocument();
 });
 
-it("asks to pick an Event, as today, when the Player played in none", () => {
+it("asks to choose an Event, as today, when the Player played in none", () => {
   render(<EventsTab initialTags={tags} lastEvent={null} hasPlayer />);
 
-  expect(screen.getByText("Select an event to view results.")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Choose an Event" })).toBeInTheDocument();
+  expect(screen.getByText("Its Podium, Leaderboard and Matches appear here.")).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("says what an Event is, and offers Record a Match, when the Club has none yet (#120)", () => {
+  render(<EventsTab initialTags={[]} lastEvent={null} hasPlayer />);
+
+  expect(screen.getByRole("heading", { name: "No Events yet" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Record a Match" })).toHaveAttribute("href", "/enter");
 });
 
 describe("an Account with no Player (#104)", () => {
@@ -61,13 +69,13 @@ describe("an Account with no Player (#104)", () => {
     render(<EventsTab initialTags={[]} lastEvent={null} hasPlayer={false} />);
 
     expect(screen.getByRole("link", history)).toHaveAttribute("href", "/setup");
-    expect(screen.queryByText("Select an event to view results.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Choose an Event" })).not.toBeInTheDocument();
   });
 
   it("still asks to pick when there are Events to pick from", () => {
     render(<EventsTab initialTags={tags} lastEvent={null} hasPlayer={false} />);
 
-    expect(screen.getByText("Select an event to view results.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Choose an Event" })).toBeInTheDocument();
     expect(screen.getByRole("link", history)).toBeInTheDocument();
   });
 
@@ -157,7 +165,23 @@ describe("sharing the Podium (#106)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Share…" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/t0k3n`));
-    expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+    expect(await screen.findByText("Link copied")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+  });
+
+  it("says in the sheet when the Podium couldn't be shared, with a way to try again", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "/api/events/share"
+        ? { ok: false, json: async () => ({ error: "Too many shares. Wait a minute." }) }
+        : { ok: true, json: async () => ({ leaderboard: [riley], matches: [{}] }) },
+    );
+    render(<EventsTab initialTags={tags} lastEvent="Holiday Cup" hasPlayer myPlayerId="p-riley" />);
+    fireEvent.click(await screen.findByRole("button", share));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Couldn't share the Podium");
+    expect(alert).toHaveTextContent("Too many shares. Wait a minute.");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 });
 

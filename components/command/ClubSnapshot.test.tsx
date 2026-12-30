@@ -40,8 +40,8 @@ describe("the Club at a glance", () => {
     expect(screen.queryByText("Example")).not.toBeInTheDocument();
   });
 
-  it("says so when the Club has no Matches yet", () => {
+  it("says what will appear when the Club has no Matches yet", () => {
     render(<ClubSnapshot clubName="Founders Club" home={{ latestEvent: null, recentMatches: [] }} />);
-    expect(screen.getByText(/no matches in the club yet/i)).toBeInTheDocument();
+    expect(screen.getByText("The Club's Matches appear here once one is recorded.")).toBeInTheDocument();
   });
 });

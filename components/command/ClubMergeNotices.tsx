@@ -1,36 +1,31 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Notice } from "@/components/Notice";
 
 /**
  * "<B> is now part of <A>" (#86), on Home for someone who was in a Club that
  * was merged into another. Shown once: it's noted as seen as soon as it's on
- * screen, and stays until it's put away or they leave Home.
+ * screen, and stays until it's closed or they leave Home. Each merge is its
+ * own notice (#120).
  */
 export function ClubMergeNotices({ notices }: { notices: { fromName: string; intoName: string }[] }) {
-  const [open, setOpen] = useState(true);
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
     fetch("/api/account/club-merge-notices", { method: "POST" }).catch(() => {});
   }, []);
 
-  if (!open || notices.length === 0) return null;
+  const keyOf = (n: { fromName: string; intoName: string }) => `${n.fromName}>${n.intoName}`;
+  const open = notices.filter((n) => !closed.has(keyOf(n)));
+  if (open.length === 0) return null;
   return (
-    <div className="px-5 pt-4">
-      <div role="status" className="card flex flex-col gap-2">
-        {notices.map((n) => (
-          <p key={`${n.fromName}>${n.intoName}`} className="text-zinc-100">
-            {n.fromName} is now part of {n.intoName}. Its Matches, Members and Events are all here.
-          </p>
-        ))}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="self-start rounded-control border border-zinc-700 px-3 py-2 text-sm font-medium text-zinc-200 hover:bg-zinc-800"
-        >
-          OK
-        </button>
-      </div>
+    <div className="flex flex-col gap-3 px-5 pt-4">
+      {open.map((n) => (
+        <Notice key={keyOf(n)} kind="info" title={`${n.fromName} is now part of ${n.intoName}`} onClose={() => setClosed((s) => new Set(s).add(keyOf(n)))}>
+          Its Matches, Members and Events are all here.
+        </Notice>
+      ))}
     </div>
   );
 }

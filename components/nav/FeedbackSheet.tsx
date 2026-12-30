@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Field, TextArea } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 interface Props {
   open: boolean;
@@ -65,26 +66,10 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
 
   if (success) {
     return (
-      /* Success state */
-      <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          width="40"
-          height="40"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="text-emerald-400"
-        >
-          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-          <polyline points="22 4 12 14.01 9 11.01" />
-        </svg>
-        <p className="text-base font-semibold text-zinc-100">Thanks for the feedback!</p>
-        <p className="text-sm text-zinc-400">We&apos;ll reply to {userEmail}</p>
-      </div>
+      /* Sent: a Done notice (#120) */
+      <Notice kind="done" title="Thanks for the feedback">
+        We&apos;ll reply to {userEmail}.
+      </Notice>
     );
   }
 
@@ -117,7 +102,7 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
     />
 
     {/* Error */}
-    {error && <p className="text-sm text-red-400">{error}</p>}
+    {error && <Notice kind="error" title="Couldn't send your feedback">{error}</Notice>}
 
     {/* Submit */}
     <Button kind="main" full type="submit" disabled={!message.trim() || submitting}>

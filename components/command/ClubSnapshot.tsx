@@ -17,7 +17,7 @@ export function ClubSnapshot({ clubName, home }: { clubName: string; home: ClubH
     <div className="px-5 pt-5 pb-2 flex flex-col gap-4">
       <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">{clubName}</p>
 
-      {recentMatches.length === 0 && <p className="text-sm text-zinc-500">No Matches in the Club yet.</p>}
+      {recentMatches.length === 0 && <p className="text-small text-meta">The Club&apos;s Matches appear here once one is recorded.</p>}
 
       {latestEvent && (
         <section aria-label="Leaderboard">

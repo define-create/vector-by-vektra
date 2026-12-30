@@ -57,7 +57,8 @@ it("copies the Invite's link", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
 
   await waitFor(() => expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/invite/tok-1`));
-  expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
+  expect(await screen.findByText("Link copied")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
 });
 
 it("shares the Invite's link with the phone's Share button", async () => {
@@ -87,7 +88,7 @@ it("still offers to send the Invite by email", async () => {
   fireEvent.change(screen.getByPlaceholderText("their@email.com"), { target: { value: "jo@example.com" } });
   fireEvent.click(screen.getByRole("button", { name: "Email the Invite →" }));
 
-  expect(await screen.findByText("Invite sent!")).toBeInTheDocument();
+  expect(await screen.findByText("Invite sent")).toBeInTheDocument();
   expect(fetchMock).toHaveBeenLastCalledWith("/api/invite", expect.objectContaining({
     body: JSON.stringify({ playerId: "p-jo", email: "jo@example.com" }),
   }));

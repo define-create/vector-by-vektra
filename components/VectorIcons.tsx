@@ -111,6 +111,12 @@ export const XIcon = iconFrom(["M18 6l-12 12", "M6 6l12 12"]);
 
 export const CheckIcon = iconFrom(["M5 12l5 5l10 -10"]);
 
+/** A Done notice's icon. */
+export const CircleCheckIcon = iconFrom(["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M9 12l2 2l4 -4"]);
+
+/** An Error notice's icon: a circle, so it differs from a Warning's triangle by shape as well as colour. */
+export const AlertCircleIcon = iconFrom(["M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 8v4", "M12 16h.01"]);
+
 export const AlertTriangleIcon = iconFrom([
   "M12 9v4",
   "M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0",

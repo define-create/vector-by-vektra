@@ -12,6 +12,7 @@ import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { forgetGuestOnThisDevice, HOME, safeNextPath, START_AFTER_GUEST } from "@/lib/after-sign-in";
 import { Button } from "@/components/Button";
+import { Notice } from "@/components/Notice";
 
 /** Pages a newcomer can use signed out: an Invite (#67) or a Club's join link. */
 const OPEN_TO_NEWCOMERS = /^\/(invite|join)\//;
@@ -59,7 +60,9 @@ function GuestReturn() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm space-y-4">
-        <p className="text-base text-zinc-400">We couldn&apos;t sign you back in just now.</p>
+        <Notice kind="error" title="Couldn't sign you back in">
+          Something went wrong just now. Try again in a moment.
+        </Notice>
         <Button
           kind="main"
           full

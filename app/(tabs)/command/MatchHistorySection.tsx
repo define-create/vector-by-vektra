@@ -50,7 +50,12 @@ export function MatchHistoryView({
         </div>
       )}
 
-      <MatchHistoryList matches={data.recentMatchHistory} myPlayerId={data.myPlayerId} disputedIds={disputedIds} />
+      <MatchHistoryList
+        matches={data.recentMatchHistory}
+        myPlayerId={data.myPlayerId}
+        disputedIds={disputedIds}
+        filtered={Boolean(filter?.from || filter?.to || filter?.tag)}
+      />
     </div>
   );
 }

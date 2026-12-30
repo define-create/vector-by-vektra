@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Button, ButtonLink } from "@/components/Button";
+import { Notice } from "@/components/Notice";
 
 interface Props {
   token: string;
@@ -71,7 +72,7 @@ export default function InviteClaimButton({ token, label }: Props) {
       <Button kind="main" full onClick={handleClaim} disabled={loading}>
         {loading ? "Working…" : label}
       </Button>
-      {error && <p className="text-xs text-red-400 text-center">{error}</p>}
+      {error && <Notice kind="error" title="Couldn't use this Invite">{error}</Notice>}
     </div>
   );
 }

@@ -11,7 +11,7 @@ export function LeaderboardTable({ players }: LeaderboardTableProps) {
     <div>
       <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Leaderboard</p>
       {players.length === 0 ? (
-        <p className="card text-sm text-zinc-500">No players yet.</p>
+        <p className="card text-small text-meta">Players appear here once a Match is recorded.</p>
       ) : (
         <List>
           {players.map((player) => (

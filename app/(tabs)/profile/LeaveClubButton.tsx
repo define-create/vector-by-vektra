@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/Button";
+import { Notice } from "@/components/Notice";
 
 /**
  * Leaving the open Club (#85), asked first. The Club leaves the switcher;
@@ -51,9 +52,9 @@ export function LeaveClubButton({ clubId, clubName }: { clubId: string; clubName
         Leave {clubName}? Your Matches stay in its history. You can come back only with its join link.
       </p>
       {error && (
-        <p role="alert" className="text-sm text-rose-400">
+        <Notice kind="error" title={`Couldn't leave ${clubName}`}>
           {error}
-        </p>
+        </Notice>
       )}
       <div className="flex gap-2">
         <Button kind="secondary" onClick={() => setConfirming(false)} className="flex-1">

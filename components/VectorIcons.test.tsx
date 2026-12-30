@@ -13,11 +13,12 @@ const NAMES = [
   "HomeIcon", "CirclePlusIcon", "PlusIcon", "ChartBarIcon", "UserIcon", "SettingsIcon", "MessageIcon",
   "InfoCircleIcon", "Share2Icon", "ChevronDownIcon", "ChevronRightIcon", "XIcon", "CheckIcon",
   "AlertTriangleIcon", "SearchIcon", "TrophyIcon", "CalendarIcon", "UsersIcon", "CopyIcon", "FlagIcon", "BoltIcon",
+  "CircleCheckIcon", "AlertCircleIcon",
 ] as const;
 
 const svgOf = (container: HTMLElement) => container.querySelector("svg")!;
 
-it("has the 21 icons, and no others", () => {
+it("has the 23 icons, and no others", () => {
   expect(Object.keys(Icons).filter((k) => k.endsWith("Icon")).sort()).toEqual([...NAMES].sort());
 });
 

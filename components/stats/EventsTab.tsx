@@ -10,6 +10,11 @@ import { type EventData } from "@/lib/services/events";
 import { GetYourHistoryLink } from "@/components/new-player/links";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
+import { Notice } from "@/components/Notice";
+import { EmptyScreen } from "@/components/EmptyScreen";
+import { LoadingRows } from "@/components/LoadingRows";
+import { ButtonLink } from "@/components/Button";
+import { CalendarIcon, TrophyIcon } from "@/components/VectorIcons";
 
 interface EventsTabProps {
   initialTags: string[];
@@ -74,24 +79,29 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerI
         )}
       </div>
 
-      {/* Empty state */}
-      {!selectedTag && (hasPlayer || initialTags.length > 0) && (
-        <p className="text-sm text-zinc-500 italic">
-          Select an event to view results.
-        </p>
+      {/* Empty screens (#120): no Events yet, or none chosen */}
+      {!selectedTag && initialTags.length === 0 && (
+        <EmptyScreen icon={TrophyIcon} title="No Events yet" action={<ButtonLink kind="main" href="/enter">Record a Match</ButtonLink>}>
+          A day of play becomes an Event, with its own Leaderboard and Podium.
+        </EmptyScreen>
+      )}
+      {!selectedTag && initialTags.length > 0 && (
+        <EmptyScreen icon={CalendarIcon} title="Choose an Event">
+          Its Podium, Leaderboard and Matches appear here.
+        </EmptyScreen>
       )}
 
       {/* An Account with no Player: claim the Player they already are (#104) */}
       {!selectedTag && !hasPlayer && <GetYourHistoryLink />}
 
       {/* Loading */}
-      {selectedTag && loading && (
-        <p className="text-sm text-zinc-400">Loading…</p>
-      )}
+      {selectedTag && loading && <LoadingRows label={`Loading ${selectedTag}`} rows={4} />}
 
       {/* Error */}
       {error && (
-        <p className="text-sm text-rose-400">{error}</p>
+        <Notice kind="error" title="Couldn't load this Event">
+          {error}
+        </Notice>
       )}
 
       {/* Event content */}

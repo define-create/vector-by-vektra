@@ -86,7 +86,7 @@ describe("empty screens lead somewhere (#104)", () => {
     render(<StatsTabView {...props} />);
     openTab("Matchup");
 
-    expect(screen.getByText("No Matches yet. Enter a Match first.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "No Matches yet" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Record a Match" })).toHaveAttribute("href", "/enter");
   });
 

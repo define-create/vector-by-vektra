@@ -52,7 +52,7 @@ const show = (chosen: string[] = [], canInvite = true, unclaimed: string[] = [])
 };
 const tap = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const isOpen = () => screen.queryByText("Opponents") !== null;
-const computing = () => screen.queryByText("Computing projection…");
+const computing = () => screen.queryByRole("status", { name: "Working out the projection" });
 
 it("closes the selector once everyone is chosen, and shows Computing until the projection arrives", async () => {
   show();
@@ -84,7 +84,8 @@ it("starts closed when everyone is already chosen, and stays open once opened", 
 it("shows why a projection couldn't be loaded", async () => {
   show(["Avery", "Blake", "Casey"]);
   await asked["me avery blake casey"]!.fail("No data");
-  expect(screen.getByText("Failed to load projection: No data")).toBeInTheDocument();
+  expect(screen.getByRole("alert")).toHaveTextContent("Couldn't work out the projection");
+  expect(screen.getByRole("alert")).toHaveTextContent("No data");
   expect(computing()).not.toBeInTheDocument();
 });
 

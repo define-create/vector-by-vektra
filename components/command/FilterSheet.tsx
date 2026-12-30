@@ -6,6 +6,7 @@ import { type CommandFilter } from "@/lib/services/command";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { LoadingRows } from "@/components/LoadingRows";
 
 interface Props {
   open: boolean;
@@ -129,11 +130,9 @@ function OpenFilterSheet({ onClose, currentFilter, tags, tagsLoaded }: OpenProps
         {/* Event Tag panel */}
         {tab === "tag" && (
           <div className="flex flex-col gap-2">
-            {!tagsLoaded && (
-              <p className="text-sm text-zinc-500">Loading…</p>
-            )}
+            {!tagsLoaded && <LoadingRows label="Loading Events" />}
             {tagsLoaded && tags.length === 0 && (
-              <p className="text-sm text-zinc-500">No event tags found. Add a tag when entering a match.</p>
+              <p className="text-small text-meta">No Events yet. They appear here once a Match is recorded under one.</p>
             )}
             {tagsLoaded && tags.length > 0 && (
               <ul className="flex flex-col gap-2 max-h-48 overflow-y-auto">

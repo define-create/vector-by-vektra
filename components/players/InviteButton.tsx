@@ -11,6 +11,8 @@ import QRCode from "qrcode";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button, buttonClass } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
+import { useToast } from "@/components/Toast";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -52,10 +54,10 @@ async function createInvite(playerId: string, email?: string): Promise<{ link: s
 export default function InviteButton({ playerId, playerName, playerFirstName, label, triggerClassName }: Props) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  /** What went wrong, and why: making the Invite, or copying its link. */
+  const [error, setError] = useState<{ title: string; why: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [email, setEmail] = useState("");
   const [emailSent, setEmailSent] = useState(false);
   const [emailSending, setEmailSending] = useState(false);
@@ -63,6 +65,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   const [emailProblem, setEmailProblem] = useState<string | null>(null);
   // One Invite per sheet: a second tap while it's being made doesn't make another.
   const creating = useRef(false);
+  const { toast, show } = useToast();
 
   useEffect(() => {
     if (!link) return;
@@ -83,7 +86,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
     setError(null);
     const result = await createInvite(playerId);
     if ("link" in result) setLink(result.link);
-    else setError(result.error);
+    else setError({ title: "Couldn't make the Invite", why: result.error });
     setLoading(false);
     creating.current = false;
   }
@@ -91,7 +94,6 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
   function closeSheet() {
     setSheetOpen(false);
     setError(null);
-    setCopied(false);
     setEmailSent(false);
     setEmail("");
     setEmailProblem(null);
@@ -101,10 +103,9 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      show("Link copied");
     } catch {
-      setError("Clipboard access denied.");
+      setError({ title: "Couldn't copy the link", why: "Your browser didn't allow it. Use Share, or show the code." });
     }
   }
 
@@ -156,7 +157,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
               </div>
               <div className="flex gap-2 mb-5">
                 <Button kind="main" onClick={copyLink} className="flex-1">
-                  {copied ? "Copied" : "Copy link"}
+                  Copy link
                 </Button>
                 {canShare && (
                   <Button kind="secondary" onClick={shareLink} className="flex-1">
@@ -174,7 +175,9 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
 
               {/* Send by email */}
               {emailSent ? (
-                <p className="text-sm text-emerald-400 font-medium">Invite sent!</p>
+                <Notice kind="done" title="Invite sent">
+                  They&apos;ll get an email with the link.
+                </Notice>
               ) : (
                 <>
                   <Field
@@ -198,10 +201,13 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
           )}
 
           {error && (
-            <p className="text-xs text-red-400 text-center mt-3">{error}</p>
+            <Notice kind="error" title={error.title} className="mt-3">
+              {error.why}
+            </Notice>
           )}
         </BottomSheet>
       )}
+      {toast}
     </>
   );
 }

@@ -119,9 +119,8 @@ export function TrajectorySection({
       {/* Chart */}
       <div className="card px-2">
         {loading ? (
-          <div className="flex h-48 items-center justify-center text-zinc-500 text-sm">
-            Loading…
-          </div>
+          // A grey shape stands in for the chart while it loads (#120).
+          <div role="status" aria-label="Loading your Ratings" aria-busy="true" className="h-48 rounded-control bg-raised motion-safe:animate-pulse" />
         ) : (
           <RatingChart ratingSeries={data?.ratingSeries ?? []} />
         )}

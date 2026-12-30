@@ -3,18 +3,22 @@
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { Notice } from "@/components/Notice";
+import { useToast } from "@/components/Toast";
 
 /**
  * The Podium heading's Share link (#106). Tapping it makes a frozen link to
  * the Event's Podium, then opens a sheet with its picture, Share… and Copy
- * link. Shown only to a Player who played in the Event.
+ * link. Shown only to a Player who played in the Event. A copied link is
+ * confirmed by the toast; a problem is an Error notice in the sheet, which
+ * opens to say so even when the link couldn't be made (#120).
  */
 export function SharePodium({ tag }: { tag: string }) {
   const [link, setLink] = useState<{ token: string; url: string } | null>(null);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { toast, show } = useToast();
   const close = useCallback(() => setOpen(false), []);
 
   async function start() {
@@ -29,11 +33,10 @@ export function SharePodium({ tag }: { tag: string }) {
       const body = (await res.json().catch(() => ({}))) as { token?: string; url?: string; error?: string };
       if (!res.ok || !body.token || !body.url) throw new Error(body.error ?? "Couldn't share the Podium. Try again.");
       setLink({ token: body.token, url: `${window.location.origin}${body.url}` });
-      setCopied(false);
-      setOpen(true);
     } catch (e) {
       setError((e as Error).message);
     } finally {
+      setOpen(true);
       setBusy(false);
     }
   }
@@ -42,7 +45,7 @@ export function SharePodium({ tag }: { tag: string }) {
     if (!link) return;
     try {
       await navigator.clipboard.writeText(link.url);
-      setCopied(true);
+      show("Link copied");
     } catch {
       setError("Couldn't copy the link.");
     }
@@ -74,7 +77,16 @@ export function SharePodium({ tag }: { tag: string }) {
         </svg>
         Share
       </button>
-      {error && !open && <span className="text-xs normal-case tracking-normal text-rose-400">{error}</span>}
+      {open && !link && (
+        <BottomSheet title="Share the Podium" onClose={close}>
+          <div className="flex flex-col gap-4">
+            <Notice kind="error" title="Couldn't share the Podium">{error}</Notice>
+            <Button kind="main" full onClick={start} disabled={busy}>
+              Try again
+            </Button>
+          </div>
+        </BottomSheet>
+      )}
 
       {open && link && (
         <BottomSheet title="Share the Podium" onClose={close}>
@@ -88,16 +100,17 @@ export function SharePodium({ tag }: { tag: string }) {
               className="w-full h-auto rounded-card border border-zinc-800"
             />
             <p className="text-sm text-zinc-400">Anyone with the link sees this Podium. Nothing else from your Club.</p>
-            {error && <p className="text-sm text-rose-400">{error}</p>}
+            {error && <Notice kind="error" title="Couldn't share the link">{error}</Notice>}
             <Button kind="main" full onClick={shareNative}>
               Share…
             </Button>
             <Button kind="secondary" full onClick={copy}>
-              {copied ? "Copied" : "Copy link"}
+              Copy link
             </Button>
           </div>
         </BottomSheet>
       )}
+      {toast}
     </>
   );
 }

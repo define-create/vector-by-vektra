@@ -8,6 +8,7 @@ import { BadgeIcon } from "@/components/players/BadgeIcon";
 import { BadgeRow } from "@/components/players/BadgeRow";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Chip } from "@/components/Chip";
+import { Notice } from "@/components/Notice";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
 
@@ -59,9 +60,9 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
         </p>
       </div>
       {error && (
-        <p role="alert" className="mb-3 text-sm text-rose-400">
+        <Notice kind="error" title="Couldn't change your Badges" className="mb-3">
           {error}
-        </p>
+        </Notice>
       )}
       <ul aria-label="Your Badges" className="flex flex-col gap-4">
         {badges.map((b) => (

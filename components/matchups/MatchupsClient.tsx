@@ -10,6 +10,8 @@ import ProLabel from "@/components/ProLabel";
 import { MetricInfoSheet } from "@/components/command/MetricInfoSheet";
 import { TERM_INFO } from "@/lib/explanations";
 import { Switch } from "@/components/Switch";
+import { Notice } from "@/components/Notice";
+import { LoadingRows } from "@/components/LoadingRows";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -231,15 +233,13 @@ export default function MatchupsClient({
       </div>
 
       {/* Loading state */}
-      {loading && (
-        <p className="text-sm text-zinc-500">Computing projection…</p>
-      )}
+      {loading && <LoadingRows label="Working out the projection" rows={2} />}
 
       {/* Error state */}
       {error && (
-        <div className="card">
-          <p className="text-sm text-zinc-400">Failed to load projection: {error}</p>
-        </div>
+        <Notice kind="error" title="Couldn't work out the projection">
+          {error}
+        </Notice>
       )}
 
       {/* Projection results */}

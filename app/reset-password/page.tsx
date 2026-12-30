@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { Notice } from "@/components/Notice";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -19,9 +20,7 @@ function ResetPasswordForm() {
   if (!token) {
     return (
       <div className="space-y-4">
-        <div className="card text-base text-red-400">
-          Invalid reset link.
-        </div>
+        <Notice kind="error" title="This reset link doesn't work" />
         <p className="text-sm text-zinc-500 text-center">
           <Link href="/forgot-password" className="text-zinc-300 hover:text-white">
             Request a new one
@@ -89,12 +88,12 @@ function ResetPasswordForm() {
         />
 
         {error && (
-          <p className="text-red-400 text-sm">
+          <Notice kind="error" title="Couldn't reset your password">
             {error}{" "}
-            <Link href="/forgot-password" className="underline">
+            <Link href="/forgot-password" className="font-semibold text-action-text">
               Request a new link
             </Link>
-          </p>
+          </Notice>
         )}
 
         <Button kind="main" full type="submit" disabled={loading} className="mt-1">

@@ -6,6 +6,7 @@ import { amberPill } from "@/components/command/DisputedMark";
 import { acceptButton, sendSettlement } from "@/components/disputes/settle";
 import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services/my-disputes";
 import { clubMomentLabel } from "@/lib/time/club-day";
+import { Notice } from "@/components/Notice";
 
 /**
  * Disputes on the home screen (#49): open ones on Matches you recorded, which
@@ -76,9 +77,9 @@ export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen,
         {isOpen && (
           <>
             {done && (
-              <p role="status" className="mx-4 mb-2 rounded-card bg-emerald-900/30 px-3 py-2 text-sm text-emerald-400">
+              <Notice kind="done" title="Dispute settled" className="mx-4 mb-2">
                 {done}
-              </p>
+              </Notice>
             )}
             <List heading="On Matches you recorded" items={onMyMatches}>
               {(d) => <OpenRow key={d.id} dispute={d} now={now} onAccepted={setDone} />}
@@ -164,14 +165,14 @@ function OpenRow({
       </p>
 
       {error && (
-        <p role="alert" className="mt-2 rounded-card bg-rose-900/30 px-3 py-2 text-sm text-rose-400">
+        <Notice kind="error" title="Couldn't accept the Dispute" className="mt-2">
           {error}
-        </p>
+        </Notice>
       )}
       {duplicate && (
-        <p role="alert" className="mt-2 rounded-card border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-100">
+        <Notice kind="warning" title="Recorded already?" className="mt-2">
           {duplicate} If they played twice, accept it anyway. If it was recorded twice, leave this one to an Admin.
-        </p>
+        </Notice>
       )}
       {d.canAccept ? (
         <div className="mt-2 flex items-center gap-3">

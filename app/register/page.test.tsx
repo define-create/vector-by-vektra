@@ -57,5 +57,5 @@ it("keeps an Invite for after signing in", () => {
   params = new URLSearchParams("inviteToken=inv-123");
   render(<RegisterPage />);
   expect(localStorage.getItem("pendingInviteToken")).toBe("inv-123");
-  expect(screen.getByText(/invite detected/i)).toBeInTheDocument();
+  expect(screen.getByRole("status")).toHaveTextContent("Invite found");
 });
