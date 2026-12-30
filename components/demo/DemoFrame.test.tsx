@@ -1,7 +1,7 @@
 /**
  * The Demo looks like the app (#114, #132): the app's header with the Demo tag on the right and no
  * gear or Profile, a Demo strip under it with Start tracking, and the app's tab bar, where Match
- * opens Start.
+ * opens a sheet that explains recording (#133).
  * @jest-environment jsdom
  */
 
@@ -67,15 +67,16 @@ it("has a Demo strip under the header: 44px, amber at 12%, 12px corners, with St
 it.each([
   ["home", "Home"],
   ["stats", "Stats"],
-] as const)("has the app's tab bar, with %s open, Home and Stats in the Demo, and Match to Start", (tab, name) => {
+] as const)("has the app's tab bar, with %s open, Home and Stats in the Demo, and Match a button that opens a sheet", (tab, name) => {
   open(tab);
   const bar = screen.getAllByRole("navigation").at(-1)!;
   const home = within(bar).getByRole("link", { name: "Home" });
   const stats = within(bar).getByRole("link", { name: "Stats" });
-  const match = within(bar).getByRole("link", { name: "Record a Match" });
+  const match = within(bar).getByRole("button", { name: "Record a Match" });
   expect(home).toHaveAttribute("href", "/demo");
   expect(stats).toHaveAttribute("href", "/demo/stats");
-  expect(match).toHaveAttribute("href", "/start");
+  expect(match).toHaveAttribute("aria-haspopup", "dialog");
+  expect(within(bar).queryByRole("link", { name: "Record a Match" })).not.toBeInTheDocument();
   expect(within(bar).getByRole("link", { name })).toHaveAttribute("aria-current", "page");
   expect(within(bar).getAllByRole("link").filter((l) => l.getAttribute("aria-current"))).toHaveLength(1);
 });

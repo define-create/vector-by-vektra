@@ -1,7 +1,8 @@
 /**
- * The public demo (#74, #75, #132): its Home, and its Stats tabs (Match Stats,
+ * The public demo (#74, #75, #132, #133): its Home, and its Stats tabs (Match Stats,
  * Matchup and Events), made from the invented Club and laid out as the app's.
  * Every screen says "Demo" once, in the header, and offers nothing that writes.
+ * Its Match button opens a sheet that explains recording.
  * @jest-environment jsdom
  */
 
@@ -33,6 +34,7 @@ import { loadDemoHome, loadDemoEvents, loadDemoMatchup, loadDemoStats } from "@/
 import OldLeaderboardsPage from "@/app/demo/leaderboards/page";
 
 const NOW = new Date("2026-12-25T12:00:00Z");
+const classesOf = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
 
 /**
  * Nothing on the screen can write: no fields to type in, only forms that load
@@ -47,9 +49,10 @@ function expectNothingThatWrites(container: HTMLElement) {
   for (const link of screen.getAllByRole("link")) {
     expect(link.getAttribute("href")).toMatch(/^\/(demo(\/|\?|$)|start$)/);
   }
-  // The only buttons explain a number, pick a time range, show the Players chosen or open a Stats tab.
+  // The only buttons explain a number, pick a time range, show the Players chosen, open a Stats
+  // tab, or explain recording.
   for (const button of screen.queryAllByRole("button")) {
-    expect(button).toHaveAccessibleName(/^(About .+|Close|10 Games|7 Days|1 Month|Show|Match Stats|Matchup|Events)$/);
+    expect(button).toHaveAccessibleName(/^(About .+|Close|10 Games|7 Days|1 Month|Show|Match Stats|Matchup|Events|Record a Match|Keep looking around)$/);
   }
 }
 
@@ -241,4 +244,38 @@ describe("the demo's screens", () => {
     );
     expect(found).toEqual([]);
   });
+
+  /** Taps the tab bar's round Match button, and gives the sheet it opens. */
+  function openMatch() {
+    const bar = screen.getAllByRole("navigation").at(-1)!;
+    fireEvent.click(within(bar).getByRole("button", { name: "Record a Match" }));
+    return screen.getByRole("dialog", { name: "Record a Match" });
+  }
+
+  it.each(screens)("%s: Match opens the Record a Match sheet, which explains recording and offers Start", async (_, open) => {
+    const { container } = await open();
+    const sheet = openMatch();
+    expect(within(sheet).getByRole("heading", { name: "Record a Match" })).toBeInTheDocument();
+    expect(sheet).toHaveTextContent(
+      "In your own Club, this is where a Match goes in: pick the four Players, type the score, done. The Demo saves nothing, so it stops here.",
+    );
+    expect(within(sheet).getByRole("link", { name: "Start tracking your games" })).toHaveAttribute("href", "/start");
+    expect(classesOf(within(sheet).getByRole("button", { name: "Keep looking around" }))).toContain("text-sub");
+    expect(within(sheet).getByRole("button", { name: "Close" })).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+    expectNothingThatWrites(container);
+  });
+
+  it.each(screens.flatMap(([name, open]) => (["Keep looking around", "Close"] as const).map((button) => [name, button, open] as const)))(
+    "%s: %s closes the sheet and leaves the page as it was",
+    async (_, button, open) => {
+      await open();
+      const before = screen.getByRole("main").innerHTML;
+      const sheet = openMatch();
+      fireEvent.click(within(sheet).getByRole("button", { name: button }));
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.getByRole("main").innerHTML).toBe(before);
+      expect(push).not.toHaveBeenCalled();
+    },
+  );
 });

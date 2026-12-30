@@ -1,12 +1,12 @@
 import { CLUB_NAME_CLASS, HeaderBar } from "@/components/nav/HeaderBar";
-import BottomNav from "@/components/nav/BottomNav";
 import { ButtonLink } from "@/components/Button";
 import { DemoTag } from "./DemoTag";
+import { DemoTabBar } from "./DemoTabBar";
 
 /**
  * Every Demo screen looks like the app (#74, #132): the app's header with the invented Club and
  * the Demo tag where Profile would be (no gear, no Profile), a strip saying nothing is saved, and
- * the app's tab bar. Home and Stats stay in the Demo; Match opens Start.
+ * the app's tab bar. Home and Stats stay in the Demo; Match explains recording (#133).
  */
 export function DemoFrame({
   clubName,
@@ -41,7 +41,7 @@ export function DemoFrame({
         </div>
       </div>
       <main className="mx-auto w-full min-w-0 max-w-xl flex-1 overflow-x-hidden overflow-y-auto pb-tab-rise">{children}</main>
-      <BottomNav links={{ home: "/demo", stats: "/demo/stats", match: "/start" }} open={tab} />
+      <DemoTabBar tab={tab} />
     </div>
   );
 }
