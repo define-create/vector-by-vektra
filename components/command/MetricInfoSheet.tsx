@@ -13,7 +13,7 @@ interface Props {
 }
 
 const BUTTON_TONE: Record<Tone, string> = {
-  app: "text-zinc-500 hover:text-zinc-300",
+  app: "text-meta hover:text-sub",
   enter: "text-(--em-sub) hover:text-(--em-ink)",
 };
 

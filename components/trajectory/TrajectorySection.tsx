@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import RatingChart from "@/components/trajectory/RatingChart";
 import { LoadingShape } from "@/components/LoadingRows";
 import { ExampleTag } from "@/components/command/ExampleTag";
-import { DemoTag } from "@/components/demo/DemoTag";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -92,7 +91,8 @@ export function TrajectorySection({
       <div>
         <div className="flex items-center gap-3">
           <h1 className="text-3xl font-bold text-zinc-50">Match Statistics</h1>
-          {demo ? <DemoTag /> : previewOverride && <ExampleTag />}
+          {/* The Demo says "Demo" once, in its header (#132). */}
+          {!demo && previewOverride && <ExampleTag />}
         </div>
         <p className="text-sm text-zinc-500 mt-0.5">Select a time range to see how your results have changed across recent matches.</p>
       </div>

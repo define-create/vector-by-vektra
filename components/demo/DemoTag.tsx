@@ -1,8 +1,4 @@
-/** The "Demo" label on every demo screen (#74): the same look as "Example". */
+/** The "Demo" tag in the Demo's header (#74, #132): a 28px pill, amber-400 capitals on amber at 12%. */
 export function DemoTag() {
-  return (
-    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium uppercase tracking-widest text-amber-300">
-      Demo
-    </span>
-  );
+  return <span className="inline-flex h-7 items-center rounded-full bg-warn/12 px-2.5 text-label text-warn">Demo</span>;
 }

@@ -1,32 +1,27 @@
-import Link from "next/link";
 import { CLUB_NAME_CLASS, HeaderBar } from "@/components/nav/HeaderBar";
+import BottomNav from "@/components/nav/BottomNav";
+import { ButtonLink } from "@/components/Button";
 import { DemoTag } from "./DemoTag";
 
-const TABS = [
-  { key: "home", label: "Home", href: "/demo" },
-  { key: "leaderboards", label: "Leaderboards", href: "/demo/leaderboards" },
-  { key: "stats", label: "Stats", href: "/demo/stats" },
-  { key: "matchup", label: "Matchup", href: "/demo/matchup" },
-] as const;
-
 /**
- * Every demo screen (#74): the invented Club's name, "Demo", a banner saying
- * nothing is saved, and the way back to sign in. There's nothing to record,
- * dispute or claim, so the app's own header and tabs aren't here.
+ * Every Demo screen looks like the app (#74, #132): the app's header with the invented Club and
+ * the Demo tag where Profile would be (no gear, no Profile), a strip saying nothing is saved, and
+ * the app's tab bar. Home and Stats stay in the Demo; Match opens Start.
  */
 export function DemoFrame({
   clubName,
-  active,
+  tab,
   children,
 }: {
   clubName: string;
-  active: (typeof TABS)[number]["key"];
+  /** The open tab: Home, or Stats for Match Stats, Matchup and Events. */
+  tab: "home" | "stats";
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen">
-      {/* The app's header (#114), with the Demo tag where Profile would be: no gear, no Profile.
-          The tag is wider than Profile, so it sits 8px nearer the edge to stay clear of a long name. */}
+    // One screen tall, as the app's tabs, less the test-site strip when there is one.
+    <div className="flex h-[calc(100dvh_-_var(--test-strip-height,0px))] flex-col overflow-hidden">
+      {/* The tag is wider than Profile, so it sits 8px nearer the edge to stay clear of a long name. */}
       <HeaderBar
         club={<span className={CLUB_NAME_CLASS}>{clubName}</span>}
         right={
@@ -35,45 +30,18 @@ export function DemoFrame({
           </span>
         }
       />
-
-      <div className="mx-auto w-full max-w-xl">
-        <div className="mx-4 mt-2 rounded-card bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex items-start gap-3">
-          <span className="text-amber-400 text-base leading-none mt-0.5">✦</span>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-amber-100 leading-tight">Demo</p>
-            <p className="text-xs text-amber-200/70 leading-snug mt-0.5">
-              An invented Club after six months of play. Nothing you do here is saved.
-            </p>
-          </div>
-        </div>
-
-        <nav aria-label="Demo screens" className="flex flex-wrap gap-2 px-5 pt-4">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={t.href}
-              aria-current={t.key === active ? "page" : undefined}
-              className={`rounded-full px-3 py-1.5 text-sm font-medium ${
-                t.key === active ? "bg-zinc-100 text-zinc-900" : "bg-zinc-800 text-zinc-300"
-              }`}
-            >
-              {t.label}
-            </Link>
-          ))}
-        </nav>
-
-        <main>{children}</main>
-
-        <footer className="px-5 pb-10 pt-4 text-center text-sm text-zinc-500">
-          <p>To use Vector with your group, ask someone in it for their Club&apos;s link.</p>
-          <p className="mt-2">
-            Already playing?{" "}
-            <Link href="/sign-in" className="text-zinc-300 hover:text-white">
-              Sign in
-            </Link>
+      <div className="mx-auto w-full max-w-xl shrink-0 px-3">
+        <div className="flex min-h-11 items-center justify-between gap-2.5 rounded-control bg-warn/12 pl-3.5 pr-1.5">
+          <p className="text-small text-zinc-200">
+            <b className="font-semibold text-warn">Demo</b> · nothing here is saved
           </p>
-        </footer>
+          <ButtonLink kind="quiet" small href="/start">
+            Start tracking
+          </ButtonLink>
+        </div>
       </div>
+      <main className="mx-auto w-full min-w-0 max-w-xl flex-1 overflow-x-hidden overflow-y-auto pb-tab-rise">{children}</main>
+      <BottomNav tabs={{ home: "/demo", stats: "/demo/stats", match: "/start", open: tab }} />
     </div>
   );
 }

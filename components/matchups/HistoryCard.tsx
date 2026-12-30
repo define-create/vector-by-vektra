@@ -38,10 +38,10 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
   return (
     <div>
       {/* Section label — matches "Recent Matches" style */}
-      <p className="text-sm uppercase tracking-widest text-zinc-500 mb-1">
+      <p className="text-sm uppercase tracking-widest text-meta mb-1">
         Head-to-Head History
       </p>
-      <p className="text-sm text-zinc-500 mb-2">
+      <p className="text-sm text-meta mb-2">
         Record: {record} · Avg Margin: {avgMargin >= 0 ? `+${avgMargin.toFixed(1)}` : `${avgMargin.toFixed(1)}`}
       </p>
 
@@ -51,7 +51,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
         <List>
           {history.map((row, i) => (
             <ListRow key={i}>
-              <span className="text-sm text-zinc-500 tabular-nums shrink-0">
+              <span className="text-sm text-meta tabular-nums shrink-0">
                 {formatDate(row.date)}
               </span>
               <span
@@ -63,7 +63,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
               </span>
               <span className="flex-1" />
               {row.disputed && <DisputedMark matchId={row.matchId} />}
-              <span className="text-sm text-zinc-500 tabular-nums shrink-0">{row.score}</span>
+              <span className="text-sm text-meta tabular-nums shrink-0">{row.score}</span>
             </ListRow>
           ))}
         </List>

@@ -1,7 +1,7 @@
 /**
- * The public demo (#74, #75): its Home, Leaderboards, Match Statistics and
- * Matchup Projection, made from the invented Club. Every screen says "Demo"
- * and offers nothing that writes.
+ * The public demo (#74, #75, #132): its Home, and its Stats tabs (Match Stats,
+ * Matchup and Events), made from the invented Club and laid out as the app's.
+ * Every screen says "Demo" once, in the header, and offers nothing that writes.
  * @jest-environment jsdom
  */
 
@@ -14,19 +14,29 @@ jest.mock("@/lib/db", () => ({
   prisma: new Proxy({}, { get: () => { throw new Error("The demo must never read the database."); } }),
 }));
 jest.mock("next/cache", () => ({ unstable_cache: (fn: unknown) => fn }));
-jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }), useSearchParams: () => new URLSearchParams() }));
+const push = jest.fn();
+const redirect = jest.fn((to: string) => {
+  throw new Error(`redirect:${to}`);
+});
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(),
+  usePathname: () => "/demo",
+  redirect: (to: string) => redirect(to),
+}));
 
 import { DemoHome } from "./DemoHome";
-import { DemoLeaderboards } from "./DemoLeaderboards";
+import { DemoEvents } from "./DemoEvents";
 import { DemoStats } from "./DemoStats";
 import { DemoMatchup } from "./DemoMatchup";
-import { loadDemoHome, loadDemoLeaderboards, loadDemoMatchup, loadDemoStats } from "@/lib/demo/screens";
+import { loadDemoHome, loadDemoEvents, loadDemoMatchup, loadDemoStats } from "@/lib/demo/screens";
+import OldLeaderboardsPage from "@/app/demo/leaderboards/page";
 
 const NOW = new Date("2026-12-25T12:00:00Z");
 
 /**
  * Nothing on the screen can write: no fields to type in, only forms that load
- * another demo screen, and only links within the demo or out to sign in.
+ * another demo screen, and only links within the demo or out to Start.
  */
 function expectNothingThatWrites(container: HTMLElement) {
   for (const form of container.querySelectorAll("form")) {
@@ -35,33 +45,34 @@ function expectNothingThatWrites(container: HTMLElement) {
   }
   expect(screen.queryAllByRole("textbox")).toHaveLength(0);
   for (const link of screen.getAllByRole("link")) {
-    expect(link.getAttribute("href")).toMatch(/^\/(demo(\/|\?|$)|sign-in$)/);
+    expect(link.getAttribute("href")).toMatch(/^\/(demo(\/|\?|$)|start$)/);
   }
-  // The only buttons explain a number, pick a time range or show the Players chosen.
+  // The only buttons explain a number, pick a time range, show the Players chosen or open a Stats tab.
   for (const button of screen.queryAllByRole("button")) {
-    expect(button).toHaveAccessibleName(/^(About .+|Close|10 Games|7 Days|1 Month|Show)$/);
+    expect(button).toHaveAccessibleName(/^(About .+|Close|10 Games|7 Days|1 Month|Show|Match Stats|Matchup|Events)$/);
   }
 }
 
 // The demo's screens are made on the server: none of them asks the API.
 beforeEach(() => {
+  push.mockClear();
   global.fetch = jest.fn(() => Promise.reject(new Error("The demo must not call the API."))) as unknown as typeof fetch;
 });
 
 describe("the demo's Home", () => {
   it("is labelled Demo and says nothing is saved", async () => {
     render(<DemoHome {...await loadDemoHome(NOW)} />);
-    expect(screen.getAllByText("Demo").length).toBeGreaterThan(0);
-    expect(screen.getByText(/nothing you do here is saved/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing here is saved/i)).toBeInTheDocument();
   });
 
-  it("shows the invented Club and one invented Player's Rating and Matches", async () => {
+  it("shows the invented Player's Home, laid out as the app's: Rating, Drivers and Matches", async () => {
     render(<DemoHome {...await loadDemoHome(NOW)} />);
-    expect(screen.getAllByText("Maple Court Club").length).toBeGreaterThan(0);
-    expect(screen.getByText(/looking around as Rowan Pike/i)).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: /leaderboard/i })).toBeInTheDocument();
+    expect(screen.getByText("Maple Court Club")).toBeInTheDocument();
     expect(screen.getAllByText("Rating").length).toBeGreaterThan(0);
     expect(screen.getByText("Recent Performance")).toBeInTheDocument();
+    // The app's Home has no Club snapshot and no line saying whose Home it is.
+    expect(screen.queryByRole("region", { name: /leaderboard/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/looking around as/i)).not.toBeInTheDocument();
   });
 
   it("offers nothing that writes", async () => {
@@ -77,10 +88,9 @@ describe("the demo's Home", () => {
   });
 });
 
-describe("the demo's Leaderboards", () => {
+describe("the demo's Events", () => {
   it("lists the Events and shows the latest one's Podium and Leaderboard", async () => {
-    render(<DemoLeaderboards {...await loadDemoLeaderboards(NOW)} />);
-    expect(screen.getAllByText("Demo").length).toBeGreaterThan(0);
+    render(<DemoEvents {...await loadDemoEvents(NOW)} />);
     const events = screen.getByRole("navigation", { name: /events/i });
     expect(within(events).getAllByRole("link").map((l) => l.textContent)).toEqual([
       "Club Championship",
@@ -90,25 +100,32 @@ describe("the demo's Leaderboards", () => {
       "Ladder Night",
     ]);
     expect(within(events).getByRole("link", { name: "Club Championship" })).toHaveAttribute("aria-current", "page");
+    expect(within(events).getByRole("link", { name: "Doubles Cup" })).toHaveAttribute("href", "/demo/events?event=Doubles%20Cup");
     expect(screen.getByText("Leaderboard")).toBeInTheDocument();
     expect(screen.getByText("Gold")).toBeInTheDocument();
   });
 
   it("shows the Event asked for", async () => {
-    render(<DemoLeaderboards {...await loadDemoLeaderboards(NOW, "Doubles Cup")} />);
+    render(<DemoEvents {...await loadDemoEvents(NOW, "Doubles Cup")} />);
     expect(screen.getByRole("link", { name: "Doubles Cup" })).toHaveAttribute("aria-current", "page");
   });
 
   it("offers nothing that writes", async () => {
-    const { container } = render(<DemoLeaderboards {...await loadDemoLeaderboards(NOW)} />);
+    const { container } = render(<DemoEvents {...await loadDemoEvents(NOW)} />);
     expectNothingThatWrites(container);
+  });
+
+  it("is still found at its old Leaderboards address, with the Event asked for", async () => {
+    await expect(OldLeaderboardsPage({ searchParams: Promise.resolve({ event: "Doubles Cup" }) })).rejects.toThrow(
+      "redirect:/demo/events?event=Doubles%20Cup",
+    );
+    await expect(OldLeaderboardsPage({ searchParams: Promise.resolve({}) })).rejects.toThrow("redirect:/demo/events");
   });
 });
 
 describe("the demo's Match Statistics", () => {
-  it("is labelled Demo and shows the invented Player's last 10 Matches", async () => {
+  it("shows the invented Player's last 10 Matches", async () => {
     render(<DemoStats {...await loadDemoStats(NOW)} />);
-    expect(screen.getAllByText("Demo").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Match Statistics" })).toBeInTheDocument();
     const record = screen.getByText("Record").parentElement!;
     const [wins, losses] = within(record).getByText(/^\d+–\d+$/).textContent!.split("–").map(Number);
@@ -136,9 +153,8 @@ describe("the demo's Matchup Projection", () => {
     return select.options[select.selectedIndex]!.textContent;
   };
 
-  it("starts with the invented Player's latest Match lineup, labelled Demo", async () => {
+  it("starts with the invented Player's latest Match lineup", async () => {
     render(<DemoMatchup {...await loadDemoMatchup(NOW)} />);
-    expect(screen.getAllByText("Demo").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Matchup Projection" })).toBeInTheDocument();
     expect([chosen("Partner"), chosen("Opponent 1"), chosen("Opponent 2")]).toEqual([
       "Tobias Ferro",
@@ -177,14 +193,55 @@ describe("the demo's Matchup Projection", () => {
 });
 
 describe("the demo's screens", () => {
-  it("link to each other", async () => {
-    render(<DemoStats {...await loadDemoStats(NOW)} />);
-    const tabs = within(screen.getByRole("navigation", { name: /demo screens/i })).getAllByRole("link");
-    expect(tabs.map((t) => [t.textContent, t.getAttribute("href")])).toEqual([
-      ["Home", "/demo"],
-      ["Leaderboards", "/demo/leaderboards"],
-      ["Stats", "/demo/stats"],
-      ["Matchup", "/demo/matchup"],
-    ]);
+  const screens = [
+    ["Home", async () => render(<DemoHome {...await loadDemoHome(NOW)} />)],
+    ["Match Stats", async () => render(<DemoStats {...await loadDemoStats(NOW)} />)],
+    ["Matchup", async () => render(<DemoMatchup {...await loadDemoMatchup(NOW)} />)],
+    ["Events", async () => render(<DemoEvents {...await loadDemoEvents(NOW)} />)],
+  ] as const;
+
+  it.each(screens)("%s shows the Demo tag once, in the header, and the strip", async (_, open) => {
+    await open();
+    const tags = screen.getAllByText("Demo").filter((el) => el.tagName !== "B");
+    expect(tags).toHaveLength(1);
+    expect(screen.getByRole("banner")).toContainElement(tags[0]!);
+    expect(screen.getByRole("link", { name: "Start tracking" })).toHaveAttribute("href", "/start");
+  });
+
+  it.each(screens)("%s uses the app's names: Events, never Leaderboards", async (_, open) => {
+    await open();
+    expect(document.body).not.toHaveTextContent(/Leaderboards/);
+  });
+
+  it.each([
+    ["Match Stats", 1],
+    ["Matchup", 2],
+    ["Events", 3],
+  ] as const)("%s has the app's Stats tabs, with it chosen, and each tab opens its screen", async (name, at) => {
+    await screens[at][1]();
+    const tabs = within(screen.getByRole("tablist", { name: "Stats" })).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Match Stats", "Matchup", "Events"]);
+    expect(screen.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true");
+    for (const [tab, href] of [["Match Stats", "/demo/stats"], ["Matchup", "/demo/matchup"], ["Events", "/demo/events"]]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      if (tab !== name) expect(push).toHaveBeenLastCalledWith(href);
+    }
+    expect(push).toHaveBeenCalledTimes(2);
+  });
+
+  it("Matchup uses only design.md's colours", async () => {
+    await screens[2][1]();
+    // design.md's colours: its table, zinc-200 for chips and icons, emerald-600 for a pressed main
+    // button, and amber-500 at 12% for a Warning notice.
+    const allowed = /^(zinc-(50|200|300|400|600|700|800|900|950)|emerald-(400|500|600)|rose-(400|600)|amber-(400|500|600)|white|black|transparent)$/;
+    const colour = /^(?:[a-z-]+:)*(?:bg|text|border(?:-[trblxy])?|ring|from|via|to|fill|stroke|divide|outline|shadow)-((?:[a-z]+-\d+)|\[[^\]]+\]|white|black)(?:\/[\d.]+)?$/;
+    const found = [...document.body.querySelectorAll("*")].flatMap((el) =>
+      (el.getAttribute("class") ?? "")
+        .split(/\s+/)
+        .map((c) => [c, colour.exec(c)?.[1]] as const)
+        .filter(([, name]) => name && (/^\[(#|rgb)/.test(name) || /^[a-z]+-\d+$/.test(name)) && !allowed.test(name))
+        .map(([c]) => c),
+    );
+    expect(found).toEqual([]);
   });
 });

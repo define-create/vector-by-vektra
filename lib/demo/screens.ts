@@ -4,7 +4,6 @@
 import { createDemoSource, demoData, DEMO_VIEWER } from "@/lib/screen-data/demo";
 import { DEMO_CLUB_ID } from "@/lib/demo/generate";
 import { buildCommandData, type CommandData } from "@/lib/services/command";
-import { getClubHome, type ClubHome } from "@/lib/services/club-home";
 import { buildEventData, type EventData } from "@/lib/services/events";
 import { eventTags } from "@/lib/services/pickers";
 import { buildProjection, type ProjectionData } from "@/lib/services/projection";
@@ -13,12 +12,10 @@ import type { TrajectoryData } from "@/components/trajectory/TrajectorySection";
 
 export interface DemoHomeData {
   clubName: string;
-  viewerName: string;
   data: CommandData;
-  home: ClubHome;
 }
 
-export interface DemoLeaderboardsData {
+export interface DemoEventsData {
   clubName: string;
   events: string[];
   selected: string | null;
@@ -27,16 +24,12 @@ export interface DemoLeaderboardsData {
 
 export async function loadDemoHome(now: Date = new Date()): Promise<DemoHomeData> {
   const source = createDemoSource(demoData(), now);
-  const [data, home, clubName] = await Promise.all([
-    buildCommandData(source, DEMO_VIEWER),
-    getClubHome(DEMO_CLUB_ID, source),
-    source.clubName(DEMO_CLUB_ID),
-  ]);
-  return { clubName: clubName ?? "", viewerName: data.myPlayerDisplayName ?? "", data, home };
+  const [data, clubName] = await Promise.all([buildCommandData(source, DEMO_VIEWER), source.clubName(DEMO_CLUB_ID)]);
+  return { clubName: clubName ?? "", data };
 }
 
 /** The Events, latest first, and the one asked for (the latest when it isn't one of them). */
-export async function loadDemoLeaderboards(now: Date = new Date(), event?: string): Promise<DemoLeaderboardsData> {
+export async function loadDemoEvents(now: Date = new Date(), event?: string): Promise<DemoEventsData> {
   const source = createDemoSource(demoData(), now);
   // Every Event in the Club, as an Admin sees them.
   const events = await eventTags(source, { isAdmin: true, playerId: null });
@@ -51,23 +44,20 @@ export async function loadDemoLeaderboards(now: Date = new Date(), event?: strin
 
 export interface DemoStatsData {
   clubName: string;
-  viewerName: string;
   /** Every time range, worked out here, so changing it asks nothing of the API. */
   byHorizon: Record<Horizon, TrajectoryData>;
 }
 
 export async function loadDemoStats(now: Date = new Date()): Promise<DemoStatsData> {
   const source = createDemoSource(demoData(), now);
-  const [tenGames, week, month, clubName, viewer] = await Promise.all([
+  const [tenGames, week, month, clubName] = await Promise.all([
     buildTrajectory(source, DEMO_VIEWER, "10games", now),
     buildTrajectory(source, DEMO_VIEWER, "7days", now),
     buildTrajectory(source, DEMO_VIEWER, "30days", now),
     source.clubName(DEMO_CLUB_ID),
-    source.playerOfAccount(DEMO_VIEWER),
   ]);
   return {
     clubName: clubName ?? "",
-    viewerName: viewer?.displayName ?? "",
     byHorizon: { "10games": tenGames, "7days": week, "30days": month },
   };
 }

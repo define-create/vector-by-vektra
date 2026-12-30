@@ -10,24 +10,33 @@ import { ChartBarIcon, HomeIcon, PlusIcon } from "@/components/VectorIcons";
 
 const TAB_CLASSES = "flex min-h-11 min-w-11 flex-1 flex-col items-center";
 
-const SIDE_TABS = [
-  { label: "Home", href: "/command", Icon: HomeIcon },
-  { label: "Stats", href: "/stats", Icon: ChartBarIcon },
-] as const;
+type Tab = "home" | "stats" | "match";
 
-const MATCH_HREF = "/enter";
+/** Where each tab goes, and which is open: the app's own by default, the open one found from the address. */
+export interface TabLinks {
+  home: string;
+  stats: string;
+  match: string;
+  /** The open tab. The Demo says which, since all its addresses start /demo. */
+  open?: Tab;
+}
 
-export default function BottomNav() {
+const APP_TABS: TabLinks = { home: "/command", stats: "/stats", match: "/enter" };
+
+export default function BottomNav({ tabs = APP_TABS }: { tabs?: TabLinks }) {
   const pathname = usePathname();
-  const isOpen = (href: string) => pathname.startsWith(href);
-  const current = (href: string) => (isOpen(href) ? ("page" as const) : undefined);
+  const isOpen = (tab: Tab) => (tabs.open ? tabs.open === tab : pathname.startsWith(tabs[tab]));
+  const current = (tab: Tab) => (isOpen(tab) ? ("page" as const) : undefined);
 
-  const [home, stats] = SIDE_TABS.map(({ label, href, Icon }) => (
+  const [home, stats] = ([
+    { tab: "home", label: "Home", Icon: HomeIcon },
+    { tab: "stats", label: "Stats", Icon: ChartBarIcon },
+  ] as const).map(({ tab, label, Icon }) => (
     <Link
-      key={href}
-      href={href}
-      aria-current={current(href)}
-      className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(href) ? "text-action-text" : "text-meta"}`}
+      key={tab}
+      href={tabs[tab]}
+      aria-current={current(tab)}
+      className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(tab) ? "text-action-text" : "text-meta"}`}
     >
       <Icon size={24} />
       <span className="text-xs font-semibold">{label}</span>
@@ -39,7 +48,7 @@ export default function BottomNav() {
       <div className="mx-auto w-full max-w-xl">
         <div className="flex h-17">
           {home}
-          <Link href={MATCH_HREF} aria-current={current(MATCH_HREF)} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
+          <Link href={tabs.match} aria-current={current("match")} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
             <span className="-mt-[calc(var(--spacing-tab-rise)_-_6px)] flex size-14 items-center justify-center rounded-full bg-action text-action-ink ring-6 ring-background">
               <PlusIcon size={28} line={2.25} />
             </span>

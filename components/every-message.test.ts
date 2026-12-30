@@ -2,8 +2,7 @@
  * Every screen outside Enter Match shows its messages one way (#120, docs/design.md): notices,
  * empty screens, toasts and loading shapes come from the shared pieces. Admin waits for its own
  * review, and the Enter tab's other screens (Edit Match) wait for Match round 2. The test-site strip
- * and the Demo banner stay as they are, and the closed-Club line under the header is the Club
- * switcher ticket's.
+ * stays as it is, and the closed-Club line under the header is the Club switcher ticket's.
  */
 
 import fs from "fs";
@@ -15,7 +14,6 @@ const LEFT_OUT = [
   /^components\/enter\//,
   /^app\/\(tabs\)\/enter\//,
   /^components\/TestSiteStrip\.tsx$/,
-  /^components\/demo\/DemoFrame\.tsx$/,
 ];
 /** The shared pieces themselves, and the field's own problem line (#119). */
 const SHARED = new Set(["components/Notice.tsx", "components/Toast.tsx", "components/Field.tsx", "components/auth/CodeBoxes.tsx"]);

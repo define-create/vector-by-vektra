@@ -100,13 +100,13 @@ function MetricChip({ label, value, info, dimmed }: MetricChipProps) {
   return (
     <div className="card p-3 flex-1 flex flex-col gap-1.5 min-w-0">
       <div className="flex items-center gap-1">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-zinc-600 leading-none truncate">
+        <span className="text-[10px] font-medium uppercase tracking-wide text-meta leading-none truncate">
           {label}
         </span>
         <MetricInfoSheet metric={info} />
       </div>
       <span
-        className={`text-sm font-semibold tabular-nums leading-snug ${dimmed ? "text-zinc-600" : "text-zinc-200"}`}
+        className={`text-sm font-semibold tabular-nums leading-snug ${dimmed ? "text-meta" : "text-zinc-200"}`}
       >
         {value}
       </span>
@@ -162,13 +162,13 @@ export default function ProjectionCard({
 
           {/* VS label */}
           <div className="px-3 pt-2 flex-shrink-0">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-zinc-700">vs</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-meta">vs</span>
           </div>
 
           {/* Opponent team (right) */}
           <div className="flex-1 flex flex-col gap-1 items-end">
-            <p className="text-sm font-medium text-zinc-500 leading-snug text-right">{oppPair}</p>
-            <span className="text-4xl font-bold tracking-tight leading-none tabular-nums text-zinc-700">
+            <p className="text-sm font-medium text-meta leading-snug text-right">{oppPair}</p>
+            <span className="text-4xl font-bold tracking-tight leading-none tabular-nums text-meta">
               {oppPct}%
             </span>
           </div>
@@ -184,7 +184,7 @@ export default function ProjectionCard({
               style={{ width: `${pct}%` }}
             />
           </div>
-          <span className="text-[10px] uppercase tracking-wide text-zinc-600">Win probability</span>
+          <span className="text-[10px] uppercase tracking-wide text-meta">Win probability</span>
         </div>
 
         {/* Moneyline pill */}
@@ -192,11 +192,11 @@ export default function ProjectionCard({
           <span className="bg-zinc-800 rounded-full px-3 py-1 text-sm font-bold text-zinc-400 tabular-nums">
             {formatMoneyline(moneyline)}
           </span>
-          <span className="text-[10px] uppercase tracking-wide text-zinc-600">Model Line</span>
+          <span className="text-[10px] uppercase tracking-wide text-meta">Model Line</span>
         </div>
 
         {/* Divider */}
-        <div className="border-t border-[#374155]" />
+        <div className="border-t border-hairline" />
 
         {/* Metric chips — 2 rows of 3 */}
         <div className="flex flex-col gap-2">
@@ -214,13 +214,13 @@ export default function ProjectionCard({
         </div>
 
         {lowConfidence && (
-          <p className="text-xs text-zinc-500">Low confidence — fewer than ~10 matches on record</p>
+          <p className="text-xs text-meta">Low confidence — fewer than ~10 matches on record</p>
         )}
       </div>
 
       {footer && (
         <>
-          <div className="border-t border-[#374155]" />
+          <div className="border-t border-hairline" />
           {footer}
         </>
       )}

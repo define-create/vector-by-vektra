@@ -194,7 +194,8 @@ The header is 64px tall, with no line under it. Its frame is one piece, [compone
 - **Feedback** is in Profile, not in the header.
 - **No Club yet** (Set up your Player, and a New Player's Home before their first Match): the centre holds the wordmark alone, at 13px.
 - **With no name to use,** Profile shows the user icon in place of initials. The initials are the first letters of the first two words of the Player's Nickname: RC for Riley Chen, R for Riley.
-- **The Demo** has the same header: the wordmark above the invented Club's name, and the Demo tag on the right, with no gear and no Profile.
+- **The Demo** has the same header: the wordmark above the invented Club's name, and the Demo tag on the right, with no gear and no Profile. The Demo tag is a 28px pill, amber-400 at 12%, with "Demo" in the Label style in amber-400. It is the only Demo tag on the screen.
+- **The Demo strip** sits under the Demo's header, 12px from each side: 44px tall, amber-400 at 12%, with 12px corners. It says "**Demo** · nothing here is saved" (14px zinc-200, "Demo" in amber-400 semibold) and ends with a quiet Small "Start tracking", which opens Start. Under it come the Demo's screens and the app's tab bar: Home, and Stats with its own Stats tabs (Match Stats, Matchup and Events). Match opens Start.
 - **A closed Club:** an Information notice sits just under the header, with no title: "<Club> is closed. Its history stays, but nothing new can be recorded."
 - **A page opened from a tab,** such as a Match's page, has a top bar instead of the header. It is 56px tall, with Back on the left (a 24px zinc-300 chevron, 44px to tap) and the page's title centred in the Headline style. The tab bar stays, with the same tab open.
 
@@ -469,3 +470,9 @@ These styles are new or changed from before:
   - before: its own mono look, a "Your invite" pill and a "Powered by Vector · vector.app" footer; the inviter with their initials, "Your pickleball stats are already here.", the buttons, a card with three stat columns and dots for the last results, and then the Matches;
   - now: the signed-out layout. "<Inviter> invited you · <N> Matches together" above "Is this you?", the Player card (the Nickname, an Unclaimed tag, the Rating as the Big number, Matches and Win Rate, and the Last 7 as W and L marks), Recent Matches, then the button. Signed in, "Not me" is a secondary button. A used or expired Invite is an empty screen.
   - **New:** the Plain status tag in use, the 26px W or L, and a Caption line above a signed-out page's title.
+- **Demo:**
+  - before: an amber box saying "An invented Club after six months of play", pill tabs for Home, Leaderboards, Stats and Matchup, a Club snapshot and "You're looking around as …" on Home, a second Demo tag beside Match Statistics and Matchup Projection, and a footer about joining a Club and signing in;
+  - now: the app's header with the Demo tag, the Demo strip, and the app's tab bar. Home is laid out as the app's Home; Stats has the app's Stats tabs, with Leaderboards called Events. Match opens Start.
+  - **Matchup's cards:** their dividers are hairlines, and their faint words (zinc-500 to zinc-700) are zinc-400, here and in the app.
+  - **ⓘ:** zinc-400, brighter than its zinc-500 before, everywhere in the app.
+  - **New:** the Demo strip, and the Demo tag's new look.
