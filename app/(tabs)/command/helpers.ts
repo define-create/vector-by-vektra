@@ -19,13 +19,17 @@ export const METRIC_INFO = {
 } as const satisfies Record<string, MetricInfo>;
 
 /** Within this many points of the Club average, a Rating is near it. */
-const NEAR_CLUB_AVERAGE = 30;
-
-/** Where a Rating stands against its Club's average, as the words and kind of its status tag. */
+/**
+ * Where a Rating stands against its Club's average, as the words and kind of its status tag:
+ * how far above or below, as "+23 Above Club average" or "−12 Below Club average".
+ */
 export function clubAverageStanding(rating: number, average: number): { words: string; tone: StatusTone } {
-  // Rounded as a distance, as before #139, so 30.5 above and below are both outside Near.
-  if (Math.round(Math.abs(rating - average)) <= NEAR_CLUB_AVERAGE) return { words: "Near Club average", tone: "plain" };
-  return rating > average ? { words: "Above Club average", tone: "good" } : { words: "Below Club average", tone: "plain" };
+  // Rounded as a distance, so half a point above and below count the same.
+  const gap = Math.round(Math.abs(rating - average));
+  if (gap === 0) return { words: "Level with Club average", tone: "plain" };
+  return rating > average
+    ? { words: `+${gap} Above Club average`, tone: "good" }
+    : { words: `\u2212${gap} Below Club average`, tone: "plain" };
 }
 
 /**

@@ -150,9 +150,9 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Screen readers** hear an Error notice at once and a Done notice politely. Any other notice is announced only when it comes in reply to something the Player did, such as "Recorded already?".
   - **Problems:** a problem with a field shows on the field. Any other problem, such as an action that failed, is an Error notice: its title says what failed ("Couldn't leave the Club") and its words say why, or what to do.
 - **Status tag.** A 22px pill beside words, for a state: 13px semibold words, 8px at each side.
-  - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
+  - **Good:** emerald-500 at 14%, with emerald-400 words ("+23 Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
-  - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
+  - **Plain:** zinc-800, with zinc-300 words ("−12 Below Club average", "Level with Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
   - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). The Disputed mark on a Match row keeps its own amber pill until the Match rows' marks change over to it.
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
@@ -244,7 +244,7 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
   - for a Guest Admin, the email ask, with "Add your email" and "Not now";
   - after joining a Club and asking its Admins to add the Matches recorded for them, "You're in <Club>": a Done notice with a close button.
 - **Their Rating** is one card:
-  - "Your Rating" (15px semibold, zinc-300) with its ⓘ on the left, and a status tag for the Club average on the right;
+  - "Your Rating" (15px semibold, zinc-300) with its ⓘ on the left, and a status tag on the right saying how far the Rating is above or below the Club average ("+23 Above Club average", "−12 Below Club average", or "Level with Club average" when it rounds to 0), Good when above and Plain otherwise;
   - the Big number;
   - the change over the last 10 Matches: the number (15px semibold, win or loss colour), then "last 10 Matches" (14px, zinc-400);
   - the Trajectory across the foot of the card, as wide as the words above it: the Rating over the last 15 Matches as a 2px zinc-500 line with a dot on each Match, win or loss colour, 8px, and the newest 12px; 76px tall, with no fill and no first or last Rating. Before a second Match, the card has no change and no Trajectory.
@@ -508,5 +508,5 @@ These styles are new or changed from before:
   - now: "See all" beside Recent Matches' label (a quiet Small action) opens Your Matches, a page inside the Home tab: the top bar titled "Your Matches", then every Match by month, newest first, each month a Label above a list of Match rows, and "Show more" (a quiet action) while there are older ones, 30 at a time. Back from a Match's page returns to the same place, with the same Matches shown. The Demo has no See all, as it has no Match pages.
 - **Home's Rating and Key Drivers:**
   - before: "RATING" centred over the number, a grey line of win and loss dots with the first and last Rating, then "+N in last 10 matches" and "Near community average" in small grey words; three Key Driver cards, each with its own ⓘ, a second number for Form, a sparkline and a grey ring on the one that moved most; then Recent Performance dots and "Next match win probability" with its ⓘ, under a divider;
-  - now: one Rating card: "Your Rating" with its ⓘ and a status tag (Above, Near or Below Club average), the Big number with its change over the last 10 Matches beside it, and the Trajectory across its foot, still a grey line with a win or loss dot on each Match. Key Drivers is one card of three columns with one ⓘ for the three. The Recent Performance dots, the win-probability line, the divider, the sparklines and the ring are gone, here and in the Demo, and Home has two ⓘ. Each ⓘ sheet says it in a few short sentences.
+  - now: one Rating card: "Your Rating" with its ⓘ and a status tag saying how far above or below the Club average it is, with no "Near", the Big number with its change over the last 10 Matches beside it, and the Trajectory across its foot, still a grey line with a win or loss dot on each Match. Key Drivers is one card of three columns with one ⓘ for the three. The Recent Performance dots, the win-probability line, the divider, the sparklines and the ring are gone, here and in the Demo, and Home has two ⓘ. Each ⓘ sheet says it in a few short sentences.
   - **New:** the Good status tag, and an ⓘ sheet with a row for each word it explains. A green line and fill for the Trajectory was tried and dropped: the owner kept the win and loss dots.

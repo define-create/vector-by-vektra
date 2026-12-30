@@ -175,7 +175,7 @@ A number estimating a **Player**'s playing strength, updated as their **Matches*
 The path of a **Player**'s **Rating** over time.
 
 **Club average**:
-The average **Rating** of a **Club**'s **Members**. A **Player**'s Home says whether they are above, near or below it.
+The average **Rating** of a **Club**'s **Members**. A **Player**'s Home says how far above or below it they are.
 _Avoid_: community average
 
 **Key Drivers**:

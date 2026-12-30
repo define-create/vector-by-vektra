@@ -26,17 +26,22 @@ function withRating(rating: number, history: number[] = demo.ratingHistory.map((
   };
 }
 
+// The Club's average is 1000. The tag says how far above or below it, with no Near.
 it.each([
-  [1031, "Above Club average"],
-  [1030, "Near Club average"],
-  [970, "Near Club average"],
-  [969, "Below Club average"],
-  // As before #139: the gap is rounded as a distance, so 30.5 either way is outside Near.
-  [969.5, "Below Club average"],
-  [1030.5, "Above Club average"],
-])("a Rating of %d is tagged %s", (rating, words) => {
+  [1023, "+23 Above Club average", "bg-action/14"],
+  [988, "\u221212 Below Club average", "bg-raised"],
+  [1031, "+31 Above Club average", "bg-action/14"],
+  [1001, "+1 Above Club average", "bg-action/14"],
+  [1000.4, "Level with Club average", "bg-raised"],
+  [999.6, "Level with Club average", "bg-raised"],
+  [1000.5, "+1 Above Club average", "bg-action/14"],
+  // The gap is rounded as a distance, so half a point either way counts the same.
+  [999.5, "\u22121 Below Club average", "bg-raised"],
+  [998.5, "\u22122 Below Club average", "bg-raised"],
+])("a Rating of %d is tagged %s", (rating, words, tone) => {
   render(<RatingCardView data={withRating(rating)} />);
-  expect(screen.getByText(words)).toBeInTheDocument();
+  expect(screen.getByText(words)).toHaveClass(tone);
+  expect(screen.queryByText(/Near/)).toBeNull();
 });
 
 it("shows Your Rating, the Big number and no word of a community", () => {
