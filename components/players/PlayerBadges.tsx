@@ -11,8 +11,8 @@ import { BadgeRow } from "@/components/players/BadgeRow";
 /**
  * A Player's Badges, shown beside their name (#90, #108): Honours given in
  * this Club, and Badges that show everywhere, as icons. The first two show,
- * in the list's order, and the second carries a count of the rest. Nothing
- * when they have none. The count overhangs to the right: a row leaves room for it.
+ * in the list's order, then "+N" for the rest, in Caption (#121). Nothing
+ * when they have none.
  * Tapping them opens the Player's Badges sheet, with every one (#109).
  */
 export function PlayerBadges({ name, badges, className = "" }: { name: string; badges?: ShownBadge[]; className?: string }) {
@@ -34,16 +34,17 @@ export function PlayerBadges({ name, badges, className = "" }: { name: string; b
         aria-haspopup="dialog"
         className={`flex items-center gap-1 -my-1 py-1 cursor-pointer ${className}`}
       >
-        {shown.map((badge, i) => (
-          <span key={badge.id} className="relative flex">
+        {shown.map((badge) => (
+          <span key={badge.id} className="flex">
             <BadgeIcon id={badge.id} kind={badge.kind} name={badge.name} description={badge.description} size={18} />
-            {more > 0 && i === shown.length - 1 && (
-              <span aria-hidden="true" className="absolute -top-1.5 -right-2.5 min-w-[15px] rounded-full bg-zinc-700 px-[3px] text-center text-[9px] leading-[15px] font-semibold text-zinc-200 ring-2 ring-zinc-900">
-                +{more}
-              </span>
-            )}
           </span>
         ))}
+        {/* How many more, written after them in Caption (#121). */}
+        {more > 0 && (
+          <span aria-hidden="true" className="ml-0.5 text-caption text-meta">
+            +{more}
+          </span>
+        )}
         <span id={describedBy} className="sr-only">
           {spoken}
         </span>

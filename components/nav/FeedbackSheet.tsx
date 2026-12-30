@@ -77,7 +77,7 @@ function FeedbackForm({ onClose, userEmail }: Omit<Props, "open">) {
   /* Form */
   <form onSubmit={handleSubmit} className="flex flex-col gap-4">
     {/* Reply-to info */}
-    <p className="text-xs text-zinc-500">
+    <p className="text-caption text-meta">
       We&apos;ll reply to: <span className="text-zinc-400">{userEmail}</span>
     </p>
 

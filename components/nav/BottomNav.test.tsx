@@ -61,7 +61,7 @@ it("marks Match as the current page while Enter Match is open, and neither Home 
   expect(stats).not.toHaveAttribute("aria-current");
 });
 
-it("gives Home and Stats a 24px outline icon over their name, in 12px semibold sentence case", () => {
+it("gives Home and Stats a 24px outline icon over their name, in 13px semibold sentence case (#121)", () => {
   const { home, stats } = open("/command");
   for (const [tab, name] of [[home, "Home"], [stats, "Stats"]] as const) {
     const icon = tab.querySelector("svg")!;
@@ -70,7 +70,7 @@ it("gives Home and Stats a 24px outline icon over their name, in 12px semibold s
     const words = screen.getByText(name);
     expect(tab).toContainElement(words);
     expect(Boolean(icon.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
-    expect(classesOf(words)).toEqual(expect.arrayContaining(["text-xs", "font-semibold"]));
+    expect(classesOf(words)).toEqual(expect.arrayContaining(["text-caption", "font-semibold"]));
     expect(classesOf(words)).not.toContain("uppercase");
   }
 });
@@ -87,13 +87,13 @@ it("draws Match as a raised 56px emerald-500 circle with a 28px zinc-950 plus, r
   expect(plus).toHaveAttribute("stroke-width", "2.25");
 });
 
-it("labels Match \"Match\" under the circle, 12px semibold zinc-300, on every screen", () => {
+it("labels Match \"Match\" under the circle, 13px semibold zinc-300, on every screen (#121)", () => {
   for (const path of ["/command", "/enter", "/stats"]) {
     const { match } = open(path);
     const words = match.querySelector("span:last-child")!;
     expect(words).toHaveTextContent("Match");
     expect(words).toHaveAttribute("aria-hidden", "true");
-    expect(classesOf(words)).toEqual(expect.arrayContaining(["text-xs", "font-semibold", "text-sub"]));
+    expect(classesOf(words)).toEqual(expect.arrayContaining(["text-caption", "font-semibold", "text-sub"]));
     document.body.innerHTML = "";
   }
 });

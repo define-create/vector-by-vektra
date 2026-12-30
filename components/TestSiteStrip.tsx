@@ -9,7 +9,7 @@ export default function TestSiteStrip() {
   return (
     <div
       role="note"
-      className="flex items-center justify-center bg-amber-400 px-3 text-xs font-semibold text-zinc-950"
+      className="flex items-center justify-center bg-amber-400 px-3 text-caption font-semibold text-zinc-950"
       style={{ height: TEST_STRIP_HEIGHT }}
     >
       Test site, not real results

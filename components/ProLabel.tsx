@@ -1,13 +1,14 @@
+import { StatusTag } from "@/components/StatusTag";
+
 /**
  * The label on every feature planned for Pro (#88): the same words and look
- * everywhere, so nobody is surprised later. Nothing is blocked.
+ * everywhere, so nobody is surprised later. Nothing is blocked. It is a Plain
+ * status tag (#121).
  */
 export const PRO_LABEL = "Pro, free during early access";
 
 export default function ProLabel() {
   return (
-    <span className="inline-block rounded-full bg-zinc-700 px-2 py-0.5 text-xs font-medium text-zinc-400">
-      {PRO_LABEL}
-    </span>
+    <StatusTag>{PRO_LABEL}</StatusTag>
   );
 }

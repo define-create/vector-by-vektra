@@ -153,7 +153,7 @@ Each is one piece: the field, the box for longer words, the search field and the
 - **Status tag.** A 22px pill beside words, for a state: 13px semibold words, 8px at each side.
   - **Good:** emerald-500 at 14%, with emerald-400 words ("Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
-  - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average").
+  - **Plain:** zinc-800, with zinc-300 words ("Near Club average", "Below Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;
@@ -218,7 +218,7 @@ Start, Sign in, Welcome, Join and Invite are mostly seen before signing in, so t
   - "Already have an Account? Sign in" at the bottom, signed out.
   - Opened by whoever made it: "You invited <Player>", the title "Send this to <Player>", the card and the Matches, and nothing to press.
   - An Invite that has been used, has expired or doesn't work is an empty screen saying so, with who to ask for a new one, and "Already have an Account? Sign in" at the bottom for someone not signed in.
-- **W or L, small.** On Invite, a Match's result is a round 26px W or L: emerald-500 or rose-400 at 14%, with 12px bold emerald-400 or rose-400 letters. Screen readers hear "Win" or "Loss".
+- **W or L, small.** On Invite, a Match's result is a round 26px W or L: emerald-500 or rose-400 at 14%, with 13px bold emerald-400 or rose-400 letters. Screen readers hear "Win" or "Loss".
 - **Start's ways in.** Start ends with a card of two list rows, Sign in and See the Demo. Each row has a 20px zinc-400 icon, its name (15px semibold) and a line in Caption zinc-400, and ends in a chevron. Under the card come how to join a Club, then the maker's line, "Vector is made by Vektra · vektrahq.com", both in Caption zinc-400, with vektrahq.com in emerald-400. Start fits one phone screen.
 
 ## Set up your Player
@@ -286,11 +286,11 @@ Tapping a Match row anywhere opens the Match's own page, in the tab where it was
 
 The tab bar is 68px tall: zinc-950, with a zinc-800 line along its top.
 
-- **Home and Stats.** Each has a 24px icon over its name (12px semibold, in sentence case). The open tab is emerald-400 and the other is zinc-400. The icons stay outline, because Tabler has no filled Stats icon.
+- **Home and Stats.** Each has a 24px icon over its name (13px semibold, in sentence case). The open tab is emerald-400 and the other is zinc-400. The icons stay outline, because Tabler has no filled Stats icon.
 - **Match**, in the middle, is a raised round button:
   - 56px, emerald-500, with a zinc-950 plus (28px, 2.25 line);
   - ringed by 6px of the background;
-  - labelled "Match" below it (12px semibold, zinc-300), in line with the other two names;
+  - labelled "Match" below it (13px semibold, zinc-300), in line with the other two names;
   - named "Record a Match" for screen readers.
 - **Room for Match.** The button rises 26px above the bar (`--spacing-tab-rise`), so every tab screen leaves that much room at its bottom. Enter Match fills it with its own colour, so the light Enter Match still reaches the bar.
 - **The open tab** is marked as the current page for screen readers; Match is, while Enter Match is open. The tab bar is drawn in [components/nav/BottomNav.tsx](../components/nav/BottomNav.tsx).
@@ -303,7 +303,7 @@ Vector's icons are about 20 [Tabler](https://tabler.io/icons) outline icons, dra
 - **Enter Match adds:** history, layout-bottombar, keyboard, sun, moon, map-pin, minus, circle-check, user-plus, repeat, arrows-exchange.
 - **Sizes:** 24px in the tab bar, 20px in rows and buttons, and 16–18px beside words. An icon is 20px unless given a `size`.
 - **Screen readers** skip an icon unless it's given a name, as in `<SettingsIcon label="Settings" />`. An icon beside words that say the same thing needs no name.
-- **Badges** keep their own drawings, in their own file.
+- **Badges** keep their own drawings, in their own file. Beside a name, the first two show, then "+N" in Caption zinc-400 for the rest.
 
 ## Enter Match
 
@@ -478,3 +478,9 @@ These styles are new or changed from before:
   - **Matchup's cards:** their dividers are hairlines, and their faint words (zinc-500 to zinc-700) are zinc-400, here and in the app.
   - **ⓘ:** zinc-400, brighter than its zinc-500 before, everywhere in the app.
   - **New:** the Demo strip, and the Demo tag's new look.
+- **Readable words in Profile, Badges, invites and the shared parts:**
+  - the tab bar's names and the small W or L letters: 12px before, 13px now;
+  - "+N" for more Badges beside a name: a 9px count on the last Badge's corner before, "+N" after the Badges in Caption zinc-400 now;
+  - the Pro label: a 12px zinc-400 pill on zinc-700 before, a Plain status tag now;
+  - the test-site strip: 12px before, 13px now;
+  - a Badge's "given for" line, the Badge count on Profile, Send Feedback's reply line and the Invite sheet's line: 12px zinc-500 before (the Invite one in mono type), Caption zinc-400 now.

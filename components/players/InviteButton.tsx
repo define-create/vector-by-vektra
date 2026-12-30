@@ -140,7 +140,7 @@ export default function InviteButton({ playerId, playerName, playerFirstName, la
 
       {sheetOpen && (
         <BottomSheet title={`Invite ${playerName}`} onClose={closeSheet}>
-          <p className="font-mono text-xs text-zinc-500 mt-1 mb-6">
+          <p className="text-caption text-meta mt-1 mb-6">
             Show them this code at the court, or send them the link.
           </p>
 

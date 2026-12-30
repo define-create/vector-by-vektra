@@ -51,7 +51,7 @@ export default function BottomNav(props: Props) {
       className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(tab) ? "text-action-text" : "text-meta"}`}
     >
       <Icon size={24} />
-      <span className="text-xs font-semibold">{label}</span>
+      <span className="text-caption font-semibold">{label}</span>
     </Link>
   ));
 
@@ -60,7 +60,7 @@ export default function BottomNav(props: Props) {
       <span className="-mt-[calc(var(--spacing-tab-rise)_-_6px)] flex size-14 items-center justify-center rounded-full bg-action text-action-ink ring-6 ring-background">
         <PlusIcon size={28} line={2.25} />
       </span>
-      <span aria-hidden="true" className="text-xs font-semibold text-sub">
+      <span aria-hidden="true" className="text-caption font-semibold text-sub">
         Match
       </span>
     </>

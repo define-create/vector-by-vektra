@@ -55,7 +55,7 @@ export function BadgesHeld({ badges }: { badges: HeldBadge[] }) {
       <div className="mb-3 flex items-center gap-1.5">
         <p className="text-sm font-semibold text-zinc-200">Your Badges</p>
         <MetricInfoSheet metric={TERM_INFO.badge} />
-        <p className="ml-auto text-xs text-zinc-500">
+        <p className="ml-auto text-caption text-meta">
           Beside your name: {chosen.length} of {BADGES_BESIDE_A_NAME}
         </p>
       </div>

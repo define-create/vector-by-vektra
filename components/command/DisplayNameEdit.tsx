@@ -58,7 +58,7 @@ export function DisplayNameEdit({ displayName }: Props) {
           type="button"
           onClick={startEdit}
           aria-label="Edit Nickname"
-          className="text-zinc-500 hover:text-zinc-300 text-base leading-none"
+          className="text-meta hover:text-sub text-base leading-none"
         >
           ✎
         </button>
