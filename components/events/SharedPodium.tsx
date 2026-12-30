@@ -37,7 +37,7 @@ export function SharedPodium({ snapshot }: { snapshot: PodiumSnapshot }) {
       <div className="w-full max-w-xl flex flex-col gap-6 px-5 py-6">
         <div>
           <h1 className="text-2xl font-bold text-zinc-50">{snapshot.event}</h1>
-          <p className="mt-1 text-sm text-zinc-400">{podiumSubtitle(snapshot)}</p>
+          <p className="mt-1 text-small text-meta">{podiumSubtitle(snapshot)}</p>
         </div>
 
         <Podium players={players} />

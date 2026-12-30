@@ -112,7 +112,7 @@ export default async function MatchPage({
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <div className="px-4 pt-5 pb-2">
-        <Link href="/" className="text-small text-meta hover:text-zinc-300">
+        <Link href="/" className="text-small text-meta hover:text-sub">
           ← Back
         </Link>
       </div>
@@ -149,7 +149,7 @@ export default async function MatchPage({
                   Team {teamNum}
                 </p>
                 {winningTeam === teamNum && (
-                  <span className="text-caption font-semibold text-win">Win</span>
+                  <span className="text-caption text-win">Win</span>
                 )}
               </div>
               {team.map((p) => {

@@ -55,7 +55,7 @@ function PodiumSlot({ players, position }: PodiumSlotProps) {
       >
         {/* An empty step (no one finished at this rank) stays blank */}
         {players.length > 0 && (
-          <span className={`text-label ${MEDAL_COLOR[position]}`}>
+          <span className={`text-caption ${MEDAL_COLOR[position]}`}>
             {MEDAL_LABEL[position]}
           </span>
         )}

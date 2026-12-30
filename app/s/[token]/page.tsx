@@ -165,7 +165,7 @@ export default async function SharePage(
         </div>
 
         {lowConfidence && (
-          <p className="text-caption text-meta font-mono">~ Low confidence — fewer than ~10 matches on record</p>
+          <p className="text-caption text-meta font-mono">~ Low confidence — fewer than ~10 Matches on record</p>
         )}
 
         {/* CTA */}

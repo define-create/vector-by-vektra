@@ -22,7 +22,7 @@ export default function StartPage() {
           <StartTracking />
         </div>
 
-        <div className="mt-8 flex flex-col gap-3.5 border-t border-zinc-800 pt-5 text-sm text-zinc-400">
+        <div className="mt-8 flex flex-col gap-3.5 border-t border-zinc-800 pt-5 text-small text-meta">
           <p>Got a Club&apos;s link or QR code? Open it to join.</p>
           <p>
             Already have an Account?{" "}

@@ -100,10 +100,13 @@ export function elementsIn(file: string): ScreenElement[] {
   return found;
 }
 
-/** Every class written in a file's strings, by line, wherever the string is used: without its variants, and as written. */
-export function classesWritten(file: string): { cls: string; written: string; where: string }[] {
+/** A class written in a file: without its variants (sm:, disabled:), as written, and its "file:line". */
+export type WrittenClass = { cls: string; written: string; where: string };
+
+/** Every class written in a file's strings, by line, wherever the string is used. */
+export function classesWritten(file: string): WrittenClass[] {
   const { source, whereOf } = parse(file);
-  const found: { cls: string; written: string; where: string }[] = [];
+  const found: WrittenClass[] = [];
   const visit = (node: ts.Node) => {
     const text =
       ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)

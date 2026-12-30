@@ -63,7 +63,7 @@ export default function StartTracking() {
       <Button kind="main" full type="submit" disabled={busy}>
         Start tracking your games
       </Button>
-      <p className="text-center text-sm text-zinc-400">
+      <p className="text-center text-small text-meta">
         No email needed. Add one later to keep your Account on every phone.
       </p>
     </form>

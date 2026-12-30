@@ -35,7 +35,7 @@ function SignInForm() {
   return (
     <div className="min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
-        <Link href="/start" className="text-sm text-zinc-400 hover:text-zinc-200">
+        <Link href="/start" className="text-small text-meta hover:text-zinc-200">
           ‹ Back
         </Link>
         <h1 className="mt-3 text-2xl font-semibold mb-2">Sign in</h1>
@@ -64,7 +64,7 @@ function SignInForm() {
 
         <EmailCodeSignIn onSignedIn={signedIn} />
 
-        <p className="mt-8 text-sm text-zinc-400 text-center">
+        <p className="mt-8 text-small text-meta text-center">
           New here?{" "}
           <Link href="/start" className="font-medium text-zinc-300 hover:text-white">
             Start tracking

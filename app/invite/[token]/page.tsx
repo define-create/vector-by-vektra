@@ -212,7 +212,7 @@ export default async function InvitePage(
       <div className="min-h-screen bg-[#09090b] flex flex-col items-center">
         <NavBar />
         <div className="w-full max-w-xl px-4 py-8 flex flex-col gap-4">
-          <div className="card text-sm text-zinc-400 leading-relaxed">
+          <div className="card text-small text-meta leading-relaxed">
             You made this Invite. Send it to <span className="text-zinc-200 font-medium">{player.displayName}</span> so
             they can claim their history.
           </div>
@@ -397,7 +397,7 @@ function HeroBlock({
       <div className="mb-5 relative z-10">
         <p className="text-sm font-semibold text-zinc-100">{inviterName}</p>
         <p className="font-mono text-caption text-meta mt-0.5">
-          Played {inviterMatchCount} match{inviterMatchCount === 1 ? "" : "es"} with you · invited you
+          Played {inviterMatchCount} Match{inviterMatchCount === 1 ? "" : "es"} with you · invited you
         </p>
       </div>
 
@@ -407,8 +407,8 @@ function HeroBlock({
           Your pickleball stats<br />are{" "}
           <span className="text-emerald-400">already here</span>.
         </h1>
-        <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
-          {inviterName} thinks this Player is you. {matchCount} match{matchCount === 1 ? "" : "es"}. Real ratings. All tracked.
+        <p className="text-small text-meta mt-2 leading-relaxed">
+          {inviterName} thinks this Player is you. {matchCount} Match{matchCount === 1 ? "" : "es"}. Real Ratings. All tracked.
         </p>
       </div>
     </div>
@@ -428,7 +428,7 @@ function PlayerProofCard({
         <span className="text-base font-semibold text-zinc-50">{player.displayName}</span>
         <div className="flex items-center gap-1.5 bg-emerald-400/10 border border-emerald-400/20 rounded-full px-2.5 py-1">
           <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-          <span className="font-mono text-caption text-action-text">Unclaimed</span>
+          <span className="font-mono text-caption font-semibold text-action-text">Unclaimed</span>
         </div>
       </div>
 
