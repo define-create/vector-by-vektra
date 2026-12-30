@@ -4,11 +4,18 @@
  */
 
 import type { LastMatch } from "@/lib/services/command";
+import type { EditableMatch } from "@/lib/services/editable-matches";
 
 /** "Edit · until midnight" on a Match the Player recorded today; Disputed while a Dispute is open. */
 export type MatchMark = "edit" | "disputed";
 
 export type MatchMarks = ReadonlyMap<string, MatchMark>;
+
+/** No Match needs the Player: the Demo, and a list given no marks. */
+export const NO_MARKS: MatchMarks = new Map();
+
+/** A Match the Player recorded today, with when its window to edit it closes at midnight. */
+export type EditWindow = Pick<EditableMatch, "id" | "expiresAt">;
 
 /**
  * Each marked Match's mark, by Match id. A Match recorded today is marked Edit until its window
@@ -16,7 +23,7 @@ export type MatchMarks = ReadonlyMap<string, MatchMark>;
  */
 export function matchMarks({ editable, disputedIds, now }: {
   /** The Matches the Player recorded today, with when each one's window closes. */
-  editable: readonly { id: string; expiresAt: string }[];
+  editable: readonly EditWindow[];
   disputedIds: Iterable<string>;
   now: Date;
 }): MatchMarks {

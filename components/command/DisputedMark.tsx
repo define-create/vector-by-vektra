@@ -2,10 +2,6 @@ import Link from "next/link";
 import { StatusTag } from "@/components/StatusTag";
 import type { FromTab } from "@/components/nav/from-tab";
 
-/** Small amber pill, for what's new or needs attention. */
-export const amberPill =
-  "shrink-0 rounded-full border border-amber-500/60 bg-amber-950/60 px-2 py-0.5 text-xs font-bold text-amber-300";
-
 /**
  * Beside a Match with an open Dispute, in a list whose rows don't open the Match: the Warning
  * status tag (#140), linking to the Match, which shows the proposed result, with the tab it is on

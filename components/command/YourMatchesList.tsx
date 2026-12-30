@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/Button";
 import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
-import type { MatchMarks } from "@/lib/match-marks";
+import { NO_MARKS, type MatchMarks } from "@/lib/match-marks";
 import { type LastMatch } from "@/lib/services/command";
 import { clubMonthLabel } from "@/lib/time/club-day";
 
@@ -39,7 +39,7 @@ function byMonth(matches: LastMatch[]): { month: string; matches: LastMatch[] }[
  * rather than adding one, so Back still returns to Home, and a Match opened from here comes back
  * to the same Matches.
  */
-export function YourMatchesList({ matches, hasMore, shown, openedFrom, marks = new Map(), now = new Date() }: Props) {
+export function YourMatchesList({ matches, hasMore, shown, openedFrom, marks = NO_MARKS, now = new Date() }: Props) {
   if (matches.length === 0) return <p className="card text-small text-meta">{NO_MATCHES_YET}</p>;
   // Opened from outside the app, Show more stays that way, so Back still never leaves Vector.
   const more = new URLSearchParams({ ...(openedFrom ? { from: openedFrom } : {}), shown: String(shown + YOUR_MATCHES_PAGE_SIZE) });

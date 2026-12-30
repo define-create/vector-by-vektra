@@ -126,7 +126,7 @@ A **Match** that no longer counts toward anything but is kept in history.
 _Avoid_: delete, remove
 
 **Correction**:
-A new **Match** that replaces a **Void** one, used to fix a recorded result.
+A new **Match** that replaces a **Void** one, used to fix a recorded result. A Recorder fixing their own **Match** on the day they recorded it, until midnight, is an Edit, not a **Correction**.
 _Avoid_: edit
 
 **Dispute**:

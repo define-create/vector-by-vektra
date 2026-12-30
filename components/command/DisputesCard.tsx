@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { amberPill } from "@/components/command/DisputedMark";
 import { acceptButton } from "@/components/disputes/settle";
 import { useAcceptDispute } from "@/components/disputes/useAcceptDispute";
 import { AcceptProblems } from "@/components/disputes/AcceptProblems";
@@ -10,13 +9,16 @@ import type { MyDisputes, MyOpenDispute, MySettledDispute } from "@/lib/services
 import { clubMomentLabel } from "@/lib/time/club-day";
 import { Notice } from "@/components/Notice";
 
+/** Small amber pill, for what's new since the card was last opened. */
+const amberPill =
+  "shrink-0 rounded-full border border-amber-500/60 bg-amber-950/60 px-2 py-0.5 text-xs font-bold text-amber-300";
+
 /**
  * Disputes on the home screen (#49): open ones on Matches you recorded, which
  * you can accept until midnight on the day you recorded them, open ones you
  * raised, and either kind settled in the last 7 days. Nothing without any.
  *
- * A closed card, like "Recorded for you" (#52), with a badge for what changed
- * since it was last opened. Clear hides what's on it until something changes.
+ * A closed card with a badge for what changed since it was last opened. Clear hides what's on it until something changes.
  */
 export default function DisputesCard({ onMyMatches, raisedByMe, settled, unseen, asOf }: MyDisputes) {
   const router = useRouter();

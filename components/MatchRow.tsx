@@ -1,7 +1,6 @@
 import Link from "next/link";
-import { ListRow } from "@/components/List";
+import { ListRow, ListRowLink } from "@/components/List";
 import { StatusTag } from "@/components/StatusTag";
-import { ChevronRightIcon } from "@/components/VectorIcons";
 import { WinLossMark } from "@/components/WinLossMark";
 import { isRatingGain, ratingChangeLabel } from "@/lib/match-words";
 import type { MatchMark } from "@/lib/match-marks";
@@ -12,13 +11,6 @@ import { clubDateLabel, clubDayKey } from "@/lib/time/club-day";
 function playedOn(date: Date, now: Date): string {
   return clubDayKey(date) === clubDayKey(now) ? "Today" : clubDateLabel(date, now);
 }
-
-/**
- * The row's own link covers the whole row from its ::after, so a link in the mark can sit above
- * it rather than inside it. The keyboard's focus ring goes round the whole row.
- */
-const COVER =
-  "block outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-action-text";
 
 /**
  * A Match row (docs/design.md › Cards, lists and sheets), used wherever a Player's Matches are
@@ -49,9 +41,10 @@ export function MatchRow({ match, href, now, mark }: {
       )}
     </>
   );
-  // Above the row's cover, so tapping Edit opens the Edit screen, not the Match's page.
+  // Above the row's link, and only as wide as its words, so a tap on Edit opens the Edit screen
+  // and a tap beside it still opens the Match's page.
   const edit = mark === "edit" && (
-    <span className="relative mt-1 block text-caption text-meta">
+    <span className="relative mt-1 block w-fit text-caption text-meta">
       <Link href={`/enter/edit/${match.id}`} className="font-semibold text-action-text">
         Edit
       </Link>{" "}
@@ -64,31 +57,16 @@ export function MatchRow({ match, href, now, mark }: {
     </span>
   );
 
-  if (!href) {
-    return (
-      <ListRow>
-        <span className="flex min-w-0 flex-1 items-center gap-3">
-          <WinLossMark won={match.outcome === "win"} big />
-          <span className="min-w-0 flex-1">
-            {words}
-            {edit}
-          </span>
-          {change}
-        </span>
-      </ListRow>
-    );
-  }
   return (
-    <li className="relative flex min-h-13 items-center gap-3 py-2">
-      <WinLossMark won={match.outcome === "win"} big />
-      <span className="min-w-0 flex-1">
-        <Link href={href} className={COVER}>
-          {words}
-        </Link>
-        {edit}
+    <ListRow covered={href !== null}>
+      <span className="flex min-w-0 flex-1 items-center gap-3">
+        <WinLossMark won={match.outcome === "win"} big />
+        <span className="min-w-0 flex-1">
+          {href ? <ListRowLink href={href}>{words}</ListRowLink> : words}
+          {edit}
+        </span>
+        {change}
       </span>
-      {change}
-      <ChevronRightIcon className="shrink-0 text-meta" />
-    </li>
+    </ListRow>
   );
 }

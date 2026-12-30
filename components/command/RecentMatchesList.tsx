@@ -1,12 +1,10 @@
 import { ButtonLink } from "@/components/Button";
 import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
-import { markedOnTop, type MatchMarks } from "@/lib/match-marks";
+import { NO_MARKS, markedOnTop, type MatchMarks } from "@/lib/match-marks";
 import { type LastMatch } from "@/lib/services/command";
 
 /** Recent Matches shows this many of the newest (docs/design.md › Home). */
 export const RECENT_MATCHES_SHOWN = 5;
-
-const NO_MARKS: MatchMarks = new Map();
 
 /** Your Matches, every Match, opened from Home so Home stays lit (#138). */
 const YOUR_MATCHES_HREF = "/matches?from=home";

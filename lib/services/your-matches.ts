@@ -10,6 +10,7 @@ import type { ScreenSource } from "@/lib/screen-data/source";
 import type { LastMatch } from "@/lib/services/command";
 import { matchRowsOf } from "@/lib/services/match-rows";
 import { correctionWindowEnd } from "@/lib/correction-window";
+import type { EditWindow } from "@/lib/match-marks";
 import { startOfClubDay } from "@/lib/time/club-day";
 
 /** The most Matches Your Matches will show, however many it's asked for. */
@@ -21,7 +22,7 @@ export interface YourMatches {
   /** Whether there are older Matches still to show. */
   hasMore: boolean;
   /** The Matches the Account recorded today, with when each one's window closes, for the Edit mark (#140). */
-  recordedToday: { id: string; expiresAt: string }[];
+  recordedToday: EditWindow[];
 }
 
 /** The newest `asked` of an Account's Matches, up to the most it shows, read through a ScreenSource. */

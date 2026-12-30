@@ -25,15 +25,22 @@ const ROW = "flex min-h-13 items-center gap-3 py-2";
 /**
  * A row, at least 52px tall. Given href, the whole row opens that page; given onClick, the whole
  * row is a button that opens something on this screen, such as a sheet. Either way it ends in a
- * chevron.
+ * chevron. Given covered, its link is a ListRowLink inside it, which covers the whole row, so
+ * another link can sit beside it rather than inside it (#140); it ends in a chevron too.
  */
-export function ListRow({ href, onClick, children }: { href?: string; onClick?: () => void; children: ReactNode }) {
+export function ListRow({ href, onClick, covered, children }: {
+  href?: string;
+  onClick?: () => void;
+  covered?: boolean;
+  children: ReactNode;
+}) {
   const inside = (
     <>
       <span className="min-w-0 flex-1">{children}</span>
       <ChevronRightIcon className="shrink-0 text-meta" />
     </>
   );
+  if (covered) return <li className={`relative ${ROW}`}>{inside}</li>;
   if (href) {
     return (
       <li>
@@ -53,6 +60,22 @@ export function ListRow({ href, onClick, children }: { href?: string; onClick?: 
     );
   }
   return <li className={ROW}>{children}</li>;
+}
+
+/**
+ * A covered ListRow's link: it opens its page from anywhere on the row, from its ::after, and the
+ * keyboard's focus ring goes round the whole row. A link beside it that is `relative` sits above
+ * it, so a tap there opens that link instead.
+ */
+export function ListRowLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <Link
+      href={href}
+      className="block outline-none after:absolute after:inset-0 after:rounded-control focus-visible:after:outline-2 focus-visible:after:outline-action-text"
+    >
+      {children}
+    </Link>
+  );
 }
 
 /** A list whose rows are choices of one (docs/design.md): a radio group, named for screen readers. */
