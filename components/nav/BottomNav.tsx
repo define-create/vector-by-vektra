@@ -32,10 +32,13 @@ type Props = {
  */
 export default function BottomNav(props: Props) {
   const { open } = props;
-  const links = props.links ?? APP_LINKS;
+  const links: Partial<TabLinks> & Omit<TabLinks, "match"> = props.links ?? APP_LINKS;
   const pathname = usePathname();
-  const isOpen = (tab: Tab, href: string) => (open ? open === tab : pathname.startsWith(href));
-  const current = (tab: Tab, href: string) => (isOpen(tab, href) ? ("page" as const) : undefined);
+  const isOpen = (tab: Tab) => {
+    const href = links[tab];
+    return open ? open === tab : href !== undefined && pathname.startsWith(href);
+  };
+  const current = (tab: Tab) => (isOpen(tab) ? ("page" as const) : undefined);
 
   const [home, stats] = ([
     { tab: "home", label: "Home", Icon: HomeIcon },
@@ -44,8 +47,8 @@ export default function BottomNav(props: Props) {
     <Link
       key={tab}
       href={links[tab]}
-      aria-current={current(tab, links[tab])}
-      className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(tab, links[tab]) ? "text-action-text" : "text-meta"}`}
+      aria-current={current(tab)}
+      className={`${TAB_CLASSES} justify-center gap-1 transition-colors ${isOpen(tab) ? "text-action-text" : "text-meta"}`}
     >
       <Icon size={24} />
       <span className="text-xs font-semibold">{label}</span>
@@ -62,13 +65,12 @@ export default function BottomNav(props: Props) {
       </span>
     </>
   );
-  const matchHref = props.onMatch ? null : (props.links ?? APP_LINKS).match;
-  const match = matchHref === null ? (
+  const match = props.onMatch ? (
     <button type="button" onClick={props.onMatch} aria-haspopup="dialog" aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
       {matchFace}
     </button>
   ) : (
-    <Link href={matchHref} aria-current={current("match", matchHref)} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
+    <Link href={links.match ?? APP_LINKS.match} aria-current={current("match")} aria-label="Record a Match" className={`${TAB_CLASSES} gap-1`}>
       {matchFace}
     </Link>
   );

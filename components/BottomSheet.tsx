@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { CloseButton, type Tone } from "@/components/Button";
 
@@ -8,7 +8,9 @@ import { CloseButton, type Tone } from "@/components/Button";
  * A sheet that slides up from the bottom of the screen, over a dimmed page.
  * It opens on the page's body, above everything, so it also works from inside
  * Enter's own sheets (#105). Escape, the backdrop and ✕ close it, and Escape
- * closes only it: the sheet under it stays.
+ * closes only it: the sheet under it stays. It takes the focus as it opens, so
+ * screen readers hear its name, unless a field in it already has it, and gives
+ * it back as it closes (#133).
  */
 export function BottomSheet({ title, label = title, onClose, children }: {
   /** The heading, on the left in the Headline style. */
@@ -18,6 +20,15 @@ export function BottomSheet({ title, label = title, onClose, children }: {
   onClose: () => void;
   children: ReactNode;
 }) {
+  const sheet = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const before = document.activeElement;
+    if (!sheet.current?.contains(before)) sheet.current?.focus();
+    return () => {
+      if (before instanceof HTMLElement && before.isConnected) before.focus();
+    };
+  }, []);
+
   useEffect(() => {
     // Caught before Enter's sheet hears it, so the sheet under this one stays.
     const onKey = (e: KeyboardEvent) => {
@@ -33,7 +44,9 @@ export function BottomSheet({ title, label = title, onClose, children }: {
     <>
       <div className="fixed inset-0 z-[80] bg-black/55" onClick={onClose} aria-hidden="true" />
       <div
-        className="fixed bottom-0 left-0 right-0 z-[90] mx-auto max-h-[90dvh] max-w-xl overflow-y-auto bg-card rounded-t-sheet px-6 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] motion-safe:animate-[sheet-up_180ms_ease-out]"
+        ref={sheet}
+        tabIndex={-1}
+        className="fixed bottom-0 left-0 right-0 z-[90] mx-auto max-h-[90dvh] max-w-xl overflow-y-auto bg-card rounded-t-sheet px-6 pt-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] outline-none motion-safe:animate-[sheet-up_180ms_ease-out]"
         role="dialog"
         aria-modal="true"
         aria-label={label}

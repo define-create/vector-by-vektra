@@ -110,7 +110,8 @@ Each kind is one piece, in [components/Button.tsx](../components/Button.tsx): a 
   - it is zinc-900 with 24px top corners and a zinc-700 grab handle;
   - its title is left-aligned, in the Headline style;
   - it has a round 32px close button;
-  - the screen behind it dims to black at 55%.
+  - the screen behind it dims to black at 55%;
+  - it takes the focus as it opens, so screen readers hear its title, and gives it back to what opened it as it closes.
 
 Each is one piece: the `card` class, the list, its rows, and the choose-one list and its rows in [components/List.tsx](../components/List.tsx), and the sheet in [components/BottomSheet.tsx](../components/BottomSheet.tsx), with its round close button in [components/Button.tsx](../components/Button.tsx). A menu is the card with a shadow.
 

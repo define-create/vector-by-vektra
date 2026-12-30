@@ -266,6 +266,16 @@ describe("the demo's screens", () => {
     expectNothingThatWrites(container);
   });
 
+  it("moves to the sheet as it opens, so screen readers hear its title, and back to Match as it closes", async () => {
+    await OPEN.Home();
+    const match = within(screen.getAllByRole("navigation").at(-1)!).getByRole("button", { name: "Record a Match" });
+    match.focus();
+    const sheet = openMatch();
+    expect(sheet).toHaveFocus();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Keep looking around" }));
+    expect(match).toHaveFocus();
+  });
+
   it.each(screens.flatMap(([name, open]) => (["Keep looking around", "Close"] as const).map((button) => [name, button, open] as const)))(
     "%s: %s closes the sheet and leaves the page as it was",
     async (_, button, open) => {
