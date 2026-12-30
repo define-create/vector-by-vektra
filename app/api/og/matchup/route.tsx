@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { type NextRequest } from "next/server";
 import { PictureWordmark } from "@/components/Wordmark";
 import { pictureFonts } from "@/lib/picture-fonts";
+import { APP_ADDRESS } from "@/lib/app-address";
 
 export const runtime = "edge";
 
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
         {/* Top bar */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 36 }}>
           <PictureWordmark size={28} />
-          <span style={{ fontSize: 13, color: T4, letterSpacing: "0.05em" }}>vector.app</span>
+          <span style={{ fontSize: 13, color: T4, letterSpacing: "0.05em" }}>{APP_ADDRESS}</span>
         </div>
 
         {/* Teams */}

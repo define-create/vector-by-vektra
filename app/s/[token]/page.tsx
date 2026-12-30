@@ -178,10 +178,6 @@ export default async function SharePage(
         </p>
       </div>
 
-      {/* Footer */}
-      <div className="mt-auto w-full max-w-xl text-center py-4 border-t border-zinc-900 font-mono text-caption text-meta">
-        Powered by Vector · vector.app
-      </div>
     </div>
   );
 }
