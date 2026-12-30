@@ -15,9 +15,18 @@ import { Field } from "@/components/Field";
 import { Notice } from "@/components/Notice";
 
 /** What went wrong, and where it shows: on the email's field, on the code's boxes, or in a notice above the form. */
-type Trouble = { on: "field" | "code"; words: string } | { on: "notice"; title: string; words: string };
+type Trouble =
+  | { on: "field" | "code"; words: string }
+  /** onAField: the words on their own, where a field shows them without the title. */
+  | { on: "notice"; title: string; words: string; onAField?: string };
 
-const TOO_MANY_TRIES: Trouble = { on: "notice", title: "Too many tries", words: "Wait a minute and try again." };
+const COULDNT_SEND = "Couldn't send the code";
+const TOO_MANY_TRIES: Trouble = {
+  on: "notice",
+  title: "Too many tries",
+  words: "Wait a minute and try again.",
+  onAField: "Too many tries. Wait a minute and try again.",
+};
 const wentWrong = (title: string): Trouble => ({ on: "notice", title, words: "Something went wrong. Please try again." });
 const WRONG_CODE: Trouble = { on: "code", words: "That code didn't work. Check it, or send a new one." };
 
@@ -53,15 +62,15 @@ export function useEmailCode({ onSignedIn, fixedEmail }: Props) {
       if (!res.ok) {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         // The email's own problem goes on its field, where there is one to fix.
-        if (!data.error) setTrouble(wentWrong("Couldn't send the code"));
-        else if (fixedEmail) setTrouble({ on: "notice", title: "Couldn't send the code", words: data.error });
+        if (!data.error) setTrouble(wentWrong(COULDNT_SEND));
+        else if (fixedEmail) setTrouble({ on: "notice", title: COULDNT_SEND, words: data.error });
         else setTrouble({ on: "field", words: data.error });
         return;
       }
       setDigits(emptyCode());
       setCodeSentTo(email);
     } catch {
-      setTrouble(wentWrong("Couldn't send the code"));
+      setTrouble(wentWrong(COULDNT_SEND));
     } finally {
       setLoading(false);
     }
@@ -89,6 +98,8 @@ export function useEmailCode({ onSignedIn, fixedEmail }: Props) {
   return {
     email,
     setEmail,
+    /** The one email a code can go to, where it can't change. */
+    fixedEmail,
     codeSentTo,
     digits,
     trouble,
@@ -101,6 +112,8 @@ export function useEmailCode({ onSignedIn, fixedEmail }: Props) {
       if (trouble?.on === "code") setTrouble(null);
     },
     clearTrouble: () => setTrouble(null),
+    /** What is wrong with the email's field or the code's boxes, if anything. */
+    problemOn: (on: "field" | "code") => (trouble?.on === on ? trouble.words : null),
     /** Back to the email step, keeping the email typed. */
     backToEmail() {
       setCodeSentTo(null);
@@ -110,6 +123,10 @@ export function useEmailCode({ onSignedIn, fixedEmail }: Props) {
 }
 
 export type EmailCodeFlow = ReturnType<typeof useEmailCode>;
+
+/** What went wrong in words that make sense without a title, for a field to show. */
+const onItsOwn = (trouble: Trouble | null) =>
+  !trouble ? null : trouble.on === "notice" ? (trouble.onAField ?? trouble.words) : trouble.words;
 
 /** A notice above the form, for what isn't the email's or the code's own problem. */
 function TroubleNotice({ flow }: { flow: EmailCodeFlow }) {
@@ -122,12 +139,20 @@ function TroubleNotice({ flow }: { flow: EmailCodeFlow }) {
   );
 }
 
+/**
+ * Where the steps are drawn: each on its own page (Sign in, #127), or both in place in a page or
+ * card (Create account, Player setup), which keep the look they had before the signed-out pages.
+ */
+type Placing = { flow: EmailCodeFlow; inPlace?: boolean };
+
 /** The email step: the Email field (unless the email is fixed) and "Email me a code". */
-export function EmailForm({ flow, fixedEmail }: { flow: EmailCodeFlow; fixedEmail?: string }) {
+export function EmailForm({ flow, inPlace = false }: Placing) {
+  // In place, every message about the email shows on its field.
+  const allOnField = inPlace && !flow.fixedEmail;
   return (
     <form onSubmit={flow.askForCode} className="space-y-3">
-      <TroubleNotice flow={flow} />
-      {!fixedEmail && (
+      {!allOnField && <TroubleNotice flow={flow} />}
+      {!flow.fixedEmail && (
         <Field
           label="Email"
           type="email"
@@ -135,7 +160,7 @@ export function EmailForm({ flow, fixedEmail }: { flow: EmailCodeFlow; fixedEmai
           onChange={(e) => flow.setEmail(e.target.value)}
           required
           autoComplete="email"
-          problem={flow.trouble?.on === "field" ? flow.trouble.words : null}
+          problem={allOnField ? onItsOwn(flow.trouble) : flow.problemOn("field")}
         />
       )}
       <Button kind="main" full type="submit" disabled={flow.loading} className="mt-1">
@@ -145,8 +170,12 @@ export function EmailForm({ flow, fixedEmail }: { flow: EmailCodeFlow; fixedEmai
   );
 }
 
-/** The code step: the six boxes, then "Send a new code" and, where the email can change, "Use a different email". */
-export function CodeForm({ flow, canChangeEmail }: { flow: EmailCodeFlow; canChangeEmail: boolean }) {
+/**
+ * The code step: the six boxes, then "Send a new code" and, where the email can change, "Use a
+ * different email" in zinc-300. On its own page they stand one above the other, as Small quiet
+ * buttons side by side in place.
+ */
+export function CodeForm({ flow, inPlace = false }: Placing) {
   return (
     <div className="space-y-4">
       <TroubleNotice flow={flow} />
@@ -155,14 +184,14 @@ export function CodeForm({ flow, canChangeEmail }: { flow: EmailCodeFlow; canCha
         onChange={flow.typeDigits}
         onComplete={flow.signInWithCode}
         disabled={flow.loading}
-        problem={flow.trouble?.on === "code" ? flow.trouble.words : null}
+        problem={flow.problemOn("code")}
       />
-      <div className="flex justify-between">
-        <Button kind="quiet" onClick={() => flow.askForCode()} disabled={flow.loading}>
+      <div className={inPlace ? "flex justify-between" : "flex flex-col items-center gap-1"}>
+        <Button kind="quiet" small={inPlace} onClick={() => flow.askForCode()} disabled={flow.loading}>
           Send a new code
         </Button>
-        {canChangeEmail && (
-          <Button kind="quiet" muted onClick={flow.backToEmail}>
+        {!flow.fixedEmail && (
+          <Button kind="quiet" small={inPlace} muted={!inPlace} onClick={flow.backToEmail}>
             Use a different email
           </Button>
         )}
@@ -178,15 +207,15 @@ export default function EmailCodeSignIn({ onSignedIn, fixedEmail }: Props) {
   if (flow.codeSentTo) {
     return (
       <div className="space-y-4">
-        <div className="text-base text-zinc-300">
+        <div className="text-body text-sub">
           <p className="font-medium">Check your email</p>
           <p className="text-small text-meta mt-1">
-            We sent a 6-digit code to <span className="text-zinc-300">{flow.codeSentTo}</span>.
+            We sent a 6-digit code to <span className="text-sub">{flow.codeSentTo}</span>.
           </p>
         </div>
-        <CodeForm flow={flow} canChangeEmail={!fixedEmail} />
+        <CodeForm flow={flow} inPlace />
       </div>
     );
   }
-  return <EmailForm flow={flow} fixedEmail={fixedEmail} />;
+  return <EmailForm flow={flow} inPlace />;
 }

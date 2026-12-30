@@ -99,6 +99,7 @@ it("rings every box in rose-400 for a wrong code, and screen readers announce th
     expect(b).toHaveAttribute("aria-invalid", "true");
     expect(classesOf(b)).toContain("ring-rose-400");
   });
+  expect(boxes()[0]).toHaveFocus();
 });
 
 it("shows Too many tries as an error notice above the form, not on the field", async () => {

@@ -144,7 +144,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Error:** rose at 12%, with a rose-400 icon.
   - **Actions:** a notice can end with up to two actions in a row: a Small button, then a quiet action (14px semibold, zinc-300 or emerald-400).
   - **Close:** a notice with nothing to do has a round 32px close button at its top right instead. There is no "OK" button.
-  - **Staying:** a notice that is the screen's own message stays, with no close button: a Match under Dispute, a link that no longer works, the words a sheet ends on once it's sent. It goes when its screen or its state does.
+  - **Staying:** a notice that is the screen's own message stays, with no close button: a Match under Dispute, the words a sheet ends on once it's sent. Where the message is the whole page, it is the page's title and line instead, as on a sign-in link that no longer works. It goes when its screen or its state does.
   - **Icons:** as the style board draws them: info-circle for Information, check for Done, and alert-triangle for Warning and Error. Each icon is named for screen readers ("Warning", "Error") and the title says what happened, so a notice never relies on colour alone.
   - **Screen readers** hear an Error notice at once and a Done notice politely. Any other notice is announced only when it comes in reply to something the Player did, such as "Recorded already?".
   - **Problems:** a problem with a field shows on the field. Any other problem, such as an action that failed, is an Error notice: its title says what failed ("Couldn't leave the Club") and its words say why, or what to do.
@@ -411,6 +411,10 @@ These styles are new or changed from before:
 
 ## What changed on 2026-12-29
 
+- **Sign in:**
+  - before: one page, with Check your email shown under the "Sign in" title, the messages above the form as notices, and a sign-in link that no longer works as a staying notice;
+  - now: Email and Check your email are each a page in the signed-out layout, with Back. Check your email shows the email it went to in zinc-50 semibold, inside its line. "Send a new code" and "Use a different email" stand one above the other, the second a quiet button in zinc-300. A wrong code rings every box in rose-400, is announced, and puts the cursor back in the first box. "Too many tries" is an error notice. A link that no longer works says so in the page's title and line.
+  - Create account and Player setup keep their look.
 - **Start:** a name field asking "What's your nickname (visible to others)?", and three lines of links at the bottom, before; now the top bar, a field labelled Nickname with its help line, a card that opens Sign in or the Demo, and the maker's line.
 - **Names:** initials beside names in places, such as "KM Kit Moss"; the name alone now. The Profile button keeps its initials.
 - **Enter Match:**

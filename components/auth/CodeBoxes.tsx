@@ -5,7 +5,7 @@
 // box), and pasting a whole code into any box fills them all. When the sixth
 // digit is in, onComplete gets the code.
 
-import { useId, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { FIELD_PROBLEM, FIELD_TYPING } from "@/components/Field";
 
 const LENGTH = 6;
@@ -30,6 +30,11 @@ export default function CodeBoxes({ digits, onChange, onComplete, disabled, prob
   const inputs = useRef<(HTMLInputElement | null)[]>([]);
   const problemId = useId();
   const look = boxClassName ?? `${BOX} ${problem ? FIELD_PROBLEM : FIELD_TYPING}`;
+
+  // A problem empties the boxes, so typing starts again in the first one.
+  useEffect(() => {
+    if (problem) inputs.current[0]?.focus();
+  }, [problem]);
 
   /** Puts these digits in from box `from` onwards, and finishes when all six are in. */
   function fill(from: number, typed: string) {

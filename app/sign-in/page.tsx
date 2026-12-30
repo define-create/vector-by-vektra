@@ -43,7 +43,7 @@ function SignInForm() {
           </>
         }
       >
-        <CodeForm flow={flow} canChangeEmail />
+        <CodeForm flow={flow} />
       </SignedOutPage>
     );
   }
@@ -53,7 +53,7 @@ function SignInForm() {
       back="/start"
       title="Sign in"
       line="We'll email you a 6-digit code. No password to remember."
-      bottom={
+      otherWaysIn={
         <p className="flex items-center justify-center gap-1 text-small text-meta">
           New here?
           <ButtonLink kind="quiet" small href="/start">

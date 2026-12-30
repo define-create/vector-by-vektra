@@ -39,7 +39,7 @@ type Look = {
   small?: boolean;
   /** Full width, at the bottom of a form or sheet. Inline everywhere else. */
   full?: boolean;
-  /** A quiet button only: zinc-300 words instead of green, beside a green one. */
+  /** Quiet only, and ignored for any other kind: zinc-300 words instead of green, beside a green one. */
   muted?: boolean;
   /** The screen's spacing only (margins, flex), never colours or sizes. */
   className?: string;
@@ -121,7 +121,7 @@ export function CloseButton({ onClick, label = "Close", tone = "app" }: {
 
 /** A link that looks like a button, for an action that opens another page. */
 export function ButtonLink({
-  kind, small, full, muted, className, ...rest
-}: Look & Omit<ComponentProps<typeof Link>, "className">) {
-  return <Link {...rest} className={buttonClass({ kind, small, full, muted, className })} />;
+  kind, small, full, className, ...rest
+}: Omit<Look, "muted"> & Omit<ComponentProps<typeof Link>, "className">) {
+  return <Link {...rest} className={buttonClass({ kind, small, full, className })} />;
 }

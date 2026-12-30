@@ -14,7 +14,7 @@ export default function StartPage() {
     <SignedOutPage
       title="Track your doubles games."
       line="Record a Match in seconds. Ratings, Leaderboards and Podiums build as you play."
-      bottom={
+      otherWaysIn={
         <>
           <List>
             <CardRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
