@@ -129,7 +129,7 @@ describe("choosing a Player", () => {
   it("gives a confirmed new name to every card with that name", () => {
     const r = choosePlayer(twoSams(), 1, 1, isNew("Sam"));
     expect(card(r, 2).names[2].player).toEqual(isNew("Sam"));
-    expect(submitState(r).label).toBe("Submit 2 Matches");
+    expect(submitState(r).label).toBe("Save 2 Matches");
     expect(newNames(r)).toEqual([isNew("Sam")]);
   });
 
@@ -178,13 +178,13 @@ describe("dropping", () => {
   it("leaves the numbers alone, and Undo brings the card back as it was", () => {
     const start = review([match(ok("Avery"), unknown("sam"), ok("Casey"), ok("Devon")), clean()]);
     const r = setDropped(start, 1, true);
-    expect(submitState(r)).toEqual({ kind: "ready", label: "Submit 1 Match" });
+    expect(submitState(r)).toEqual({ kind: "ready", label: "Save 1 Match" });
     expect(firstProblemCard(r)).toBeNull();
     expect(setDropped(r, 1, false)).toEqual(start);
   });
 
   it("has nothing to submit once every card is dropped", () => {
-    expect(submitState(setDropped(review([clean()]), 1, true))).toEqual({ kind: "none", label: "No Matches to submit" });
+    expect(submitState(setDropped(review([clean()]), 1, true))).toEqual({ kind: "none", label: "No Matches to save" });
   });
 });
 
@@ -196,15 +196,15 @@ describe("+ Add a Match", () => {
 
   it("is blank, not wrong, while it's being filled in, in order", () => {
     let r = addMatch(review([clean()]));
-    expect(submitState(r)).toEqual({ kind: "fill", label: "Fill in the Match to submit" });
-    expect(submitState(addMatch(r)).label).toBe("Fill in 2 Matches to submit");
+    expect(submitState(r)).toEqual({ kind: "fill", label: "Fill in the Match to save" });
+    expect(submitState(addMatch(r)).label).toBe("Fill in 2 Matches to save");
 
     for (const name of ["Emery", "Finley", "Harper", "Jordan"]) r = fillNextSlot(r, 2, p(name));
     expect(card(r, 2).names.map((n) => n.player?.name)).toEqual(["Emery", "Finley", "Harper", "Jordan"]);
     r = setCardScore(r, 2, 0, 11);
     expect(isBlank(card(r, 2), problemsOf(r, card(r, 2)))).toBe(true);
-    expect(submitState(setCardScore(r, 2, 1, 11))).toEqual({ kind: "fix", label: "Fix 1 Match to submit" });
-    expect(submitState(setCardScore(r, 2, 1, 4))).toEqual({ kind: "ready", label: "Submit 2 Matches" });
+    expect(submitState(setCardScore(r, 2, 1, 11))).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
+    expect(submitState(setCardScore(r, 2, 1, 4))).toEqual({ kind: "ready", label: "Save 2 Matches" });
   });
 });
 
@@ -213,7 +213,7 @@ describe("the submit button", () => {
     const r = addMatch(
       review([clean(), match(ok("Avery"), unknown("sam"), ok("Casey"), ok("Devon")), match(ok("Avery"), ok("Blake"), ok("Casey"), ok("Devon"), 9, 9)]),
     );
-    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 3 Matches to submit" });
+    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 3 Matches to save" });
     expect(firstProblemCard(r)).toBe(2);
     expect(firstProblemCard(setDropped(r, 2, true))).toBe(3);
   });
@@ -226,7 +226,7 @@ describe("what the server refused", () => {
     const r = refuse(sent(), [{ index: 1, text: "Not found" }]);
     expect(lines(r, 2)).toEqual([]);
     expect(lines(r, 3)).toEqual(["Not found"]);
-    expect(submitState(r).label).toBe("Fix 1 Match to submit");
+    expect(submitState(r).label).toBe("Fix 1 Match to save");
   });
 
   it("goes when the card changes", () => {
@@ -262,11 +262,11 @@ describe("probable duplicates", () => {
   it("names who recorded the earlier Match and when, and stops the submit until it's decided", () => {
     const r = found(review([clean(), scored(11, 3)]));
     expect(lines(r)).toEqual([expect.stringMatching(/^Gray already recorded this Match today at /)]);
-    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 1 Match to submit" });
+    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
     expect(firstProblemCard(r)).toBe(1);
 
-    expect(submitState(setDropped(r, 1, true)).label).toBe("Submit 1 Match");
-    expect(submitState(keep(r, 1)).label).toBe("Submit 2 Matches");
+    expect(submitState(setDropped(r, 1, true)).label).toBe("Save 1 Match");
+    expect(submitState(keep(r, 1)).label).toBe("Save 2 Matches");
     expect([kept(r), kept(keep(r, 1)), kept(keep(r, 1), 2)]).toEqual([false, true, false]);
   });
 

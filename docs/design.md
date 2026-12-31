@@ -534,3 +534,7 @@ These styles are new or changed from before:
   - before: a grey line across the screen under the header, announced to screen readers on every screen;
   - now: an Information notice with no title, read in place like any other words.
   - **In use:** the menu, and a notice with no title.
+- **Enter Match, Steps and Tray:**
+  - before: name buttons with a white (zinc-200) outline on the background, the name centred, 19px in Steps and 17px three a row in Tray; a dashed 15px "Search or add" with no icon; the finished Match as two tall blocks, the winners' solid green and the losers' outlined in rose, with WON or LOST and a 64px score; "Submit Match" and "Submit 3 Matches";
+  - now: the parts under **Enter Match**: filled name tiles with the softer edge, two a row in both; "Search or add" with a search icon; the summary line, the Tray card and the score pad's numbers filled, with the edge; the finished Match's filled blocks, with the score in the won or lost colour and "Won" or "Lost" for screen readers; "Save Match" and "Save 3 Matches", 56px tall.
+  - **New:** Enter Match's colours for the edge, the fill, a name pill, the court, the kitchen, court lines and the glow, in dark and in light.

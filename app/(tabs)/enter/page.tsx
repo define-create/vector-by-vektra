@@ -64,12 +64,12 @@ import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/e
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
   CheckIcon,
+  NameTile,
   RosterLink,
-  bigTile,
+  SearchTile,
   ghostButton,
   offButton,
   primaryButton,
-  searchTile,
   textLink,
   warnBox,
 } from "@/components/enter/match/ui";
@@ -567,20 +567,15 @@ export default function EnterPage() {
                   action={openRoster && <RosterLink onClick={openRoster} />}
                 />
                 {nameField ?? (
-                  <div className="grid grid-cols-2 gap-[9px]">
+                  <div className="grid grid-cols-2 gap-2">
                     {pool.map((p) => (
-                      <button
+                      <NameTile
                         key={p.id}
-                        type="button"
-                        className={bigTile}
+                        name={p.displayName}
                         onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
-                      >
-                        {p.displayName}
-                      </button>
+                      />
                     ))}
-                    <button type="button" className={searchTile} onClick={() => setSheet("search")}>
-                      Search or add
-                    </button>
+                    <SearchTile onClick={() => setSheet("search")} />
                   </div>
                 )}
               </>
@@ -671,11 +666,11 @@ export default function EnterPage() {
           ) : null}
           {!finished ? null : tie || duplicate || submitting || event === undefined ? (
             <button type="button" className={offButton} disabled>
-              {submitting ? "Saving…" : "Submit Match"}
+              {submitting ? "Saving…" : "Save Match"}
             </button>
           ) : (
             <button type="button" className={primaryButton} onClick={() => submit()}>
-              Submit Match
+              Save Match
             </button>
           )}
           {firstMatch && (

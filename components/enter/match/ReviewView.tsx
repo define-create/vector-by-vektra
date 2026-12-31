@@ -329,7 +329,7 @@ export default function ReviewView({
       )}
       {leaving && (
         <Sheet title={`Discard ${matchesText(live.length)}?`} closeLabel={null} onClose={() => setLeaving(null)}>
-          <p className="text-[15px]">{live.length === 1 ? "It hasn’t" : "They haven’t"} been submitted.</p>
+          <p className="text-[15px]">{live.length === 1 ? "It hasn’t" : "They haven’t"} been saved.</p>
           <button type="button" className={amberButton} onClick={leaving.carryOn ?? onLeave}>
             Discard
           </button>

@@ -381,15 +381,15 @@ export function firstProblemCard(review: Review): number | null {
 
 export function submitState(review: Review): SubmitState {
   const live = liveCards(review);
-  if (live.length === 0) return { kind: "none", label: "No Matches to submit" };
+  if (live.length === 0) return { kind: "none", label: "No Matches to save" };
 
   const open = live.map((c) => ({ card: c, problems: problemsOf(review, c) })).filter((c) => c.problems.length > 0);
-  if (open.length === 0) return { kind: "ready", label: `Submit ${matchesText(live.length)}` };
+  if (open.length === 0) return { kind: "ready", label: `Save ${matchesText(live.length)}` };
   if (open.every((c) => isBlank(c.card, c.problems))) {
-    const label = open.length === 1 ? "Fill in the Match to submit" : `Fill in ${matchesText(open.length)} to submit`;
+    const label = open.length === 1 ? "Fill in the Match to save" : `Fill in ${matchesText(open.length)} to save`;
     return { kind: "fill", label };
   }
-  return { kind: "fix", label: `Fix ${matchesText(open.length)} to submit` };
+  return { kind: "fix", label: `Fix ${matchesText(open.length)} to save` };
 }
 
 /** "sam" as dictated becomes "Sam"; a name written with any capital stays as it is. */

@@ -67,7 +67,7 @@ export function NumberPad({ title, onCancel, onOk }: { title: string; onCancel: 
       <div
         role="status"
         aria-label="Score"
-        className="rounded-xl border-2 border-(--em-line) p-1.5 text-center text-5xl font-extrabold"
+        className="rounded-xl border-2 border-(--em-edge) bg-(--em-fill) p-1.5 text-center text-5xl font-extrabold"
       >
         {digits || "–"}
       </div>

@@ -213,3 +213,34 @@ describe("on a phone", () => {
     }
   });
 });
+
+describe("Enter Match's two colour sets (#145)", () => {
+  /** The variables one rule of the stylesheet sets, as written. */
+  function variablesOf(selector: string): Record<string, string> {
+    const css = readFileSync(path.join(__dirname, "globals.css"), "utf8");
+    const m = new RegExp(`(?:^|\\n)${escapeRegExp(selector)}\\s*\\{([^{}]*)\\}`).exec(css);
+    if (!m) throw new Error(`No rule for ${selector}`);
+    const found: Record<string, string> = {};
+    for (const d of m[1].replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
+      const i = d.indexOf(":");
+      if (i > 0) found[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+    }
+    return found;
+  }
+
+  // The guide's table, in Tailwind's colours: zinc-400 #a1a1aa, zinc-600 #52525b, zinc-900 #18181b,
+  // zinc-100 #f4f4f5, zinc-800 #27272a, zinc-200 #e4e4e7, zinc-950 #09090b, emerald-950 #022c22,
+  // emerald-50 #ecfdf5, emerald-900 #064e3b, emerald-100 #d1fae5, emerald-400 #34d399, emerald-700 #047857.
+  it.each([
+    ["the edge of a tile, row, card or court pill", "--em-edge", "#a1a1aa", "#52525b"],
+    ["the fill of a tile, row or card", "--em-fill", "#18181b", "#f4f4f5"],
+    ["a name pill on a court", "--em-pill", "#27272a", "#e4e4e7"],
+    ["the court", "--em-court", "#022c22", "#ecfdf5"],
+    ["the kitchen", "--em-kitchen", "#064e3b", "#d1fae5"],
+    ["court lines and the net", "--em-court-line", "#e4e4e7", "#09090b"],
+    ["the glow", "--em-glow", "rgb(52 211 153 / 0.28)", "rgb(4 120 87 / 0.22)"],
+  ])("%s: %s is %s in dark and %s in light", (_job, variable, dark, light) => {
+    expect(variablesOf(".enter-screen")[variable]).toBe(dark);
+    expect(variablesOf('.enter-screen[data-scheme="light"]')[variable]).toBe(light);
+  });
+});

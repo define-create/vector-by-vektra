@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { isFixed, nextSlot, slotLabel, teamNames, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
 import ScorePad from "./ScorePad";
-import { RosterLink, smallSearchTile, tile } from "./ui";
+import { NameTile, RosterLink, SearchTile } from "./ui";
 
 interface PoolPlayer {
   id: string;
@@ -65,7 +65,7 @@ export default function TrayView({
   };
 
   const scoreBox = (team: Team) => {
-    const box = "grid h-[60px] w-[72px] flex-none place-content-center rounded-[14px] border-2 border-(--em-line) text-3xl font-extrabold";
+    const box = "grid h-[60px] w-[72px] flex-none place-content-center rounded-[14px] border-2 border-(--em-edge) text-3xl font-extrabold";
     if (!namesIn) {
       return (
         <span className={`${box} text-(--em-sub)`} aria-hidden="true">
@@ -95,7 +95,7 @@ export default function TrayView({
       data-testid={`tray-team-${team + 1}`}
       className={[
         "flex items-center gap-2.5 py-2.5 pr-3 pl-4",
-        team === 1 ? "border-t-2 border-(--em-line)" : "",
+        team === 1 ? "border-t-2 border-(--em-edge)" : "",
       ].join(" ")}
     >
       <div className="grid min-w-0 flex-1 gap-[3px] text-[19px] font-bold [&>*]:max-w-full [&>*]:justify-self-start [&>*]:truncate">
@@ -108,7 +108,7 @@ export default function TrayView({
 
   return (
     <>
-      <div data-testid="tray-card" className="flex-none overflow-hidden rounded-[20px] border-3 border-(--em-line)">
+      <div data-testid="tray-card" className="flex-none overflow-hidden rounded-2xl border-2 border-(--em-edge) bg-(--em-fill)">
         {teamRow(0)}
         {teamRow(1)}
       </div>
@@ -121,20 +121,15 @@ export default function TrayView({
               {onRoster && <RosterLink onClick={onRoster} />}
             </div>
             {nameField ?? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {pool.map((p) => (
-                  <button
+                  <NameTile
                     key={p.id}
-                    type="button"
-                    className={tile}
+                    name={p.displayName}
                     onClick={() => onPick({ kind: "player", id: p.id, name: p.displayName })}
-                  >
-                    {p.displayName}
-                  </button>
+                  />
                 ))}
-                <button type="button" className={smallSearchTile} onClick={onSearch}>
-                  Search or add
-                </button>
+                <SearchTile onClick={onSearch} />
               </div>
             )}
           </>

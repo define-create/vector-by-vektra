@@ -160,6 +160,14 @@ body {
   --em-warn: #fbbf24;      /* amber-400 */
   --em-warn-ink: #09090b;
   --em-warn-text: #fbbf24;
+  /* #145: the jobs in docs/design.md's Enter Match table. */
+  --em-edge: #a1a1aa;       /* zinc-400: the edge of a tile, row, card or court pill */
+  --em-fill: #18181b;       /* zinc-900: the fill of a tile, row or card */
+  --em-pill: #27272a;       /* zinc-800: a name pill on a court */
+  --em-court: #022c22;      /* emerald-950 */
+  --em-kitchen: #064e3b;    /* emerald-900 */
+  --em-court-line: #e4e4e7; /* zinc-200: court lines and the net */
+  --em-glow: rgb(52 211 153 / 0.28); /* emerald-400 at 28% */
 }
 .enter-screen[data-scheme="light"] {
   --em-bg: #ffffff;
@@ -178,6 +186,13 @@ body {
   --em-warn: #fbbf24;
   --em-warn-ink: #09090b;
   --em-warn-text: #b45309; /* amber-700 */
+  --em-edge: #52525b;       /* zinc-600 */
+  --em-fill: #f4f4f5;       /* zinc-100 */
+  --em-pill: #e4e4e7;       /* zinc-200 */
+  --em-court: #ecfdf5;      /* emerald-50 */
+  --em-kitchen: #d1fae5;    /* emerald-100 */
+  --em-court-line: #09090b; /* zinc-950 */
+  --em-glow: rgb(4 120 87 / 0.22); /* emerald-700 at 22% */
   color-scheme: light;
 }
 

@@ -98,7 +98,7 @@ export default function TypeView({
       </div>
       <p id="type-format" className="text-[15px] text-(--em-sub)">
         One Match per line: two names, “beat” or “lost to”, two names and the score. “Me” is you. Nothing is recorded
-        until you check it and submit.
+        until you check it and save.
       </p>
       {error && (
         <p role="alert" className={errorBox}>

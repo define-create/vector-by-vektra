@@ -3,6 +3,8 @@
  * come from the screen's palette in app/globals.css (.enter-screen).
  */
 
+import { SearchIcon } from "@/components/VectorIcons";
+
 export const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--em-act)";
 
 /** Shape shared by every grid button; each kind below adds its own size and colours. */
@@ -13,29 +15,48 @@ const tileBase = [
 
 const plain = "border-(--em-line) bg-(--em-bg) truncate";
 
-/** Larger name buttons, for Steps' two columns. */
-export const bigTile = `${tileBase} ${plain} min-h-[54px] px-1.5 py-3.5 text-[19px] font-semibold`;
-
-/** Name buttons for the Tray's three columns. */
+/** Name buttons in a sheet's or a review card's three columns. */
 export const tile = `${tileBase} ${plain} min-h-12 px-1 py-3 text-[17px] font-semibold`;
 
 const dashed = "border-dashed border-(--em-line) text-[15px] leading-tight font-semibold text-(--em-act-text)";
 
-/** The last name button: search the Club or add a new Player. */
-export const searchTile = `${tileBase} ${dashed} min-h-[54px] px-1.5 py-3.5`;
-
-/** "Search or add" in the Tray's three columns. */
+/** "Search or add" in a review card's three columns. */
 export const smallSearchTile = `${tileBase} ${dashed} min-h-12 px-1 py-3`;
 
-/** 0–14 and Other on the score pad, and the number pad's keys. */
-export const numberTile = `${tileBase} ${plain} min-h-12 py-2.5 text-xl font-semibold`;
+/** The 52px name tiles of Steps and Tray, two a row (#145). */
+const nameTileBase = [
+  "flex min-h-[52px] w-full min-w-0 items-center rounded-[14px] border-2 border-(--em-edge) active:scale-[.97] transition-transform",
+  focus,
+].join(" ");
+
+/** A name to pick, filled, the name alone and cut short with "…". */
+export const NameTile = ({ name, onClick }: { name: string; onClick: () => void }) => (
+  <button type="button" className={`${nameTileBase} bg-(--em-fill) px-3.5 text-left text-[17px] font-semibold`} onClick={onClick}>
+    <span className="truncate">{name}</span>
+  </button>
+);
+
+/** The last name tile: search the Club or add a new Player. */
+export const SearchTile = ({ onClick }: { onClick: () => void }) => (
+  <button
+    type="button"
+    className={`${nameTileBase} justify-center gap-1.5 border-dashed px-2 text-[16px] font-bold text-(--em-act-text)`}
+    onClick={onClick}
+  >
+    <SearchIcon size={18} />
+    Search or add
+  </button>
+);
+
+/** 0–14 and Other on the score pad, and the number pad's keys: the edge and the fill (#145). */
+export const numberTile = `${tileBase} truncate border-(--em-edge) bg-(--em-fill) min-h-12 py-2.5 text-xl font-semibold`;
 
 /** 11, 15 and 21 on the score pad, and OK on the number pad. */
 export const quickTile = `${tileBase} min-h-12 truncate border-(--em-act) bg-(--em-act) py-2.5 text-[21px] font-extrabold text-(--em-act-ink)`;
 
 /** A full-width action button. */
 export const primaryButton = [
-  "block w-full rounded-2xl bg-(--em-act) py-4 text-center text-[19px] font-bold text-(--em-act-ink)",
+  "block min-h-14 w-full rounded-2xl bg-(--em-act) py-3 text-center leading-tight text-[19px] font-bold text-(--em-act-ink)",
   focus,
 ].join(" ");
 
@@ -51,7 +72,7 @@ export const outlineButton = [
 ].join(" ");
 
 export const offButton =
-  "block w-full cursor-default rounded-2xl bg-(--em-soft) py-4 text-center text-[19px] font-bold text-(--em-sub)";
+  "block min-h-14 w-full cursor-default rounded-2xl bg-(--em-soft) py-3 text-center leading-tight text-[19px] font-bold text-(--em-sub)";
 
 /** The same size, for a problem to go and fix, or something to discard. */
 export const amberButton = [
