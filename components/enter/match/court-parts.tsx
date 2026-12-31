@@ -19,8 +19,26 @@ export function courtState(draft: Draft) {
   const w = scored ? winner(draft) : null;
   /** Whether a Team won: null until there's a winner on the court. */
   const won = (team: Team) => (w === null || w === "tie" ? null : w === team);
-  return { fourIn, scored, w, won };
+  return { fourIn, scored, won };
 }
+
+/** What a court drawing gets from the page: Court and Baseline take the same props, so either can be drawn. */
+export interface CourtDrawingProps {
+  draft: Draft;
+  /** The spot being filled: -1 when all four are in. */
+  filling: number;
+  /** An empty spot was tapped: it's the one filled next. */
+  onSpot: (slot: number) => void;
+  onClearSlot: (slot: number) => void;
+  /** The score box was tapped: the score in one tap again. */
+  onChangeScore: () => void;
+  /** What's asked next, under the court. */
+  children?: ReactNode;
+}
+
+/** A spot's size: Court's, or Baseline's near or far (beyond the net) spots. */
+type SpotSize = "court" | "near" | "far";
+const NAME_SIZE: Record<SpotSize, string> = { court: "text-[19px]", near: "text-[20px]", far: "text-[16px]" };
 
 /** The Team a court spot belongs to: slots 0 and 1 are yours, 2 and 3 theirs. */
 export const teamOf = (slot: number): Team => (slot < 2 ? 0 : 1);
@@ -35,8 +53,7 @@ export function CourtSpot({
   slot,
   filling,
   faded,
-  nameSize,
-  far = false,
+  size,
   onSpot,
   onClearSlot,
 }: {
@@ -45,11 +62,11 @@ export function CourtSpot({
   filling: number;
   /** The spot's Team lost: its name fades to half. */
   faded: boolean;
-  nameSize: "text-[16px]" | "text-[19px]" | "text-[20px]";
-  far?: boolean;
+  size: SpotSize;
   onSpot: (slot: number) => void;
   onClearSlot: (slot: number) => void;
 }) {
+  const far = size === "far";
   const p = draft.slots[slot];
   if (!p) {
     const label = spotLabel(draft, slot);
@@ -79,7 +96,7 @@ export function CourtSpot({
   const fade = faded ? "opacity-50" : "";
   const name = (
     <>
-      <span className={`block truncate ${nameSize} font-extrabold`}>{p.name}</span>
+      <span className={`block truncate ${NAME_SIZE[size]} font-extrabold`}>{p.name}</span>
       {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
     </>
   );

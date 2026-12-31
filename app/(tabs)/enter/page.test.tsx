@@ -2467,7 +2467,7 @@ describe("Pick a layout (#147)", () => {
     expect(card("Tray")).toHaveAccessibleDescription("The Match on top, names below");
     expect(card("Court")).toHaveAccessibleDescription("The Match on a court, from above");
     expect(card("Baseline")).toHaveAccessibleDescription("The court as you see it from your baseline");
-    for (const name of ["Steps", "Tray", "Court"]) expect(card(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    for (const name of ["Steps", "Tray", "Court", "Baseline"]) expect(card(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(within(sheet).getByText("Vector keeps your pick on this phone.")).toBeInTheDocument();
   });
 

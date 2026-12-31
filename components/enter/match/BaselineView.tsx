@@ -1,8 +1,8 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
-import type { Draft, Team } from "@/lib/enter/draft";
-import { CourtSpot, ResultBelow, courtState, scoreLabel, teamOf } from "./court-parts";
+import { useId } from "react";
+import type { Team } from "@/lib/enter/draft";
+import { CourtSpot, ResultBelow, courtState, scoreLabel, teamOf, type CourtDrawingProps } from "./court-parts";
 import { focus } from "./ui";
 
 /**
@@ -12,27 +12,40 @@ import { focus } from "./ui";
  */
 const VW = 358;
 const EYE = 70;
-const s = (z: number) => EYE / (EYE + z);
+/** How much smaller things are at depth z than at your baseline. */
+const scaleAt = (z: number) => EYE / (EYE + z);
 const HALF = (VW - 16) / 2;
 const NET_H = 22;
 
 function geometry(H: number) {
   const top = 14;
   const bottom = H - 8;
-  const y = (z: number) => bottom - ((bottom - top) * (1 - s(z))) / (1 - s(44));
-  const x = (z: number, u: number) => VW / 2 + u * 2 * HALF * s(z);
+  const y = (z: number) => bottom - ((bottom - top) * (1 - scaleAt(z))) / (1 - scaleAt(44));
+  const x = (z: number, u: number) => VW / 2 + u * 2 * HALF * scaleAt(z);
   const pt = (z: number, u: number) => `${x(z, u).toFixed(1)},${y(z).toFixed(1)}`;
   const quad = (z0: number, z1: number) => [pt(z0, -0.5), pt(z0, 0.5), pt(z1, 0.5), pt(z1, -0.5)].join(" ");
   return { x, y, quad };
 }
 
-/** The spots: theirs across the net (2 and 3), yours near (0 and 1), each a quarter of the court in from a sideline. */
+/**
+ * The spots: theirs across the net (2 and 3), yours near (0 and 1), each a quarter of the court in
+ * from a sideline. Their depths leave room for the score box between them, clear of their tap targets.
+ */
+const FAR_Z = 38;
+const NEAR_Z = 6.5;
 const SPOTS = [
-  { slot: 2, z: 36.5, u: -0.25, far: true },
-  { slot: 3, z: 36.5, u: 0.25, far: true },
-  { slot: 0, z: 7.5, u: -0.25, far: false },
-  { slot: 1, z: 7.5, u: 0.25, far: false },
+  { slot: 2, z: FAR_Z, u: -0.25, size: "far" },
+  { slot: 3, z: FAR_Z, u: 0.25, size: "far" },
+  { slot: 0, z: NEAR_Z, u: -0.25, size: "near" },
+  { slot: 1, z: NEAR_Z, u: 0.25, size: "near" },
 ] as const;
+
+/** 290px while names go in, 182px for the score in one tap so it fits under the court, 250px for the score box. */
+const HEIGHTS = {
+  names: { px: 290, className: "h-[290px]" },
+  score: { px: 182, className: "h-[182px]" },
+  scored: { px: 250, className: "h-[250px]" },
+} as const;
 
 const pct = (v: number) => `${((v / VW) * 100).toFixed(2)}%`;
 
@@ -44,27 +57,10 @@ const pct = (v: number) => `${((v / VW) * 100).toFixed(2)}%`;
  * the score in one tap fits under it. Once the score is in, it hangs on the net in a box with a row
  * for each Team, theirs first: its W or L and its points; the court is 250px then, to fit the box.
  */
-export default function BaselineView({
-  draft,
-  filling,
-  onSpot,
-  onClearSlot,
-  onChangeScore,
-  children,
-}: {
-  draft: Draft;
-  /** The spot being filled: -1 when all four are in. */
-  filling: number;
-  /** An empty spot was tapped: it's the one filled next. */
-  onSpot: (slot: number) => void;
-  onClearSlot: (slot: number) => void;
-  /** The score box was tapped: the score in one tap again. */
-  onChangeScore: () => void;
-  children?: ReactNode;
-}) {
+export default function BaselineView({ draft, filling, onSpot, onClearSlot, onChangeScore, children }: CourtDrawingProps) {
   const { fourIn, scored, won } = courtState(draft);
-  /** 290px while names go in, 182px for the score in one tap so it fits under the court, 250px for the score box. */
-  const H = scored ? 250 : fourIn ? 182 : 290;
+  const height = HEIGHTS[scored ? "scored" : fourIn ? "score" : "names"];
+  const H = height.px;
   const { x, y, quad } = geometry(H);
   /** The net's mesh pattern, its id safe inside url(#…). */
   const mesh = `mesh${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
@@ -99,7 +95,7 @@ export default function BaselineView({
     <>
       <div
         data-testid="baseline"
-        className={`relative flex-none overflow-hidden rounded-2xl bg-(--em-fill) ${scored ? "h-[250px]" : fourIn ? "h-[182px]" : "h-[290px]"}`}
+        className={`relative flex-none overflow-hidden rounded-2xl bg-(--em-fill) ${height.className}`}
       >
         <svg aria-hidden="true" width="100%" height={H} viewBox={`0 0 ${VW} ${H}`} preserveAspectRatio="none" className="absolute inset-0">
           <defs>
@@ -123,9 +119,9 @@ export default function BaselineView({
           <rect x={netL - 4} y={netY - NET_H - 4} width="4" height={NET_H + 6} rx="1" className="fill-(--em-court-line)" />
           <rect x={netR} y={netY - NET_H - 4} width="4" height={NET_H + 6} rx="1" className="fill-(--em-court-line)" />
         </svg>
-        {SPOTS.map(({ slot, z, u, far }) => {
+        {SPOTS.map(({ slot, z, u, size }) => {
           /** Each spot has its half of the court at its depth, so a long name is cut short there. */
-          const room = HALF * s(z);
+          const room = HALF * scaleAt(z);
           const named = draft.slots[slot] !== null;
           return (
             <div
@@ -139,8 +135,7 @@ export default function BaselineView({
                 slot={slot}
                 filling={filling}
                 faded={won(teamOf(slot)) === false}
-                nameSize={far ? "text-[16px]" : "text-[20px]"}
-                far={far}
+                size={size}
                 onSpot={onSpot}
                 onClearSlot={onClearSlot}
               />
@@ -152,7 +147,7 @@ export default function BaselineView({
             type="button"
             aria-label={scoreLabel(draft)}
             onClick={onChangeScore}
-            style={{ top: netY - NET_H / 2 + 16 }}
+            style={{ top: (y(FAR_Z) + y(NEAR_Z)) / 2 }}
             className={`absolute left-1/2 flex h-[110px] w-[123px] -translate-x-1/2 -translate-y-1/2 flex-col justify-center rounded-[14px] border-2 border-(--em-court-line) bg-(--em-bg) ${focus}`}
           >
             {row(1)}

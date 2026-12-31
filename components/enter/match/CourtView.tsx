@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import type { Draft, Team } from "@/lib/enter/draft";
-import { CourtSpot, ResultBelow, courtState, scoreLabel, teamOf } from "./court-parts";
+import type { Team } from "@/lib/enter/draft";
+import { CourtSpot, ResultBelow, courtState, scoreLabel, teamOf, type CourtDrawingProps } from "./court-parts";
 import { focus } from "./ui";
 
 /**
@@ -14,24 +14,7 @@ import { focus } from "./ui";
  * next (the names or the score) comes in as `children`, under the court. Baseline (#152) works the
  * same way, drawn from your baseline.
  */
-export default function CourtView({
-  draft,
-  filling,
-  onSpot,
-  onClearSlot,
-  onChangeScore,
-  children,
-}: {
-  draft: Draft;
-  /** The spot being filled: -1 when all four are in. */
-  filling: number;
-  /** An empty spot was tapped: it's the one filled next. */
-  onSpot: (slot: number) => void;
-  onClearSlot: (slot: number) => void;
-  /** The score box was tapped: the score in one tap again. */
-  onChangeScore: () => void;
-  children?: ReactNode;
-}) {
+export default function CourtView({ draft, filling, onSpot, onClearSlot, onChangeScore, children }: CourtDrawingProps) {
   /** 80px service boxes while names go in, 48px once the four are in. */
   const { fourIn, scored, won } = courtState(draft);
 
@@ -45,7 +28,7 @@ export default function CourtView({
         slot={slot}
         filling={filling}
         faded={won(teamOf(slot)) === false}
-        nameSize="text-[19px]"
+        size="court"
         onSpot={onSpot}
         onClearSlot={onClearSlot}
       />
