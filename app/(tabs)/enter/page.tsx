@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
@@ -73,7 +73,8 @@ import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
 import TodaySheet from "@/components/enter/match/TodaySheet";
 import LayoutSheet from "@/components/enter/match/LayoutSheet";
-import { NextMatch, SavedNote, SavedStatus } from "@/components/enter/match/AfterSave";
+import { NextMatch, SavedNote, SavedStatus, noteGivesInvites } from "@/components/enter/match/AfterSave";
+import type { CourtDrawingProps } from "@/components/enter/match/court-parts";
 import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
@@ -110,6 +111,13 @@ interface Saved extends SavedBatch {
 }
 
 /** A Match just saved in Steps or Tray, for the Saved note and Next Match? (#150). */
+/** Court, Baseline and Courts: the same steps on a court drawn from above, from your baseline or across the phone. */
+const COURT_DRAWINGS: Partial<Record<Layout, ComponentType<CourtDrawingProps>>> = {
+  court: CourtView,
+  baseline: BaselineView,
+  courts: CourtsView,
+};
+
 interface JustSaved {
   /** For Undo; null when the save didn't say which. */
   matchId: string | null;
@@ -189,18 +197,14 @@ export default function EnterPage() {
    * else (#151); null until the recent Players say which.
    */
   const layout: Layout | null = keptLayout ?? (recent ? (recent.newPlayer ? "court" : "steps") : null);
-  /**
-   * Court, Baseline and Courts work the same way, on a court drawn from above, from your baseline
-   * (#152) or across the phone (#153).
-   */
-  const onCourt = layout === "court" || layout === "baseline" || layout === "courts";
-  const CourtDrawing = layout === "baseline" ? BaselineView : layout === "courts" ? CourtsView : CourtView;
+  /** The court layouts' drawings: on any of them the steps are the same (#151, #152, #153). */
+  const CourtDrawing = layout ? COURT_DRAWINGS[layout] : undefined;
+  const onCourt = CourtDrawing !== undefined;
   /**
    * Courts' court is small enough to stay on screen after a save, above the next Match (#153), but
    * not with the Recording for line or an Invite in the Saved note too: then it waits, as on Court.
    */
-  const noteHasInvite = justSaved !== null && !isGuest && justSaved.newPlayers.length > 0;
-  const courtStays = layout === "courts" && !canRecordForOthers && !noteHasInvite;
+  const courtStays = layout === "courts" && !canRecordForOthers && !(justSaved && noteGivesInvites(justSaved.newPlayers, !isGuest));
 
   // ---------------------------------------------------------------------------
   // Loading
@@ -751,7 +755,7 @@ export default function EnterPage() {
           />
         )}
 
-        {onCourt ? (
+        {CourtDrawing ? (
           // After a save, the empty court waits for the next Match, so the note, the picks and the button
           // fit; Courts' court stays, nothing glowing, and a tapped empty spot starts the next Match there.
           nextMatch && !courtStays ? (
@@ -759,8 +763,8 @@ export default function EnterPage() {
           ) : (
             <CourtDrawing
               draft={draft}
-              filling={nextMatch ? -1 : slot}
-              onSpot={nextMatch ? startAtSpot : setSpotFocus}
+              filling={justSaved ? -1 : slot}
+              onSpot={justSaved ? startAtSpot : setSpotFocus}
               onClearSlot={clearName}
               onChangeScore={changeTheScore}
             >

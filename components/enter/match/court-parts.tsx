@@ -26,7 +26,7 @@ export function courtState(draft: Draft) {
 /** What a court drawing gets from the page: Court, Baseline and Courts take the same props, so any can be drawn. */
 export interface CourtDrawingProps {
   draft: Draft;
-  /** The spot being filled: -1 when all four are in. */
+  /** The spot being filled: -1 when none is, with all four in or, on Courts, after a save. */
   filling: number;
   /** An empty spot was tapped: it's the one filled next. */
   onSpot: (slot: number) => void;

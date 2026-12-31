@@ -2926,7 +2926,7 @@ describe("The Courts layout for a Player: their one court (#153)", () => {
     expect(within(box).getByText("11")).toHaveClass("text-(--em-act-text)");
     expect(within(box).getByText("7")).toHaveClass("text-(--em-sub)");
     expect(screen.getByTestId("courts-mark-1")).toHaveTextContent("W");
-    expect(screen.getByTestId("courts-mark-1")).toHaveClass("h-[22px]", "w-[22px]", "bg-(--em-won)");
+    expect(screen.getByTestId("courts-mark-1")).toHaveClass("h-[22px]", "w-[22px]", "text-[13px]", "bg-(--em-won)");
     expect(screen.getByTestId("courts-mark-2")).toHaveTextContent("L");
     expect(screen.getByTestId("courts-mark-2")).toHaveClass("bg-(--em-lost)");
     expect(court()).toHaveClass("h-[150px]");

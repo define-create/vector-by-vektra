@@ -10,6 +10,9 @@ import { errorBox, filled, focus, textLink } from "./ui";
 // After a save in Steps or Tray (#150) there's no Saved screen: the entry screen stays, with the
 // Saved note and Next Match? at its top, and Other Players as its main button.
 
+/** Whether the Saved note gives Invites: a line for each new Player, unless a Guest saved it. */
+export const noteGivesInvites = (newPlayers: NewPlayer[], invites: boolean) => invites && newPlayers.length > 0;
+
 /**
  * "Saved · beat Lee & Sam 11–7" with Undo. A line for each Player new to Vector offers their Invite,
  * unless `invites` is off (a Guest can't make one). Screen readers hear it from SavedStatus.
@@ -48,7 +51,7 @@ export function SavedNote({
             </button>
           )}
         </div>
-        {invites &&
+        {noteGivesInvites(newPlayers, invites) &&
           newPlayers.map((p) => (
             // One line when it fits; otherwise the Invite goes under the words.
             <div key={p.id} className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-(--em-edge) pt-2">
