@@ -166,7 +166,7 @@ export default async function MatchPage({
   // score changes. Its Recorder accepts it on the day; after that an Admin settles it.
   const disputeNotice = dispute && (() => {
     const raisedByYou = dispute.raisedByUserId === session.user.id;
-    const { said, score } = disputeSays(match, dispute.teams, raisedByYou);
+    const { said, score } = disputeSays(match, dispute.teams, raisedByYou ? "You say" : "They say");
     const settles = !recorderCanFix
       ? "An Admin settles it."
       : youCanAccept

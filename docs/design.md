@@ -517,4 +517,4 @@ These styles are new or changed from before:
 - **What needs the Player, on Home:**
   - before: the Disputes card, which opened to three lists (on Matches you recorded, raised by you, settled in the last 7 days) with a "new" badge and Clear; the Guest Admin's email ask titled "Keep the Club if you lose this phone";
   - now: notices at the top of Home: a Warning notice for each Dispute the Recorder can still accept, with Accept and "See the Match", and a Done notice once for each settled Dispute. The email ask's title is "Add your email", everywhere it shows. A Dispute you raised shows as the Disputed mark on its Match row until it's settled.
-  - **New:** "See the Match", a quiet action in zinc-300 beside Accept.
+  - **In use:** a second quiet action in zinc-300 beside a green one, "See the Match", as Buttons already allows; no new style.

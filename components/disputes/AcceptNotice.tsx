@@ -16,7 +16,7 @@ export function AcceptNotice({
   title,
   disputeId,
   label,
-  then,
+  secondAction,
   onSettled,
   children,
 }: {
@@ -25,7 +25,7 @@ export function AcceptNotice({
   /** "Accept 7–11". */
   label: string;
   /** A quiet action after Accept. */
-  then?: ReactNode;
+  secondAction?: ReactNode;
   onSettled: (settled: Extract<SettleReply, { kind: "settled" }>) => void;
   /** The notice's words. */
   children: ReactNode;
@@ -38,7 +38,7 @@ export function AcceptNotice({
   );
   return (
     <>
-      <Notice kind="warning" title={title} actions={then ? [acceptButton, then] : [acceptButton]}>
+      <Notice kind="warning" title={title} actions={secondAction ? [acceptButton, secondAction] : [acceptButton]}>
         {children}
       </Notice>
       <AcceptProblems duplicate={duplicate} {...problems} />

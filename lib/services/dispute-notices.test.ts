@@ -98,14 +98,14 @@ describe("a settled Dispute", () => {
   it("says whose Dispute it was and how it ended", async () => {
     const { settled: notices } = await read(
       settled("adjusted", "adjusted", { correction: corrected }),
-      settled("removed", "adjusted", {}, { voidedAt: new Date("2026-12-18T16:00:00Z") }),
+      settled("voided", "adjusted", {}, { voidedAt: new Date("2026-12-18T16:00:00Z") }),
       settled("rejected", "rejected"),
       settled("already-right", "accepted"),
       settled("expired", "expired", { settledByUserId: null }),
     );
     expect(notices).toEqual([
       { disputeId: "adjusted", title: "Lee Ortiz's Dispute is settled", words: "The Match is now Kit & Lee beat Jo & Riley 11–7." },
-      { disputeId: "removed", title: "Lee Ortiz's Dispute is settled", words: "An Admin made the Match Void." },
+      { disputeId: "voided", title: "Lee Ortiz's Dispute is settled", words: "An Admin made the Match Void." },
       { disputeId: "rejected", title: "Lee Ortiz's Dispute is settled", words: "The Match stays as recorded." },
       { disputeId: "already-right", title: "Lee Ortiz's Dispute is settled", words: "The Match stays as recorded." },
       {

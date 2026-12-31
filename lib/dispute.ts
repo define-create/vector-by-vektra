@@ -49,8 +49,8 @@ export function lastDayToDispute(matchDate: Date): Date {
 
 type Games = { team1Score: number; team2Score: number }[];
 
-/** A recorded Match: its Players' Teams, and its Games. */
-export interface RecordedMatch {
+/** A Match as recorded: its Players' Teams, and its Games. */
+export interface MatchAsRecorded {
   participants: { team: number; playerId: string }[];
   games: Games;
 }
@@ -72,9 +72,10 @@ export function shownFirst(games: Games): { team: 1 | 2; lead: number } {
  * stay where they were; and the score proposed alone, "7–11", for its Accept button.
  */
 export function disputeSays(
-  match: RecordedMatch,
+  match: MatchAsRecorded,
   teams: [ProposedTeam, ProposedTeam],
-  raisedByYou: boolean,
+  /** "You say" to the Player who disputes it. */
+  opening: "You say" | "They say",
 ): { said: string; score: string } {
   const first = shownFirst(match.games).team;
   const ids = (team: number) => match.participants.filter((p) => p.team === team).map((p) => p.playerId);
@@ -82,7 +83,7 @@ export function disputeSays(
   const recorded = match.games
     .map((g) => (first === 1 ? `${g.team1Score}–${g.team2Score}` : `${g.team2Score}–${g.team1Score}`))
     .join(", ");
-  const said = `${raisedByYou ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recorded}` : ""}.`;
+  const said = `${opening} ${proposal.text}${proposal.samePlayers ? `, not ${recorded}` : ""}.`;
   return { said, score: proposal.score };
 }
 

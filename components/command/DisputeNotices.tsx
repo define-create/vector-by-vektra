@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Notice } from "@/components/Notice";
 import { ButtonLink } from "@/components/Button";
 import { AcceptNotice } from "@/components/disputes/AcceptNotice";
-import type { DisputeNotices as Notices } from "@/lib/services/dispute-notices";
+import type { DisputeNoticeData } from "@/lib/services/dispute-notices";
 
 /**
  * Disputes at the top of Home (#141): a Warning notice for each one its Recorder can still accept,
@@ -13,7 +13,7 @@ import type { DisputeNotices as Notices } from "@/lib/services/dispute-notices";
  * noted as seen as soon as they're on screen, and stay until closed or Home is left. Accepting
  * one stays on Home, says so in a Done notice, and refreshes Home.
  */
-export function DisputeNotices({ toAccept, settled, asOf }: Notices) {
+export function DisputeNotices({ toAccept, settled, asOf }: DisputeNoticeData) {
   const router = useRouter();
   const [accepted, setAccepted] = useState<string | null>(null);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -43,7 +43,7 @@ export function DisputeNotices({ toAccept, settled, asOf }: Notices) {
           title={d.title}
           disputeId={d.disputeId}
           label={d.accept}
-          then={
+          secondAction={
             <ButtonLink key="see" kind="quiet" small muted href={`/match/${d.matchId}?from=home`}>
               See the Match
             </ButtonLink>

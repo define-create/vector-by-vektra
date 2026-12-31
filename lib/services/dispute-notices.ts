@@ -4,14 +4,15 @@
  * it hasn't seen yet.
  */
 
+import type { DisputeStatus } from "@/app/generated/prisma/client";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { disputeSays } from "@/lib/dispute";
 import { prisma } from "@/lib/db";
 import { DISPUTE_ON_MATCH_SELECT, MATCH_RESULT_SELECT, matchResult, toDisputeOnMatch } from "@/lib/services/disputes";
-import { startOfClubDay, startOfClubDayBefore } from "@/lib/time/club-day";
+import { startOfClubDayBefore } from "@/lib/time/club-day";
 
-/** A settled Dispute's notice waits this many Club Days for a visit to Home, at most. */
-export const SETTLED_DAYS = 7;
+/** A settled Dispute's notice waits this many Club Days for a visit to Home, at most, as the Disputes card's list did. */
+const SETTLED_DAYS = 7;
 
 /** A Warning notice, for the Recorder: "Lee Ortiz disputes a score", with Accept and "See the Match". */
 export interface DisputeToAccept {
@@ -30,20 +31,20 @@ export interface SettledDispute {
   words: string;
 }
 
-export interface DisputeNotices {
+export interface DisputeNoticeData {
   toAccept: DisputeToAccept[];
   settled: SettledDispute[];
   /** ISO time they were read: seeing them marks what was settled by then as seen. */
   asOf: string;
 }
 
-export async function getDisputeNotices(userId: string, now: Date = new Date()): Promise<DisputeNotices> {
+export async function getDisputeNotices(userId: string, now: Date = new Date()): Promise<DisputeNoticeData> {
   const account = await prisma.user.findUnique({ where: { id: userId }, select: { disputesSeenAt: true } });
   const rows = await prisma.dispute.findMany({
     where: {
       OR: [
-        // Its Recorder accepts it until midnight on the day they recorded it.
-        { status: "open", match: { enteredByUserId: userId, voidedAt: null, createdAt: { gte: startOfClubDay(now) } } },
+        // Open on a Match the Account recorded; whether it can still accept it is checked below.
+        { status: "open", match: { enteredByUserId: userId, voidedAt: null } },
         {
           status: { not: "open" },
           settledAt: { gte: startOfClubDayBefore(now, SETTLED_DAYS) },
@@ -76,14 +77,14 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
     .map((row): SettledDispute => ({
       disputeId: row.id,
       title: row.raisedByUserId === userId ? "Your Dispute is settled" : `${row.raisedBy.displayName}'s Dispute is settled`,
-      words: settledWords(row.status, row.correction && matchResult(row.correction), row.match.voidedAt !== null),
+      words: settledWords(row.status as Exclude<DisputeStatus, "open">, row.correction && matchResult(row.correction), row.match.voidedAt !== null),
     }));
 
   const toAccept = rows
     .filter((row) => row.status === "open" && isCorrectionWindowOpen(row.match.createdAt, now))
     .map((row): DisputeToAccept => {
       const dispute = toDisputeOnMatch(row);
-      const { said, score } = disputeSays(row.match, dispute.teams, false);
+      const { said, score } = disputeSays(row.match, dispute.teams, "They say");
       return {
         disputeId: dispute.id,
         matchId: row.match.id,
@@ -96,7 +97,7 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
 }
 
 /** How a settled Dispute ended. A corrected Match is the original Voided, so only a Void without a correction is said. */
-function settledWords(status: string, correction: string | null, voided: boolean): string {
+function settledWords(status: Exclude<DisputeStatus, "open">, correction: string | null, voided: boolean): string {
   if (correction) return `The Match is now ${correction}.`;
   if (status === "expired") return "Nobody settled it in time, so the Match stays as recorded.";
   if (status === "adjusted" && voided) return "An Admin made the Match Void.";
