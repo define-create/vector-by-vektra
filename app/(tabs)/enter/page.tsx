@@ -66,6 +66,7 @@ import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import CourtView from "@/components/enter/match/CourtView";
+import BaselineView from "@/components/enter/match/BaselineView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
@@ -92,8 +93,9 @@ import {
 // Recorder switches between at any time without losing what's filled in:
 // Steps, one question per screen under a summary line that builds the Match;
 // Tray, the Match card on top with names and scores in a bottom panel; or
-// Court, the Match on a court from above (#151). Then the finished Match as two
-// large blocks, or in Court, on the court. It saves through POST /api/matches
+// Court, the Match on a court from above (#151); or Baseline, the same court
+// seen from your baseline (#152). Then the finished Match as two large blocks,
+// or in Court and Baseline, on the court. It saves through POST /api/matches
 // as a batch of one, and the screen stays, with the Saved note and the next
 // Match in one tap at its top (#150); a few cases still show Saved.
 //
@@ -186,6 +188,9 @@ export default function EnterPage() {
    * else (#151); null until the recent Players say which.
    */
   const layout: Layout | null = keptLayout ?? (recent ? (recent.newPlayer ? "court" : "steps") : null);
+  /** Court and Baseline work the same way, on a court drawn from above or from your baseline (#152). */
+  const onCourt = layout === "court" || layout === "baseline";
+  const CourtDrawing = layout === "baseline" ? BaselineView : CourtView;
 
   // ---------------------------------------------------------------------------
   // Loading
@@ -362,9 +367,9 @@ export default function EnterPage() {
     }
   }
 
-  /** A name picked: in Court into the glowing spot, otherwise into the first empty slot. */
+  /** A name picked: on a court into the glowing spot, otherwise into the first empty slot. */
   function pick(player: DraftPlayer) {
-    change((d) => (layout === "court" ? fillSlot(d, targetSlot(d, spotFocus), player) : fillNext(d, player)));
+    change((d) => (onCourt ? fillSlot(d, targetSlot(d, spotFocus), player) : fillNext(d, player)));
     setSpotFocus(null);
     setSheet(null);
   }
@@ -545,8 +550,8 @@ export default function EnterPage() {
   /** Opens the Roster straight from the names; null for No Event, or until it has loaded. */
   const openRoster = roster ? () => setSheet("roster") : null;
 
-  /** The slot the next name fills: in Court the glowing spot, otherwise the first empty slot. */
-  const slot = layout === "court" ? targetSlot(draft, spotFocus) : nextSlot(draft);
+  /** The slot the next name fills: on a court the glowing spot, otherwise the first empty slot. */
+  const slot = onCourt ? targetSlot(draft, spotFocus) : nextSlot(draft);
   // With nobody to pick, each place's name field is already open (#100). After
   // the first name is in, the next field takes the focus, ready for typing.
   const typedOne = draft.slots.some((p) => p !== null && p.kind !== "me");
@@ -730,12 +735,12 @@ export default function EnterPage() {
           />
         )}
 
-        {layout === "court" ? (
+        {onCourt ? (
           // After a save, the empty court waits for the next Match, so the note, the picks and the button fit.
           (nextMatch ?? (
-            <CourtView draft={draft} filling={slot} onSpot={setSpotFocus} onClearSlot={clearName} onChangeScore={changeTheScore}>
+            <CourtDrawing draft={draft} filling={slot} onSpot={setSpotFocus} onClearSlot={clearName} onChangeScore={changeTheScore}>
               {!finished && askNext(true)}
-            </CourtView>
+            </CourtDrawing>
           ))
         ) : finished ? (
           <FinishedMatch

@@ -15,7 +15,7 @@ import type { RecordingFor } from "@/lib/enter/draft";
 
 export type Scheme = "dark" | "light";
 /** Enter Match's layouts, in the picker's order: a new layout is a value here and its card in the picker (#147). */
-export const LAYOUT_VALUES = ["steps", "tray", "court"] as const;
+export const LAYOUT_VALUES = ["steps", "tray", "court", "baseline"] as const;
 export type Layout = (typeof LAYOUT_VALUES)[number];
 
 const EVENT_KEY = "vector.enter.event";

@@ -52,6 +52,25 @@ const courtDrawing = (
   </>
 );
 
+/** The court from your baseline: in perspective, the net standing up with the score on it, the far names smaller. */
+const baselineDrawing = (
+  <>
+    <polygon points="54,6 106,6 154,97 6,97" className={`fill-(--em-court) ${courtLine} [stroke-linejoin:round]`} />
+    <polygon points="40,34 120,34 134,62 26,62" className="fill-(--em-kitchen)" />
+    <line x1={80} y1={6} x2={80} y2={34} className="stroke-(--em-court-line) stroke-[1.2]" />
+    <line x1={80} y1={62} x2={80} y2={97} className={courtLine} />
+    {Array.from({ length: 15 }, (_, i) => 38 + i * 6).map((x) => (
+      <line key={x} x1={x} y1={38} x2={x} y2={47} className="stroke-(--em-court-line) stroke-[0.8] opacity-70" />
+    ))}
+    <line x1={33} y1={38} x2={127} y2={38} className="stroke-(--em-court-line) stroke-[2.5]" />
+    {rect(70, 31, 20, 22, 3, `fill-(--em-bg) ${courtLine}`)}
+    {rect(60, 17, 16, 6, 3, ink)}
+    {rect(84, 17, 16, 6, 3, ink)}
+    {rect(26, 74, 40, 11, 5.5, ink)}
+    {rect(94, 74, 40, 11, 5.5, "fill-none stroke-(--em-act-text) stroke-2 [stroke-dasharray:3_2]")}
+  </>
+);
+
 interface LayoutCardEntry {
   name: string;
   line: string;
@@ -63,6 +82,7 @@ const CARDS: Record<Layout, LayoutCardEntry> = {
   steps: { name: "Steps", line: "One question at a time", drawing: stepsDrawing },
   tray: { name: "Tray", line: "The Match on top, names below", drawing: trayDrawing },
   court: { name: "Court", line: "The Match on a court, from above", drawing: courtDrawing },
+  baseline: { name: "Baseline", line: "The court as you see it from your baseline", drawing: baselineDrawing },
 };
 
 export const layoutName = (layout: Layout) => CARDS[layout].name;

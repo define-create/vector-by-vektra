@@ -68,6 +68,8 @@ describe("the layout", () => {
     expect(loadLayout()).toBe("court");
     saveLayout("steps");
     expect(loadLayout()).toBe("steps");
+    saveLayout("baseline");
+    expect(loadLayout()).toBe("baseline");
   });
 
   it("reads a layout it doesn't know as no pick", () => {

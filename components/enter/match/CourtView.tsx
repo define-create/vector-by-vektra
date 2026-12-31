@@ -1,8 +1,8 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { isFixed, nextSlot, resultLine, spotLabel, teamNames, winner, type Draft, type Team } from "@/lib/enter/draft";
-import { PlusIcon } from "@/components/VectorIcons";
+import type { Draft, Team } from "@/lib/enter/draft";
+import { CourtSpot, ResultBelow, courtState, scoreLabel, teamOf } from "./court-parts";
 import { focus } from "./ui";
 
 /**
@@ -11,7 +11,8 @@ import { focus } from "./ui";
  * glows. Once the score is in, it sits on the net, each kitchen has its Team's W or L, the winners'
  * half glows and the losers' names fade, and the result line goes below the court. Once the four
  * are in, the service boxes are shorter, so the score in one tap fits under the court. What's asked
- * next (the names or the score) comes in as `children`, under the court.
+ * next (the names or the score) comes in as `children`, under the court. Baseline (#152) works the
+ * same way, drawn from your baseline.
  */
 export default function CourtView({
   draft,
@@ -32,66 +33,24 @@ export default function CourtView({
   children?: ReactNode;
 }) {
   /** 80px service boxes while names go in, 48px once the four are in. */
-  const fourIn = nextSlot(draft) === -1;
-  /** The score is on the court only while all four are in: a cleared name takes it off until the fourth is back. */
-  const scored = fourIn && draft.scores[0] !== null && draft.scores[1] !== null;
-  const w = scored ? winner(draft) : null;
-  /** Whether a Team won: null until there's a winner on the court. */
-  const won = (team: Team) => (w === null || w === "tie" ? null : w === team);
+  const { fourIn, scored, won } = courtState(draft);
 
-  const spot = (slot: number) => {
-    const p = draft.slots[slot];
-    let inner: ReactNode;
-    if (!p) {
-      const label = spotLabel(draft, slot);
-      const on = slot === filling;
-      inner = (
-        <button
-          type="button"
-          aria-label={`${label}, ${on ? "being filled" : "empty"}`}
-          onClick={() => onSpot(slot)}
-          className={[
-            "inline-flex h-10 max-w-full items-center gap-1 rounded-full border-2 bg-(--em-court) px-3.5 text-[15px] font-bold",
-            on
-              ? "border-solid border-(--em-act-text) text-(--em-act-text) shadow-[0_0_0_5px_var(--em-glow)]"
-              : "border-dashed border-(--em-court-line) opacity-90",
-            focus,
-          ].join(" ")}
-        >
-          <PlusIcon size={16} />
-          <span className="truncate">{label}</span>
-        </button>
-      );
-    } else {
-      const faded = won(slot < 2 ? 0 : 1) === false ? "opacity-50" : "";
-      const name = (
-        <>
-          <span className="block truncate text-[19px] font-extrabold">{p.name}</span>
-          {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
-        </>
-      );
-      inner = isFixed(draft, slot) ? (
-        <span className={`block max-w-full text-center ${faded}`}>{name}</span>
-      ) : (
-        <button
-          type="button"
-          aria-label={`Clear ${p.name}`}
-          onClick={() => onClearSlot(slot)}
-          className={`flex min-h-11 max-w-full min-w-11 flex-col justify-center text-center ${faded} ${focus}`}
-        >
-          {name}
-        </button>
-      );
-    }
-    return (
-      <div
-        data-testid={`court-spot-${slot}`}
-        className={`flex min-w-0 flex-1 items-center justify-center px-2 ${slot % 2 === 1 ? "border-l-2 border-(--em-court-line)" : ""}`}
-      >
-        {inner}
-      </div>
-    );
-  };
+  const spot = (slot: number) => (
+    <div
+      data-testid={`court-spot-${slot}`}
+      className={`flex min-w-0 flex-1 items-center justify-center px-2 ${slot % 2 === 1 ? "border-l-2 border-(--em-court-line)" : ""}`}
+    >
+      <CourtSpot
+        draft={draft}
+        slot={slot}
+        filling={filling}
+        faded={won(teamOf(slot)) === false}
+        nameSize="text-[19px]"
+        onSpot={onSpot}
+        onClearSlot={onClearSlot}
+      />
+    </div>
+  );
 
   const service = (left: number, right: number) => (
     <div className={`flex ${fourIn ? "h-12" : "h-20"}`}>
@@ -137,10 +96,6 @@ export default function CourtView({
     </span>
   );
 
-  const line = scored ? resultLine(draft) : null;
-  /** The winners' points first, in emerald at the end of the result line. */
-  const score = w === 0 || w === 1 ? `${draft.scores[w]}–${draft.scores[w === 0 ? 1 : 0]}` : "";
-
   return (
     <>
       <div
@@ -157,7 +112,7 @@ export default function CourtView({
         {scored && (
           <button
             type="button"
-            aria-label={`Change the score: ${teamNames(draft, 0, " and ")} ${draft.scores[0]}, ${teamNames(draft, 1, " and ")} ${draft.scores[1]}`}
+            aria-label={scoreLabel(draft)}
             onClick={onChangeScore}
             className={`absolute ${fourIn ? "top-12" : "top-20"} left-1/2 flex h-[82px] w-[70px] -translate-x-1/2 flex-col justify-center rounded-[14px] border-2 border-(--em-court-line) bg-(--em-bg) ${focus}`}
           >
@@ -167,19 +122,7 @@ export default function CourtView({
           </button>
         )}
       </div>
-      {scored && (
-        <>
-          {line && (
-            <p className="mt-1 text-center text-[22px] leading-[1.3] font-extrabold">
-              {line.slice(0, line.length - score.length)}
-              <span className="text-(--em-act-text)">{score}</span>
-            </p>
-          )}
-          <p className="text-center text-[15px] text-(--em-sub)">
-            {line ? "Tap a name or the score to change it" : "Scores can't be level. Tap the score to change it."}
-          </p>
-        </>
-      )}
+      {scored && <ResultBelow draft={draft} />}
       {children}
     </>
   );

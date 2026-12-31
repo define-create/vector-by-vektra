@@ -1,0 +1,123 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { isFixed, nextSlot, resultLine, spotLabel, teamNames, winner, type Draft, type Team } from "@/lib/enter/draft";
+import { PlusIcon } from "@/components/VectorIcons";
+import { focus } from "./ui";
+
+/**
+ * What the court layouts share (#151, #152): Court draws the court from above and Baseline from
+ * your baseline, but their spots, their score and the result line under the court work the same.
+ */
+
+/** Where a Match stands on a court. */
+export function courtState(draft: Draft) {
+  /** All four names are in: the court is shorter, so the score fits under it. */
+  const fourIn = nextSlot(draft) === -1;
+  /** The score is on the court only while all four are in: a cleared name takes it off until the fourth is back. */
+  const scored = fourIn && draft.scores[0] !== null && draft.scores[1] !== null;
+  const w = scored ? winner(draft) : null;
+  /** Whether a Team won: null until there's a winner on the court. */
+  const won = (team: Team) => (w === null || w === "tie" ? null : w === team);
+  return { fourIn, scored, w, won };
+}
+
+/** The Team a court spot belongs to: slots 0 and 1 are yours, 2 and 3 theirs. */
+export const teamOf = (slot: number): Team => (slot < 2 ? 0 : 1);
+
+/**
+ * A spot on a court: a Player's name, which clears it when tapped, or an empty dashed pill, which
+ * makes it the spot being filled. The spot being filled glows. Each is a tap target at least 44px
+ * each way, the pill inside it. Baseline's far spots are smaller: 16px names and 36px pills.
+ */
+export function CourtSpot({
+  draft,
+  slot,
+  filling,
+  faded,
+  nameSize,
+  far = false,
+  onSpot,
+  onClearSlot,
+}: {
+  draft: Draft;
+  slot: number;
+  filling: number;
+  /** The spot's Team lost: its name fades to half. */
+  faded: boolean;
+  nameSize: "text-[16px]" | "text-[19px]" | "text-[20px]";
+  far?: boolean;
+  onSpot: (slot: number) => void;
+  onClearSlot: (slot: number) => void;
+}) {
+  const p = draft.slots[slot];
+  if (!p) {
+    const label = spotLabel(draft, slot);
+    const on = slot === filling;
+    return (
+      <button
+        type="button"
+        aria-label={`${label}, ${on ? "being filled" : "empty"}`}
+        onClick={() => onSpot(slot)}
+        className={`inline-flex min-h-11 max-w-full min-w-11 items-center justify-center rounded-full ${focus}`}
+      >
+        <span
+          className={[
+            "inline-flex max-w-full items-center gap-1 rounded-full border-2 bg-(--em-court) font-bold",
+            far ? "h-9 px-2.5 text-[14px]" : "h-10 px-3.5 text-[15px]",
+            on
+              ? "border-solid border-(--em-act-text) text-(--em-act-text) shadow-[0_0_0_5px_var(--em-glow)]"
+              : "border-dashed border-(--em-court-line) opacity-90",
+          ].join(" ")}
+        >
+          <PlusIcon size={far ? 15 : 16} />
+          <span className="truncate">{label}</span>
+        </span>
+      </button>
+    );
+  }
+  const fade = faded ? "opacity-50" : "";
+  const name = (
+    <>
+      <span className={`block truncate ${nameSize} font-extrabold`}>{p.name}</span>
+      {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
+    </>
+  );
+  return isFixed(draft, slot) ? (
+    <span className={`block max-w-full text-center ${fade}`}>{name}</span>
+  ) : (
+    <button
+      type="button"
+      aria-label={`Clear ${p.name}`}
+      onClick={() => onClearSlot(slot)}
+      className={`flex min-h-11 max-w-full min-w-11 flex-col justify-center text-center ${fade} ${focus}`}
+    >
+      {name}
+    </button>
+  );
+}
+
+/** The score box's name for screen readers: both Teams' points. */
+export const scoreLabel = (draft: Draft) =>
+  `Change the score: ${teamNames(draft, 0, " and ")} ${draft.scores[0]}, ${teamNames(draft, 1, " and ")} ${draft.scores[1]}`;
+
+/** Under the court once the score is in: the result line with the score in emerald, and how to change it. */
+export function ResultBelow({ draft }: { draft: Draft }): ReactNode {
+  const w = winner(draft);
+  const line = resultLine(draft);
+  /** The winners' points first, in emerald at the end of the result line. */
+  const score = w === 0 || w === 1 ? `${draft.scores[w]}–${draft.scores[w === 0 ? 1 : 0]}` : "";
+  return (
+    <>
+      {line && (
+        <p className="mt-1 text-center text-[22px] leading-[1.3] font-extrabold">
+          {line.slice(0, line.length - score.length)}
+          <span className="text-(--em-act-text)">{score}</span>
+        </p>
+      )}
+      <p className="text-center text-[15px] text-(--em-sub)">
+        {line ? "Tap a name or the score to change it" : "Scores can't be level. Tap the score to change it."}
+      </p>
+    </>
+  );
+}
