@@ -68,7 +68,7 @@ import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
 import TodaySheet from "@/components/enter/match/TodaySheet";
 import LayoutSheet from "@/components/enter/match/LayoutSheet";
-import { NextMatch, SavedNote } from "@/components/enter/match/AfterSave";
+import { NextMatch, SavedNote, SavedStatus } from "@/components/enter/match/AfterSave";
 import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
@@ -334,12 +334,7 @@ export default function EnterPage() {
       const undone = data.matches?.find((m) => m.id === matchId);
       if (!res.ok || !undone) return data.message ? `${FAILED} ${data.message}` : FAILED;
       dropFromToday([matchId]);
-      setJustSaved(null);
-      setDraft(draftFromSaved(undone, myName));
-      setScoreFocus(null);
-      setPadOpen(false);
-      setDuplicate(null);
-      setSubmitError(null);
+      startNext(draftFromSaved(undone, myName));
       setSheet(null);
       return null;
     } catch {
@@ -415,15 +410,13 @@ export default function EnterPage() {
         showSaved(next);
         return;
       }
+      startNext(blankDraft(recordingFor, myName));
       setJustSaved({
         matchId: data.matches?.[0]?.id ?? null,
         line: savedLine(draft) ?? "",
         newPlayers,
         picks: nextPicks(draft, newPlayers),
       });
-      setDraft(blankDraft(recordingFor, myName));
-      setScoreFocus(null);
-      setPadOpen(false);
       afterSaving(savedEvent);
     } catch {
       setSubmitError("Network error — please try again");
@@ -437,13 +430,14 @@ export default function EnterPage() {
    * Club, a Guest's offer to add an email, and a New Player's first Match, whose Done opens the slides.
    */
   function keepsSavedScreen(next: Saved): boolean {
-    return (
-      next.typed ||
-      next.clubStarted !== null ||
-      (isGuest && !wasAddEmailOffered()) ||
-      (next.matchesToRating > 0 && !wereSlidesSeen())
-    );
+    return next.typed || next.clubStarted !== null || emailOfferDue() || slidesDue(next.matchesToRating);
   }
+
+  /** A Guest is offered to add an email once, on Saved after their first Match (#63). */
+  const emailOfferDue = () => isGuest && !wasAddEmailOffered();
+
+  /** A New Player's first Done opens the slides, once on this phone (#102). */
+  const slidesDue = (matchesToRating: number) => matchesToRating > 0 && !wereSlidesSeen();
 
   /** The Event just used stays for the rest of the Club Day, and everyone recorded has joined its Roster. */
   function afterSaving(savedEvent: string | null) {
@@ -453,7 +447,7 @@ export default function EnterPage() {
   }
 
   function showSaved(next: Saved) {
-    if (isGuest && !wasAddEmailOffered()) {
+    if (emailOfferDue()) {
       noteAddEmailOffered();
       setOfferEmail(true);
     }
@@ -609,7 +603,7 @@ export default function EnterPage() {
           className={ghostButton}
           onClick={(e) => {
             // A New Player's first Done opens the slides, once on this phone (#102).
-            if (saved.matchesToRating > 0 && !wereSlidesSeen()) {
+            if (slidesDue(saved.matchesToRating)) {
               e.preventDefault();
               noteSlidesSeen();
               setSlidesOpen(true);
@@ -650,6 +644,7 @@ export default function EnterPage() {
           onScheme={flipScheme}
         />
         {canRecordForOthers && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
+        <SavedStatus line={justSaved?.line ?? null} />
         {justSaved && (
           <SavedNote
             matchId={justSaved.matchId}

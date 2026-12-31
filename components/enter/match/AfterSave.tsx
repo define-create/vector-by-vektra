@@ -3,7 +3,7 @@
 import { teamNames, type NextPick } from "@/lib/enter/draft";
 import type { NewPlayer } from "@/lib/services/match-batch";
 import InviteButton from "@/components/players/InviteButton";
-import { ArrowsExchangeIcon, CircleCheckIcon, RepeatIcon, UserPlusIcon } from "@/components/VectorIcons";
+import { ArrowsExchangeIcon, CircleCheckIcon, RepeatIcon, UserPlusIcon, type VectorIcon } from "@/components/VectorIcons";
 import { useUndo } from "./useUndo";
 import { errorBox, filled, focus, textLink } from "./ui";
 
@@ -11,8 +11,8 @@ import { errorBox, filled, focus, textLink } from "./ui";
 // Saved note and Next Match? at its top, and Other Players as its main button.
 
 /**
- * "Saved · beat Lee & Sam 11–7" with Undo, which screen readers hear as it appears. A line for each
- * Player new to Vector offers their Invite, unless `invites` is off (a Guest can't make one).
+ * "Saved · beat Lee & Sam 11–7" with Undo. A line for each Player new to Vector offers their Invite,
+ * unless `invites` is off (a Guest can't make one). Screen readers hear it from SavedStatus.
  */
 export function SavedNote({
   matchId,
@@ -32,7 +32,7 @@ export function SavedNote({
   const { undoing, undoError, undo } = useUndo(onUndo);
   return (
     <>
-      <div role="status" className="flex-none rounded-2xl border-2 border-(--em-act) px-3 py-2.5">
+      <div data-testid="saved-note" className="flex-none rounded-2xl border-2 border-(--em-act) px-3 py-2.5">
         <div className="flex items-center gap-2.5">
           <CircleCheckIcon size={22} className="flex-none text-(--em-act-text)" />
           <span className="min-w-0 flex-1 truncate text-[16px] font-bold">Saved · {line}</span>
@@ -74,6 +74,20 @@ export function SavedNote({
   );
 }
 
+/**
+ * What screen readers hear as the Saved note appears: a status line that is there before the save,
+ * since one added with its words already in it isn't always read out.
+ */
+export function SavedStatus({ line }: { line: string | null }) {
+  return (
+    <p role="status" className="sr-only">
+      {line === null ? "" : `Saved · ${line}`}
+    </p>
+  );
+}
+
+const PICK_ICON: Record<NextPick["name"], VectorIcon> = { "Same four": RepeatIcon, "Swap partners": ArrowsExchangeIcon };
+
 /** Next Match? with a row for each quick pick; one tap fills in the four. */
 export function NextMatch({ picks, onPick }: { picks: NextPick[]; onPick: (pick: NextPick) => void }) {
   return (
@@ -81,7 +95,7 @@ export function NextMatch({ picks, onPick }: { picks: NextPick[]; onPick: (pick:
       <h2 className="mt-1 text-[21px] leading-[1.15] font-extrabold">Next Match?</h2>
       {picks.map((pick, i) => {
         const teams = `${teamNames(pick.draft, 0)} vs ${teamNames(pick.draft, 1)}`;
-        const Icon = pick.name === "Same four" ? RepeatIcon : ArrowsExchangeIcon;
+        const Icon = PICK_ICON[pick.name];
         return (
           <button
             key={i}

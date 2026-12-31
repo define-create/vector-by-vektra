@@ -393,6 +393,7 @@ There's no Saved screen. The entry screen stays, with these at the top:
 - **The Saved note:** a 2px emerald-500 edge, 16px corners, a 22px circle-check, "Saved · beat Lee & Sam 11–7" (16px bold, cut short with "…") and **Undo** (16px bold emerald). When the Match has a new Player, their Invite goes below a line in the note: a user-plus, "Sam is new to Vector" and "Give Sam their Invite", with the Player's whole Nickname; when the line is too long for one row, the Invite goes under the words. After a Round, the note says "Round 1 saved · 3 Matches".
 - **Next Match?** (21px extrabold), then a row for each quick pick: Same four, and Swap partners both ways. Each row is 58px tall, with 14px corners, the edge and the fill. It has the pick's name in the Label style, the two Teams (17px bold, cut short with "…"), and an emerald icon at its end (repeat, or arrows-exchange). One tap fills the four.
 - **Other Players** is the main button, at the bottom. It starts a new Match with you in it.
+- **Undo** that fails says why under the note, in the error box, with the Today sheet's words, and the note stays. Switching Recording for starts the next Match, so the note and Next Match? go.
 - **In Tray,** Next Match? is in the panel, and the empty Match card waits until the next Match starts, so the note, the picks and the button fit the phone.
 
 A typed round, a first Match that starts a Club, a Guest's offer to add an email, and the slides after a New Player's first Match keep the Saved screen until they are reviewed.
