@@ -1,4 +1,4 @@
-import { ButtonLink } from "@/components/Button";
+import { SectionLabel } from "@/components/SectionLabel";
 import { MatchList, NO_MATCHES_YET } from "@/components/command/MatchList";
 import { NO_MARKS, markedOnTop, type MatchMarks } from "@/lib/match-marks";
 import { type LastMatch } from "@/lib/services/command";
@@ -28,16 +28,12 @@ interface Props {
 export function RecentMatchesList({ matches, marks = NO_MARKS, opensMatches = true, now = new Date() }: Props) {
   return (
     <section>
-      <div className="mb-2.5 flex items-center justify-between gap-3">
-        <p id="recent-matches" className="text-label text-meta">
-          Recent Matches
-        </p>
-        {opensMatches && matches.length > 0 && (
-          <ButtonLink href={YOUR_MATCHES_HREF} kind="quiet" small className="-my-2.5">
-            See all
-          </ButtonLink>
-        )}
-      </div>
+      <SectionLabel
+        id="recent-matches"
+        action={opensMatches && matches.length > 0 ? { href: YOUR_MATCHES_HREF, label: "See all" } : undefined}
+      >
+        Recent Matches
+      </SectionLabel>
       {matches.length === 0 ? (
         <p className="card text-small text-meta">{NO_MATCHES_YET}</p>
       ) : (

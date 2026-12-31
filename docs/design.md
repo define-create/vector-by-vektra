@@ -525,4 +525,4 @@ These styles are new or changed from before:
 - **A New Player's Home:**
   - before: a smaller title and grey line, numbered circles beside the three milestones, and "Already played here? Get your history" as a grey link; after a Match, the progress card and the last Event (its name and date, then "Your last Event · N Matches" over a second "Leaderboard" label), with Recent Matches at the very bottom;
   - now: the Title, a Body line in zinc-300, the main button with the plus icon, milestone icons, and "Played here before?" as a row at the bottom. After a Match: the main button with the plus icon, the progress card, Recent Matches, then "Your last Event" with See it, a Caption line saying which Event and how many Matches they played, and its Leaderboard. Stats opens on Events from See it.
-  - **New:** a main button with an icon. **In use:** the milestone icon, and Start's ways-in row.
+  - **New:** a main button with an icon. **In use:** the milestone icon, Start's ways-in row, and 16px semibold for a title in a card, as the choose-one rows have it.

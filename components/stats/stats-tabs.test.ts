@@ -21,3 +21,7 @@ it("ignores a tab it doesn't know", () => {
   expect(openingStatsTab({ tab: "leaderboards" })).toBe("stats");
   expect(openingStatsTab({ tab: ["events", "stats"] })).toBe("stats");
 });
+
+it("treats an empty Player as none, as it did before", () => {
+  expect(openingStatsTab({ player2: "" })).toBe("stats");
+});

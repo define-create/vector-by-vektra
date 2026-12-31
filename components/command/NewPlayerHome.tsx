@@ -6,7 +6,8 @@ import { NEW_PLAYER_MATCHES } from "@/lib/new-player";
 import { clubShortDate } from "@/lib/time/club-day";
 import { RecordMatchButton } from "@/components/new-player/links";
 import { IconLinkRow, List } from "@/components/List";
-import { ButtonLink } from "@/components/Button";
+import { SectionLabel } from "@/components/SectionLabel";
+import { STATS_EVENTS_HREF } from "@/components/stats/stats-tabs";
 import { ChartBarIcon, CirclePlusIcon, TrophyIcon, UserIcon, type VectorIcon } from "@/components/VectorIcons";
 
 /** What the first Matches give a New Player, on Home before their first (#95), each with its milestone icon (#142). */
@@ -17,9 +18,6 @@ const WHAT_YOU_GET: { Icon: VectorIcon; when: string; what: string }[] = [
 ];
 
 const matchWord = (n: number) => (n === 1 ? "Match" : "Matches");
-
-/** Stats › Events, which opens on the last Event they played in (#94). */
-const LAST_EVENT_HREF = "/stats?tab=events";
 
 /**
  * A New Player's Home (#95), from the New Player rule: before the first Match,
@@ -138,14 +136,10 @@ function RatingProgress({ played, left }: { played: number; left: number }) {
 function LastEventCard({ event }: { event: LastEvent }) {
   return (
     <section aria-labelledby="your-last-event" className="px-5 pt-1 pb-5">
-      <div className="mb-2.5 flex items-center justify-between gap-3">
-        <p id="your-last-event" className="text-label text-meta">
-          Your last Event
-        </p>
-        <ButtonLink href={LAST_EVENT_HREF} kind="quiet" small className="-my-2.5">
-          See it
-        </ButtonLink>
-      </div>
+      {/* Stats › Events opens on the last Event they played in (#94). */}
+      <SectionLabel id="your-last-event" action={{ href: STATS_EVENTS_HREF, label: "See it" }}>
+        Your last Event
+      </SectionLabel>
       <p className="mb-2.5 text-caption text-meta">
         {event.name} · {clubShortDate(new Date(event.date))} · you played {event.matchesPlayed} {matchWord(event.matchesPlayed)}
       </p>
