@@ -12,10 +12,12 @@ import {
   fillNext,
   isFinished,
   nameQuestion,
+  nextPicks,
   nextScoreTeam,
   nextSlot,
   othersIn,
   resultLine,
+  savedLine,
   scoreTeamFor,
   setScore,
   switchRecordingFor,
@@ -24,6 +26,7 @@ import {
   winner,
   type Draft,
   type DraftPlayer,
+  type NextPick,
   type RecordingFor,
   type Team,
 } from "@/lib/enter/draft";
@@ -65,6 +68,7 @@ import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
 import TodaySheet from "@/components/enter/match/TodaySheet";
 import LayoutSheet from "@/components/enter/match/LayoutSheet";
+import { NextMatch, SavedNote } from "@/components/enter/match/AfterSave";
 import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
@@ -85,8 +89,9 @@ import {
 // Recorder switches between at any time without losing what's filled in:
 // Steps, one question per screen under a summary line that builds the Match;
 // or Tray, the Match card on top with names and scores in a bottom panel.
-// Then the finished Match as two large blocks, then Saved. It saves through
-// POST /api/matches as a batch of one.
+// Then the finished Match as two large blocks. It saves through POST /api/matches
+// as a batch of one, and the screen stays, with the Saved note and the next
+// Match in one tap at its top (#150); a few cases still show Saved.
 //
 // Or Type (#41): a whole round typed, one Match per line, read into Match cards
 // that are checked and submitted together.
@@ -95,6 +100,15 @@ import {
 interface Saved extends SavedBatch {
   /** Typed and reviewed, so "Record more" goes back to typing. */
   typed: boolean;
+}
+
+/** A Match just saved in Steps or Tray, for the Saved note and Next Match? (#150). */
+interface JustSaved {
+  /** For Undo; null when the save didn't say which. */
+  matchId: string | null;
+  line: string;
+  newPlayers: NewPlayer[];
+  picks: NextPick[];
 }
 
 export default function EnterPage() {
@@ -147,6 +161,8 @@ export default function EnterPage() {
   const [limitHit, setLimitHit] = useState(false);
   const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
+  /** The Saved note and Next Match? are up, until the next Match starts (#150). */
+  const [justSaved, setJustSaved] = useState<JustSaved | null>(null);
   /** Settles once the session knows the Club this Match started, so its Join link can load (#101). */
   const [clubReady, setClubReady] = useState<Promise<unknown> | null>(null);
   /** The slides opened from Saved's Done (#102). */
@@ -257,6 +273,7 @@ export default function EnterPage() {
   function chooseRecordingFor(next: RecordingFor) {
     saveRecordingFor(next);
     change((d) => switchRecordingFor(d, next, myName));
+    setJustSaved(null); // the next Match starts, for the new setting
   }
 
   function flipScheme() {
@@ -317,6 +334,7 @@ export default function EnterPage() {
       const undone = data.matches?.find((m) => m.id === matchId);
       if (!res.ok || !undone) return data.message ? `${FAILED} ${data.message}` : FAILED;
       dropFromToday([matchId]);
+      setJustSaved(null);
       setDraft(draftFromSaved(undone, myName));
       setScoreFocus(null);
       setPadOpen(false);
@@ -365,6 +383,7 @@ export default function EnterPage() {
         clubStarted?: StartedClub | null;
         matchesToRating?: number;
         recorderFirstMatch?: boolean;
+        matches?: { id: string }[];
       };
 
       const existing = data.duplicates?.[0]?.existing;
@@ -380,18 +399,32 @@ export default function EnterPage() {
 
       // The server answers with an existing Event's own spelling.
       const savedEvent = data.event === undefined ? event : data.event;
-      const matchesToday = data.eventMatchesToday ?? null;
-      showSaved({
+      const newPlayers = data.newPlayers ?? [];
+      const next: Saved = {
         line: resultLine(draft) ?? "",
         event: savedEvent,
-        matchesToday,
-        newPlayers: data.newPlayers ?? [],
+        matchesToday: data.eventMatchesToday ?? null,
+        newPlayers,
         clubStarted: data.clubStarted ?? null,
         others: othersIn([draft]),
         matchesToRating: data.matchesToRating ?? 0,
         slidesTitle: slidesTitleFor(1, data.recorderFirstMatch === true),
         typed: false,
+      };
+      if (keepsSavedScreen(next)) {
+        showSaved(next);
+        return;
+      }
+      setJustSaved({
+        matchId: data.matches?.[0]?.id ?? null,
+        line: savedLine(draft) ?? "",
+        newPlayers,
+        picks: nextPicks(draft, newPlayers),
       });
+      setDraft(blankDraft(recordingFor, myName));
+      setScoreFocus(null);
+      setPadOpen(false);
+      afterSaving(savedEvent);
     } catch {
       setSubmitError("Network error — please try again");
     } finally {
@@ -399,7 +432,26 @@ export default function EnterPage() {
     }
   }
 
-  /** The Event just used stays for the rest of the Club Day. */
+  /**
+   * The Saved screen stays, until they're reviewed, for a typed round, a first Match that starts a
+   * Club, a Guest's offer to add an email, and a New Player's first Match, whose Done opens the slides.
+   */
+  function keepsSavedScreen(next: Saved): boolean {
+    return (
+      next.typed ||
+      next.clubStarted !== null ||
+      (isGuest && !wasAddEmailOffered()) ||
+      (next.matchesToRating > 0 && !wereSlidesSeen())
+    );
+  }
+
+  /** The Event just used stays for the rest of the Club Day, and everyone recorded has joined its Roster. */
+  function afterSaving(savedEvent: string | null) {
+    keepEvent(savedEvent);
+    fetchRecentPlayers();
+    fetchForEvent(savedEvent);
+  }
+
   function showSaved(next: Saved) {
     if (isGuest && !wasAddEmailOffered()) {
       noteAddEmailOffered();
@@ -413,11 +465,9 @@ export default function EnterPage() {
       setClubReady(switched);
       void switched.finally(() => router.refresh());
     }
-    keepEvent(next.event);
     setSaved(next);
     setView("saved");
-    fetchRecentPlayers();
-    fetchForEvent(next.event); // everyone recorded has joined its Roster
+    afterSaving(next.event);
   }
 
   function recordMore() {
@@ -428,15 +478,19 @@ export default function EnterPage() {
     setView("type");
   }
 
-  function recordAnother() {
-    setDraft(blankDraft(recordingFor, myName));
+  /** The next Match starts: a quick pick's four, or a new Match; the Saved note goes. */
+  function startNext(next: Draft) {
+    change(() => next);
+    setJustSaved(null);
     setScoreFocus(null);
     setPadOpen(false);
+  }
+
+  function recordAnother() {
     setSaved(null);
     setOfferEmail(false);
-    setDuplicate(null);
-    setSubmitError(null);
     setView("entry");
+    startNext(blankDraft(recordingFor, myName));
   }
 
   // ---------------------------------------------------------------------------
@@ -487,6 +541,7 @@ export default function EnterPage() {
   const oneTap = !padOpen && draft.scores[0] === null && draft.scores[1] === null;
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
+  const nextMatch = justSaved && <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} />;
 
   let body: React.ReactNode;
   if (!prefsLoaded) {
@@ -595,6 +650,15 @@ export default function EnterPage() {
           onScheme={flipScheme}
         />
         {canRecordForOthers && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
+        {justSaved && (
+          <SavedNote
+            matchId={justSaved.matchId}
+            line={justSaved.line}
+            newPlayers={justSaved.newPlayers}
+            invites={!isGuest}
+            onUndo={undoMatch}
+          />
+        )}
 
         {finished ? (
           <FinishedMatch
@@ -614,6 +678,7 @@ export default function EnterPage() {
             onSearch={() => setSheet("search")}
             nameField={nameField}
             onRoster={openRoster}
+            nextMatch={nextMatch}
             onClearSlot={clearName}
             onScoreBox={clearScoreOf}
             onScore={(v) => {
@@ -622,63 +687,65 @@ export default function EnterPage() {
             }}
           />
         ) : (
-          <>
-            <SummaryLine draft={draft} onClear={clearName} />
-            {slot !== -1 ? (
-              <>
-                <Question
-                  text={nameQuestion(draft)!.question}
-                  hint={nameQuestion(draft)!.hint}
-                  action={openRoster && <RosterLink onClick={openRoster} />}
-                />
-                {nameField ?? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {pool.map((p) => (
-                      <NameTile
-                        key={p.id}
-                        name={p.displayName}
-                        onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
-                      />
-                    ))}
-                    <SearchTile onClick={() => setSheet("search")} />
-                  </div>
-                )}
-              </>
-            ) : oneTap ? (
-              <>
-                <Question text="Who won? Tap the score" hint={null} />
-                <OneTapScore draft={draft} onScore={enterBothScores} onOther={() => setPadOpen(true)} />
-              </>
-            ) : (
-              scoreTeam !== null && (
+          nextMatch ?? (
+            <>
+              <SummaryLine draft={draft} onClear={clearName} />
+              {slot !== -1 ? (
                 <>
                   <Question
-                    text={`What did ${teamNames(draft, scoreTeam)} score?`}
-                    hint={
-                      scoreTeam === 1 ? (
-                        <>
-                          {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
-                          <button type="button" className={textLink} onClick={() => clearScoreOf(0)}>
-                            change
-                          </button>
-                        </>
-                      ) : null
-                    }
+                    text={nameQuestion(draft)!.question}
+                    hint={nameQuestion(draft)!.hint}
+                    action={openRoster && <RosterLink onClick={openRoster} />}
                   />
-                  <ScorePad
-                    team={teamNames(draft, scoreTeam)}
-                    onScore={(v) => enterScore(scoreTeam, v)}
-                  />
+                  {nameField ?? (
+                    <div className="grid grid-cols-2 gap-2">
+                      {pool.map((p) => (
+                        <NameTile
+                          key={p.id}
+                          name={p.displayName}
+                          onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
+                        />
+                      ))}
+                      <SearchTile onClick={() => setSheet("search")} />
+                    </div>
+                  )}
                 </>
-              )
-            )}
-          </>
+              ) : oneTap ? (
+                <>
+                  <Question text="Who won? Tap the score" hint={null} />
+                  <OneTapScore draft={draft} onScore={enterBothScores} onOther={() => setPadOpen(true)} />
+                </>
+              ) : (
+                scoreTeam !== null && (
+                  <>
+                    <Question
+                      text={`What did ${teamNames(draft, scoreTeam)} score?`}
+                      hint={
+                        scoreTeam === 1 ? (
+                          <>
+                            {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
+                            <button type="button" className={textLink} onClick={() => clearScoreOf(0)}>
+                              change
+                            </button>
+                          </>
+                        ) : null
+                      }
+                    />
+                    <ScorePad
+                      team={teamNames(draft, scoreTeam)}
+                      onScore={(v) => enterScore(scoreTeam, v)}
+                    />
+                  </>
+                )
+              )}
+            </>
+          )
         )}
       </>
     );
   }
 
-  const showFooter = prefsLoaded && view === "entry" && (finished || firstMatch);
+  const showFooter = prefsLoaded && view === "entry" && (finished || firstMatch || justSaved !== null);
 
   return (
     <div className="enter-screen flex h-full flex-col bg-(--em-bg) pb-tab-rise text-(--em-ink)" data-scheme={scheme}>
@@ -734,7 +801,11 @@ export default function EnterPage() {
               )}
             </>
           ) : null}
-          {!finished ? null : tie || duplicate || submitting || event === undefined ? (
+          {justSaved ? (
+            <button type="button" className={primaryButton} onClick={() => startNext(blankDraft(recordingFor, myName))}>
+              Other Players
+            </button>
+          ) : !finished ? null : tie || duplicate || submitting || event === undefined ? (
             <button type="button" className={offButton} disabled>
               {submitting ? "Saving…" : "Save Match"}
             </button>

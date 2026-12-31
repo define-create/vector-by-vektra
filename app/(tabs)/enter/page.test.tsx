@@ -1,6 +1,6 @@
 /**
  * Enter Match (#33, #34): the Event and Recording for kept for the Club Day,
- * names filling in order, the score pad, the finished Match, Saved, light/dark
+ * names filling in order, the score pad, the finished Match, the Saved note or Saved, light/dark
  * kept on the device, the Steps and Tray layouts, and typing a round (#41).
  * Every name is made up.
  * @jest-environment jsdom
@@ -401,7 +401,7 @@ describe("Search or add", () => {
     await tap("Casey");
     await tap("Sam and Zed won 11 to 7");
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
 
     expect(sentBatches()[0].matches[0].team1).toEqual([{ me: true }, { name: "Zed", confirmed: true }]);
   });
@@ -495,7 +495,7 @@ describe("the score in one tap (#148)", () => {
     expect(screen.getByTestId("team-2")).toHaveTextContent("11");
 
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(sentBatches()[0].matches[0].score).toEqual({ team1: 7, team2: 11 });
   });
 
@@ -511,7 +511,7 @@ describe("the score in one tap (#148)", () => {
     await tapScore("10");
 
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(sentBatches()[0].matches[0].score).toEqual({ team1: 12, team2: 10 });
   });
 
@@ -550,7 +550,7 @@ describe("the score in one tap (#148)", () => {
     await tapScore("12");
     await tapScore("10");
     await tap("Save Match");
-    await tap("Record another");
+    await tap("Other Players");
 
     await fourIn();
     expect(question()).toBe("Who won? Tap the score");
@@ -655,7 +655,7 @@ describe("saving", () => {
     render(<EnterPage />);
     await recordMatch();
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
 
     expect(sentBatches()).toEqual([
       {
@@ -674,7 +674,8 @@ describe("saving", () => {
     ]);
   });
 
-  it("shows Saved with the result, the Event and today's count, then records another under the same Event", async () => {
+  it("shows Saved with the result, the Event and today's count, then records another under the same Event, after a Guest's first Match", async () => {
+    mockGuest = true; // one of the Saved screen's four cases (#150)
     render(<EnterPage />);
     await recordMatch("7", "11");
     await tap("Save Match");
@@ -728,32 +729,12 @@ describe("saving", () => {
       matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }], newPlayers });
     };
 
-    it("offers each new Unclaimed Player's Invite once, and shows its QR code at once", async () => {
-      savedWith([
-        { id: "new-1", displayName: "Harper" },
-        { id: "new-2", displayName: "Indigo" },
-      ]);
-      render(<EnterPage />);
-      await recordMatch();
-      await tap("Save Match");
-      await screen.findByRole("heading", { name: "Saved" });
-
-      expect(screen.getAllByRole("button", { name: /their Invite$/ }).map((b) => b.textContent)).toEqual([
-        "Give Harper their Invite",
-        "Give Indigo their Invite",
-      ]);
-
-      await tap("Give Harper their Invite");
-      const qr = await screen.findByRole("img", { name: "QR code for Harper's Invite" });
-      expect(qr.getAttribute("src")).toContain(encodeURIComponent(`${window.location.origin}/invite/tok-new-1`));
-    });
-
     it("isn't offered when the Match created no new Player", async () => {
       savedWith([]);
       render(<EnterPage />);
       await recordMatch();
       await tap("Save Match");
-      await screen.findByRole("heading", { name: "Saved" });
+      await screen.findByRole("status");
 
       expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
     });
@@ -769,12 +750,12 @@ describe("saving", () => {
       expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
     });
 
-    it("is gone after 'Record another'", async () => {
+    it("is gone after Other Players (#150)", async () => {
       savedWith([{ id: "new-1", displayName: "Harper" }]);
       render(<EnterPage />);
       await recordMatch();
       await tap("Save Match");
-      await tap("Record another");
+      await tap("Other Players");
 
       expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
     });
@@ -928,7 +909,7 @@ describe("the slides at a New Player's first Done (#102)", () => {
     expect(slides()).toBeInTheDocument();
   });
 
-  it("closes at any point to Home, and is seen once on this device: Done then goes to Home", async () => {
+  it("closes at any point to Home, and is seen once on this device: the next save stays on the entry screen (#150)", async () => {
     saveWith({ matchesToRating: 4 });
     const { unmount } = render(<EnterPage />);
     await saveAMatch();
@@ -937,10 +918,11 @@ describe("the slides at a New Player's first Done (#102)", () => {
     unmount();
 
     render(<EnterPage />);
-    await saveAMatch();
-    done();
+    await recordMatch();
+    await tap("Save Match");
+    await screen.findByRole("status");
+    expect(screen.queryByRole("heading", { name: "Saved" })).not.toBeInTheDocument();
     expect(slides()).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Done" })).toHaveAttribute("href", "/command");
   });
 
   it("goes back to recording from the last slide", async () => {
@@ -956,11 +938,13 @@ describe("the slides at a New Player's first Done (#102)", () => {
     expect(question()).toBe("Who's your partner?");
   });
 
-  it("is never shown to a Player with 5 or more Matches", async () => {
+  it("is never shown to a Player with 5 or more Matches, who stays on the entry screen (#150)", async () => {
     saveWith({ matchesToRating: 0 });
     render(<EnterPage />);
-    await saveAMatch();
-    done();
+    await recordMatch();
+    await tap("Save Match");
+    await screen.findByRole("status");
+    expect(screen.queryByRole("link", { name: "Done" })).not.toBeInTheDocument();
     expect(slides()).not.toBeInTheDocument();
   });
 });
@@ -1076,7 +1060,7 @@ describe("the Saved screen of a first Match: the Join link (#101)", () => {
     render(<EnterPage />);
     await recordMatch();
     await tap("Save Match");
-    await screen.findByText("Saved");
+    await screen.findByRole("status");
     expect(screen.queryByRole("button", { name: "Send the link" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show the QR code" })).not.toBeInTheDocument();
   });
@@ -1134,7 +1118,7 @@ describe("the Event", () => {
     matchesReply = () => reply(201, { ok: true, event: null, eventMatchesToday: null, matches: [{ id: "m1" }] });
     await recordMatch();
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(sentBatches()[0].event).toBeNull();
     expect(screen.getByText("No Event")).toBeInTheDocument();
 
@@ -1149,8 +1133,7 @@ describe("the Event", () => {
     await recordMatch();
     await tap("Save Match");
 
-    expect(await screen.findByText("Friday Mixer · 9 today")).toBeInTheDocument();
-    await tap("Record another");
+    await screen.findByRole("status");
     expect(eventButton()).toHaveTextContent("Friday Mixer");
   });
 
@@ -1418,7 +1401,7 @@ describe("moving today's Matches when switching Events", () => {
     await recordMatch();
     yourMatches = { "Sat Social": 1 };
     await tap("Save Match");
-    await tap("Record another");
+    await tap("Other Players");
     await openEvents();
     await tap("No Event");
     expect(screen.getByRole("dialog", { name: "Move today’s Match too?" })).toBeInTheDocument();
@@ -1521,7 +1504,7 @@ describe("the Roster", () => {
     ];
     matchesReply = () => reply(201, { ok: true, event: "Sat Social", eventMatchesToday: 1, matches: [{ id: "m1" }] });
     await tap("Save Match");
-    await tap("Record another");
+    await tap("Other Players");
 
     await waitFor(() => expect(grid().slice(0, 4)).toEqual(["Casey", "Drew", "Jordan", "Riley"]));
   });
@@ -1723,7 +1706,7 @@ describe("Recording for", () => {
     for (const name of ["Drew", "Taylor"]) await tap(name);
     await tap("Avery and Quinn won 11 to 5");
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
 
     const sent = sentBatches()[0].matches[0];
     expect(sent.team1).toEqual([{ playerId: "id-Avery" }, { playerId: "id-Quinn" }]);
@@ -1901,8 +1884,8 @@ describe("Enter Match's top line (#146)", () => {
     await recordMatch();
     todays[autoEvent()] = [row("m1", "Sam & Jordan beat Riley & Casey 11–7", new Date().toISOString())];
     await tap("Save Match");
-    await tap("Record another");
 
+    // On the entry screen, with the Saved note (#150).
     expect(await screen.findByRole("button", { name: "1 Match today. See them" })).toBeInTheDocument();
   });
 
@@ -2098,7 +2081,7 @@ describe("Steps and Tray", () => {
 
     await tapScore("7");
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(sentBatches()[0].matches[0]).toMatchObject({
       team1: [{ me: true }, { playerId: "id-Jordan" }],
       team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
@@ -2106,12 +2089,12 @@ describe("Steps and Tray", () => {
     });
   });
 
-  it("keeps the layout for Record another", async () => {
+  it("keeps the layout for Other Players", async () => {
     render(<EnterPage />);
     await pickLayout("Tray");
     await recordMatch();
     await tap("Save Match");
-    await tap("Record another");
+    await tap("Other Players");
     expect(card()).toBeInTheDocument();
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
   });
@@ -2173,7 +2156,7 @@ describe("Undo, in the Today sheet (#149)", () => {
     fireEvent.click(within(todaySheet()!).getByRole("button", { name: "Close" }));
 
     await tap("Save Match");
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(sentBatches()[0].matches[0]).toMatchObject({
       team1: [{ me: true }, { playerId: "id-Jordan" }],
       team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
@@ -2233,6 +2216,222 @@ describe("Undo, in the Today sheet (#149)", () => {
     fireEvent.click(within(todaySheet()!).getByRole("button", { name: "Close" }));
     expect(screen.getByRole("button", { name: "2 Matches today. See them" })).toBeInTheDocument();
     expect(summary()).toBe("Sam&Morganvs?&?");
+  });
+});
+
+describe("After a save, on the entry screen (#150)", () => {
+  const note = () => screen.queryByRole("status");
+  const picks = () =>
+    screen.getAllByRole("button", { name: /^(Same four|Swap partners): / }).map((b) => [b.querySelector(".text-label")!.textContent, b.textContent]);
+  const M1 = (more: object = {}) => ({
+    id: "m1",
+    team1: [{ playerId: "p-sam", name: "Sam", you: true }, { playerId: "id-Jordan", name: "Jordan", you: false }],
+    team2: [{ playerId: "id-Riley", name: "Riley", you: false }, { playerId: "id-Casey", name: "Casey", you: false }],
+    score: { team1: 11, team2: 7 },
+    ...more,
+  });
+
+  async function save(score1 = "11", score2 = "7") {
+    await recordMatch(score1, score2);
+    await tap("Save Match");
+    await screen.findByRole("status");
+  }
+
+  it("stays on the screen: the Saved note from your side, Next Match? and Other Players, with no Saved screen", async () => {
+    render(<EnterPage />);
+    await save();
+
+    expect(screen.queryByRole("heading", { name: "Saved" })).not.toBeInTheDocument();
+    expect(note()).toHaveTextContent(/^Saved · beat Riley & Casey 11–7Undo$/);
+    expect(note()).toHaveClass("border-2", "border-(--em-act)", "rounded-2xl");
+    expect(within(note()!).getByRole("button", { name: "Undo beat Riley & Casey 11–7" })).toHaveClass("text-[16px]", "font-bold");
+    expect(screen.getByRole("heading", { level: 2, name: "Next Match?" })).toHaveClass("text-[21px]", "font-extrabold");
+    expect(picks()).toEqual([
+      ["Same four", "Same fourSam & Jordan vs Riley & Casey"],
+      ["Swap partners", "Swap partnersSam & Riley vs Jordan & Casey"],
+      ["Swap partners", "Swap partnersSam & Casey vs Jordan & Riley"],
+    ]);
+    expect(screen.getByRole("button", { name: /^Same four: / })).toHaveClass("min-h-[58px]", "rounded-[14px]", "border-(--em-edge)", "bg-(--em-fill)");
+    expect(screen.getByRole("button", { name: "Other Players" })).toHaveClass("bg-(--em-act)");
+    expect(screen.queryByRole("button", { name: "Save Match" })).not.toBeInTheDocument();
+  });
+
+  it("says 'lost to' when you lost, your score first", async () => {
+    render(<EnterPage />);
+    await save("7", "11");
+    expect(note()).toHaveTextContent(/^Saved · lost to Riley & Casey 7–11Undo$/);
+  });
+
+  it("fills in the four in one tap and goes on to the score, and the note goes", async () => {
+    render(<EnterPage />);
+    await save();
+    await tap(/^Swap partners: Sam and Riley vs/);
+
+    expect(note()).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Next Match?" })).not.toBeInTheDocument();
+    expect(summary()).toBe("Sam&RileyvsJordan&Casey");
+    expect(question()).toBe("Who won? Tap the score");
+
+    await tap("Sam and Riley won 11 to 4");
+    await tap("Save Match");
+    await screen.findByRole("status");
+    expect(sentBatches()[1].matches[0]).toMatchObject({
+      team1: [{ me: true }, { playerId: "id-Riley" }],
+      team2: [{ playerId: "id-Jordan" }, { playerId: "id-Casey" }],
+      score: { team1: 11, team2: 4 },
+    });
+  });
+
+  it("starts a new Match with you in it from Other Players", async () => {
+    render(<EnterPage />);
+    await save();
+    await tap("Other Players");
+
+    expect(note()).not.toBeInTheDocument();
+    expect(question()).toBe("Who's your partner?");
+    expect(summary()).toBe("Sam&?vs?&?");
+    expect(screen.queryByRole("button", { name: "Other Players" })).not.toBeInTheDocument();
+  });
+
+  it("names both Teams when Recording for Others, and Other Players starts with all four spots empty", async () => {
+    recentReply.canRecordForOthers = true;
+    render(<EnterPage />);
+    await tap("Others");
+    for (const name of ["Avery", "Quinn", "Drew", "Taylor"]) await tap(name);
+    await tap("Avery and Quinn won 11 to 7");
+    await tap("Save Match");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(/^Saved · Avery & Quinn beat Drew & Taylor 11–7Undo$/);
+    expect(picks()[1]).toEqual(["Swap partners", "Swap partnersAvery & Drew vs Quinn & Taylor"]);
+    await tap("Other Players");
+    expect(question()).toBe("Who played?");
+    expect(summary()).toBe("?&?vs?&?");
+  });
+
+  it("lets the note and picks go when Recording for is switched", async () => {
+    recentReply.canRecordForOthers = true;
+    render(<EnterPage />);
+    await save();
+    await tap("Others");
+
+    expect(note()).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Next Match?" })).not.toBeInTheDocument();
+    expect(question()).toBe("Who played?");
+  });
+
+  it("takes the Match back with Undo in the note and puts it on the screen, filled in", async () => {
+    undoReply = () => reply(200, { matches: [M1()] });
+    render(<EnterPage />);
+    await save();
+    await tap("Undo beat Riley & Casey 11–7");
+
+    await waitFor(() => expect(note()).not.toBeInTheDocument());
+    expect(jest.mocked(global.fetch).mock.calls.filter(([url]) => url === "/api/matches/undo").map(([, init]) => JSON.parse(init!.body as string))).toEqual([
+      { matchIds: ["m1"] },
+    ]);
+    expect(screen.queryByRole("heading", { name: "Next Match?" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("team-1")).toHaveTextContent(/Sam.*Jordan/);
+    expect(screen.getByTestId("team-2")).toHaveTextContent(/Riley.*Casey/);
+    expect(screen.getByRole("button", { name: "Save Match" })).toBeEnabled();
+  });
+
+  it("says so under the note when Undo fails, and the note stays", async () => {
+    undoReply = () => reply(403, { error: "too_late", message: "A Match can be undone until midnight on the day it was recorded." });
+    render(<EnterPage />);
+    await save();
+    await tap("Undo beat Riley & Casey 11–7");
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "This Match couldn't be undone. It's still saved. A Match can be undone until midnight on the day it was recorded.",
+    );
+    expect(note()!.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(note()).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Other Players" })).toBeInTheDocument();
+  });
+
+  describe("the Invite line", () => {
+    const savedWith = (newPlayers: { id: string; displayName: string }[]) => {
+      matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }], newPlayers });
+    };
+
+    it("offers each new Player their Invite in the note, under a line", async () => {
+      savedWith([
+        { id: "new-1", displayName: "Harper Lane" },
+        { id: "new-2", displayName: "Indigo" },
+      ]);
+      render(<EnterPage />);
+      await save();
+
+      expect(within(note()!).getByText("Harper Lane is new to Vector")).toBeInTheDocument();
+      expect(within(note()!).getAllByRole("button", { name: /their Invite$/ }).map((b) => b.textContent)).toEqual([
+        "Give Harper Lane their Invite",
+        "Give Indigo their Invite",
+      ]);
+      await tap("Give Harper Lane their Invite");
+      const qr = await screen.findByRole("img", { name: "QR code for Harper Lane's Invite" });
+      expect(qr.getAttribute("src")).toContain(encodeURIComponent(`${window.location.origin}/invite/tok-new-1`));
+    });
+
+    it("isn't offered to a Guest", async () => {
+      mockGuest = true;
+      window.localStorage.setItem("vector.enter.addEmailOffered", "1"); // offered before: no Saved screen
+      savedWith([{ id: "new-1", displayName: "Harper" }]);
+      render(<EnterPage />);
+      await save();
+
+      expect(screen.queryByText(/is new to Vector/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /their Invite$/ })).not.toBeInTheDocument();
+    });
+
+    it("brings a new Player back by their new Player in Same four", async () => {
+      savedWith([{ id: "new-1", displayName: "Harper" }]);
+      render(<EnterPage />);
+      for (const name of ["Jordan", "Riley"]) await tap(name);
+      await tap("Search or add");
+      fireEvent.change(await screen.findByRole("searchbox"), { target: { value: "Harper" } });
+      await tap("Add “Harper” as a new Player");
+      await tap("Sam and Jordan won 11 to 7");
+      await tap("Save Match");
+      await screen.findByRole("status");
+
+      await tap(/^Same four: /);
+      await tap("Sam and Jordan won 11 to 3");
+      await tap("Save Match");
+      await waitFor(() => expect(sentBatches()).toHaveLength(2));
+      expect(sentBatches()[1].matches[0].team2).toEqual([{ playerId: "id-Riley" }, { playerId: "new-1" }]);
+    });
+  });
+
+  it("in Tray, shows Next Match? in the panel, with the empty Match card waiting for the next Match", async () => {
+    render(<EnterPage />);
+    await pickLayout("Tray");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Sam and Jordan won 11 to 7");
+    await tap("Save Match");
+    await screen.findByRole("status");
+
+    // Hidden so the note, the picks and the button fit the phone (owner, #150).
+    expect(screen.queryByTestId("tray-card")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next Match?" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Partner" })).not.toBeInTheDocument();
+
+    await tap(/^Same four: /);
+    expect(screen.getByTestId("tray-team-1")).toHaveTextContent("Jordan");
+    expect(screen.getByRole("heading", { name: "Who won? Tap the score" })).toBeInTheDocument();
+  });
+
+  it("in Tray, brings the empty Match card back with Other Players", async () => {
+    render(<EnterPage />);
+    await pickLayout("Tray");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Sam and Jordan won 11 to 7");
+    await tap("Save Match");
+    await screen.findByRole("status");
+    await tap("Other Players");
+
+    expect(screen.getByTestId("tray-card")).toHaveTextContent(/^Sam \(you\)Partner–OpponentOpponent–$/);
+    expect(screen.getByRole("heading", { name: "Partner" })).toBeInTheDocument();
   });
 });
 
@@ -2779,7 +2978,9 @@ describe("adding an email to a Guest (#63)", () => {
     await recordMatch();
     await tap("Save Match");
 
-    await screen.findByRole("heading", { name: "Saved" });
+    // Offered once: the next save stays on the entry screen (#150).
+    await screen.findByRole("status");
+    expect(screen.queryByRole("heading", { name: "Saved" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
   });
 
@@ -2789,7 +2990,7 @@ describe("adding an email to a Guest (#63)", () => {
     await recordMatch();
     await tap("Save Match");
 
-    await screen.findByRole("heading", { name: "Saved" });
+    await screen.findByRole("status");
     expect(screen.queryByRole("button", { name: "Add your email" })).not.toBeInTheDocument();
   });
 

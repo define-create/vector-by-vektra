@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import Sheet from "@/components/enter/match/Sheet";
 import { ChevronRightIcon } from "@/components/VectorIcons";
 import { errorBox, textLink } from "@/components/enter/match/ui";
+import { useUndo } from "@/components/enter/match/useUndo";
 import { clubTimeLabel } from "@/lib/time/club-day";
 import type { TodaysMatch } from "@/lib/services/todays-matches";
 
@@ -42,16 +42,7 @@ export default function TodaySheet({
   onClose: () => void;
 }) {
   const now = new Date();
-  const [undoing, setUndoing] = useState(false);
-  const [undoError, setUndoError] = useState<string | null>(null);
-
-  async function undo(matchId: string) {
-    setUndoing(true);
-    setUndoError(null);
-    const error = await onUndo(matchId);
-    setUndoing(false);
-    setUndoError(error);
-  }
+  const { undoing, undoError, undo } = useUndo(onUndo);
 
   const rowWords = (m: TodaysMatch) => (
     <span className="min-w-0 flex-1">

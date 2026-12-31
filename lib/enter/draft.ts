@@ -152,6 +152,46 @@ export function resultLine(draft: Draft): string | null {
   return `${teamNames(draft, w)} beat ${teamNames(draft, l)} ${draft.scores[w]}–${draft.scores[l]}`;
 }
 
+/**
+ * The saved Match in the Saved note (#150): from the Recorder's side with Me, their score first, as
+ * "beat Lee & Sam 11–7" or "lost to Lee & Sam 9–11"; with Others, both Teams, as resultLine.
+ */
+export function savedLine(draft: Draft): string | null {
+  if (draft.recordingFor === "others") return resultLine(draft);
+  const w = winner(draft);
+  if (w === null || w === "tie") return null;
+  const score = `${draft.scores[0]}–${draft.scores[1]}`;
+  return `${w === 0 ? "beat" : "lost to"} ${teamNames(draft, 1)} ${score}`;
+}
+
+/** A quick pick for the next Match: its name, and the four filled in with no score. */
+export interface NextPick {
+  name: "Same four" | "Swap partners";
+  draft: Draft;
+}
+
+/**
+ * Next Match? after a save (#150): the same four, then partners swapped both ways, the first slot
+ * staying put. A new name comes back as the Player the save made of it, where the save said which.
+ */
+export function nextPicks(saved: Draft, newPlayers: { id: string; displayName: string }[]): NextPick[] {
+  const made = (p: DraftPlayer | null): DraftPlayer | null => {
+    if (p?.kind !== "new") return p;
+    const player = newPlayers.find((n) => nameKey(n.displayName) === nameKey(p.name));
+    return player ? { kind: "player", id: player.id, name: player.displayName } : p;
+  };
+  const [a, b, c, d] = saved.slots.map(made) as Draft["slots"];
+  const pick = (name: NextPick["name"], slots: Draft["slots"]): NextPick => ({
+    name,
+    draft: { recordingFor: saved.recordingFor, slots, scores: [null, null] },
+  });
+  return [
+    pick("Same four", [a, b, c, d]),
+    pick("Swap partners", [a, c, b, d]),
+    pick("Swap partners", [a, d, b, c]),
+  ];
+}
+
 /** The question for the next empty slot, with its hint line (or null). */
 export function nameQuestion(draft: Draft): { question: string; hint: string | null } | null {
   const slot = nextSlot(draft);

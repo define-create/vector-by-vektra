@@ -1,0 +1,103 @@
+"use client";
+
+import { teamNames, type NextPick } from "@/lib/enter/draft";
+import type { NewPlayer } from "@/lib/services/match-batch";
+import InviteButton from "@/components/players/InviteButton";
+import { ArrowsExchangeIcon, CircleCheckIcon, RepeatIcon, UserPlusIcon } from "@/components/VectorIcons";
+import { useUndo } from "./useUndo";
+import { errorBox, filled, focus, textLink } from "./ui";
+
+// After a save in Steps or Tray (#150) there's no Saved screen: the entry screen stays, with the
+// Saved note and Next Match? at its top, and Other Players as its main button.
+
+/**
+ * "Saved · beat Lee & Sam 11–7" with Undo, which screen readers hear as it appears. A line for each
+ * Player new to Vector offers their Invite, unless `invites` is off (a Guest can't make one).
+ */
+export function SavedNote({
+  matchId,
+  line,
+  newPlayers,
+  invites,
+  onUndo,
+}: {
+  /** The saved Match, for Undo; null when the save didn't say which. */
+  matchId: string | null;
+  /** The result, from the Recorder's side (savedLine). */
+  line: string;
+  newPlayers: NewPlayer[];
+  invites: boolean;
+  onUndo: (matchId: string) => Promise<string | null>;
+}) {
+  const { undoing, undoError, undo } = useUndo(onUndo);
+  return (
+    <>
+      <div role="status" className="flex-none rounded-2xl border-2 border-(--em-act) px-3 py-2.5">
+        <div className="flex items-center gap-2.5">
+          <CircleCheckIcon size={22} className="flex-none text-(--em-act-text)" />
+          <span className="min-w-0 flex-1 truncate text-[16px] font-bold">Saved · {line}</span>
+          {matchId && (
+            <button
+              type="button"
+              aria-label={`Undo ${line}`}
+              disabled={undoing}
+              onClick={() => undo(matchId)}
+              className={`${textLink} -my-2 flex-none px-1 py-2 text-[16px] disabled:opacity-60`}
+            >
+              Undo
+            </button>
+          )}
+        </div>
+        {invites &&
+          newPlayers.map((p) => (
+            // One line when it fits; otherwise the Invite goes under the words.
+            <div key={p.id} className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-(--em-edge) pt-2">
+              <UserPlusIcon size={18} className="flex-none" />
+              <span className="min-w-0 flex-[1_1_auto] truncate text-[15px]">{p.displayName} is new to Vector</span>
+              {/* Handed over at the court, so the newcomer claims their Player before they leave (#69). */}
+              <InviteButton
+                playerId={p.id}
+                playerName={p.displayName}
+                playerFirstName={p.displayName.split(" ")[0]!}
+                label={`Give ${p.displayName} their Invite`}
+                triggerClassName={`${textLink} -my-1 ml-auto max-w-full flex-none truncate py-1 text-right text-[15px]`}
+              />
+            </div>
+          ))}
+      </div>
+      {undoError !== null && (
+        <p role="alert" className={errorBox}>
+          {undoError}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Next Match? with a row for each quick pick; one tap fills in the four. */
+export function NextMatch({ picks, onPick }: { picks: NextPick[]; onPick: (pick: NextPick) => void }) {
+  return (
+    <>
+      <h2 className="mt-1 text-[21px] leading-[1.15] font-extrabold">Next Match?</h2>
+      {picks.map((pick, i) => {
+        const teams = `${teamNames(pick.draft, 0)} vs ${teamNames(pick.draft, 1)}`;
+        const Icon = pick.name === "Same four" ? RepeatIcon : ArrowsExchangeIcon;
+        return (
+          <button
+            key={i}
+            type="button"
+            aria-label={`${pick.name}: ${teamNames(pick.draft, 0, " and ")} vs ${teamNames(pick.draft, 1, " and ")}`}
+            onClick={() => onPick(pick)}
+            className={`flex min-h-[58px] w-full min-w-0 flex-none items-center gap-3 rounded-[14px] border-2 ${filled} px-3.5 py-1.5 text-left active:scale-[.98] transition-transform ${focus}`}
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-label text-(--em-sub)">{pick.name}</span>
+              <span className="mt-0.5 block truncate text-[17px] font-bold">{teams}</span>
+            </span>
+            <Icon size={22} className="flex-none text-(--em-act-text)" />
+          </button>
+        );
+      })}
+    </>
+  );
+}

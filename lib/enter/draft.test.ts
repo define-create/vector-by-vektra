@@ -7,8 +7,10 @@ import {
   isFixed,
   nameQuestion,
   nextScoreTeam,
+  nextPicks,
   nextSlot,
   resultLine,
+  savedLine,
   scoreTeamFor,
   slotLabel,
   setScore,
@@ -182,5 +184,55 @@ describe("slotLabel (Tray)", () => {
     const others = blankDraft("others", "Sam");
     expect([1, 2, 3].map((s) => slotLabel(me, s))).toEqual(["Partner", "Opponent", "Opponent"]);
     expect([0, 1, 2, 3].map((s) => slotLabel(others, s))).toEqual(["Player", "Player", "Opponent", "Opponent"]);
+  });
+});
+
+describe("savedLine (#150)", () => {
+  const four = fill(blankDraft("me", "Riley"), "Jo", "Lee", "Sam");
+
+  it("reads from the Recorder's side with Me, their score first", () => {
+    expect(savedLine(setScore(setScore(four, 0, 11), 1, 7))).toBe("beat Lee & Sam 11–7");
+    expect(savedLine(setScore(setScore(four, 0, 9), 1, 11))).toBe("lost to Lee & Sam 9–11");
+  });
+
+  it("names both Teams, the winner first, with Others", () => {
+    const others = setScore(setScore(fill(blankDraft("others", "Sam"), "Riley", "Jo", "Lee", "Sam"), 0, 7), 1, 11);
+    expect(savedLine(others)).toBe("Lee & Sam beat Riley & Jo 11–7");
+  });
+});
+
+describe("nextPicks (#150)", () => {
+  const saved = setScore(setScore(fill(blankDraft("me", "Riley"), "Jo", "Lee", "Sam"), 0, 11), 1, 7);
+  const line = (d: Draft) => `${teamNames(d, 0)} vs ${teamNames(d, 1)}`;
+
+  it("offers the same four, then partners swapped both ways, with no score", () => {
+    const picks = nextPicks(saved, []);
+    expect(picks.map((x) => [x.name, line(x.draft)])).toEqual([
+      ["Same four", "Riley & Jo vs Lee & Sam"],
+      ["Swap partners", "Riley & Lee vs Jo & Sam"],
+      ["Swap partners", "Riley & Sam vs Jo & Lee"],
+    ]);
+    for (const x of picks) {
+      expect(x.draft.scores).toEqual([null, null]);
+      expect(x.draft.recordingFor).toBe("me");
+      expect(x.draft.slots[0]).toEqual({ kind: "me", name: "Riley" });
+    }
+  });
+
+  it("keeps Recording for Others, with nobody fixed", () => {
+    const others = setScore(setScore(fill(blankDraft("others", "Sam"), "Ash", "Bo", "Kit", "Max"), 0, 11), 1, 4);
+    expect(nextPicks(others, []).map((x) => line(x.draft))).toEqual([
+      "Ash & Bo vs Kit & Max",
+      "Ash & Kit vs Bo & Max",
+      "Ash & Max vs Bo & Kit",
+    ]);
+    expect(nextPicks(others, [])[1]!.draft.recordingFor).toBe("others");
+  });
+
+  it("brings back a new name as the Player the save made of it", () => {
+    let d = fillNext(fill(blankDraft("me", "Riley"), "Jo", "Lee"), { kind: "new", name: "Sam Rivera" });
+    d = setScore(setScore(d, 0, 11), 1, 7);
+    const [same] = nextPicks(d, [{ id: "new-7", displayName: "Sam Rivera" }]);
+    expect(same!.draft.slots[3]).toEqual({ kind: "player", id: "new-7", name: "Sam Rivera" });
   });
 });

@@ -28,6 +28,7 @@ export default function TrayView({
   onSearch,
   nameField,
   onRoster,
+  nextMatch,
   onClearSlot,
   onScoreBox,
   onScore,
@@ -47,6 +48,11 @@ export default function TrayView({
   nameField?: ReactNode;
   /** Opens the Event's Roster; null when there's none to open. */
   onRoster: (() => void) | null;
+  /**
+   * After a save (#150): Next Match?, in the panel in place of the names. The empty Match card waits
+   * for the next Match meanwhile, so the Saved note, the picks and the button fit the phone.
+   */
+  nextMatch?: ReactNode;
   onClearSlot: (slot: number) => void;
   /** A score box was tapped: its score is cleared and the pad moves to it. */
   onScoreBox: (team: Team) => void;
@@ -118,13 +124,17 @@ export default function TrayView({
 
   return (
     <>
-      <div data-testid="tray-card" className={`flex-none overflow-hidden rounded-2xl border-2 ${filled}`}>
-        {teamRow(0)}
-        {teamRow(1)}
-      </div>
+      {!nextMatch && (
+        <div data-testid="tray-card" className={`flex-none overflow-hidden rounded-2xl border-2 ${filled}`}>
+          {teamRow(0)}
+          {teamRow(1)}
+        </div>
+      )}
       <div className="flex-1" />
       <div className="-mx-3.5 -mb-3 grid gap-[9px] rounded-t-[22px] bg-(--em-soft) p-3.5">
-        {!namesIn ? (
+        {nextMatch ? (
+          nextMatch
+        ) : !namesIn ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="text-[17px] font-bold">{slotLabel(draft, next)}</h2>
