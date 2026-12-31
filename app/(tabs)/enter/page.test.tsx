@@ -196,6 +196,12 @@ const screenRoot = () => document.querySelector(".enter-screen") as HTMLElement;
 const autoEvent = () => autoEventName(new Date(), "Sam");
 
 const eventSheet = () => screen.getByRole("dialog", { name: "Event" });
+const layoutSheet = () => screen.queryByRole("dialog", { name: "Layout" });
+/** The Layout button, then a card in the picker (#147). */
+async function pickLayout(name: "Steps" | "Tray") {
+  await tap(/^Layout: \w+\. Pick a layout$/);
+  fireEvent.click(within(layoutSheet()!).getByRole("button", { name }));
+}
 const openEvents = async () => fireEvent.click(await screen.findByRole("button", { name: /^Event: / }));
 const searchEvents = (value: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Find or create an Event" }), { target: { value } });
@@ -291,7 +297,7 @@ describe("a first Match with nobody to pick (#100)", () => {
   it.each(["Steps", "Tray"])("opens the name field in each empty place, and three new Players need no sheet (%s)", async (layout) => {
     recentReply = { players: [], canRecordForOthers: false, othersPlayers: [] };
     render(<EnterPage />);
-    if (layout === "Tray") await tap("Layout: Steps. Switch to Tray");
+    if (layout === "Tray") await pickLayout("Tray");
 
     expect(await nameField()).toBeInTheDocument();
     expect(screen.getByText(/Nobody in your Club yet, so type each name once/)).toBeInTheDocument();
@@ -573,7 +579,7 @@ describe("the score in one tap (#148)", () => {
 
     it("asks who won in the panel, with the score boxes showing – until the score is in", async () => {
       render(<EnterPage />);
-      await tap("Layout: Steps. Switch to Tray");
+      await pickLayout("Tray");
       await fourIn();
 
       expect(question()).toBe("Who won? Tap the score");
@@ -589,7 +595,7 @@ describe("the score in one tap (#148)", () => {
 
     it("opens today's score pad from 'Past 11', with the score boxes picking the Team", async () => {
       render(<EnterPage />);
-      await tap("Layout: Steps. Switch to Tray");
+      await pickLayout("Tray");
       await fourIn();
       await tap("Past 11, or another score");
 
@@ -1469,7 +1475,7 @@ describe("the Roster", () => {
   it("comes first in Tray too, and includes you when recording for Others", async () => {
     recentReply.canRecordForOthers = true;
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     await tap("Others");
     await screen.findByRole("button", { name: "Drew" });
     await waitFor(() => expect(grid()).toEqual(["Casey", "Drew", "Sam", "Avery", "Quinn", "Taylor", "Search or add"]));
@@ -1528,7 +1534,7 @@ describe("the Roster", () => {
 
   it.each(["Steps", "Tray"])("opens from the link beside the question in %s, and Back returns to the names", async (layout) => {
     render(<EnterPage />);
-    if (layout === "Tray") await tap("Layout: Steps. Switch to Tray");
+    if (layout === "Tray") await pickLayout("Tray");
     await tap("Roster");
     expect(screen.getByRole("dialog", { name: "Roster" })).toHaveTextContent("Sat Social · 3 Players");
     expect(screen.queryByRole("button", { name: "Close" })).not.toBeInTheDocument(); // Back does the same
@@ -1780,7 +1786,7 @@ describe("Enter Match's look in Steps and Tray (#145)", () => {
 
   it("gives Tray's card and its panel the same tiles, two a row", async () => {
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     await screen.findByRole("button", { name: LONG });
     expect(screen.getByTestId("tray-card")).toHaveClass("rounded-2xl", "border-2", "border-(--em-edge)", "bg-(--em-fill)");
     expect(screen.getByTestId("tray-team-2")).toHaveClass("border-t-2", "border-(--em-edge)");
@@ -1831,7 +1837,7 @@ describe("Enter Match's look in Steps and Tray (#145)", () => {
 });
 
 describe("Enter Match's top line (#146)", () => {
-  const ROUND = ["Today's Matches", "Layout: Steps. Switch to Tray", "Type a round", "Switch to light"];
+  const ROUND = ["Today's Matches", "Layout: Steps. Pick a layout", "Type a round", "Switch to light"];
   const todayButton = () => screen.getByRole("button", { name: /Matches? today|Today's Matches/ });
   const todaySheet = () => screen.getByRole("dialog", { name: "Today" });
   const row = (id: string, result: string, recordedAt: string) => ({ id, result, recordedAt });
@@ -1993,21 +1999,21 @@ describe("Steps and Tray", () => {
   const card = () => screen.getByTestId("tray-card");
   const trayTeam = (n: 1 | 2) => screen.getByTestId(`tray-team-${n}`);
 
-  it("starts in Steps, and the pill's choice is kept on the device", async () => {
+  it("starts in Steps, and the layout picked is kept on the device", async () => {
     const { unmount } = render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     expect(card()).toBeInTheDocument();
     expect(screen.queryByTestId("match-summary")).not.toBeInTheDocument();
 
     unmount();
     render(<EnterPage />);
-    expect(await screen.findByRole("button", { name: "Layout: Tray. Switch to Steps" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Layout: Tray. Pick a layout" })).toBeInTheDocument();
     expect(card()).toBeInTheDocument();
   });
 
   it("fills names in order in Tray, highlighting the next empty slot", async () => {
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
     expect(trayTeam(2)).toHaveTextContent("OpponentOpponent");
     expect(question()).toBe("Partner");
@@ -2028,7 +2034,7 @@ describe("Steps and Tray", () => {
   it("labels the slots Player and Opponent with Others", async () => {
     recentReply.canRecordForOthers = true;
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     await tap("Others");
     expect(trayTeam(1)).toHaveTextContent("PlayerPlayer");
     expect(question()).toBe("Player");
@@ -2036,7 +2042,7 @@ describe("Steps and Tray", () => {
 
   it("moves the score pad to the other Team by itself, or to the score box tapped", async () => {
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
     await tap("Past 11, or another score");
     expect(question()).toBe("Score for Sam & Jordan");
@@ -2053,7 +2059,7 @@ describe("Steps and Tray", () => {
 
   it("clears a score when its box is tapped and asks for it again", async () => {
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
     await tap("Past 11, or another score");
     await tapScore("11");
@@ -2071,14 +2077,14 @@ describe("Steps and Tray", () => {
     await tap("Jordan");
     await tap("Riley");
 
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Jordan");
     expect(trayTeam(2)).toHaveTextContent("RileyOpponent");
     await tap("Casey");
     await tap("Past 11, or another score");
     await tapScore("11");
 
-    await tap("Layout: Tray. Switch to Steps");
+    await pickLayout("Steps");
     expect(summary()).toBe("Sam&JordanvsRiley&Casey");
     expect(question()).toBe("What did Riley & Casey score?");
     expect(screen.getByText(/Sam & Jordan scored 11/)).toBeInTheDocument();
@@ -2095,12 +2101,81 @@ describe("Steps and Tray", () => {
 
   it("keeps the layout for Record another", async () => {
     render(<EnterPage />);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     await recordMatch();
     await tap("Save Match");
     await tap("Record another");
     expect(card()).toBeInTheDocument();
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
+  });
+});
+
+describe("Pick a layout (#147)", () => {
+  const card = (name: string) => within(layoutSheet()!).getByRole("button", { name });
+
+  it("opens from the Layout button: a card for Steps and Tray, each with its drawing and line, the chosen one marked", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Pick a layout");
+
+    const sheet = layoutSheet()!;
+    expect(within(sheet).getAllByRole("button", { name: /^(Steps|Tray)$/ }).map((b) => b.getAttribute("aria-pressed"))).toEqual([
+      "true",
+      "false",
+    ]);
+    expect(card("Steps")).toHaveAccessibleDescription("One question at a time");
+    expect(card("Tray")).toHaveAccessibleDescription("The Match on top, names below");
+    for (const name of ["Steps", "Tray"]) expect(card(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(within(sheet).getByText("Vector keeps your pick on this phone.")).toBeInTheDocument();
+  });
+
+  it("switches to the card picked, keeps what's filled in, and closes the sheet", async () => {
+    render(<EnterPage />);
+    await tap("Jordan");
+    await tap("Riley");
+
+    await pickLayout("Tray");
+    expect(layoutSheet()).not.toBeInTheDocument();
+    expect(screen.getByTestId("tray-team-1")).toHaveTextContent("Sam (you)Jordan");
+    expect(screen.getByTestId("tray-team-2")).toHaveTextContent("RileyOpponent");
+
+    await tap("Layout: Tray. Pick a layout");
+    expect(card("Tray")).toHaveAttribute("aria-pressed", "true");
+    expect(card("Steps")).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(card("Steps"));
+    expect(layoutSheet()).not.toBeInTheDocument();
+    expect(summary()).toBe("Sam&JordanvsRiley&?");
+  });
+
+  it("opens on the layout picked after a reload", async () => {
+    const { unmount } = render(<EnterPage />);
+    await pickLayout("Tray");
+    unmount();
+
+    render(<EnterPage />);
+    expect(await screen.findByRole("button", { name: "Layout: Tray. Pick a layout" })).toBeInTheDocument();
+    expect(screen.getByTestId("tray-card")).toBeInTheDocument();
+  });
+
+  it("closes with the chosen card tapped, changing nothing", async () => {
+    render(<EnterPage />);
+    await tap("Jordan");
+    await pickLayout("Steps");
+    expect(layoutSheet()).not.toBeInTheDocument();
+    expect(summary()).toBe("Sam&Jordanvs?&?");
+  });
+
+  it("draws the cards in the mockup's look: two a row, the edge and fill, an emerald edge and a check on the chosen one", async () => {
+    render(<EnterPage />);
+    await tap("Layout: Steps. Pick a layout");
+
+    expect(card("Steps").parentElement).toHaveClass("grid", "grid-cols-2", "gap-2.5");
+    expect(card("Tray")).toHaveClass("rounded-[14px]", "border-2", "border-(--em-edge)", "bg-(--em-fill)");
+    expect(card("Steps")).toHaveClass("border-(--em-act)");
+    expect(card("Steps").querySelector("[data-check]")).toHaveClass("h-6", "w-6", "bg-(--em-act)");
+    expect(card("Tray").querySelector("[data-check]")).toBeNull();
+    expect(within(card("Tray")).getByText("Tray")).toHaveClass("text-[17px]", "font-extrabold");
+    expect(within(card("Tray")).getByText("The Match on top, names below")).toHaveClass("text-[13px]");
+    expect(within(layoutSheet()!).getByText("Vector keeps your pick on this phone.")).toHaveClass("text-[14px]");
   });
 });
 
@@ -2495,7 +2570,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
     const { unmount } = render(<EnterPage />);
     await recordMatch();
     expect(saysSubmit()).toEqual([]);
-    await tap("Layout: Steps. Switch to Tray");
+    await pickLayout("Tray");
     expect(saysSubmit()).toEqual([]);
     unmount();
 

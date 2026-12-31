@@ -6,6 +6,7 @@ import { isFixed, type Draft, type RecordingFor } from "@/lib/enter/draft";
 import type { Layout, Scheme } from "@/lib/enter/device-prefs";
 import { matchesText } from "@/lib/enter/review";
 import { filled } from "@/components/enter/match/ui";
+import { layoutName } from "@/components/enter/match/LayoutSheet";
 import { SegmentedChoice } from "@/components/Segmented";
 import {
   ChevronDownIcon,
@@ -76,7 +77,7 @@ export function TopLine({
           </span>
         )}
       </RoundButton>
-      <RoundButton label={layout === "steps" ? "Layout: Steps. Switch to Tray" : "Layout: Tray. Switch to Steps"} onClick={onLayout}>
+      <RoundButton label={`Layout: ${layoutName(layout)}. Pick a layout`} onClick={onLayout}>
         <LayoutBottombarIcon />
       </RoundButton>
       <RoundButton label="Type a round" onClick={onType}>

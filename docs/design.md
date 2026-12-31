@@ -406,7 +406,7 @@ A sheet titled "Layout", with a card for each layout, two a row and 10px apart. 
 - Baseline: "The court as you see it from your baseline"
 - Courts: "All your Event's courts at once"
 
-The chosen card has an emerald-500 edge and a 24px check. Under the cards: "Vector keeps your pick on this phone." (14px).
+The chosen card has an emerald-500 edge (emerald-700 in light) and a 24px check, and screen readers hear that it's chosen. Tapping a card switches to it, keeps what's filled in, and closes the sheet. Under the cards: "Vector keeps your pick on this phone." (14px).
 
 ## What changed on 2026-12-27
 

@@ -62,6 +62,7 @@ import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
 import TodaySheet from "@/components/enter/match/TodaySheet";
+import LayoutSheet from "@/components/enter/match/LayoutSheet";
 import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
@@ -136,7 +137,7 @@ export default function EnterPage() {
   /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
   const [typedText, setTypedText] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
-  const [sheet, setSheet] = useState<"event" | "roster" | "search" | "today" | null>(null);
+  const [sheet, setSheet] = useState<"event" | "roster" | "search" | "today" | "layout" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -262,10 +263,11 @@ export default function EnterPage() {
     saveScheme(next);
   }
 
-  function flipLayout() {
-    const next = layout === "steps" ? "tray" : "steps";
+  /** A card picked in the layout picker (#147): the phone keeps it. */
+  function chooseLayout(next: Layout) {
     setLayout(next);
     saveLayout(next);
+    setSheet(null);
   }
 
   function enterScore(team: Team, score: number) {
@@ -557,7 +559,7 @@ export default function EnterPage() {
           layout={layout}
           onEvent={() => setSheet("event")}
           onToday={() => setSheet("today")}
-          onLayout={flipLayout}
+          onLayout={() => setSheet("layout")}
           onType={() => setView("type")}
           onScheme={flipScheme}
         />
@@ -742,6 +744,7 @@ export default function EnterPage() {
       {sheet === "today" && event !== undefined && (
         <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onClose={() => setSheet(null)} />
       )}
+      {sheet === "layout" && <LayoutSheet layout={layout} onPick={chooseLayout} onClose={() => setSheet(null)} />}
       {sheet === "search" && (
         <PlayerSearchSheet
           isTaken={isTaken}
