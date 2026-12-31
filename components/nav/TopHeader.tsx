@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { ClubSwitcher } from "@/components/nav/ClubSwitcher";
 import { HeaderBar } from "@/components/nav/HeaderBar";
+import { Notice } from "@/components/Notice";
 import { SettingsIcon, UserIcon } from "@/components/VectorIcons";
 import { initialsOf } from "@/lib/names";
 import type { ClubChoice } from "@/lib/services/open-club";
@@ -12,7 +13,7 @@ import type { ClubChoice } from "@/lib/services/open-club";
  * The header (#114, docs/design.md): the wordmark above the open Club (#58), which is a switcher
  * between the Account's Clubs (#78) and starts another (#83). The Admin gear is on the left for
  * Admins, and Profile on the right shows the Player's initials. A closed Club says so under the
- * header (#85). Feedback is on Profile.
+ * header (#85), in an Information notice with no title (#143). Feedback is on Profile.
  */
 export default function TopHeader({
   clubName,
@@ -66,9 +67,11 @@ export default function TopHeader({
       }
       below={
         closed && (
-          <p role="status" className="border-t border-zinc-800 bg-zinc-900 px-5 py-2 text-center text-sm text-zinc-400">
-            {clubName ? `${clubName} is closed.` : "This Club is closed."} Its history stays, but nothing new can be recorded.
-          </p>
+          <div className="mx-auto w-full max-w-xl px-5">
+            <Notice kind="info" stays>
+              {clubName ? `${clubName} is closed.` : "This Club is closed."} Its history stays, but nothing new can be recorded.
+            </Notice>
+          </div>
         )
       }
     />

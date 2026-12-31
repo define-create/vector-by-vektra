@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClubChoice } from "@/lib/services/open-club";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
@@ -8,14 +8,21 @@ import { clubNameFor } from "@/lib/clubs";
 import { deviceTimeZone } from "@/lib/time/club-day";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
-import { ChevronDownIcon } from "@/components/VectorIcons";
-import { CLUB_NAME_CLASS } from "@/components/nav/HeaderBar";
+import { CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/VectorIcons";
+import { CLUB_NAME_CLASS, HEADER_BAR } from "@/components/nav/HeaderBar";
+
+/** The menu (docs/design.md): the card with a shadow, 280px wide, centred under the Club. */
+const MENU_CLASS =
+  "card absolute top-full left-1/2 z-50 mt-1 w-70 -translate-x-1/2 shadow-[0_12px_32px_rgb(0_0_0/0.55)]";
+/** A menu row: 48px tall, in 16px words, with hairlines between the rows. */
+const ROW_CLASS =
+  "flex min-h-12 w-full items-center gap-3 px-4 text-left text-body hover:bg-raised [&+&]:border-t [&+&]:border-hairline";
 
 /**
- * The open Club's name at the top of the screen (#78). It opens a list of the
- * Account's Clubs; choosing one opens that Club. At its foot, "Start another
- * Club" (#83) asks for one thing, the name. An Account in no Club sees no
- * list: its first Match starts its Club.
+ * The open Club's name at the top of the screen (#78). It opens a menu of the
+ * Account's Clubs (#143), with the screen below the header dimmed; choosing one
+ * opens that Club. At its foot, "Start another Club" (#83) asks for one thing,
+ * the name. An Account in no Club sees no menu: its first Match starts its Club.
  */
 export function ClubSwitcher({
   clubName,
@@ -41,9 +48,18 @@ export function ClubSwitcher({
   /** The new Club's name while starting one; null otherwise. */
   const [newName, setNewName] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  /** Where the dim starts: the foot of the header's bar. */
+  const [dimTop, setDimTop] = useState(0);
 
   if (clubs.length === 0 || (clubs.length === 1 && !canStart)) {
     return <span className={CLUB_NAME_CLASS}>{clubName}</span>;
+  }
+
+  function openMenu() {
+    const bar = rootRef.current?.closest(`[${HEADER_BAR}]`);
+    setDimTop(bar?.getBoundingClientRect().bottom ?? 0);
+    setOpen(true);
   }
 
   function close() {
@@ -97,10 +113,10 @@ export function ClubSwitcher({
   }
 
   return (
-    <div className="relative flex min-w-0 max-w-full justify-center">
+    <div ref={rootRef} className="relative flex min-w-0 max-w-full justify-center">
       <button
         type="button"
-        onClick={() => (open ? close() : setOpen(true))}
+        onClick={() => (open ? close() : openMenu())}
         aria-haspopup="menu"
         aria-expanded={open}
         disabled={switching}
@@ -111,12 +127,14 @@ export function ClubSwitcher({
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={close} aria-hidden="true" />
+          <div
+            className="fixed inset-x-0 bottom-0 z-40 bg-black/45"
+            style={{ top: dimTop }}
+            onClick={close}
+            aria-hidden="true"
+          />
           {newName !== null ? (
-            <form
-              onSubmit={start}
-              className="absolute top-full left-1/2 z-50 mt-2 w-64 -translate-x-1/2 space-y-2 rounded-xl border border-zinc-700 bg-zinc-900 p-3 shadow-lg"
-            >
+            <form onSubmit={start} className={`${MENU_CLASS} space-y-3 p-3.5`}>
               <Field
                 label="Club name"
                 id="new-club-name"
@@ -127,47 +145,43 @@ export function ClubSwitcher({
                 autoFocus
                 problem={startError}
               />
-              <div className="flex gap-2">
-                <Button kind="secondary" small onClick={close} className="flex-1">
+              <div className="flex justify-end gap-2">
+                <Button kind="secondary" small onClick={close}>
                   Cancel
                 </Button>
-                <Button kind="main" small type="submit" disabled={switching} className="flex-1">
+                <Button kind="main" small type="submit" disabled={switching}>
                   Start
                 </Button>
               </div>
             </form>
           ) : (
-          <div
-            role="menu"
-            aria-label="Your Clubs"
-            className="absolute top-full left-1/2 z-50 mt-2 min-w-48 -translate-x-1/2 rounded-xl border border-zinc-700 bg-zinc-900 py-1 shadow-lg"
-          >
-            {clubs.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="menuitemradio"
-                aria-checked={c.id === openClubId}
-                onClick={() => choose(c.id)}
-                className={`block w-full px-4 py-2.5 text-left text-sm ${
-                  c.id === openClubId ? "font-medium text-zinc-50" : "text-zinc-300 hover:bg-zinc-800"
-                }`}
-              >
-                {c.name}
-              </button>
-            ))}
+          <div role="menu" aria-label="Your Clubs" className={`${MENU_CLASS} overflow-hidden p-0`}>
+            {clubs.map((c) => {
+              const isOpen = c.id === openClubId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={isOpen}
+                  onClick={() => choose(c.id)}
+                  className={`${ROW_CLASS} text-ink ${isOpen ? "font-semibold" : ""}`}
+                >
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {isOpen && <CheckIcon className="shrink-0 text-action-text" />}
+                </button>
+              );
+            })}
             {canStart && (
-              <>
-            <div className="my-1 border-t border-zinc-800" />
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => setNewName(starterName ? clubNameFor(starterName, clubs.length + 1) : "")}
-              className="block w-full px-4 py-2.5 text-left text-sm text-zinc-300 hover:bg-zinc-800"
-            >
-              Start another Club
-            </button>
-              </>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setNewName(starterName ? clubNameFor(starterName, clubs.length + 1) : "")}
+                className={`${ROW_CLASS} font-semibold text-action-text`}
+              >
+                <PlusIcon className="shrink-0" />
+                Start another Club
+              </button>
             )}
           </div>
           )}

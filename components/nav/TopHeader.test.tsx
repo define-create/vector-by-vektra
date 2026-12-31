@@ -21,6 +21,7 @@ jest.mock("next-auth/react", () => ({
 jest.mock("next/navigation", () => ({ useRouter: () => ({ refresh, push: jest.fn() }) }));
 
 import TopHeader from "./TopHeader";
+import { buttonClass } from "@/components/Button";
 
 const FOUNDERS = { id: "founders-club", name: "Founders Club" };
 const RIVERSIDE = { id: "club-riverside", name: "Riverside" };
@@ -52,11 +53,15 @@ it("offers someone in only one Club nothing to switch to, only to start another 
   expect(within(list).getByRole("menuitem", { name: "Start another Club" })).toBeInTheDocument();
 });
 
-it("says when the open Club is closed (#85)", () => {
+it("says when the open Club is closed, in an Information notice with no title (#85, #143)", () => {
   render(<TopHeader clubName="Harbour Lane" clubs={[HARBOUR]} openClubId={HARBOUR.id} closed />);
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "Harbour Lane is closed. Its history stays, but nothing new can be recorded.",
-  );
+  const words = screen.getByText("Harbour Lane is closed. Its history stays, but nothing new can be recorded.");
+  const notice = words.closest(".card") as HTMLElement;
+  expect(notice).not.toBeNull();
+  expect(within(notice).getByRole("img", { name: "Information" })).toBeInTheDocument();
+  expect(notice).toHaveTextContent(/^Harbour Lane is closed\. Its history stays, but nothing new can be recorded\.$/);
+  // It isn't in reply to anything the Player did, so screen readers read it in place.
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
 });
 
 it("says nothing about closing while the Club is open", () => {
@@ -153,6 +158,64 @@ it("doesn't switch to the Club that's already open", () => {
   fireEvent.click(screen.getByRole("button", { name: /Founders Club/ }));
   fireEvent.click(screen.getByRole("menuitemradio", { name: "Founders Club" }));
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+describe("the switcher's menu (#143)", () => {
+  const classesOf = (el: Element) => (el.getAttribute("class") ?? "").split(/\s+/);
+  const openMenu = () => {
+    mockSession = { user: { name: "Sam Rivera", role: "user" } };
+    render(<TopHeader clubName="Founders Club" clubs={[FOUNDERS, RIVERSIDE]} openClubId={FOUNDERS.id} />);
+    fireEvent.click(screen.getByRole("button", { name: /Founders Club/ }));
+    return screen.getByRole("menu", { name: "Your Clubs" });
+  };
+
+  it("is a card with a shadow, 280px wide, centred under the Club", () => {
+    const menu = openMenu();
+    expect(classesOf(menu)).toEqual(
+      expect.arrayContaining(["card", "p-0", "w-70", "top-full", "left-1/2", "-translate-x-1/2"]),
+    );
+    expect(classesOf(menu).some((c) => c.startsWith("shadow-"))).toBe(true);
+  });
+
+  it("dims the screen below the header to black at 45%, and closes when it's tapped", () => {
+    openMenu();
+    const dim = document.querySelector(".bg-black\\/45") as HTMLElement;
+    expect(dim).not.toBeNull();
+    expect(classesOf(dim)).toEqual(expect.arrayContaining(["fixed", "inset-x-0", "bottom-0"]));
+    fireEvent.click(dim);
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
+  it("has 48px rows in 16px words, the open Club semibold with an emerald-400 check", () => {
+    const menu = openMenu();
+    const [founders, riverside] = within(menu).getAllByRole("menuitemradio");
+    for (const row of [founders, riverside]) {
+      expect(classesOf(row)).toEqual(expect.arrayContaining(["min-h-12", "text-body", "text-ink"]));
+    }
+    expect(founders).toHaveClass("font-semibold");
+    expect(founders.querySelector("svg")).toHaveClass("text-action-text");
+    expect(riverside).not.toHaveClass("font-semibold");
+    expect(riverside.querySelector("svg")).toBeNull();
+  });
+
+  it("ends with Start another Club: a 48px row in emerald-400 semibold, with the plus", () => {
+    const menu = openMenu();
+    const start = within(menu).getByRole("menuitem", { name: "Start another Club" });
+    expect(classesOf(start)).toEqual(expect.arrayContaining(["min-h-12", "text-action-text", "font-semibold"]));
+    expect(start.querySelector("svg")).not.toBeNull();
+    expect([...menu.querySelectorAll("[role^=menuitem]")].at(-1)).toBe(start);
+  });
+
+  it("turns into the Club name field, with Cancel and Start as Small buttons at its end", () => {
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Start another Club" }));
+    const cancel = screen.getByRole("button", { name: "Cancel" });
+    const start = screen.getByRole("button", { name: "Start" });
+    expect(cancel).toHaveClass(...buttonClass({ kind: "secondary", small: true }).split(" "));
+    expect(start).toHaveClass(...buttonClass({ kind: "main", small: true }).split(" "));
+    expect(classesOf(cancel.parentElement!)).toEqual(expect.arrayContaining(["flex", "justify-end"]));
+    expect(classesOf(cancel.closest("form")!)).toEqual(expect.arrayContaining(["card", "w-70"]));
+  });
 });
 
 describe("the layout (#114)", () => {

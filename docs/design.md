@@ -145,6 +145,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Warning:** amber at 12%, with an amber-400 icon.
   - **Error:** rose at 12%, with a rose-400 icon.
   - **Actions:** a notice can end with up to two actions in a row: a Small button, then a quiet action (14px semibold, zinc-300 or emerald-400).
+  - **No title:** a notice whose words say it all, such as a closed Club's, has no title.
   - **Close:** a notice with nothing to do has a round 32px close button at its top right instead. There is no "OK" button.
   - **Staying:** a notice that is the screen's own message stays, with no close button: a Match under Dispute, the words a sheet ends on once it's sent. Where the message is the whole page, it is the page's title and line instead, as on a sign-in link that no longer works, which offers "Email me a new code". Where there is nothing to do there, it is an empty screen, as on a Club's link that no longer works. It goes when its screen or its state does.
   - **Icons:** as the style board draws them: info-circle for Information, check for Done, and alert-triangle for Warning and Error. Each icon is named for screen readers ("Warning", "Error") and the title says what happened, so a notice never relies on colour alone.
@@ -526,3 +527,10 @@ These styles are new or changed from before:
   - before: a smaller title and grey line, numbered circles beside the three milestones, and "Already played here? Get your history" as a grey link; after a Match, the progress card and the last Event (its name and date, then "Your last Event · N Matches" over a second "Leaderboard" label), with Recent Matches at the very bottom;
   - now: the Title, a Body line in zinc-300, the main button with the plus icon, milestone icons, and "Played here before?" as a row at the bottom. After a Match: the main button with the plus icon, the progress card, Recent Matches, then "Your last Event" with See it, a Caption line saying which Event and how many Matches they played, and its Leaderboard. Stats opens on Events from See it.
   - **New:** a main button with an icon. **In use:** the milestone icon, Start's ways-in row, and 16px semibold for a title in a card, as the choose-one rows have it.
+- **The Club switcher:**
+  - before: a small list with a grey edge, 14px rows, and "Start another Club" in grey after a divider; its field had Cancel and Start side by side across the whole width;
+  - now: the menu, with the screen below the header dimmed, the open Club in semibold with a check, "Start another Club" in emerald-400 with a plus, and Cancel and Start at the field's end.
+- **A closed Club:**
+  - before: a grey line across the screen under the header, announced to screen readers on every screen;
+  - now: an Information notice with no title, read in place like any other words.
+  - **In use:** the menu, and a notice with no title.

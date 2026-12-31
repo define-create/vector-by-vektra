@@ -32,13 +32,14 @@ type Ending =
 
 /**
  * A notice (docs/design.md): an icon, a title (15px semibold) and words (14px, zinc-300), with
- * 16px corners. There is no "OK" button. Screen readers announce an error at once and a Done
+ * 16px corners. A notice whose words say it all, such as a closed Club's, has no title. There is no "OK" button. Screen readers announce an error at once and a Done
  * notice politely; any other notice that comes in reply to something the Player did says so with
  * `announce`.
  */
 export function Notice({ kind, title, children, actions, onClose, announce, className }: Ending & {
   kind: NoticeKind;
-  title: ReactNode;
+  /** What happened. Left out where the words say it all. */
+  title?: ReactNode;
   /** The words below the title. */
   children?: ReactNode;
   /** It appears in reply to something the Player did, so screen readers announce it. */
@@ -52,8 +53,8 @@ export function Notice({ kind, title, children, actions, onClose, announce, clas
     <div role={role} className={["relative flex gap-3", box, className].filter(Boolean).join(" ")}>
       <Icon label={name} className={`mt-px shrink-0 ${icon}`} />
       <div className={`min-w-0 flex-1 ${onClose ? "pr-8" : ""}`}>
-        <p className="text-[15px] leading-5 font-semibold text-ink">{title}</p>
-        {children && <div className="mt-0.5 text-small text-sub">{children}</div>}
+        {title && <p className="text-[15px] leading-5 font-semibold text-ink">{title}</p>}
+        {children && <div className={`text-small text-sub ${title ? "mt-0.5" : ""}`}>{children}</div>}
         {actions && <div className="mt-3 flex flex-wrap items-center gap-4">{actions}</div>}
       </div>
       {onClose && (
