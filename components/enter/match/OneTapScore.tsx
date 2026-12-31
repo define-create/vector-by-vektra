@@ -24,7 +24,7 @@ export default function OneTapScore({
   onOther: () => void;
 }) {
   const group = (team: Team) => {
-    const spoken = [draft.slots[team * 2], draft.slots[team * 2 + 1]].map((p) => p?.name ?? "?").join(" and ");
+    const spoken = teamNames(draft, team, " and ");
     return (
       <div key={team} className="grid gap-1.5">
         <p className="text-[14px] font-bold text-(--em-sub)">{teamNames(draft, team)} won</p>

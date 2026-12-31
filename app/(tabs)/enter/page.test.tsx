@@ -522,6 +522,17 @@ describe("the score in one tap (#148)", () => {
     expect(question()).toBe("Who won? Tap the score");
   });
 
+  it("goes back to the score in one tap when a name changes before any score is in", async () => {
+    render(<EnterPage />);
+    await fourIn();
+    await tap("Past 11, or another score");
+    await tap("Clear Casey");
+    await tap("Morgan");
+
+    expect(question()).toBe("Who won? Tap the score");
+    expect(oneTapButtons()).toHaveLength(20);
+  });
+
   it("starts the next Match with the score in one tap", async () => {
     render(<EnterPage />);
     await fourIn();

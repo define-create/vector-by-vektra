@@ -23,7 +23,7 @@ export default function TrayView({
   scoreTeam,
   oneTap,
   onOneTapScore,
-  onPad,
+  onOpenPad,
   onPick,
   onSearch,
   nameField,
@@ -40,7 +40,7 @@ export default function TrayView({
   oneTap: boolean;
   onOneTapScore: (scores: [number, number]) => void;
   /** "Past 11, or another score": today's score pad. */
-  onPad: () => void;
+  onOpenPad: () => void;
   onPick: (player: DraftPlayer) => void;
   onSearch: () => void;
   /** Shown in place of the name grid when the Club has nobody to pick (#100). */
@@ -146,7 +146,7 @@ export default function TrayView({
         ) : oneTap ? (
           <>
             <h2 className="text-[17px] font-bold">Who won? Tap the score</h2>
-            <OneTapScore draft={draft} onScore={onOneTapScore} onOther={onPad} />
+            <OneTapScore draft={draft} onScore={onOneTapScore} onOther={onOpenPad} />
           </>
         ) : (
           scoreTeam !== null && (

@@ -129,9 +129,9 @@ export function winner(draft: Draft): Team | "tie" | null {
   return a > b ? 0 : 1;
 }
 
-/** A Team's names, e.g. "Sam & Jordan". */
-export function teamNames(draft: Draft, team: Team): string {
-  return [draft.slots[team * 2], draft.slots[team * 2 + 1]].map((p) => p?.name ?? "?").join(" & ");
+/** A Team's names, e.g. "Sam & Jordan", or with " and " for screen readers, "Sam and Jordan". */
+export function teamNames(draft: Draft, team: Team, joiner: " & " | " and " = " & "): string {
+  return [draft.slots[team * 2], draft.slots[team * 2 + 1]].map((p) => p?.name ?? "?").join(joiner);
 }
 
 /**

@@ -290,6 +290,12 @@ export default function EnterPage() {
     setPadOpen(false);
   }
 
+  /** A name was tapped to clear it: with no score in yet, the score is one tap again once the four are in. */
+  function clearName(slot: number) {
+    change((d) => clearSlot(d, slot));
+    setPadOpen(false);
+  }
+
   function pick(player: DraftPlayer) {
     change((d) => fillNext(d, player));
     setSheet(null);
@@ -560,7 +566,7 @@ export default function EnterPage() {
         {finished ? (
           <FinishedMatch
             draft={draft}
-            onClearSlot={(s) => change((d) => clearSlot(d, s))}
+            onClearSlot={clearName}
             onChangeScore={changeTheScore}
           />
         ) : layout === "tray" ? (
@@ -570,12 +576,12 @@ export default function EnterPage() {
             scoreTeam={scoreTeamFor(draft, scoreFocus)}
             oneTap={oneTap}
             onOneTapScore={enterBothScores}
-            onPad={() => setPadOpen(true)}
+            onOpenPad={() => setPadOpen(true)}
             onPick={pick}
             onSearch={() => setSheet("search")}
             nameField={nameField}
             onRoster={openRoster}
-            onClearSlot={(s) => change((d) => clearSlot(d, s))}
+            onClearSlot={clearName}
             onScoreBox={clearScoreOf}
             onScore={(v) => {
               const team = scoreTeamFor(draft, scoreFocus);
@@ -584,7 +590,7 @@ export default function EnterPage() {
           />
         ) : (
           <>
-            <SummaryLine draft={draft} onClear={(s) => change((d) => clearSlot(d, s))} />
+            <SummaryLine draft={draft} onClear={clearName} />
             {slot !== -1 ? (
               <>
                 <Question
