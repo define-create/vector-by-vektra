@@ -4,12 +4,14 @@ import { PlayerBadges } from "@/components/players/PlayerBadges";
 
 interface LeaderboardTableProps {
   players: EventPlayer[];
+  /** Under a label of its own, such as Home's "Your last Event" (#142), it has no "Leaderboard" label. */
+  hideLabel?: boolean;
 }
 
-export function LeaderboardTable({ players }: LeaderboardTableProps) {
+export function LeaderboardTable({ players, hideLabel = false }: LeaderboardTableProps) {
   return (
     <div>
-      <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Leaderboard</p>
+      {!hideLabel && <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Leaderboard</p>}
       {players.length === 0 ? (
         <p className="card text-small text-meta">Players appear here once a Match is recorded.</p>
       ) : (

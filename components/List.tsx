@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRightIcon } from "@/components/VectorIcons";
+import { ChevronRightIcon, type VectorIcon } from "@/components/VectorIcons";
 
 /**
  * A list in a card (docs/design.md): the card with hairline dividers between its rows. Every
@@ -60,6 +60,24 @@ export function ListRow({ href, onClick, covered, children }: {
     );
   }
   return <li className={ROW}>{children}</li>;
+}
+
+/**
+ * A row that opens a page, with its icon (20px zinc-400), its name (15px semibold) and a line in
+ * Caption saying what it is: Start's ways in, and a New Player's Played here before? (#126, #142).
+ */
+export function IconLinkRow({ href, Icon, name, line }: { href: string; Icon: VectorIcon; name: string; line: string }) {
+  return (
+    <ListRow href={href}>
+      <span className="flex items-center gap-3.5">
+        <Icon className="shrink-0 text-meta" />
+        <span className="flex flex-col">
+          <span className="text-[15px] leading-5 font-semibold text-ink">{name}</span>{" "}
+          <span className="text-caption text-meta">{line}</span>
+        </span>
+      </span>
+    </ListRow>
+  );
 }
 
 /**

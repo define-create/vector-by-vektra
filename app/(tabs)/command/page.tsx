@@ -43,11 +43,17 @@ export default async function CommandPage({
   const newPlayer = await getNewPlayerState(userId);
   const lastEvent = newPlayer.isNew ? await newPlayerLastEvent(userId, newPlayer) : null;
   const hasMatches = newPlayer.matchCount > 0;
+  // Today's Matches and Recorded for you are marked here now (#140).
+  const matches = hasMatches && (
+    <Suspense fallback={<MatchHistorySectionSkeleton />}>
+      <MatchHistorySection userId={userId} />
+    </Suspense>
+  );
   // Just joined a Club and asked to add the Matches recorded for them (#134).
   const asked = params.askedAbout ? await askedWhenJoining(userId, params.askedAbout) : null;
 
   return (
-    <div className="flex flex-col">
+    <div className="fill-screen flex flex-1 flex-col">
       {/* What needs them, as notices (#141). */}
       {asked && <JoinAskedNotice clubName={asked.clubName} name={asked.name} />}
       <Suspense fallback={null}>
@@ -66,6 +72,7 @@ export default async function CommandPage({
           name={newPlayer.displayName ?? session.user.name ?? null}
           state={newPlayer}
           lastEvent={lastEvent}
+          matches={matches}
         />
       ) : (
         <>
@@ -76,14 +83,8 @@ export default async function CommandPage({
           <Suspense fallback={<DriversGridSkeleton />}>
             <DriversGrid userId={userId} />
           </Suspense>
+          {matches}
         </>
-      )}
-
-      {/* Today's Matches and Recorded for you are marked here now (#140). */}
-      {hasMatches && (
-        <Suspense fallback={<MatchHistorySectionSkeleton />}>
-          <MatchHistorySection userId={userId} />
-        </Suspense>
       )}
     </div>
   );

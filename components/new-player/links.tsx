@@ -1,13 +1,20 @@
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
+import { PlusIcon } from "@/components/VectorIcons";
 
 /**
  * The one button to Enter, wherever there are no Matches to show yet (#95, #104): the full width,
- * or its own width in an empty screen's card (#120).
+ * or its own width in an empty screen's card (#120). On a New Player's Home it starts with the
+ * plus icon, as the tab bar's Match does (#142).
  */
-export function RecordMatchButton({ children = "Record a Match", full = true }: { children?: string; full?: boolean }) {
+export function RecordMatchButton({ children = "Record a Match", full = true, plus = false }: {
+  children?: string;
+  full?: boolean;
+  plus?: boolean;
+}) {
   return (
     <ButtonLink kind="main" full={full} href="/enter">
+      {plus && <PlusIcon line={2.25} className="shrink-0" />}
       {children}
     </ButtonLink>
   );

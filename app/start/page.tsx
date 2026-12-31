@@ -1,7 +1,7 @@
 import StartTracking from "@/components/auth/StartTracking";
-import { List, ListRow } from "@/components/List";
+import { IconLinkRow, List } from "@/components/List";
 import { SignedOutPage } from "@/components/SignedOutPage";
-import { TrophyIcon, UserIcon, type VectorIcon } from "@/components/VectorIcons";
+import { TrophyIcon, UserIcon } from "@/components/VectorIcons";
 
 /**
  * The Start screen (#96, #126): where anyone signed out lands. Start tracking comes first; then
@@ -17,8 +17,8 @@ export default function StartPage() {
       otherWaysIn={
         <>
           <List>
-            <CardRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
-            <CardRow href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
+            <IconLinkRow href="/sign-in" Icon={UserIcon} name="Sign in" line="Already have an Account" />
+            <IconLinkRow href="/demo" Icon={TrophyIcon} name="See the Demo" line="A Club after six months of play" />
           </List>
           <p className="text-center text-caption text-meta">Got a Club&apos;s link or QR code? Open it to join.</p>
           <p className="text-center text-caption text-meta">
@@ -32,20 +32,5 @@ export default function StartPage() {
     >
       <StartTracking />
     </SignedOutPage>
-  );
-}
-
-/** A row of the card at the bottom: its icon, its name and a line saying what it is. */
-function CardRow({ href, Icon, name, line }: { href: string; Icon: VectorIcon; name: string; line: string }) {
-  return (
-    <ListRow href={href}>
-      <span className="flex items-center gap-3.5">
-        <Icon className="shrink-0 text-meta" />
-        <span className="flex flex-col">
-          <span className="text-[15px] leading-5 font-semibold text-ink">{name}</span>
-          <span className="text-caption text-meta">{line}</span>
-        </span>
-      </span>
-    </ListRow>
   );
 }

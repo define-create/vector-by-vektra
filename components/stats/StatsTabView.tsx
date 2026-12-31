@@ -23,7 +23,7 @@ interface StatsTabViewProps {
   initialPartner: SlotPlayer | null;
   initialOpp1: SlotPlayer | null;
   initialOpp2: SlotPlayer | null;
-  initialTab?: Extract<Tab, "stats" | "matchup">;
+  initialTab?: Tab;
   /** Whether this Account can send Invites: a Guest can't (#66). */
   canInvite: boolean;
   eventTags: string[];

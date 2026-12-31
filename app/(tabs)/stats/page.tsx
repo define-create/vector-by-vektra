@@ -9,6 +9,7 @@ import StatsTabView from "@/components/stats/StatsTabView";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { buildDemoTrajectoryData } from "@/lib/services/demo-command-data";
 import { type SlotPlayer } from "@/components/matchups/PlayerPairSelector";
+import { openingStatsTab } from "@/components/stats/stats-tabs";
 
 // ---------------------------------------------------------------------------
 // Page — server component
@@ -76,7 +77,7 @@ export default async function StatsPage({
       initialPartner={initialPartner}
       initialOpp1={initialOpp1}
       initialOpp2={initialOpp2}
-      initialTab={p2Id || p3Id || p4Id ? "matchup" : "stats"}
+      initialTab={openingStatsTab(params)}
       canInvite={session.user.guest !== true}
       eventTags={eventTagList}
       lastEvent={lastEvent}

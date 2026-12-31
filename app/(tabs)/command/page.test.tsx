@@ -99,6 +99,17 @@ it("with 1 to 4 Matches: progress, the last Event in the open Club, and their Ma
   expect(screen.queryByText("Drivers card")).not.toBeInTheDocument();
 });
 
+it("with 1 to 4 Matches: their Matches come between the progress and the last Event (#142)", async () => {
+  played(2);
+  await openHome();
+
+  const progress = screen.getByRole("region", { name: "Your Rating" });
+  const matches = screen.getByText("Match history card");
+  const event = screen.getByRole("region", { name: "Your last Event" });
+  expect(progress.compareDocumentPosition(matches) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(matches.compareDocumentPosition(event) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it("with 5 or more Matches: Home as before, with no New Player parts", async () => {
   played(NEW_PLAYER_MATCHES);
   await openHome();

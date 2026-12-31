@@ -87,6 +87,7 @@ There are five kinds. A button is 48px tall, with 12px corners and 16px semibold
 | Small | 36px tall, 14px words, 10px corners | inside a row or card (Approve, Decline); the tap area stays 44px |
 
 - **Icon button:** round, 40px, zinc-800 with a 20px zinc-200 icon, and a name for screen readers.
+- **A main button with an icon:** a 20px icon before the words, 8px from them, as a New Player's "Record your first Match" starts with plus.
 - **Pressed:** emerald-600, the main button's fill a shade darker.
 - **Disabled:** a zinc-800 fill with zinc-600 words.
 - **Placement:** full width at the bottom of a form or sheet, and inline everywhere else.
@@ -255,15 +256,15 @@ Home shows what needs the Player, then their Rating, then their Matches. With a 
 - **ⓘ.** Home has two: one for the Rating and one for Key Drivers. Each opens a sheet of a few short sentences.
 - **A New Player, before their first Match:**
   - the header with no Club yet;
-  - "Welcome," and their Nickname, a line of words, and the main button "Record your first Match";
-  - "What you'll get": a list of three milestones;
-  - "Played here before?" as a row at the bottom.
+  - "Welcome," and their Nickname in the Title style, then "Record a Match you just played. Vector does the rest." in Body zinc-300, and the main button "Record your first Match", starting with the plus icon;
+  - "What you'll get" (the Label), then a list of three milestones in a card, each with its milestone icon, its title (16px semibold) and a line (14px, zinc-300): plus for "Your first Match", chart-bar for "5 Matches" and trophy for "A day of play";
+  - for an Account with no Player yet, "Played here before?" as a row at the bottom, as Start's ways in are drawn: the user icon, "Get the Matches already recorded for you" in Caption, and a chevron. It opens Set up.
   - **Milestone icon:** each milestone has a round 40px icon on zinc-800 (a 22px zinc-300 icon). The first is emerald-500 at 14%, with an emerald-400 icon.
 - **A New Player, after a Match**, sees these in order:
-  - the main button "Record a Match";
-  - their progress to a Rating: "N of 5 Matches", a bar, and "N more Matches to your Rating.";
-  - their Matches;
-  - their last Event, with "See it". It has no ⓘ.
+  - the main button "Record a Match", starting with the plus icon;
+  - their progress to a Rating, in a card: "Your Rating" (16px semibold) and "N of 5 Matches" (14px, zinc-400), an 8px bar, and "N more Matches to your Rating." (14px, zinc-300);
+  - Recent Matches, as for everyone;
+  - their last Event: the Label "Your last Event" with "See it" (a quiet Small action), which opens Stats › Events; then "<Event> · <date> · you played N Matches" in Caption, and its Leaderboard in a card. It has no ⓘ.
 
 ## A Match's page
 
@@ -518,3 +519,10 @@ These styles are new or changed from before:
   - before: the Disputes card, which opened to three lists (on Matches you recorded, raised by you, settled in the last 7 days) with a "new" badge and Clear; the Guest Admin's email ask titled "Keep the Club if you lose this phone";
   - now: notices at the top of Home: a Warning notice for each Dispute the Recorder can still accept, with Accept and "See the Match", and a Done notice once for each settled Dispute. The email ask's title is "Add your email", everywhere it shows. A Dispute you raised shows as the Disputed mark on its Match row until it's settled.
   - **In use:** a second quiet action in zinc-300 beside a green one, "See the Match", as Buttons already allows; no new style.
+
+## What changed on 2026-12-31
+
+- **A New Player's Home:**
+  - before: a smaller title and grey line, numbered circles beside the three milestones, and "Already played here? Get your history" as a grey link; after a Match, the progress card and the last Event (its name and date, then "Your last Event · N Matches" over a second "Leaderboard" label), with Recent Matches at the very bottom;
+  - now: the Title, a Body line in zinc-300, the main button with the plus icon, milestone icons, and "Played here before?" as a row at the bottom. After a Match: the main button with the plus icon, the progress card, Recent Matches, then "Your last Event" with See it, a Caption line saying which Event and how many Matches they played, and its Leaderboard. Stats opens on Events from See it.
+  - **New:** a main button with an icon. **In use:** the milestone icon, and Start's ways-in row.

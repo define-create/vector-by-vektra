@@ -44,23 +44,28 @@ describe("before the first Match", () => {
     expect(screen.getByRole("link", { name: "Record your first Match" })).toHaveAttribute("href", "/enter");
 
     const steps = within(screen.getByRole("region", { name: "What you'll get" })).getAllByRole("listitem");
+    // Each milestone is its icon, its title and its line: no numbered circles (#142).
     expect(steps.map((s) => s.textContent)).toEqual([
-      expect.stringContaining("Starts your Match history and puts you on your Club's Leaderboard."),
-      expect.stringContaining("Unlocks your Rating, your Form, and what's driving them."),
-      expect.stringContaining("Builds the Event's Leaderboard and Podium, for everyone to see."),
+      "Your first MatchStarts your Match history and puts you on your Club's Leaderboard.",
+      "5 MatchesUnlocks your Rating, your Form, and what's driving them.",
+      "A day of playBuilds the Event's Leaderboard and Podium, for everyone to see.",
     ]);
+    expect(screen.getByText("Record a Match you just played. Vector does the rest.")).toBeInTheDocument();
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 
-  it("shows an Account with no Player how to get their history (#70)", () => {
+  it("shows an Account with no Player a row to get their history, opening Set up (#70, #142)", () => {
     render(<NewPlayerHome name={null} state={state(0, false)} lastEvent={null} />);
     expect(screen.getByRole("heading", { name: "Welcome" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Already played here? Get your history" })).toHaveAttribute("href", "/setup");
+    expect(screen.getByRole("link", { name: "Played here before? Get the Matches already recorded for you" })).toHaveAttribute(
+      "href",
+      "/setup",
+    );
   });
 
-  it("doesn't offer that link to a Player", () => {
+  it("doesn't offer that row to a Player: Set up would only send them back", () => {
     render(<NewPlayerHome name="Riley" state={state(0)} lastEvent={null} />);
-    expect(screen.queryByRole("link", { name: /already played here/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /played here before/i })).not.toBeInTheDocument();
   });
 });
 
@@ -85,9 +90,30 @@ describe("with 1 to 4 Matches", () => {
     render(<NewPlayerHome name="Riley" state={state(2)} lastEvent={holidayCup} />);
 
     const event = screen.getByRole("region", { name: "Your last Event" });
-    expect(event).toHaveTextContent("Holiday Cup");
-    expect(event).toHaveTextContent("Your last Event · 2 Matches");
+    expect(within(event).getByText("Holiday Cup · Dec 20 · you played 2 Matches")).toBeInTheDocument();
     expect(within(event).getAllByText(/^(Riley|Sam|Jo)$/).map((e) => e.textContent)).toEqual(["Riley", "Sam", "Jo"]);
+    // Its own label is the only one: the Leaderboard's isn't repeated under it (#142).
+    expect(within(event).queryByText("Leaderboard")).not.toBeInTheDocument();
+  });
+
+  it("opens the Event from See it, in Stats › Events (#142)", () => {
+    render(<NewPlayerHome name="Riley" state={state(2)} lastEvent={holidayCup} />);
+    const event = screen.getByRole("region", { name: "Your last Event" });
+    expect(within(event).getByRole("link", { name: "See it" })).toHaveAttribute("href", "/stats?tab=events");
+  });
+
+  it("says Match, not Matches, for one played in the Event", () => {
+    render(<NewPlayerHome name="Riley" state={state(2)} lastEvent={{ ...holidayCup, matchesPlayed: 1 }} />);
+    expect(screen.getByText("Holiday Cup · Dec 20 · you played 1 Match")).toBeInTheDocument();
+  });
+
+  it("puts their Matches between the progress and the last Event", () => {
+    render(<NewPlayerHome name="Riley" state={state(2)} lastEvent={holidayCup} matches={<p>Their Matches</p>} />);
+    const progress = screen.getByRole("region", { name: "Your Rating" });
+    const matches = screen.getByText("Their Matches");
+    const event = screen.getByRole("region", { name: "Your last Event" });
+    expect(progress.compareDocumentPosition(matches) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(matches.compareDocumentPosition(event) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("has no Event card when they've played in no Event", () => {
