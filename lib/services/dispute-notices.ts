@@ -63,7 +63,6 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
           id: true,
           createdAt: true,
           voidedAt: true,
-          enteredByUserId: true,
           enteredBy: { select: { player: { select: { displayName: true } } } },
           participants: { select: { team: true, playerId: true } },
           games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
@@ -74,19 +73,21 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
   });
 
   const seenAt = account?.disputesSeenAt ?? null;
-  const settled = rows
-    .filter((row) => row.status !== "open" && row.settledByUserId !== userId && (!seenAt || (row.settledAt ?? now) > seenAt))
-    .map((row): SettledDispute => ({
-      disputeId: row.id,
-      title: row.raisedByUserId === userId ? "Your Dispute is settled" : `${row.raisedBy.displayName}'s Dispute is settled`,
-      words: settledWords(
-        row.status as Exclude<DisputeStatus, "open">,
-        row.correction && matchResult(row.correction),
-        row.match.voidedAt !== null,
-        // Its Recorder settled it by undoing the Match (#149).
-        row.settledByUserId === row.match.enteredByUserId ? (row.match.enteredBy.player?.displayName ?? "Its Recorder") : null,
-      ),
-    }));
+  const toSay = rows.filter(
+    (row) => row.status !== "open" && row.settledByUserId !== userId && (!seenAt || (row.settledAt ?? now) > seenAt),
+  );
+  const undone = await undoneMatches(toSay.filter((row) => row.match.voidedAt !== null).map((row) => row.match.id));
+  const settled = toSay.map((row): SettledDispute => ({
+    disputeId: row.id,
+    title: row.raisedByUserId === userId ? "Your Dispute is settled" : `${row.raisedBy.displayName}'s Dispute is settled`,
+    words: settledWords(
+      row.status as Exclude<DisputeStatus, "open">,
+      row.correction && matchResult(row.correction),
+      row.match.voidedAt !== null,
+      // Its Recorder settled it by undoing the Match (#149).
+      undone.has(row.match.id) ? (row.match.enteredBy.player?.displayName ?? "Its Recorder") : null,
+    ),
+  }));
 
   const toAccept = rows
     .filter((row) => row.status === "open" && isCorrectionWindowOpen(row.match.createdAt, now))
@@ -102,6 +103,16 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
       };
     });
   return { toAccept, settled, asOf: now.toISOString() };
+}
+
+/** Which of these Matches their Recorder took back with Undo (#149), as the audit log says. */
+async function undoneMatches(matchIds: string[]): Promise<Set<string>> {
+  if (matchIds.length === 0) return new Set();
+  const events = await prisma.auditEvent.findMany({
+    where: { actionType: "undo_match", entityId: { in: matchIds } },
+    select: { entityId: true },
+  });
+  return new Set(events.map((e) => e.entityId));
 }
 
 /**

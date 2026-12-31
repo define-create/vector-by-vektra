@@ -10,12 +10,15 @@ import { prisma } from "@/lib/db";
 import { GUEST_MATCHES_PER_CLUB_DAY, guestMatchesLeftToday } from "./guest-limit";
 
 interface Recorded {
+  id: string;
   enteredByUserId: string;
   clubId: string;
   createdAt: Date;
   voidedAt: Date | null;
   /** Set on a correction: the Match it replaces. */
   replacesMatchId: string | null;
+  /** Taken back by its Recorder with Undo (#149): an undo_match in the audit log. */
+  undone?: boolean;
 }
 
 let recorded: Recorded[];
@@ -36,15 +39,24 @@ beforeEach(() => {
             m.clubId === where.clubId &&
             (where.voidedAt === null ? m.voidedAt === null : true) &&
             (where.replacesMatchId === null ? m.replacesMatchId === null : true) &&
+            !(where.id?.notIn ?? []).includes(m.id) &&
             m.createdAt >= where.createdAt.gte,
         ).length,
+      ),
+    },
+    auditEvent: {
+      // The Guest's Undos since the start of the Club Day; an Undo is made after its Match.
+      findMany: jest.fn(async ({ where }) =>
+        where.actionType === "undo_match"
+          ? recorded.filter((m) => m.undone && m.enteredByUserId === where.adminUserId && m.createdAt >= where.createdAt.gte).map((m) => ({ entityId: m.id }))
+          : [],
       ),
     },
   });
 });
 
 const record = (at: string, extra: Partial<Recorded> = {}) =>
-  recorded.push({ enteredByUserId: "u-guest", clubId: "west-club", createdAt: new Date(at), voidedAt: null, replacesMatchId: null, ...extra });
+  recorded.push({ id: `m${recorded.length + 1}`, enteredByUserId: "u-guest", clubId: "west-club", createdAt: new Date(at), voidedAt: null, replacesMatchId: null, ...extra });
 
 it("allows 3 a Club Day", () => {
   expect(GUEST_MATCHES_PER_CLUB_DAY).toBe(3);
@@ -84,6 +96,14 @@ it("counts a Match the Guest recorded and then Voided, so Voiding never frees a 
   const today = "2026-12-15T09:00:00-08:00";
   record(today, { voidedAt: new Date(today) });
   record(today);
+  expect(await guestMatchesLeftToday("u-guest", "west-club", new Date("2026-12-15T12:00:00-08:00"))).toBe(1);
+});
+
+it("doesn't count a Match its Recorder took back with Undo, so the fix can be saved (#149)", async () => {
+  const today = "2026-12-15T09:00:00-08:00";
+  record(today);
+  record(today);
+  record(today, { voidedAt: new Date(today), undone: true });
   expect(await guestMatchesLeftToday("u-guest", "west-club", new Date("2026-12-15T12:00:00-08:00"))).toBe(1);
 });
 

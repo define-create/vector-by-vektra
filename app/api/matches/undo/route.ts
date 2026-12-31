@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ matches: undone.matches });
   } catch (err) {
     console.error("[POST /api/matches/undo] Error:", err);
-    return NextResponse.json({ error: "undo_failed", message: "The Match couldn’t be undone. It’s still saved." }, { status: 500 });
+    // No message: the screen says it couldn't be undone and is still saved.
+    return NextResponse.json({ error: "undo_failed" }, { status: 500 });
   }
 }

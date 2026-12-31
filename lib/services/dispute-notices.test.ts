@@ -6,7 +6,11 @@
  */
 
 jest.mock("@/lib/db", () => ({
-  prisma: { dispute: { findMany: jest.fn() }, user: { findUnique: jest.fn(), updateMany: jest.fn() } },
+  prisma: {
+    dispute: { findMany: jest.fn() },
+    user: { findUnique: jest.fn(), updateMany: jest.fn() },
+    auditEvent: { findMany: jest.fn() },
+  },
 }));
 
 import { prisma } from "@/lib/db";
@@ -51,8 +55,13 @@ function row(id: string, over: object = {}, match: object = {}) {
 }
 
 let account: { disputesSeenAt: Date | null };
+/** Matches their Recorder took back with Undo (#149): an undo_match in the audit log. */
+let undone: string[];
 beforeEach(() => {
   account = { disputesSeenAt: null };
+  undone = [];
+  jest.mocked(prisma.auditEvent.findMany).mockImplementation((async ({ where }: { where: { actionType: string; entityId: { in: string[] } } }) =>
+    where.actionType === "undo_match" ? undone.filter((id) => where.entityId.in.includes(id)).map((entityId) => ({ entityId })) : []) as never);
   jest.mocked(prisma.user.findUnique).mockImplementation((async () => account) as never);
 });
 
@@ -117,15 +126,26 @@ describe("a settled Dispute", () => {
   });
 
   it("says the Recorder took the Match back when they undid it (#149)", async () => {
-    const undone = settled(
+    undone = ["match-d1"];
+    const undoneRow = settled(
       "d1",
       "adjusted",
       { raisedByUserId: ME, settledByUserId: "user-gray" },
       { enteredByUserId: "user-gray", enteredBy: { player: { displayName: "Gray Hollis" } }, voidedAt: new Date("2026-12-18T16:00:00Z") },
     );
-    expect((await read(undone)).settled).toEqual([
+    expect((await read(undoneRow)).settled).toEqual([
       { disputeId: "d1", title: "Your Dispute is settled", words: "Gray Hollis took the Match back, so it no longer counts." },
     ]);
+  });
+
+  it("says an Admin made it Void when its Recorder, an Admin too, voided it as Admin", async () => {
+    const voidedAsAdmin = settled(
+      "d1",
+      "adjusted",
+      { raisedByUserId: ME, settledByUserId: "user-gray" },
+      { enteredByUserId: "user-gray", enteredBy: { player: { displayName: "Gray Hollis" } }, voidedAt: new Date("2026-12-18T16:00:00Z") },
+    );
+    expect((await read(voidedAsAdmin)).settled).toMatchObject([{ words: "An Admin made the Match Void." }]);
   });
 
   it("says \"Your Dispute\" to the Player who disputed", async () => {

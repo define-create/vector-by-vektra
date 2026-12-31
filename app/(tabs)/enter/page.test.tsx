@@ -2181,6 +2181,28 @@ describe("Undo, in the Today sheet (#149)", () => {
     });
   });
 
+  it("clears a message from an earlier try when the Match comes back", async () => {
+    undoReply = () => reply(200, { matches: [M3] });
+    matchesReply = () => reply(500, { error: "server_error" });
+    render(<EnterPage />);
+    await recordMatch();
+    await tap("Save Match");
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+
+    await tap("2 Matches today. See them");
+    await tap("Undo Sam & Jordan beat Riley & Casey 11–7");
+    await waitFor(() => expect(todaySheet()).not.toBeInTheDocument());
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("says it once when the server fails", async () => {
+    undoReply = () => reply(500, { error: "undo_failed" });
+    render(<EnterPage />);
+    await tap("2 Matches today. See them");
+    await tap("Undo Sam & Jordan beat Riley & Casey 11–7");
+    expect(await within(todaySheet()!).findByRole("alert")).toHaveTextContent(/^This Match couldn't be undone\. It's still saved\.$/);
+  });
+
   it("puts a Match recorded for Others back with Recording for set to Others", async () => {
     recentReply.canRecordForOthers = true;
     undoReply = () =>

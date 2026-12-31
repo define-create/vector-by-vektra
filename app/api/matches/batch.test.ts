@@ -38,6 +38,8 @@ jest.mock("@/lib/db", () => ({
     event: { findUnique: jest.fn().mockResolvedValue(null) },
     club: { findUnique: jest.fn(), count: jest.fn() },
     clubMember: { findMany: jest.fn(), findFirst: jest.fn() },
+    // The Guest limit's Undos (#149): none.
+    auditEvent: { findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn(),
   },
 }));

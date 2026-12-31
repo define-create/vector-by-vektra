@@ -117,12 +117,10 @@ function asSaved(
   },
   recorderUserId: string,
 ): UndoneMatch {
-  // The Recorder first in their Team, as the entry screen puts them.
   const team = (n: number) =>
     m.participants
       .filter((p) => p.team === n)
-      .map((p) => ({ playerId: p.playerId, name: p.player.displayName, you: p.player.userId === recorderUserId }))
-      .sort((a, b) => Number(b.you) - Number(a.you));
+      .map((p) => ({ playerId: p.playerId, name: p.player.displayName, you: p.player.userId === recorderUserId }));
   const game = m.games.length === 1 ? m.games[0]! : null;
   return { id: m.id, team1: team(1), team2: team(2), score: game && { team1: game.team1Score, team2: game.team2Score } };
 }

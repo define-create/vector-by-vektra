@@ -12,15 +12,24 @@ export const GUEST_MATCHES_PER_CLUB_DAY = 3;
  * recorded there since the Club Day began, in the Club's time zone, count.
  * A Void Match still counts, so Voiding one never frees a place; a correction
  * doesn't, as it only replaces a Match, so correcting never uses up another.
+ * Nor does a Match its Recorder took back with Undo (#149), so the fix can be
+ * saved: no more than 3 a day still count.
  */
 export async function guestMatchesLeftToday(guestUserId: string, clubId: string, now: Date): Promise<number> {
   const club = await prisma.club.findUnique({ where: { id: clubId }, select: { timeZone: true } });
+  const since = startOfClubDay(now, club?.timeZone);
+  // An Undo comes after its Match, so one of today's Matches was undone today too.
+  const undone = await prisma.auditEvent.findMany({
+    where: { actionType: "undo_match", adminUserId: guestUserId, createdAt: { gte: since } },
+    select: { entityId: true },
+  });
   const recorded = await prisma.match.count({
     where: {
       enteredByUserId: guestUserId,
       clubId,
       replacesMatchId: null,
-      createdAt: { gte: startOfClubDay(now, club?.timeZone) },
+      createdAt: { gte: since },
+      ...(undone.length > 0 && { id: { notIn: undone.map((e) => e.entityId) } }),
     },
   });
   return Math.max(0, GUEST_MATCHES_PER_CLUB_DAY - recorded);

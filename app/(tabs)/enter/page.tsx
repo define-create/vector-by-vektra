@@ -320,6 +320,8 @@ export default function EnterPage() {
       setDraft(draftFromSaved(undone, myName));
       setScoreFocus(null);
       setPadOpen(false);
+      setDuplicate(null);
+      setSubmitError(null);
       setSheet(null);
       return null;
     } catch {

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Sheet from "@/components/enter/match/Sheet";
 import { ChevronRightIcon } from "@/components/VectorIcons";
-import { textLink } from "@/components/enter/match/ui";
+import { errorBox, textLink } from "@/components/enter/match/ui";
 import { clubTimeLabel } from "@/lib/time/club-day";
 import type { TodaysMatch } from "@/lib/services/todays-matches";
 
@@ -53,7 +53,7 @@ export default function TodaySheet({
     setUndoError(error);
   }
 
-  const words = (m: TodaysMatch) => (
+  const rowWords = (m: TodaysMatch) => (
     <span className="min-w-0 flex-1">
       <span className="block text-[17px] font-bold">{m.result}</span>
       <span className="mt-0.5 block text-[14px] text-(--em-sub)">{savedWhen(m.recordedAt, now, timeZone)}</span>
@@ -69,7 +69,7 @@ export default function TodaySheet({
             i === 0 ? (
               <div key={m.id} className={`${rowLook} pr-2`}>
                 <Link href={`/match/${m.id}`} className="flex min-w-0 flex-1 self-stretch items-center py-2 pl-3.5">
-                  {words(m)}
+                  {rowWords(m)}
                 </Link>
                 <button
                   type="button"
@@ -83,13 +83,13 @@ export default function TodaySheet({
               </div>
             ) : (
               <Link key={m.id} href={`/match/${m.id}`} className={`${rowLook} px-3.5 py-2`}>
-                {words(m)}
+                {rowWords(m)}
                 <ChevronRightIcon className="flex-none text-(--em-sub)" />
               </Link>
             ),
           )}
           {undoError !== null && (
-            <p role="alert" className="rounded-xl border-2 border-(--em-lost) px-3 py-2.5 text-[15px] font-semibold">
+            <p role="alert" className={errorBox}>
               {undoError}
             </p>
           )}
