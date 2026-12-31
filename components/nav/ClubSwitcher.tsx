@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { ClubChoice } from "@/lib/services/open-club";
 import { MAX_CLUB_NAME_LENGTH } from "@/lib/names";
@@ -9,14 +9,17 @@ import { deviceTimeZone } from "@/lib/time/club-day";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
 import { CheckIcon, ChevronDownIcon, PlusIcon } from "@/components/VectorIcons";
-import { CLUB_NAME_CLASS, HEADER_BAR } from "@/components/nav/HeaderBar";
+import { CLUB_NAME_CLASS, HEADER_BAR_ATTR } from "@/components/nav/HeaderBar";
 
 /** The menu (docs/design.md): the card with a shadow, 280px wide, centred under the Club. */
-const MENU_CLASS =
-  "card absolute top-full left-1/2 z-50 mt-1 w-70 -translate-x-1/2 shadow-[0_12px_32px_rgb(0_0_0/0.55)]";
-/** A menu row: 48px tall, in 16px words, with hairlines between the rows. */
-const ROW_CLASS =
-  "flex min-h-12 w-full items-center gap-3 px-4 text-left text-body hover:bg-raised [&+&]:border-t [&+&]:border-hairline";
+const MENU_CLASS = "card absolute top-full left-1/2 z-50 mt-1 w-70 -translate-x-1/2 shadow-menu";
+/** A menu row: 48px tall, in 16px words. The menu draws hairlines between its rows. */
+const ROW_CLASS = "flex min-h-12 w-full items-center gap-3 px-4 text-left text-body hover:bg-raised";
+
+/** Where the dim starts: the foot of the header's bar that holds the switcher. */
+function dimTopFor(switcher: HTMLElement | null): number {
+  return switcher?.closest(`[${HEADER_BAR_ATTR}]`)?.getBoundingClientRect().bottom ?? 0;
+}
 
 /**
  * The open Club's name at the top of the screen (#78). It opens a menu of the
@@ -52,13 +55,20 @@ export function ClubSwitcher({
   /** Where the dim starts: the foot of the header's bar. */
   const [dimTop, setDimTop] = useState(0);
 
+  // A turned phone moves the header's foot, so the dim follows it while the menu is open.
+  useEffect(() => {
+    if (!open) return;
+    const follow = () => setDimTop(dimTopFor(rootRef.current));
+    window.addEventListener("resize", follow);
+    return () => window.removeEventListener("resize", follow);
+  }, [open]);
+
   if (clubs.length === 0 || (clubs.length === 1 && !canStart)) {
     return <span className={CLUB_NAME_CLASS}>{clubName}</span>;
   }
 
   function openMenu() {
-    const bar = rootRef.current?.closest(`[${HEADER_BAR}]`);
-    setDimTop(bar?.getBoundingClientRect().bottom ?? 0);
+    setDimTop(dimTopFor(rootRef.current));
     setOpen(true);
   }
 
@@ -134,7 +144,7 @@ export function ClubSwitcher({
             aria-hidden="true"
           />
           {newName !== null ? (
-            <form onSubmit={start} className={`${MENU_CLASS} space-y-3 p-3.5`}>
+            <form onSubmit={start} className={`${MENU_CLASS} space-y-3`}>
               <Field
                 label="Club name"
                 id="new-club-name"
@@ -155,7 +165,7 @@ export function ClubSwitcher({
               </div>
             </form>
           ) : (
-          <div role="menu" aria-label="Your Clubs" className={`${MENU_CLASS} overflow-hidden p-0`}>
+          <div role="menu" aria-label="Your Clubs" className={`${MENU_CLASS} divide-y divide-hairline overflow-hidden p-0`}>
             {clubs.map((c) => {
               const isOpen = c.id === openClubId;
               return (

@@ -32,9 +32,9 @@ type Ending =
 
 /**
  * A notice (docs/design.md): an icon, a title (15px semibold) and words (14px, zinc-300), with
- * 16px corners. A notice whose words say it all, such as a closed Club's, has no title. There is no "OK" button. Screen readers announce an error at once and a Done
- * notice politely; any other notice that comes in reply to something the Player did says so with
- * `announce`.
+ * 16px corners. A notice whose words say it all, such as a closed Club's, has no title. There is
+ * no "OK" button. Screen readers announce an error at once and a Done notice politely; any other
+ * notice that comes in reply to something the Player did says so with `announce`.
  */
 export function Notice({ kind, title, children, actions, onClose, announce, className }: Ending & {
   kind: NoticeKind;

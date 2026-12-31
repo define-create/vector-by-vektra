@@ -70,6 +70,7 @@
   --radius-control: 12px;                      /* buttons, fields, pickers */
   --radius-card: 16px;                         /* cards and notices */
   --radius-sheet: 24px;                        /* a sheet's top corners: rounded-t-sheet */
+  --shadow-menu: 0 12px 32px rgb(0 0 0 / 0.55); /* a menu, the card with a shadow: shadow-menu */
   /* How far the round Match button rises above the tab bar, its 6px ring included: room every tab
      screen leaves at its bottom. The button's own margin is worked out from it. */
   --spacing-tab-rise: 26px;

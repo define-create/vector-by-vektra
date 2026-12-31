@@ -5,7 +5,7 @@ import { Wordmark } from "@/components/Wordmark";
 export const CLUB_NAME_CLASS = "block max-w-full truncate text-headline text-ink";
 
 /** Marks the header's 64px bar, so a menu opened from it can dim the screen below it. */
-export const HEADER_BAR = "data-header-bar";
+export const HEADER_BAR_ATTR = "data-header-bar";
 
 /**
  * The header's frame (docs/design.md), for the app and the Demo: 64px tall, the wordmark on its
@@ -24,7 +24,7 @@ export function HeaderBar({ left, club, right, below }: {
 }) {
   return (
     <header className="pt-safe-top shrink-0 bg-background">
-      <div {...{ [HEADER_BAR]: "" }} className="relative mx-auto flex h-16 w-full max-w-xl items-center justify-between px-3">
+      <div {...{ [HEADER_BAR_ATTR]: "" }} className="relative mx-auto flex h-16 w-full max-w-xl items-center justify-between px-3">
         <div className="flex w-10 justify-center">{left}</div>
         <div className="absolute inset-x-15 inset-y-0 flex flex-col items-center justify-center gap-1.5">
           {club ? (
