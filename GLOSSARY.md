@@ -125,6 +125,10 @@ One scored game within a **Match**.
 A **Match** that no longer counts toward anything but is kept in history.
 _Avoid_: delete, remove
 
+**Undo**:
+A **Recorder** taking back a **Match** they recorded, on the **Club Day** they recorded it, which makes it **Void**. Only an **Admin** can make any other **Match** **Void**.
+_Avoid_: delete, cancel
+
 **Correction**:
 A new **Match** that replaces a **Void** one, used to fix a recorded result. A Recorder fixing their own **Match** on the day they recorded it, until midnight, is an Edit, not a **Correction**.
 _Avoid_: edit

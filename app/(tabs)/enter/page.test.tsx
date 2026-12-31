@@ -121,6 +121,8 @@ let addEmailReply: (body: { email: string; code: string }) => Promise<Response>;
 let checkReply: (body: { event: string | null; matches: object[] }) => Promise<Response>;
 /** Creating an Invite (app/api/invite/route.test.ts). */
 let inviteReply: (body: { playerId: string }) => Promise<Response>;
+/** Undo (app/api/matches/undo/route.ts, lib/services/undo.test.ts). */
+let undoReply: (body: { matchIds: string[] }) => Promise<Response>;
 
 function reply(status: number, body: unknown) {
   return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) } as unknown as Response);
@@ -150,6 +152,7 @@ beforeEach(() => {
   moveReply = ({ to }) => reply(200, { event: to, moved: 2 });
   checkReply = () => reply(200, { duplicates: [] });
   inviteReply = ({ playerId }) => reply(200, { token: `tok-${playerId}` });
+  undoReply = () => reply(500, { error: "undo_failed" });
   matchesReply = () => reply(201, { ok: true, eventMatchesToday: 4, matches: [{ id: "m1" }] });
   global.fetch = jest.fn((url: string, init?: RequestInit) => {
     if (url.startsWith("/api/players/recent")) return reply(200, recentReply);
@@ -175,6 +178,7 @@ beforeEach(() => {
     if (url === "/api/matches/read") return readReply();
     if (url === "/api/matches/check") return checkReply(JSON.parse(init!.body as string));
     if (url === "/api/invite") return inviteReply(JSON.parse(init!.body as string));
+    if (url === "/api/matches/undo" && init?.method === "POST") return undoReply(JSON.parse(init.body as string));
     if (url.startsWith("/api/matches")) return matchesReply();
     throw new Error(`unexpected fetch ${url}`);
   }) as jest.Mock;
@@ -1921,11 +1925,14 @@ describe("Enter Match's top line (#146)", () => {
   });
 
   it("draws each row at least 60px tall, with 14px corners and the edge, the result in 17px bold, when in 14px, and a chevron", async () => {
-    todays[autoEvent()] = [row("m1", "Sam & Jordan beat Riley & Casey 11–7", "2026-12-18T15:42:00.000Z")];
+    todays[autoEvent()] = [
+      row("m2", "Sam & Avery lost to Quinn & Drew 9–11", "2026-12-18T15:50:00.000Z"),
+      row("m1", "Sam & Jordan beat Riley & Casey 11–7", "2026-12-18T15:42:00.000Z"),
+    ];
     render(<EnterPage />);
-    await tap("1 Match today. See them");
+    await tap("2 Matches today. See them");
 
-    const link = within(todaySheet()).getByRole("link");
+    const link = within(todaySheet()).getAllByRole("link")[1]!; // the newest ends in Undo (#149)
     expect(link).toHaveClass("min-h-[60px]", "rounded-[14px]", "border-2", "border-(--em-edge)");
     expect(within(link).getByText("Sam & Jordan beat Riley & Casey 11–7")).toHaveClass("text-[17px]", "font-bold");
     expect(within(link).getByText("10:42 AM")).toHaveClass("text-[14px]");
@@ -2107,6 +2114,103 @@ describe("Steps and Tray", () => {
     await tap("Record another");
     expect(card()).toBeInTheDocument();
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Partner");
+  });
+});
+
+describe("Undo, in the Today sheet (#149)", () => {
+  const todaySheet = () => screen.queryByRole("dialog", { name: "Today" });
+  const row = (id: string, result: string, recordedAt: string) => ({ id, result, recordedAt });
+  const ROWS = [
+    row("m3", "Sam & Jordan beat Riley & Casey 11–7", new Date(Date.now() - 20_000).toISOString()),
+    row("m2", "Sam & Avery lost to Quinn & Drew 9–11", "2026-12-18T15:42:00.000Z"),
+  ];
+  const who = (playerId: string, name: string, you = false) => ({ playerId, name, you });
+  /** m3 as it was saved: Sam & Jordan beat Riley & Casey 11–7. */
+  const M3 = {
+    id: "m3",
+    team1: [who("p-sam", "Sam", true), who("id-Jordan", "Jordan")],
+    team2: [who("id-Riley", "Riley"), who("id-Casey", "Casey")],
+    score: { team1: 11, team2: 7 },
+  };
+  const undoCalls = () =>
+    jest.mocked(global.fetch).mock.calls.filter(([url]) => url === "/api/matches/undo").map(([, init]) => JSON.parse(init!.body as string));
+
+  beforeEach(() => {
+    todays[autoEvent()] = [...ROWS];
+  });
+
+  it("ends only the newest row in Undo, 16px bold emerald, in place of its chevron", async () => {
+    render(<EnterPage />);
+    await tap("2 Matches today. See them");
+
+    const undo = within(todaySheet()!).getAllByRole("button", { name: /^Undo/ });
+    expect(undo).toHaveLength(1);
+    expect(undo[0]).toHaveAccessibleName("Undo Sam & Jordan beat Riley & Casey 11–7");
+    expect(undo[0]).toHaveTextContent(/^Undo$/);
+    expect(undo[0]).toHaveClass("text-[16px]", "font-bold", "text-(--em-act-text)");
+    const [newest, older] = within(todaySheet()!).getAllByRole("link");
+    expect(newest).toHaveAttribute("href", "/match/m3");
+    expect(newest!.querySelector("svg")).toBeNull();
+    expect(older!.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("makes the Match Void, takes it off the sheet and the count, closes the sheet, and puts it back on the screen as it was", async () => {
+    undoReply = () => reply(200, { matches: [M3] });
+    render(<EnterPage />);
+    await tap("Morgan"); // half filled in: replaced
+    await tap("2 Matches today. See them");
+    await tap("Undo Sam & Jordan beat Riley & Casey 11–7");
+
+    expect(undoCalls()).toEqual([{ matchIds: ["m3"] }]);
+    await waitFor(() => expect(todaySheet()).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "1 Match today. See them" })).toBeInTheDocument();
+    expect(screen.getByTestId("team-1")).toHaveAttribute("data-result", "won");
+    expect(screen.getByTestId("team-1")).toHaveTextContent(/Sam.*Jordan/);
+    expect(screen.getByTestId("team-2")).toHaveTextContent(/Riley.*Casey/);
+
+    await tap("1 Match today. See them");
+    expect(within(todaySheet()!).getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual(["/match/m2"]);
+    fireEvent.click(within(todaySheet()!).getByRole("button", { name: "Close" }));
+
+    await tap("Save Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(sentBatches()[0].matches[0]).toMatchObject({
+      team1: [{ me: true }, { playerId: "id-Jordan" }],
+      team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
+      score: { team1: 11, team2: 7 },
+    });
+  });
+
+  it("puts a Match recorded for Others back with Recording for set to Others", async () => {
+    recentReply.canRecordForOthers = true;
+    undoReply = () =>
+      reply(200, {
+        matches: [{ ...M3, team1: [who("id-Avery", "Avery"), who("id-Quinn", "Quinn")], team2: [who("id-Drew", "Drew"), who("id-Taylor", "Taylor")] }],
+      });
+    render(<EnterPage />);
+    await tap("2 Matches today. See them");
+    await tap("Undo Sam & Jordan beat Riley & Casey 11–7");
+
+    await waitFor(() => expect(todaySheet()).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Others" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTestId("team-1")).toHaveTextContent(/Avery.*Quinn/);
+    expect(screen.getByTestId("team-2")).toHaveTextContent(/Drew.*Taylor/);
+  });
+
+  it("says so in the sheet when it fails, and the Match stays saved", async () => {
+    undoReply = () => reply(403, { error: "too_late", message: "A Match can be undone until midnight on the day it was recorded." });
+    render(<EnterPage />);
+    await tap("Morgan");
+    await tap("2 Matches today. See them");
+    await tap("Undo Sam & Jordan beat Riley & Casey 11–7");
+
+    expect(await within(todaySheet()!).findByRole("alert")).toHaveTextContent(
+      "This Match couldn't be undone. It's still saved. A Match can be undone until midnight on the day it was recorded.",
+    );
+    expect(within(todaySheet()!).getAllByRole("link")).toHaveLength(2);
+    fireEvent.click(within(todaySheet()!).getByRole("button", { name: "Close" }));
+    expect(screen.getByRole("button", { name: "2 Matches today. See them" })).toBeInTheDocument();
+    expect(summary()).toBe("Sam&Morganvs?&?");
   });
 });
 

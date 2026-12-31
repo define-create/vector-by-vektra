@@ -8,6 +8,7 @@ import {
   blankDraft,
   clearScore,
   clearSlot,
+  draftFromSaved,
   fillNext,
   isFinished,
   nameQuestion,
@@ -55,6 +56,7 @@ import EventSheet from "@/components/enter/match/EventSheet";
 import TypeView, { type Reading } from "@/components/enter/match/TypeView";
 import ReviewView, { type SavedBatch, type StartedClub } from "@/components/enter/match/ReviewView";
 import type { NewPlayer } from "@/lib/services/match-batch";
+import type { UndoneMatch } from "@/lib/services/undo";
 import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
@@ -151,7 +153,7 @@ export default function EnterPage() {
   const [slidesOpen, setSlidesOpen] = useState(false);
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
-  const { loadedRoster, replaceRoster, yourToday, fetchForEvent } = useEventLists();
+  const { loadedRoster, replaceRoster, yourToday, fetchForEvent, dropFromToday } = useEventLists();
   /** Today's Matches under the Event in use (#146): null until they're loaded. */
   const todayList = yourToday && yourToday.event === event ? yourToday.matches : null;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
@@ -296,6 +298,33 @@ export default function EnterPage() {
   function clearName(slot: number) {
     change((d) => clearSlot(d, slot));
     setPadOpen(false);
+  }
+
+  /**
+   * Undo on the Today sheet's newest row (#149): the Match is made Void, leaves the list and the
+   * count, and comes back on the screen as it was before Save, in place of anything half filled in.
+   * Answers why it couldn't be undone, for the sheet to say.
+   */
+  async function undoMatch(matchId: string): Promise<string | null> {
+    const FAILED = "This Match couldn't be undone. It's still saved.";
+    try {
+      const res = await fetch("/api/matches/undo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ matchIds: [matchId] }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { matches?: UndoneMatch[]; message?: string };
+      const undone = data.matches?.find((m) => m.id === matchId);
+      if (!res.ok || !undone) return data.message ? `${FAILED} ${data.message}` : FAILED;
+      dropFromToday([matchId]);
+      setDraft(draftFromSaved(undone, myName));
+      setScoreFocus(null);
+      setPadOpen(false);
+      setSheet(null);
+      return null;
+    } catch {
+      return FAILED;
+    }
   }
 
   function pick(player: DraftPlayer) {
@@ -742,7 +771,7 @@ export default function EnterPage() {
         />
       )}
       {sheet === "today" && event !== undefined && (
-        <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onClose={() => setSheet(null)} />
+        <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onUndo={undoMatch} onClose={() => setSheet(null)} />
       )}
       {sheet === "layout" && <LayoutSheet layout={layout} onPick={chooseLayout} onClose={() => setSheet(null)} />}
       {sheet === "search" && (

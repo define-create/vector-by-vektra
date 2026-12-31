@@ -78,6 +78,7 @@ enum AuditActionType {
   merge_club // a Club absorbed into another (#86)
   give_honour // an Admin gives a Player an Honour in their Club (#90)
   take_back_honour
+  undo_match // a Recorder takes back a Match they saved today, which makes it Void (#149)
 }
 
 enum DisputeStatus {

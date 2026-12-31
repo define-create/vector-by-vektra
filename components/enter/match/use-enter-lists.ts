@@ -87,5 +87,11 @@ export function useEventLists() {
     setLoadedRoster({ event: forEvent, players });
   }, []);
 
-  return { loadedRoster, replaceRoster, yourToday, fetchForEvent };
+  /** Undone Matches (#149) leave Today's Matches at once, ahead of anything still loading. */
+  const dropFromToday = useCallback((ids: string[]) => {
+    yourTodayGen.current++;
+    setYourToday((old) => old && { ...old, matches: old.matches.filter((m) => !ids.includes(m.id)) });
+  }, []);
+
+  return { loadedRoster, replaceRoster, yourToday, fetchForEvent, dropFromToday };
 }

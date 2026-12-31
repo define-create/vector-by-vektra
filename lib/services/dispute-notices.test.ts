@@ -116,6 +116,18 @@ describe("a settled Dispute", () => {
     ]);
   });
 
+  it("says the Recorder took the Match back when they undid it (#149)", async () => {
+    const undone = settled(
+      "d1",
+      "adjusted",
+      { raisedByUserId: ME, settledByUserId: "user-gray" },
+      { enteredByUserId: "user-gray", enteredBy: { player: { displayName: "Gray Hollis" } }, voidedAt: new Date("2026-12-18T16:00:00Z") },
+    );
+    expect((await read(undone)).settled).toEqual([
+      { disputeId: "d1", title: "Your Dispute is settled", words: "Gray Hollis took the Match back, so it no longer counts." },
+    ]);
+  });
+
   it("says \"Your Dispute\" to the Player who disputed", async () => {
     const mine = settled("d1", "rejected", { raisedByUserId: ME }, { enteredByUserId: "user-gray" });
     expect((await read(mine)).settled).toMatchObject([{ title: "Your Dispute is settled" }]);

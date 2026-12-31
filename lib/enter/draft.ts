@@ -185,3 +185,33 @@ export function toBatchMatch(draft: Draft, keep: boolean) {
     keep,
   };
 }
+
+/** Someone in a saved Match, as Undo gives it back (#149); `you` is the Recorder. */
+export interface SavedPlayer {
+  playerId: string;
+  name: string;
+  you: boolean;
+}
+
+/**
+ * A saved Match filled in again, as it was before Save, after Undo (#149). With the Recorder in
+ * it, that's Recording for Me with their Team first; without them, Recording for Others.
+ */
+export function draftFromSaved(
+  saved: { team1: SavedPlayer[]; team2: SavedPlayer[]; score: { team1: number; team2: number } | null },
+  myName: string,
+): Draft {
+  const yoursSecond = saved.team2.some((p) => p.you);
+  const [first, second] = yoursSecond ? [saved.team2, saved.team1] : [saved.team1, saved.team2];
+  const recordingFor: RecordingFor = first.some((p) => p.you) ? "me" : "others";
+  const slot = (p: SavedPlayer | undefined): DraftPlayer | null =>
+    !p ? null : p.you && recordingFor === "me" ? { kind: "me", name: myName } : { kind: "player", id: p.playerId, name: p.name };
+  // The Recorder first in their Team, where Recording for Me fixes them.
+  const ordered = [...first].sort((a, b) => Number(b.you) - Number(a.you));
+  const scores: Draft["scores"] = !saved.score
+    ? [null, null]
+    : yoursSecond
+      ? [saved.score.team2, saved.score.team1]
+      : [saved.score.team1, saved.score.team2];
+  return { recordingFor, slots: [slot(ordered[0]), slot(ordered[1]), slot(second[0]), slot(second[1])], scores };
+}

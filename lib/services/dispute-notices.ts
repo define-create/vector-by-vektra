@@ -63,6 +63,8 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
           id: true,
           createdAt: true,
           voidedAt: true,
+          enteredByUserId: true,
+          enteredBy: { select: { player: { select: { displayName: true } } } },
           participants: { select: { team: true, playerId: true } },
           games: { select: { team1Score: true, team2Score: true }, orderBy: { gameOrder: "asc" } },
         },
@@ -77,7 +79,13 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
     .map((row): SettledDispute => ({
       disputeId: row.id,
       title: row.raisedByUserId === userId ? "Your Dispute is settled" : `${row.raisedBy.displayName}'s Dispute is settled`,
-      words: settledWords(row.status as Exclude<DisputeStatus, "open">, row.correction && matchResult(row.correction), row.match.voidedAt !== null),
+      words: settledWords(
+        row.status as Exclude<DisputeStatus, "open">,
+        row.correction && matchResult(row.correction),
+        row.match.voidedAt !== null,
+        // Its Recorder settled it by undoing the Match (#149).
+        row.settledByUserId === row.match.enteredByUserId ? (row.match.enteredBy.player?.displayName ?? "Its Recorder") : null,
+      ),
     }));
 
   const toAccept = rows
@@ -96,11 +104,14 @@ export async function getDisputeNotices(userId: string, now: Date = new Date()):
   return { toAccept, settled, asOf: now.toISOString() };
 }
 
-/** How a settled Dispute ended. A corrected Match is the original Voided, so only a Void without a correction is said. */
-function settledWords(status: Exclude<DisputeStatus, "open">, correction: string | null, voided: boolean): string {
+/**
+ * How a settled Dispute ended. A corrected Match is the original Voided, so only a Void without a
+ * correction is said: by an Admin, or by its Recorder's Undo, named by `undoneBy`.
+ */
+function settledWords(status: Exclude<DisputeStatus, "open">, correction: string | null, voided: boolean, undoneBy: string | null): string {
   if (correction) return `The Match is now ${correction}.`;
   if (status === "expired") return "Nobody settled it in time, so the Match stays as recorded.";
-  if (status === "adjusted" && voided) return "An Admin made the Match Void.";
+  if (status === "adjusted" && voided) return undoneBy ? `${undoneBy} took the Match back, so it no longer counts.` : "An Admin made the Match Void.";
   return "The Match stays as recorded.";
 }
 
