@@ -373,7 +373,7 @@ One row that never wraps:
   - **A Player** is their name (19px extrabold, cut short with "…"). The Recorder has "you" (13px semibold) under their name.
   - **An empty spot** is a 40px dashed pill with a plus and "Partner", "Opponent" or "Player".
   - **The spot being filled** has a solid emerald-400 edge and a 5px glow around it. After each pick, the next empty spot glows. Tapping an empty spot makes it the one being filled. The question below the court asks for that spot, as in "Who did you play?", with no hint line: the court shows which spot it is.
-  - **Tapping a name** clears its spot, which then glows.
+  - **Tapping a name** clears its spot, which then glows. Each name is a tap target at least 44px each way. A score already in leaves the court, with its W and L and the result line, until the fourth name is back.
   - **Screen readers** hear each Player's name, and each empty spot's role with "empty" or "being filled", as in "Partner, being filled". The score box says both Teams' points.
   - **After the score,** each kitchen shows its Team's W or L (26px), the winners' half glows, and the losing Team's names fade to half. The score sits on the net in a 70 × 82 box, with a 2px court-line edge and 14px corners, on the background. It holds each Team's points (30px extrabold, emerald for the winners), theirs above the line and yours below, split by a 2px line. Tapping the box changes the score. Level scores from the score pad say "Scores can't be level. Tap the score to change it." in place of the result line.
   - **After a save,** the empty court waits, as Tray's card does, until the next Match starts. Then it shows you in your spot and the other three spots empty.

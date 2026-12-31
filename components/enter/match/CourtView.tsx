@@ -31,7 +31,12 @@ export default function CourtView({
   onChangeScore: () => void;
   children?: ReactNode;
 }) {
-  const w = winner(draft);
+  /** 80px service boxes while names go in, 48px once the four are in. */
+  const fourIn = nextSlot(draft) === -1;
+  /** The score is on the court only while all four are in: a cleared name takes it off until the fourth is back. */
+  const scored = fourIn && draft.scores[0] !== null && draft.scores[1] !== null;
+  const w = scored ? winner(draft) : null;
+  /** Whether a Team won: null until there's a winner on the court. */
   const won = (team: Team) => (w === null || w === "tie" ? null : w === team);
 
   const spot = (slot: number) => {
@@ -72,7 +77,7 @@ export default function CourtView({
           type="button"
           aria-label={`Clear ${p.name}`}
           onClick={() => onClearSlot(slot)}
-          className={`block max-w-full text-center ${faded} ${focus}`}
+          className={`flex min-h-11 max-w-full min-w-11 flex-col justify-center text-center ${faded} ${focus}`}
         >
           {name}
         </button>
@@ -88,8 +93,6 @@ export default function CourtView({
     );
   };
 
-  /** 80px service boxes while names go in, 48px once the four are in. */
-  const fourIn = nextSlot(draft) === -1;
   const service = (left: number, right: number) => (
     <div className={`flex ${fourIn ? "h-12" : "h-20"}`}>
       {spot(left)}
@@ -126,7 +129,6 @@ export default function CourtView({
     </div>
   );
 
-  const scored = draft.scores[0] !== null && draft.scores[1] !== null;
   const points = (team: Team) => (
     <span
       className={`grid h-[38px] place-items-center text-[30px] font-extrabold ${won(team) ? "text-(--em-act-text)" : "text-(--em-sub)"}`}
@@ -135,8 +137,9 @@ export default function CourtView({
     </span>
   );
 
-  const line = resultLine(draft);
-  const score = line ? line.slice(line.lastIndexOf(" ") + 1) : "";
+  const line = scored ? resultLine(draft) : null;
+  /** The winners' points first, in emerald at the end of the result line. */
+  const score = w === 0 || w === 1 ? `${draft.scores[w]}–${draft.scores[w === 0 ? 1 : 0]}` : "";
 
   return (
     <>

@@ -2659,6 +2659,42 @@ describe("The Court layout (#151)", () => {
     expect(screen.queryByTestId("kitchen-1")).not.toHaveTextContent("W");
   });
 
+  it("takes the score off the court while a name is cleared, and puts it back with the fourth name", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Sam and Jordan won 11 to 7");
+
+    await tap("Clear Riley");
+    expect(screen.queryByRole("button", { name: /^Change the score: / })).not.toBeInTheDocument();
+    expect(screen.queryByText(/beat/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("kitchen-1")).not.toHaveTextContent("W");
+    expect(screen.getByTestId("half-1")).toHaveAttribute("data-won", "false");
+    expect(spot(2).parentElement).toHaveClass("h-20");
+    expect(within(spot(2)).getByRole("button", { name: "Opponent, being filled" })).toBeInTheDocument();
+    expect(question()).toBe("Who did you play?");
+
+    await tap("Morgan");
+    expect(screen.getByText(/beat/)).toHaveTextContent("Sam & Jordan beat Morgan & Casey 11–7");
+  });
+
+  it("gives each name a 44px tap target to clear it", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await tap("Jordan");
+    expect(screen.getByRole("button", { name: "Clear Jordan" })).toHaveClass("min-h-11", "min-w-11");
+  });
+
+  it("lets go of a tapped spot when Recording for changes", async () => {
+    recentReply.canRecordForOthers = true;
+    render(<EnterPage />);
+    await pickLayout("Court");
+    fireEvent.click(within(await screen.findByTestId("court-spot-3")).getByRole("button", { name: "Opponent, empty" }));
+    await tap("Others");
+    expect(within(spot(0)).getByRole("button", { name: "Player, being filled" })).toBeInTheDocument();
+    expect(within(spot(3)).getByRole("button", { name: "Player, empty" })).toBeInTheDocument();
+  });
+
   it("asks each Team's points on the pad after 'Past 11', then saves the Match", async () => {
     render(<EnterPage />);
     await pickLayout("Court");

@@ -232,7 +232,9 @@ export default function EnterPage() {
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
   // A New Player who lands on Court keeps it: it doesn't change under them once they aren't new.
   useEffect(() => {
-    if (prefsLoaded && keptLayout === null && layout === "court") chooseLayout("court");
+    if (!prefsLoaded || keptLayout !== null || layout !== "court") return;
+    setKeptLayout("court");
+    saveLayout("court");
   }, [prefsLoaded, keptLayout, layout]);
   useEffect(() => {
     if (prefsLoaded && event !== undefined) fetchForEvent(event);
@@ -290,6 +292,7 @@ export default function EnterPage() {
     saveRecordingFor(next);
     change((d) => switchRecordingFor(d, next, myName));
     setJustSaved(null); // the next Match starts, for the new setting
+    setSpotFocus(null);
   }
 
   function flipScheme() {
@@ -563,12 +566,13 @@ export default function EnterPage() {
    * tap, or each Team's points on today's pad. Under a court, the question is smaller and the
    * court shows which spot is being filled, so there's no hint.
    */
+  const asked = nameQuestion(draft, slot);
   const askNext = (onCourt: boolean) =>
-    slot !== -1 ? (
+    asked ? (
       <>
         <Question
-          text={nameQuestion(draft, slot)!.question}
-          hint={onCourt ? null : nameQuestion(draft, slot)!.hint}
+          text={asked.question}
+          hint={onCourt ? null : asked.hint}
           action={openRoster && <RosterLink onClick={openRoster} />}
           onCourt={onCourt}
         />
