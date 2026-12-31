@@ -5,8 +5,9 @@
  *
  * Four slots in reading order: Team 1 (slots 0 and 1), then Team 2 (2 and 3).
  * Recording for Me fixes the Recorder's own Player in slot 0. A name always
- * fills the first empty slot: which slot was looked at or tapped last plays no
- * part (an earlier "focused slot first" rule sent partners to Team 2).
+ * fills the first empty slot in Steps and Tray: which slot was looked at or tapped
+ * last plays no part (an earlier "focused slot first" rule sent partners to Team 2).
+ * Court draws the spots, so there a tapped empty spot is the one filled (#151).
  */
 
 import { nameKey } from "@/lib/name-key";
@@ -66,14 +67,27 @@ export function isInMatch(draft: Draft, who: { id?: string; name: string }): boo
 
 /** Puts a Player in the first empty slot. Someone already in the Match isn't added twice. */
 export function fillNext(draft: Draft, player: DraftPlayer): Draft {
-  const slot = nextSlot(draft);
-  if (slot === -1 || player.kind === "me") return draft;
+  return fillSlot(draft, nextSlot(draft), player);
+}
+
+/** Puts a Player in an empty slot. Someone already in the Match isn't added twice. */
+export function fillSlot(draft: Draft, slot: number, player: DraftPlayer): Draft {
+  if (slot < 0 || draft.slots[slot] || player.kind === "me") return draft;
   if (isInMatch(draft, player.kind === "player" ? { id: player.id, name: player.name } : { name: player.name })) {
     return draft;
   }
   const slots = [...draft.slots] as Draft["slots"];
   slots[slot] = player;
   return { ...draft, slots };
+}
+
+/**
+ * The Court's spot being filled (#151): the empty spot tapped last, otherwise the first empty
+ * one; -1 when all four are in.
+ */
+export function targetSlot(draft: Draft, chosen: number | null): number {
+  if (chosen !== null && draft.slots[chosen] === null) return chosen;
+  return nextSlot(draft);
 }
 
 export function clearSlot(draft: Draft, slot: number): Draft {
@@ -114,6 +128,12 @@ export function scoreTeamFor(draft: Draft, chosen: Team | null): Team | null {
 export function slotLabel(draft: Draft, slot: number): "Partner" | "Player" | "Opponent" {
   if (slot >= 2) return "Opponent";
   return draft.recordingFor === "me" ? "Partner" : "Player";
+}
+
+/** The Court's label for an empty spot (#151): Partner / Opponent, or with Others, Player for all four. */
+export function spotLabel(draft: Draft, slot: number): "Partner" | "Player" | "Opponent" {
+  if (draft.recordingFor === "others") return "Player";
+  return slot >= 2 ? "Opponent" : "Partner";
 }
 
 /** Four Players and both scores. */
@@ -192,9 +212,8 @@ export function nextPicks(saved: Draft, newPlayers: { id: string; displayName: s
   ];
 }
 
-/** The question for the next empty slot, with its hint line (or null). */
-export function nameQuestion(draft: Draft): { question: string; hint: string | null } | null {
-  const slot = nextSlot(draft);
+/** The question for an empty slot, the next one unless the Court says which, with its hint line (or null). */
+export function nameQuestion(draft: Draft, slot = nextSlot(draft)): { question: string; hint: string | null } | null {
   if (slot === -1) return null;
   const me = draft.recordingFor === "me";
   const order = slot % 2 === 0 ? "first" : "second";

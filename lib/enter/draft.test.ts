@@ -14,7 +14,10 @@ import {
   scoreTeamFor,
   slotLabel,
   setScore,
+  spotLabel,
   switchRecordingFor,
+  targetSlot,
+  fillSlot,
   teamNames,
   toBatchMatch,
   winner,
@@ -184,6 +187,39 @@ describe("slotLabel (Tray)", () => {
     const others = blankDraft("others", "Sam");
     expect([1, 2, 3].map((s) => slotLabel(me, s))).toEqual(["Partner", "Opponent", "Opponent"]);
     expect([0, 1, 2, 3].map((s) => slotLabel(others, s))).toEqual(["Player", "Player", "Opponent", "Opponent"]);
+  });
+});
+
+describe("the Court's spots (#151)", () => {
+  it("says Partner and Opponent with Me, and Player for all four with Others", () => {
+    const me = blankDraft("me", "Sam");
+    const others = blankDraft("others", "Sam");
+    expect([1, 2, 3].map((s) => spotLabel(me, s))).toEqual(["Partner", "Opponent", "Opponent"]);
+    expect([0, 1, 2, 3].map((s) => spotLabel(others, s))).toEqual(["Player", "Player", "Player", "Player"]);
+  });
+
+  it("fills the spot tapped while it's empty, otherwise the first empty spot", () => {
+    const d = fill(blankDraft("me", "Sam"), "Jordan");
+    expect(targetSlot(d, 3)).toBe(3);
+    expect(targetSlot(d, 1)).toBe(2); // Jordan is in it
+    expect(targetSlot(d, null)).toBe(2);
+    expect(targetSlot(fill(d, "Riley", "Casey"), 3)).toBe(-1);
+  });
+
+  it("puts a Player in a chosen empty spot, once", () => {
+    const d = fillSlot(blankDraft("me", "Sam"), 3, p("Casey"));
+    expect(d.slots[3]).toEqual(p("Casey"));
+    expect(nextSlot(d)).toBe(1);
+    expect(fillSlot(d, 1, p("Casey"))).toBe(d); // already in the Match
+    expect(fillSlot(d, 3, p("Riley"))).toBe(d); // the spot is taken
+    expect(fillSlot(d, 0, p("Riley"))).toBe(d); // the Recorder's
+  });
+
+  it("asks the question of the spot being filled", () => {
+    const d = blankDraft("me", "Sam");
+    expect(nameQuestion(d, 3)?.question).toBe("Who did you play?");
+    expect(nameQuestion(d, 1)?.question).toBe("Who's your partner?");
+    expect(nameQuestion(blankDraft("others", "Sam"), 2)?.question).toBe("Who did they play?");
   });
 });
 

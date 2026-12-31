@@ -343,7 +343,7 @@ There are five layouts. Anyone who can enter a Match can use any of them, and sw
 - **Baseline:** the court as you see it standing at your baseline.
 - **Courts:** an Event's courts at once. A Scorekeeper or Admin gets every court of a Round. Anyone else gets one court, with them on it.
 
-The phone keeps each Player's pick. With no pick yet, a New Player starts on Court and everyone else on Steps.
+The phone keeps each Player's pick. With no pick yet, a New Player starts on Court and everyone else on Steps. A New Player who starts on Court keeps it as their pick, so it doesn't change under them at their fifth Match. Until the screen knows whether you're a New Player, it waits to show the layout.
 
 ### The top line
 
@@ -369,12 +369,14 @@ One row that never wraps:
 
 ### The court
 
-- **Court**, from above. Their half is beyond the net and yours is nearest you. The court has 2px court lines and 16px corners. Each service box is 80px tall and each kitchen 38px, and the net is a dashed band between the kitchens.
+- **Court**, from above. Their half is beyond the net and yours is nearest you. The court has 2px court lines and 16px corners. Each service box is 80px tall and each kitchen 38px, and the net is a dashed band between the kitchens. Once all four names are in, the service boxes are 48px, through the finished Match, so the score in one tap fits under the court.
   - **A Player** is their name (19px extrabold, cut short with "…"). The Recorder has "you" (13px semibold) under their name.
   - **An empty spot** is a 40px dashed pill with a plus and "Partner", "Opponent" or "Player".
-  - **The spot being filled** has a solid emerald-400 edge and a 5px glow around it. After each pick, the next empty spot glows.
-  - **Tapping a name** clears its spot.
-  - **After the score,** each kitchen shows its Team's W or L (26px), and the losing Team's names fade to half. The score sits on the net in a 70 × 82 box, with a 2px court-line edge and 14px corners, on the background. It holds each Team's points (30px extrabold, emerald for the winners), split by a 2px line. Tapping the box changes the score.
+  - **The spot being filled** has a solid emerald-400 edge and a 5px glow around it. After each pick, the next empty spot glows. Tapping an empty spot makes it the one being filled. The question below the court asks for that spot, as in "Who did you play?", with no hint line: the court shows which spot it is.
+  - **Tapping a name** clears its spot, which then glows.
+  - **Screen readers** hear each Player's name, and each empty spot's role with "empty" or "being filled", as in "Partner, being filled". The score box says both Teams' points.
+  - **After the score,** each kitchen shows its Team's W or L (26px), the winners' half glows, and the losing Team's names fade to half. The score sits on the net in a 70 × 82 box, with a 2px court-line edge and 14px corners, on the background. It holds each Team's points (30px extrabold, emerald for the winners), theirs above the line and yours below, split by a 2px line. Tapping the box changes the score. Level scores from the score pad say "Scores can't be level. Tap the score to change it." in place of the result line.
+  - **After a save,** the empty court waits, as Tray's card does, until the next Match starts. Then it shows you in your spot and the other three spots empty.
 - **Baseline.** The court in perspective, as you see it from your baseline, with the net standing up. The names nearest you are 20px extrabold, and the far ones 16px. The score hangs on the net in a box 123 × 110, with a 2px court-line edge and 14px corners, on the background. It has a row for each Team, a 40px W or L and the points (44px extrabold, emerald for the winners), split by a 2px line. Tapping the box changes the score.
 - **Courts.** Each court lies across the phone: one Team on the left, the other on the right, and the net down the middle. "Court 1" goes above it in the Label style. With several courts, each is 80px tall. A Player's one court is 150px.
   - **Names** are 16px extrabold. An empty spot is a 30px dashed pill, "+ Player".
@@ -394,7 +396,7 @@ There's no Saved screen. The entry screen stays, with these at the top:
 - **Next Match?** (21px extrabold), then a row for each quick pick: Same four, and Swap partners both ways. Each row is 58px tall, with 14px corners, the edge and the fill. It has the pick's name in the Label style, the two Teams (17px bold, cut short with "…"), and an emerald icon at its end (repeat, or arrows-exchange). One tap fills the four.
 - **Other Players** is the main button, at the bottom. It starts a new Match with you in it.
 - **Undo** that fails says why under the note, in the error box, with the Today sheet's words, and the note stays. Switching Recording for starts the next Match, so the note and Next Match? go.
-- **In Tray,** Next Match? is in the panel, and the empty Match card waits until the next Match starts, so the note, the picks and the button fit the phone.
+- **In Tray,** Next Match? is in the panel, and the empty Match card waits until the next Match starts, so the note, the picks and the button fit the phone. **In Court,** the empty court waits the same way.
 
 A typed round, a first Match that starts a Club, a Guest's offer to add an email, and the slides after a New Player's first Match keep the Saved screen until they are reviewed.
 

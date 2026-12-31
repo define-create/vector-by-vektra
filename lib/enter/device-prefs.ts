@@ -15,7 +15,7 @@ import type { RecordingFor } from "@/lib/enter/draft";
 
 export type Scheme = "dark" | "light";
 /** Enter Match's layouts, in the picker's order: a new layout is a value here and its card in the picker (#147). */
-export const LAYOUT_VALUES = ["steps", "tray"] as const;
+export const LAYOUT_VALUES = ["steps", "tray", "court"] as const;
 export type Layout = (typeof LAYOUT_VALUES)[number];
 
 const EVENT_KEY = "vector.enter.event";
@@ -98,10 +98,10 @@ export function saveScheme(scheme: Scheme) {
   write(SCHEME_KEY, scheme);
 }
 
-/** The layout picked, or Steps when none was, or one this version doesn't know. */
-export function loadLayout(): Layout {
+/** The layout picked, or null when none was, or one this version doesn't know: the screen picks the start (#151). */
+export function loadLayout(): Layout | null {
   const kept = read(LAYOUT_KEY);
-  return LAYOUT_VALUES.find((l) => l === kept) ?? "steps";
+  return LAYOUT_VALUES.find((l) => l === kept) ?? null;
 }
 
 export function saveLayout(layout: Layout) {

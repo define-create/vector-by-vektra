@@ -62,16 +62,16 @@ describe("light or dark", () => {
 });
 
 describe("the layout", () => {
-  it("is Steps until Tray is chosen, and then kept", () => {
-    expect(loadLayout()).toBe("steps");
-    saveLayout("tray");
-    expect(loadLayout()).toBe("tray");
+  it("is no pick until one is chosen, and then kept", () => {
+    expect(loadLayout()).toBeNull();
+    saveLayout("court");
+    expect(loadLayout()).toBe("court");
     saveLayout("steps");
     expect(loadLayout()).toBe("steps");
   });
 
-  it("reads a layout it doesn't know as Steps", () => {
+  it("reads a layout it doesn't know as no pick", () => {
     window.localStorage.setItem("vector.enter.layout", "sideways");
-    expect(loadLayout()).toBe("steps");
+    expect(loadLayout()).toBeNull();
   });
 });

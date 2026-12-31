@@ -10,6 +10,7 @@ import {
   clearSlot,
   draftFromSaved,
   fillNext,
+  fillSlot,
   isFinished,
   nameQuestion,
   nextPicks,
@@ -21,6 +22,7 @@ import {
   scoreTeamFor,
   setScore,
   switchRecordingFor,
+  targetSlot,
   teamNames,
   toBatchMatch,
   winner,
@@ -63,6 +65,7 @@ import type { UndoneMatch } from "@/lib/services/undo";
 import InviteButton from "@/components/players/InviteButton";
 import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
+import CourtView from "@/components/enter/match/CourtView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
@@ -85,11 +88,12 @@ import {
 
 // ---------------------------------------------------------------------------
 // Enter Match (spec #15, "The Enter Match screen"; the reference is the
-// prototype on branch prototype/enter-match-v2), in one of two layouts the
+// prototype on branch prototype/enter-match-v2), in one of the layouts the
 // Recorder switches between at any time without losing what's filled in:
 // Steps, one question per screen under a summary line that builds the Match;
-// or Tray, the Match card on top with names and scores in a bottom panel.
-// Then the finished Match as two large blocks. It saves through POST /api/matches
+// Tray, the Match card on top with names and scores in a bottom panel; or
+// Court, the Match on a court from above (#151). Then the finished Match as two
+// large blocks, or in Court, on the court. It saves through POST /api/matches
 // as a batch of one, and the screen stays, with the Saved note and the next
 // Match in one tap at its top (#150); a few cases still show Saved.
 //
@@ -125,7 +129,8 @@ export default function EnterPage() {
   // Choices kept on the device, read once mounted (storage isn't there on the server).
   const [prefsLoaded, setPrefsLoaded] = useState(false);
   const [scheme, setScheme] = useState<Scheme>("dark");
-  const [layout, setLayout] = useState<Layout>("steps");
+  /** The layout kept on the phone; null when none was picked (#151). */
+  const [keptLayout, setKeptLayout] = useState<Layout | null>(null);
   /** The Event chosen today: undefined until one is chosen, null for No Event. */
   const [chosenEvent, setChosenEvent] = useState<string | null | undefined>(undefined);
 
@@ -148,6 +153,8 @@ export default function EnterPage() {
   const [scoreFocus, setScoreFocus] = useState<Team | null>(null);
   /** "Past 11, or another score" was tapped: today's score pad, in place of the score in one tap (#148). */
   const [padOpen, setPadOpen] = useState(false);
+  /** The Court's empty spot tapped last, or the name cleared last, until it's filled (#151). */
+  const [spotFocus, setSpotFocus] = useState<number | null>(null);
 
   const [view, setView] = useState<"entry" | "type" | "review" | "saved">("entry");
   /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
@@ -174,6 +181,11 @@ export default function EnterPage() {
   const todayList = yourToday && yourToday.event === event ? yourToday.matches : null;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
+  /**
+   * The layout in use: the one kept, or with none kept, Court for a New Player and Steps for anyone
+   * else (#151); null until the recent Players say which.
+   */
+  const layout: Layout | null = keptLayout ?? (recent ? (recent.newPlayer ? "court" : "steps") : null);
 
   // ---------------------------------------------------------------------------
   // Loading
@@ -181,7 +193,7 @@ export default function EnterPage() {
 
   useEffect(() => {
     setScheme(loadScheme());
-    setLayout(loadLayout());
+    setKeptLayout(loadLayout());
     setChosenEvent(loadEvent());
     setPrefsLoaded(true);
   }, []);
@@ -218,6 +230,10 @@ export default function EnterPage() {
   }, [sessionName]);
 
   useEffect(() => fetchRecentPlayers(), [fetchRecentPlayers]);
+  // A New Player who lands on Court keeps it: it doesn't change under them once they aren't new.
+  useEffect(() => {
+    if (prefsLoaded && keptLayout === null && layout === "court") chooseLayout("court");
+  }, [prefsLoaded, keptLayout, layout]);
   useEffect(() => {
     if (prefsLoaded && event !== undefined) fetchForEvent(event);
   }, [prefsLoaded, event, fetchForEvent]);
@@ -284,7 +300,7 @@ export default function EnterPage() {
 
   /** A card picked in the layout picker (#147): the phone keeps it. */
   function chooseLayout(next: Layout) {
-    setLayout(next);
+    setKeptLayout(next);
     saveLayout(next);
     setSheet(null);
   }
@@ -315,6 +331,7 @@ export default function EnterPage() {
   function clearName(slot: number) {
     change((d) => clearSlot(d, slot));
     setPadOpen(false);
+    setSpotFocus(slot); // in Court, its spot glows
   }
 
   /**
@@ -342,8 +359,10 @@ export default function EnterPage() {
     }
   }
 
+  /** A name picked: in Court into the glowing spot, otherwise into the first empty slot. */
   function pick(player: DraftPlayer) {
-    change((d) => fillNext(d, player));
+    change((d) => (layout === "court" ? fillSlot(d, targetSlot(d, spotFocus), player) : fillNext(d, player)));
+    setSpotFocus(null);
     setSheet(null);
   }
 
@@ -478,6 +497,7 @@ export default function EnterPage() {
     setJustSaved(null);
     setScoreFocus(null);
     setPadOpen(false);
+    setSpotFocus(null);
   }
 
   function recordAnother() {
@@ -522,7 +542,8 @@ export default function EnterPage() {
   /** Opens the Roster straight from the names; null for No Event, or until it has loaded. */
   const openRoster = roster ? () => setSheet("roster") : null;
 
-  const slot = nextSlot(draft);
+  /** The slot the next name fills: in Court the glowing spot, otherwise the first empty slot. */
+  const slot = layout === "court" ? targetSlot(draft, spotFocus) : nextSlot(draft);
   // With nobody to pick, each place's name field is already open (#100). After
   // the first name is in, the next field takes the focus, ready for typing.
   const typedOne = draft.slots.some((p) => p !== null && p.kind !== "me");
@@ -537,8 +558,58 @@ export default function EnterPage() {
   const tie = winner(draft) === "tie";
   const nextMatch = justSaved && <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} />;
 
+  /**
+   * What's asked next, under Steps' summary line or under the court: a name, the score in one
+   * tap, or each Team's points on today's pad. Under a court, the question is smaller and the
+   * court shows which spot is being filled, so there's no hint.
+   */
+  const askNext = (onCourt: boolean) =>
+    slot !== -1 ? (
+      <>
+        <Question
+          text={nameQuestion(draft, slot)!.question}
+          hint={onCourt ? null : nameQuestion(draft, slot)!.hint}
+          action={openRoster && <RosterLink onClick={openRoster} />}
+          onCourt={onCourt}
+        />
+        {nameField ?? (
+          <div className="grid grid-cols-2 gap-2">
+            {pool.map((p) => (
+              <NameTile key={p.id} name={p.displayName} onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })} />
+            ))}
+            <SearchTile onClick={() => setSheet("search")} />
+          </div>
+        )}
+      </>
+    ) : oneTap ? (
+      <>
+        <Question text="Who won? Tap the score" hint={null} onCourt={onCourt} />
+        <OneTapScore draft={draft} onScore={enterBothScores} onOther={() => setPadOpen(true)} onCourt={onCourt} />
+      </>
+    ) : (
+      scoreTeam !== null && (
+        <>
+          <Question
+            text={`What did ${teamNames(draft, scoreTeam)} score?`}
+            onCourt={onCourt}
+            hint={
+              scoreTeam === 1 ? (
+                <>
+                  {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
+                  <button type="button" className={textLink} onClick={() => clearScoreOf(0)}>
+                    change
+                  </button>
+                </>
+              ) : null
+            }
+          />
+          <ScorePad team={teamNames(draft, scoreTeam)} onScore={(v) => enterScore(scoreTeam, v)} />
+        </>
+      )
+    );
+
   let body: React.ReactNode;
-  if (!prefsLoaded) {
+  if (!prefsLoaded || layout === null) {
     body = null;
   } else if (view === "saved" && saved && slidesOpen) {
     body = (
@@ -655,7 +726,14 @@ export default function EnterPage() {
           />
         )}
 
-        {finished ? (
+        {layout === "court" ? (
+          // After a save, the empty court waits for the next Match, so the note, the picks and the button fit.
+          (nextMatch ?? (
+            <CourtView draft={draft} filling={slot} onSpot={setSpotFocus} onClearSlot={clearName} onChangeScore={changeTheScore}>
+              {!finished && askNext(true)}
+            </CourtView>
+          ))
+        ) : finished ? (
           <FinishedMatch
             draft={draft}
             onClearSlot={clearName}
@@ -685,54 +763,7 @@ export default function EnterPage() {
           nextMatch ?? (
             <>
               <SummaryLine draft={draft} onClear={clearName} />
-              {slot !== -1 ? (
-                <>
-                  <Question
-                    text={nameQuestion(draft)!.question}
-                    hint={nameQuestion(draft)!.hint}
-                    action={openRoster && <RosterLink onClick={openRoster} />}
-                  />
-                  {nameField ?? (
-                    <div className="grid grid-cols-2 gap-2">
-                      {pool.map((p) => (
-                        <NameTile
-                          key={p.id}
-                          name={p.displayName}
-                          onClick={() => pick({ kind: "player", id: p.id, name: p.displayName })}
-                        />
-                      ))}
-                      <SearchTile onClick={() => setSheet("search")} />
-                    </div>
-                  )}
-                </>
-              ) : oneTap ? (
-                <>
-                  <Question text="Who won? Tap the score" hint={null} />
-                  <OneTapScore draft={draft} onScore={enterBothScores} onOther={() => setPadOpen(true)} />
-                </>
-              ) : (
-                scoreTeam !== null && (
-                  <>
-                    <Question
-                      text={`What did ${teamNames(draft, scoreTeam)} score?`}
-                      hint={
-                        scoreTeam === 1 ? (
-                          <>
-                            {teamNames(draft, 0)} scored {draft.scores[0]} ·{" "}
-                            <button type="button" className={textLink} onClick={() => clearScoreOf(0)}>
-                              change
-                            </button>
-                          </>
-                        ) : null
-                      }
-                    />
-                    <ScorePad
-                      team={teamNames(draft, scoreTeam)}
-                      onScore={(v) => enterScore(scoreTeam, v)}
-                    />
-                  </>
-                )
-              )}
+              {askNext(false)}
             </>
           )
         )}
@@ -841,7 +872,7 @@ export default function EnterPage() {
       {sheet === "today" && event !== undefined && (
         <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onUndo={undoMatch} onClose={() => setSheet(null)} />
       )}
-      {sheet === "layout" && <LayoutSheet layout={layout} onPick={chooseLayout} onClose={() => setSheet(null)} />}
+      {sheet === "layout" && layout && <LayoutSheet layout={layout} onPick={chooseLayout} onClose={() => setSheet(null)} />}
       {sheet === "search" && (
         <PlayerSearchSheet
           isTaken={isTaken}

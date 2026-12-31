@@ -6,7 +6,7 @@ import { filled, focus } from "./ui";
 /** A game to 11 won by 2 or more: the losers' points, 0 to 9. */
 const LOSER_POINTS = Array.from({ length: 10 }, (_, x) => x);
 
-const tileShape = "h-11 min-w-0 rounded-xl border-2 text-[17px] font-bold whitespace-nowrap active:scale-[.97] transition-transform";
+const tileShape = "min-w-0 rounded-xl border-2 text-[17px] font-bold whitespace-nowrap active:scale-[.97] transition-transform";
 
 /**
  * The score in one tap (#148): a group a Team, the final scores it could have
@@ -17,8 +17,11 @@ export default function OneTapScore({
   draft,
   onScore,
   onOther,
+  onCourt = false,
 }: {
   draft: Draft;
+  /** Under a court (#151): each score is 42px tall, so the court fits above them. */
+  onCourt?: boolean;
   /** Both Teams' points, Team 1's first. */
   onScore: (scores: [number, number]) => void;
   onOther: () => void;
@@ -34,7 +37,7 @@ export default function OneTapScore({
               key={x}
               type="button"
               aria-label={`${spoken} won 11 to ${x}`}
-              className={`${tileShape} ${filled} ${focus}`}
+              className={`${tileShape} ${onCourt ? "h-[42px]" : "h-11"} ${filled} ${focus}`}
               onClick={() => onScore(team === 0 ? [11, x] : [x, 11])}
             >
               11–{x}

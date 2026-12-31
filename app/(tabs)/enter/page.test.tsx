@@ -49,6 +49,8 @@ let recentReply: {
   players: ReturnType<typeof players>;
   canRecordForOthers: boolean;
   othersPlayers?: ReturnType<typeof players>;
+  /** A New Player starts on Court with no layout picked (#151). */
+  newPlayer?: boolean;
 };
 let defaultReply: () => Promise<Response>;
 let recentEventsReply: () => Promise<Response>;
@@ -202,7 +204,7 @@ const autoEvent = () => autoEventName(new Date(), "Sam");
 const eventSheet = () => screen.getByRole("dialog", { name: "Event" });
 const layoutSheet = () => screen.queryByRole("dialog", { name: "Layout" });
 /** The Layout button, then a card in the picker (#147). */
-async function pickLayout(name: "Steps" | "Tray") {
+async function pickLayout(name: "Steps" | "Tray" | "Court") {
   await tap(/^Layout: \w+\. Pick a layout$/);
   fireEvent.click(within(layoutSheet()!).getByRole("button", { name }));
 }
@@ -1671,6 +1673,7 @@ describe("Recording for", () => {
         : inner(url, init),
     ) as jest.Mock;
     rosters[autoEvent()] = [onRoster("Drew")];
+    window.localStorage.setItem("vector.enter.layout", "steps"); // a pick kept: the screen doesn't wait to choose one (#151)
     render(<EnterPage />);
     await screen.findByRole("button", { name: "Roster" }); // the Roster has loaded
     expect(screen.queryByRole("button", { name: "Drew" })).not.toBeInTheDocument();
@@ -2454,13 +2457,15 @@ describe("Pick a layout (#147)", () => {
     await tap("Layout: Steps. Pick a layout");
 
     const sheet = layoutSheet()!;
-    expect(within(sheet).getAllByRole("button", { name: /^(Steps|Tray)$/ }).map((b) => b.getAttribute("aria-pressed"))).toEqual([
+    expect(within(sheet).getAllByRole("button", { name: /^(Steps|Tray|Court)$/ }).map((b) => b.getAttribute("aria-pressed"))).toEqual([
       "true",
+      "false",
       "false",
     ]);
     expect(card("Steps")).toHaveAccessibleDescription("One question at a time");
     expect(card("Tray")).toHaveAccessibleDescription("The Match on top, names below");
-    for (const name of ["Steps", "Tray"]) expect(card(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(card("Court")).toHaveAccessibleDescription("The Match on a court, from above");
+    for (const name of ["Steps", "Tray", "Court"]) expect(card(name).querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(within(sheet).getByText("Vector keeps your pick on this phone.")).toBeInTheDocument();
   });
 
@@ -2502,6 +2507,243 @@ describe("Pick a layout (#147)", () => {
     expect(within(card("Tray")).getByText("Tray")).toHaveClass("text-[17px]", "font-extrabold");
     expect(within(card("Tray")).getByText("The Match on top, names below")).toHaveClass("text-[13px]");
     expect(within(layoutSheet()!).getByText("Vector keeps your pick on this phone.")).toHaveClass("text-[14px]");
+  });
+});
+
+describe("The Court layout (#151)", () => {
+  const spot = (slot: number) => screen.getByTestId(`court-spot-${slot}`);
+  const court = () => screen.getByTestId("court");
+  const filling = () => screen.getAllByRole("button", { name: /, being filled$/ });
+
+  it("is in the picker, and switching to it keeps what's filled in, the next empty spot glowing", async () => {
+    render(<EnterPage />);
+    await tap("Jordan");
+    await pickLayout("Court");
+
+    expect(screen.getByRole("button", { name: "Layout: Court. Pick a layout" })).toBeInTheDocument();
+    expect(screen.queryByTestId("match-summary")).not.toBeInTheDocument();
+    expect(spot(0)).toHaveTextContent(/^Samyou$/);
+    expect(within(spot(1)).getByRole("button", { name: "Clear Jordan" })).toBeInTheDocument();
+    expect(filling().map((b) => b.getAttribute("aria-label"))).toEqual(["Opponent, being filled"]);
+    expect(within(spot(2)).getByRole("button", { name: "Opponent, being filled" })).toBeInTheDocument();
+    expect(within(spot(3)).getByRole("button", { name: "Opponent, empty" })).toBeInTheDocument();
+    expect(question()).toBe("Who did you play?");
+    expect(screen.getByRole("heading", { level: 2, name: "Who did you play?" })).toHaveClass("text-[21px]", "font-extrabold");
+  });
+
+  it("draws their half beyond the net and yours nearest you, with the court's lines, kitchens and net", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+
+    const order = within(court()).getAllByTestId(/^court-spot-/).map((s) => s.dataset.testid);
+    expect(order).toEqual(["court-spot-2", "court-spot-3", "court-spot-0", "court-spot-1"]);
+    expect(court()).toHaveClass("rounded-2xl", "border-2", "border-(--em-court-line)", "bg-(--em-court)");
+    expect(spot(2).parentElement).toHaveClass("h-20");
+    expect(screen.getAllByTestId(/^kitchen-/).map((k) => k.className)).toEqual([
+      expect.stringContaining("h-[38px]"),
+      expect.stringContaining("h-[38px]"),
+    ]);
+    expect(screen.getByTestId("kitchen-2")).toHaveClass("bg-(--em-kitchen)");
+    expect(screen.getByTestId("net")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("shows a Player by their name alone, 'you' under the Recorder's, and an empty spot as a dashed pill", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await tap("Jordan");
+
+    expect(within(spot(0)).getByText("Sam")).toHaveClass("truncate", "text-[19px]", "font-extrabold");
+    expect(within(spot(0)).getByText("you")).toHaveClass("text-[13px]", "font-semibold");
+    expect(within(spot(1)).getByText("Jordan")).toHaveClass("truncate", "text-[19px]", "font-extrabold");
+    expect(within(spot(1)).queryByText("you")).not.toBeInTheDocument();
+    expect(within(spot(3)).getByRole("button", { name: "Opponent, empty" })).toHaveClass("h-10", "border-dashed", "rounded-full");
+    expect(within(spot(2)).getByRole("button", { name: "Opponent, being filled" })).toHaveClass(
+      "border-solid",
+      "border-(--em-act-text)",
+      "shadow-[0_0_0_5px_var(--em-glow)]",
+    );
+  });
+
+  it("fills the glowing spot, and a tapped empty spot is the one filled next", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    expect(question()).toBe("Who's your partner?");
+    expect(screen.getByRole("button", { name: "Roster" })).toBeInTheDocument();
+
+    fireEvent.click(within(spot(2)).getByRole("button", { name: "Opponent, empty" }));
+    expect(filling().map((b) => b.closest("[data-testid]")!.getAttribute("data-testid"))).toEqual(["court-spot-2"]);
+    expect(question()).toBe("Who did you play?");
+
+    await tap("Riley");
+    expect(spot(2)).toHaveTextContent("Riley");
+    expect(question()).toBe("Who's your partner?"); // back to the first empty spot
+    fireEvent.click(within(spot(3)).getByRole("button", { name: "Opponent, empty" }));
+    await tap("Casey");
+    expect(spot(3)).toHaveTextContent("Casey");
+    await tap("Jordan");
+    expect(spot(1)).toHaveTextContent("Jordan");
+    expect(question()).toBe("Who won? Tap the score");
+  });
+
+  it("clears a name when it's tapped, and its spot glows", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+
+    await tap("Clear Jordan");
+    await tap("Clear Casey");
+    expect(within(spot(3)).getByRole("button", { name: "Opponent, being filled" })).toBeInTheDocument();
+    expect(within(spot(1)).getByRole("button", { name: "Partner, empty" })).toBeInTheDocument();
+    await tap("Morgan");
+    expect(spot(3)).toHaveTextContent("Morgan");
+    expect(within(spot(1)).getByRole("button", { name: "Partner, being filled" })).toBeInTheDocument();
+  });
+
+  it("asks for the score in one tap under the court, each score 42px tall", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+
+    expect(question()).toBe("Who won? Tap the score");
+    expect(screen.getByRole("button", { name: "Sam and Jordan won 11 to 7" })).toHaveClass("h-[42px]");
+    expect(screen.getByRole("button", { name: "Past 11, or another score" })).toHaveClass("h-11");
+  });
+
+  it("is shorter once the four are in, so the score fits under it: 48px service boxes, the names still 19px", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await tap("Jordan");
+    await tap("Riley");
+    expect(spot(2).parentElement).toHaveClass("h-20");
+
+    await tap("Casey");
+    expect(spot(2).parentElement).toHaveClass("h-12");
+    expect(spot(0).parentElement).toHaveClass("h-12");
+    expect(within(spot(2)).getByText("Riley")).toHaveClass("text-[19px]");
+    await tap("Sam and Jordan won 11 to 7");
+    expect(spot(2).parentElement).toHaveClass("h-12");
+    expect(screen.getByRole("button", { name: /^Change the score: / })).toHaveClass("top-12");
+
+    await tap("Clear Casey");
+    expect(spot(2).parentElement).toHaveClass("h-20");
+  });
+
+  it("puts the score on the net once it's in: the W and L, the winners' half glowing, the losers faded, then the result line", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Sam and Jordan won 11 to 7");
+
+    const box = screen.getByRole("button", { name: "Change the score: Sam and Jordan 11, Riley and Casey 7" });
+    expect(box).toHaveTextContent(/^711$/); // theirs above the line, yours below
+    expect(box).toHaveClass("h-[82px]", "w-[70px]", "rounded-[14px]", "border-2", "border-(--em-court-line)", "bg-(--em-bg)");
+    expect(within(box).getByText("11")).toHaveClass("text-[30px]", "font-extrabold", "text-(--em-act-text)");
+    expect(within(box).getByText("7")).not.toHaveClass("text-(--em-act-text)");
+    expect(screen.getByTestId("kitchen-1")).toHaveTextContent("W");
+    expect(screen.getByTestId("kitchen-2")).toHaveTextContent("L");
+    expect(screen.getByTestId("half-1")).toHaveAttribute("data-won", "true");
+    expect(screen.getByTestId("half-2")).toHaveAttribute("data-won", "false");
+    expect(within(spot(2)).getByRole("button", { name: "Clear Riley" })).toHaveClass("opacity-50");
+    expect(within(spot(1)).getByRole("button", { name: "Clear Jordan" })).not.toHaveClass("opacity-50");
+
+    const line = screen.getByText(/beat Riley & Casey/);
+    expect(line).toHaveTextContent(/^Sam & Jordan beat Riley & Casey 11–7$/);
+    expect(line).toHaveClass("text-center", "text-[22px]", "font-extrabold");
+    expect(within(line).getByText("11–7")).toHaveClass("text-(--em-act-text)");
+    expect(screen.getByText("Tap a name or the score to change it")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2 })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("team-1")).not.toBeInTheDocument(); // not Steps' finished blocks
+
+    fireEvent.click(box);
+    expect(question()).toBe("Who won? Tap the score");
+    expect(screen.queryByTestId("kitchen-1")).not.toHaveTextContent("W");
+  });
+
+  it("asks each Team's points on the pad after 'Past 11', then saves the Match", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await recordMatch("15", "13");
+
+    expect(screen.getByText(/beat Riley & Casey/)).toHaveTextContent("Sam & Jordan beat Riley & Casey 15–13");
+    await tap("Save Match");
+    await screen.findByTestId("saved-note");
+    expect(sentBatches()[0].matches[0]).toMatchObject({
+      team1: [{ me: true }, { playerId: "id-Jordan" }],
+      team2: [{ playerId: "id-Riley" }, { playerId: "id-Casey" }],
+      score: { team1: 15, team2: 13 },
+    });
+  });
+
+  it("with Others, has four empty Player spots and none is you", async () => {
+    recentReply.canRecordForOthers = true;
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await tap("Others");
+
+    expect(screen.queryByText("you")).not.toBeInTheDocument();
+    expect([0, 1, 2, 3].map((s) => within(spot(s)).getByRole("button").getAttribute("aria-label"))).toEqual([
+      "Player, being filled",
+      "Player, empty",
+      "Player, empty",
+      "Player, empty",
+    ]);
+    expect(question()).toBe("Who played?");
+  });
+
+  it("after a save, shows the note, Next Match? and Other Players, the empty court waiting for the next Match", async () => {
+    render(<EnterPage />);
+    await pickLayout("Court");
+    await recordMatch();
+    await tap("Save Match");
+    await screen.findByTestId("saved-note");
+
+    expect(screen.queryByTestId("court")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Next Match?" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Jordan" })).not.toBeInTheDocument();
+
+    await tap(/^Same four: /);
+    expect(screen.queryByTestId("saved-note")).not.toBeInTheDocument();
+    expect(court()).toBeInTheDocument();
+    expect(spot(3)).toHaveTextContent("Casey");
+    expect(question()).toBe("Who won? Tap the score");
+
+    await tap("Riley and Casey won 11 to 9");
+    await tap("Save Match");
+    await screen.findByTestId("saved-note");
+    await tap("Other Players");
+    expect(screen.queryByTestId("saved-note")).not.toBeInTheDocument();
+    expect(spot(0)).toHaveTextContent(/^Samyou$/);
+    expect([1, 2, 3].map((s) => within(spot(s)).getByRole("button").getAttribute("aria-label"))).toEqual([
+      "Partner, being filled",
+      "Opponent, empty",
+      "Opponent, empty",
+    ]);
+    expect(question()).toBe("Who's your partner?");
+  });
+
+  describe("the layout it starts on", () => {
+    it("is Court for a New Player with no pick kept, and the phone keeps it", async () => {
+      recentReply.newPlayer = true;
+      render(<EnterPage />);
+      expect(await screen.findByTestId("court")).toBeInTheDocument();
+      expect(window.localStorage.getItem("vector.enter.layout")).toBe("court");
+    });
+
+    it("is Steps for anyone else with no pick kept, kept as no pick", async () => {
+      recentReply.newPlayer = false;
+      render(<EnterPage />);
+      expect(await screen.findByTestId("match-summary")).toBeInTheDocument();
+      expect(screen.queryByTestId("court")).not.toBeInTheDocument();
+      expect(window.localStorage.getItem("vector.enter.layout")).toBeNull();
+    });
+
+    it("is the pick kept on the phone, even for a New Player", async () => {
+      recentReply.newPlayer = true;
+      window.localStorage.setItem("vector.enter.layout", "tray");
+      render(<EnterPage />);
+      expect(await screen.findByTestId("tray-card")).toBeInTheDocument();
+      expect(screen.queryByTestId("court")).not.toBeInTheDocument();
+    });
   });
 });
 

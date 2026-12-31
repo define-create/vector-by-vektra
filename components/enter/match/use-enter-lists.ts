@@ -17,6 +17,8 @@ export interface Recent {
   othersPlayers: RecentPlayer[];
   /** They couldn't be loaded, so the Club may well have names. */
   failed?: boolean;
+  /** A New Player: with no layout picked on the phone, Enter Match starts on Court (#151). */
+  newPlayer?: boolean;
 }
 
 /** The recent Players, and Recording for Others: null until loaded. */
@@ -30,6 +32,7 @@ export function useRecentPlayers() {
           players: data.players ?? [],
           canRecordForOthers: data.canRecordForOthers ?? false,
           othersPlayers: data.othersPlayers ?? [],
+          newPlayer: data.newPlayer === true,
         }),
       )
       .catch(() =>

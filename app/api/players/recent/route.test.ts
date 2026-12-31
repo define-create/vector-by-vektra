@@ -7,9 +7,11 @@
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
 jest.mock("@/lib/db", () => ({ prisma: { user: { findUnique: jest.fn() }, match: { findMany: jest.fn() } } }));
+jest.mock("@/lib/services/preview-mode", () => ({ getNewPlayerState: jest.fn() }));
 
 import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/db";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
 import { clubRoleTable } from "@/lib/testing/club-role-table";
 import { GET } from "./route";
 
@@ -43,6 +45,7 @@ async function recentFor(role: "user" | "admin", account: { scorekeeper?: boolea
 }
 
 beforeEach(() => {
+  jest.mocked(getNewPlayerState).mockResolvedValue({ isNew: false } as never);
   jest.mocked(prisma.match.findMany).mockReset().mockImplementation((async ({ where }: { where: { OR?: object[] } }) =>
     where.OR ? [matchWith("Avery", "Quinn", "Drew", "Taylor")] : [matchWith("Sam", "Jordan", "Riley", "Casey")]) as never);
 });
@@ -77,4 +80,17 @@ it("works for a Scorekeeper with no Player of their own", async () => {
     others: ["Avery", "Quinn", "Drew", "Taylor"],
   });
   expect(jest.mocked(prisma.match.findMany).mock.calls[0]![0]!.where!.OR).toEqual([RECORDED]);
+});
+
+it.each([
+  ["a New Player", true],
+  ["anyone else", false],
+] as const)("says whether it's %s, for the layout Enter Match starts on (#151)", async (_who, isNew) => {
+  jest.mocked(getNewPlayerState).mockResolvedValue({ isNew } as never);
+  for (const role of ["user", "admin"] as const) {
+    await recentFor(role, {});
+    const body = await (await GET()).json();
+    expect(body.newPlayer).toBe(isNew);
+  }
+  expect(getNewPlayerState).toHaveBeenCalledWith("user-me");
 });

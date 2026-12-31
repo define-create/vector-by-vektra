@@ -5,6 +5,7 @@ import { prisma } from "@/lib/db";
 import { mayRecordForOthers, openClubIdOf } from "@/lib/services/open-club";
 import type { Prisma } from "@/app/generated/prisma/client";
 import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
+import { getNewPlayerState } from "@/lib/services/preview-mode";
 
 // ---------------------------------------------------------------------------
 // GET /api/players/recent
@@ -15,6 +16,8 @@ import { orderRecentPlayers, type RecentMatch } from "@/lib/recent-players";
 //   canRecordForOthers  — whether you are an Admin or a Scorekeeper
 //   othersPlayers       — if so: from Matches you played in or recorded, for
 //                         Recording for Others
+//   newPlayer           — whether you are a New Player: with no layout picked
+//                         on the phone, Enter Match starts on Court (#151)
 // ---------------------------------------------------------------------------
 
 /** Enough recent matches to find 10 distinct players. */
@@ -71,17 +74,17 @@ export async function GET() {
     select: { player: { select: { id: true, deletedAt: true } } },
   });
   const myPlayerId = account?.player && !account.player.deletedAt ? account.player.id : null;
-  const clubId = await openClubIdOf(prisma, userId);
+  const [clubId, { isNew: newPlayer }] = await Promise.all([openClubIdOf(prisma, userId), getNewPlayerState(userId)]);
 
   const playedIn: Prisma.MatchWhereInput | null = myPlayerId
     ? { participants: { some: { playerId: myPlayerId } } }
     : null;
   const players = playedIn ? orderRecentPlayers(await recentMatches({ clubId, ...playedIn }), myPlayerId) : [];
   if (!(await mayRecordForOthers(prisma, userId, clubId))) {
-    return NextResponse.json({ players, canRecordForOthers: false });
+    return NextResponse.json({ players, canRecordForOthers: false, newPlayer });
   }
 
   const recordedOrPlayed = { clubId, OR: [...(playedIn ? [playedIn] : []), { enteredByUserId: userId }] };
   const othersPlayers = orderRecentPlayers(await recentMatches(recordedOrPlayed), myPlayerId);
-  return NextResponse.json({ players, canRecordForOthers: true, othersPlayers });
+  return NextResponse.json({ players, canRecordForOthers: true, othersPlayers, newPlayer });
 }

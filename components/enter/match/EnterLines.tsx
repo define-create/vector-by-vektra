@@ -129,12 +129,33 @@ export function SummaryLine({ draft, onClear }: { draft: Draft; onClear: (slot: 
   );
 }
 
-/** Slightly smaller on a narrow phone, so "Who's your partner?" fits on one line beside its action. */
-export function Question({ text, hint, action }: { text: string; hint: React.ReactNode; action?: React.ReactNode }) {
+/**
+ * Steps' question, slightly smaller on a narrow phone, so "Who's your partner?" fits on one line
+ * beside its action; under a court (#151), 21px, so the court fits above it.
+ */
+export function Question({
+  text,
+  hint,
+  action,
+  onCourt = false,
+}: {
+  text: string;
+  hint: React.ReactNode;
+  action?: React.ReactNode;
+  onCourt?: boolean;
+}) {
   return (
     <>
       <div className="mt-1 flex items-baseline justify-between gap-2">
-        <h2 className="text-[26px] min-[390px]:text-[28px] leading-[1.1] font-extrabold tracking-tight">{text}</h2>
+        <h2
+          className={
+            onCourt
+              ? "text-[21px] leading-[1.15] font-extrabold"
+              : "text-[26px] min-[390px]:text-[28px] leading-[1.1] font-extrabold tracking-tight"
+          }
+        >
+          {text}
+        </h2>
         {action}
       </div>
       {hint && <p className="-mt-1 text-[15px] text-(--em-sub)">{hint}</p>}

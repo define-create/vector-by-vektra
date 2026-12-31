@@ -35,6 +35,23 @@ const trayDrawing = (
   </>
 );
 
+/** The court from above: the kitchens and the net across the middle, three names and the glowing spot. */
+const courtLine = "stroke-(--em-court-line) stroke-[1.5]";
+const courtDrawing = (
+  <>
+    {rect(38, 3, 84, 94, 6, `fill-(--em-court) ${courtLine}`)}
+    {rect(38.75, 36, 82.5, 12, 0, "fill-(--em-kitchen)")}
+    {rect(38.75, 52, 82.5, 12, 0, "fill-(--em-kitchen)")}
+    <line x1={38} y1={50} x2={122} y2={50} className="stroke-(--em-court-line) stroke-[2.5] [stroke-dasharray:3_2]" />
+    <line x1={80} y1={3} x2={80} y2={36} className={courtLine} />
+    <line x1={80} y1={64} x2={80} y2={97} className={courtLine} />
+    {rect(45, 15, 28, 8, 4, ink)}
+    {rect(87, 15, 28, 8, 4, ink)}
+    {rect(45, 77, 28, 8, 4, ink)}
+    {rect(87, 77, 28, 8, 4, "fill-none stroke-(--em-act-text) stroke-2 [stroke-dasharray:3_2]")}
+  </>
+);
+
 interface LayoutCardEntry {
   name: string;
   line: string;
@@ -45,6 +62,7 @@ interface LayoutCardEntry {
 const CARDS: Record<Layout, LayoutCardEntry> = {
   steps: { name: "Steps", line: "One question at a time", drawing: stepsDrawing },
   tray: { name: "Tray", line: "The Match on top, names below", drawing: trayDrawing },
+  court: { name: "Court", line: "The Match on a court, from above", drawing: courtDrawing },
 };
 
 export const layoutName = (layout: Layout) => CARDS[layout].name;
