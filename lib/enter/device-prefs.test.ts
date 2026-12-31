@@ -69,4 +69,9 @@ describe("the layout", () => {
     saveLayout("steps");
     expect(loadLayout()).toBe("steps");
   });
+
+  it("reads a layout it doesn't know as Steps", () => {
+    window.localStorage.setItem("vector.enter.layout", "sideways");
+    expect(loadLayout()).toBe("steps");
+  });
 });

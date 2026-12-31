@@ -2,7 +2,7 @@
  * Choices the Enter Match screen keeps on the device (spec #15):
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
- * - light or dark, and the Steps or Tray layout, until changed;
+ * - light or dark, and the layout picked (#147), until changed;
  * - whether this phone's Guest was offered to add an email (#63), and, as a
  *   Club's Admin, asked on sharing its link and on Home (#84).
  *
@@ -14,7 +14,9 @@ import { clubDayKey } from "@/lib/time/club-day";
 import type { RecordingFor } from "@/lib/enter/draft";
 
 export type Scheme = "dark" | "light";
-export type Layout = "steps" | "tray";
+/** Enter Match's layouts, in the picker's order: a new layout is a value here and its card in the picker (#147). */
+export const LAYOUT_VALUES = ["steps", "tray"] as const;
+export type Layout = (typeof LAYOUT_VALUES)[number];
 
 const EVENT_KEY = "vector.enter.event";
 const RECORDING_FOR_KEY = "vector.enter.recordingFor";
@@ -96,9 +98,10 @@ export function saveScheme(scheme: Scheme) {
   write(SCHEME_KEY, scheme);
 }
 
-/** Steps unless Tray was chosen. */
+/** The layout picked, or Steps when none was, or one this version doesn't know. */
 export function loadLayout(): Layout {
-  return read(LAYOUT_KEY) === "tray" ? "tray" : "steps";
+  const kept = read(LAYOUT_KEY);
+  return LAYOUT_VALUES.find((l) => l === kept) ?? "steps";
 }
 
 export function saveLayout(layout: Layout) {

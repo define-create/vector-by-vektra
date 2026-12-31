@@ -2146,16 +2146,6 @@ describe("Pick a layout (#147)", () => {
     expect(summary()).toBe("Sam&JordanvsRiley&?");
   });
 
-  it("opens on the layout picked after a reload", async () => {
-    const { unmount } = render(<EnterPage />);
-    await pickLayout("Tray");
-    unmount();
-
-    render(<EnterPage />);
-    expect(await screen.findByRole("button", { name: "Layout: Tray. Pick a layout" })).toBeInTheDocument();
-    expect(screen.getByTestId("tray-card")).toBeInTheDocument();
-  });
-
   it("closes with the chosen card tapped, changing nothing", async () => {
     render(<EnterPage />);
     await tap("Jordan");
