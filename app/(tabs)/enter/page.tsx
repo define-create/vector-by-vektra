@@ -46,6 +46,7 @@ import {
 import { autoEventName } from "@/lib/auto-event-name";
 import { clubDayKey, deviceTimeZone } from "@/lib/time/club-day";
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
+import OneTapScore from "@/components/enter/match/OneTapScore";
 import ScorePad from "@/components/enter/match/ScorePad";
 import FinishedMatch from "@/components/enter/match/FinishedMatch";
 import { OpenNameField } from "@/components/enter/match/PlayerSearch";
@@ -128,6 +129,8 @@ export default function EnterPage() {
   const [draft, setDraft] = useState<Draft>(() => blankDraft("me", myName));
   /** The Team whose score box was tapped last in Tray, until its score is in. */
   const [scoreFocus, setScoreFocus] = useState<Team | null>(null);
+  /** "Past 11, or another score" was tapped: today's score pad, in place of the score in one tap (#148). */
+  const [padOpen, setPadOpen] = useState(false);
 
   const [view, setView] = useState<"entry" | "type" | "review" | "saved">("entry");
   /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
@@ -275,6 +278,18 @@ export default function EnterPage() {
     setScoreFocus(team);
   }
 
+  function enterBothScores([team1, team2]: [number, number]) {
+    change((d) => setScore(setScore(d, 0, team1), 1, team2));
+    setScoreFocus(null);
+  }
+
+  /** The finished Match's score was tapped: both scores go, and the score in one tap comes back. */
+  function changeTheScore() {
+    change((d) => clearScore(clearScore(d, 0), 1));
+    setScoreFocus(null);
+    setPadOpen(false);
+  }
+
   function pick(player: DraftPlayer) {
     change((d) => fillNext(d, player));
     setSheet(null);
@@ -377,6 +392,7 @@ export default function EnterPage() {
   function recordAnother() {
     setDraft(blankDraft(recordingFor, myName));
     setScoreFocus(null);
+    setPadOpen(false);
     setSaved(null);
     setOfferEmail(false);
     setDuplicate(null);
@@ -428,6 +444,8 @@ export default function EnterPage() {
       <OpenNameField key={slot} autoFocus={typedOne} isTaken={isTaken} onPick={pick} />
     ) : null;
   const scoreTeam = nextScoreTeam(draft);
+  /** With neither score in, the score is one tap, unless today's pad was asked for. */
+  const oneTap = !padOpen && draft.scores[0] === null && draft.scores[1] === null;
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
 
@@ -543,13 +561,16 @@ export default function EnterPage() {
           <FinishedMatch
             draft={draft}
             onClearSlot={(s) => change((d) => clearSlot(d, s))}
-            onClearScore={clearScoreOf}
+            onChangeScore={changeTheScore}
           />
         ) : layout === "tray" ? (
           <TrayView
             draft={draft}
             pool={pool}
             scoreTeam={scoreTeamFor(draft, scoreFocus)}
+            oneTap={oneTap}
+            onOneTapScore={enterBothScores}
+            onPad={() => setPadOpen(true)}
             onPick={pick}
             onSearch={() => setSheet("search")}
             nameField={nameField}
@@ -583,6 +604,11 @@ export default function EnterPage() {
                     <SearchTile onClick={() => setSheet("search")} />
                   </div>
                 )}
+              </>
+            ) : oneTap ? (
+              <>
+                <Question text="Who won? Tap the score" hint={null} />
+                <OneTapScore draft={draft} onScore={enterBothScores} onOther={() => setPadOpen(true)} />
               </>
             ) : (
               scoreTeam !== null && (

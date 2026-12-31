@@ -6,17 +6,18 @@ import { filled } from "./ui";
 /**
  * The finished Match: a filled block per Team with its names and score (#145).
  * The score is green for the winners and rose for the losers, and screen
- * readers hear "Won" or "Lost". Tapping a name or a score clears it, which
- * goes back to that question. A tie leaves both neutral.
+ * readers hear "Won" or "Lost". Tapping a name clears it, which goes back to
+ * that question; tapping a score clears both, for the score in one tap again
+ * (#148). A tie leaves both neutral.
  */
 export default function FinishedMatch({
   draft,
   onClearSlot,
-  onClearScore,
+  onChangeScore,
 }: {
   draft: Draft;
   onClearSlot: (slot: number) => void;
-  onClearScore: (team: Team) => void;
+  onChangeScore: () => void;
 }) {
   const w = winner(draft);
   const tie = w === "tie";
@@ -57,7 +58,7 @@ export default function FinishedMatch({
                 ? "bg-(--em-lost) text-(--em-lost-ink)"
                 : "border-2 border-(--em-edge)",
           ].join(" ")}
-          onClick={() => onClearScore(team)}
+          onClick={onChangeScore}
         >
           {draft.scores[team]}
         </button>

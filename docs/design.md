@@ -362,7 +362,7 @@ One row that never wraps:
 - **Name tile.** The names to pick from are tiles, two a row, 8px apart. Each tile is at least 52px tall, with 14px corners, the 2px edge and the fill. The name stands alone (17px semibold), cut short with "…". The last tile is **Search or add**: a dashed edge, a search icon and 16px bold emerald words.
 - **The question.** Steps keeps its 28px extrabold question. The court layouts use 21px extrabold, so the court fits above it. An action such as "Roster" or "Find or add" sits at its right, as 15px bold emerald words.
 - **The summary line** (Steps): "Riley & ? vs ? & ?", filled, with the 2px edge.
-- **The score in one tap.** Each Team has a group: "<Team> won" (14px bold), then the scores it could have won by, 11–0 to 11–9, five a row, 6px apart. Each score is 44px tall (42px on a court), with 12px corners, the edge and the fill, in 17px bold. One tap gives both scores and the winner, so a Match can't end in a tie. Below the groups, a dashed button, "Past 11, or another score", opens the number pad.
+- **The score in one tap.** Each Team has a group: "<Team> won" (14px bold), then the scores it could have won by, 11–0 to 11–9, five a row, 6px apart. Each score is 44px tall (42px on a court), with 12px corners, the edge and the fill, in 17px bold. One tap gives both scores and the winner, so a Match can't end in a tie. Below the groups, a dashed button, "Past 11, or another score" (44px, 12px corners, 16px bold emerald words), opens the score pad, which asks each Team's points in turn. Tapping the finished Match's score brings back the score in one tap. In Tray, the groups are in the panel under "Who won? Tap the score", and the card's score boxes show – until the score is in.
 - **The finished Match** (Steps and Tray). There's a block for each Team, with "vs" between them: the 2px edge, 16px corners, the fill and 12px inside. The names are 22px bold. The score is an 84px-wide button in the won or lost colour, with 40px extrabold words. "Tap a name or the score to change it" goes below (15px).
 - **The result line** (the court layouts): "Riley & Jo beat Lee & Sam 11–7", 22px extrabold and centred, with the score in emerald. "Tap a name or the score to change it" goes below it.
 - **Save Match** is the main button, at the bottom. A typed round says "Save 3 Matches". Enter Match never says "Submit".
@@ -462,7 +462,7 @@ These styles are new or changed from before:
   - **Layouts:** a pill that flipped between Steps and Tray before; a Layout button now, which opens a picker of five layouts: Steps, Tray, Court, Baseline and Courts.
   - **The top line:** the Steps/Tray pill and a "Type or photo a round" pill before; round icon buttons now, for Today's Matches with its count, Layout, Type a round, and light or dark.
   - **Recording for:** a black-and-white switch before; the segmented control now.
-  - **The score:** each Team's points in turn before; one tap now, such as 11–7, with the number pad behind "Past 11, or another score".
+  - **The score:** each Team's points in turn before; one tap now, such as 11–7, with the score pad behind "Past 11, or another score".
   - **The button:** "Submit Match" before; "Save Match" now.
   - **After a save:** the Saved screen with Record another and Done before; the Saved note with Undo, the next Match in one tap, and Other Players now.
   - **New:** the court colours, the Court, Baseline and Courts layouts, the glowing spot, sitting out, and the layout picker.

@@ -200,11 +200,22 @@ const openEvents = async () => fireEvent.click(await screen.findByRole("button",
 const searchEvents = (value: string) =>
   fireEvent.change(screen.getByRole("searchbox", { name: "Find or create an Event" }), { target: { value } });
 
-/** Sam & Jordan vs Riley & Casey, then the scores. */
+/** Sam & Jordan vs Riley & Casey, then the scores: in one tap when one Team won 11 to 0–9, otherwise on the pad (#148). */
 async function recordMatch(score1 = "11", score2 = "7") {
   for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
-  await tapScore(score1);
-  await tapScore(score2);
+  await enterScores(score1, score2, ["Sam and Jordan", "Riley and Casey"]);
+}
+
+/** Both scores, Team 1's first, for the four in the Match: one tap, or "Past 11" then the pad. */
+async function enterScores(score1: string, score2: string, teams: [string, string]) {
+  const [a, b] = [Number(score1), Number(score2)];
+  if (Math.max(a, b) === 11 && Math.min(a, b) <= 9) {
+    await tap(`${a > b ? teams[0] : teams[1]} won 11 to ${Math.min(a, b)}`);
+  } else {
+    await tap("Past 11, or another score");
+    await tapScore(score1);
+    await tapScore(score2);
+  }
 }
 
 /** The body of each POST /api/matches. */
@@ -233,7 +244,7 @@ describe("Steps: names", () => {
     expect(screen.getByText("Pick two · second")).toBeInTheDocument();
     await tap("Casey");
     expect(summary()).toBe("Sam&JordanvsRiley&Casey");
-    expect(question()).toBe("What did Sam & Jordan score?");
+    expect(question()).toBe("Who won? Tap the score");
   });
 
   it("shows recent Players in the server's order, leaving out anyone in the Match, then 'Search or add'", async () => {
@@ -378,8 +389,7 @@ describe("Search or add", () => {
     await tap("Add “Zed” as a new Player");
     await tap("Riley");
     await tap("Casey");
-    await tapScore("11");
-    await tapScore("7");
+    await tap("Sam and Zed won 11 to 7");
     await tap("Save Match");
     await screen.findByRole("heading", { name: "Saved" });
 
@@ -387,10 +397,11 @@ describe("Search or add", () => {
   });
 });
 
-describe("the score pad", () => {
+describe("today's score pad, after 'Past 11, or another score' (#148)", () => {
   it("takes each score in one tap, Team 1 first", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
 
     await tapScore("11");
     expect(question()).toBe("What did Riley & Casey score?");
@@ -404,6 +415,7 @@ describe("the score pad", () => {
   it("offers 11, 15, 21 and 0–14, and never a keyboard", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
 
     for (const v of ["11", "15", "21", "Other", ...Array.from({ length: 15 }, (_, i) => String(i))]) {
       expect(screen.getAllByRole("button", { name: v }).length).toBeGreaterThan(0);
@@ -415,6 +427,7 @@ describe("the score pad", () => {
   it("'Other' opens an on-screen number pad", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
     await tap("Other");
 
     const pad = screen.getByRole("dialog", { name: "Score for Sam & Jordan" });
@@ -430,10 +443,149 @@ describe("the score pad", () => {
   it("goes back to Team 1's score from 'change'", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
     await tapScore("11");
     await tap("change");
 
     expect(question()).toBe("What did Sam & Jordan score?");
+  });
+});
+
+describe("the score in one tap (#148)", () => {
+  const fourIn = async () => {
+    for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+  };
+  const oneTapButtons = () => screen.getAllByRole("button", { name: / won 11 to \d$/ });
+
+  it("asks who won, with each Team's scores from 11–0 to 11–9 and never a tie", async () => {
+    render(<EnterPage />);
+    await fourIn();
+
+    expect(question()).toBe("Who won? Tap the score");
+    expect(screen.getByText("Sam & Jordan won")).toBeInTheDocument();
+    expect(screen.getByText("Riley & Casey won")).toBeInTheDocument();
+    for (const team of ["Sam and Jordan", "Riley and Casey"]) {
+      for (let x = 0; x <= 9; x++) {
+        expect(screen.getByRole("button", { name: `${team} won 11 to ${x}` })).toHaveTextContent(`11–${x}`);
+      }
+    }
+    expect(oneTapButtons()).toHaveLength(20);
+    expect(screen.queryByRole("button", { name: /won 11 to 1[01]$/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Past 11, or another score" })).toBeInTheDocument();
+  });
+
+  it("fills in both scores and the winner in one tap, and saves them", async () => {
+    render(<EnterPage />);
+    await fourIn();
+    await tap("Riley and Casey won 11 to 7");
+
+    expect(screen.getByTestId("team-1")).toHaveAttribute("data-result", "lost");
+    expect(screen.getByTestId("team-1")).toHaveTextContent("7");
+    expect(screen.getByTestId("team-2")).toHaveAttribute("data-result", "won");
+    expect(screen.getByTestId("team-2")).toHaveTextContent("11");
+
+    await tap("Save Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(sentBatches()[0].matches[0].score).toEqual({ team1: 7, team2: 11 });
+  });
+
+  it("opens today's score pad from 'Past 11, or another score', and saves the score as it does today", async () => {
+    render(<EnterPage />);
+    await fourIn();
+    await tap("Past 11, or another score");
+
+    expect(question()).toBe("What did Sam & Jordan score?");
+    expect(screen.queryByRole("button", { name: /won 11 to/ })).not.toBeInTheDocument();
+    await tapScore("12");
+    expect(question()).toBe("What did Riley & Casey score?");
+    await tapScore("10");
+
+    await tap("Save Match");
+    await screen.findByRole("heading", { name: "Saved" });
+    expect(sentBatches()[0].matches[0].score).toEqual({ team1: 12, team2: 10 });
+  });
+
+  it("brings back the score in one tap when the finished Match's score is tapped", async () => {
+    render(<EnterPage />);
+    await fourIn();
+    await tap("Sam and Jordan won 11 to 4");
+    await tap("Change the score of Riley & Casey");
+
+    expect(question()).toBe("Who won? Tap the score");
+    expect(screen.queryByTestId("team-1")).not.toBeInTheDocument();
+    expect(oneTapButtons()).toHaveLength(20);
+
+    await tap("Past 11, or another score");
+    await tapScore("15");
+    await tapScore("13");
+    await tap("Change the score of Sam & Jordan");
+    expect(question()).toBe("Who won? Tap the score");
+  });
+
+  it("starts the next Match with the score in one tap", async () => {
+    render(<EnterPage />);
+    await fourIn();
+    await tap("Past 11, or another score");
+    await tapScore("12");
+    await tapScore("10");
+    await tap("Save Match");
+    await tap("Record another");
+
+    await fourIn();
+    expect(question()).toBe("Who won? Tap the score");
+  });
+
+  it("has the score tiles, their groups and the dashed button in the mockup's look", async () => {
+    render(<EnterPage />);
+    await fourIn();
+
+    const tile = screen.getByRole("button", { name: "Sam and Jordan won 11 to 0" });
+    for (const c of ["h-11", "rounded-xl", "border-2", "border-(--em-edge)", "bg-(--em-fill)", "text-[17px]", "font-bold"]) {
+      expect(tile).toHaveClass(c);
+    }
+    expect(tile.parentElement).toHaveClass("grid", "grid-cols-5", "gap-1.5");
+    expect(screen.getByText("Sam & Jordan won")).toHaveClass("text-[14px]", "font-bold", "text-(--em-sub)");
+    expect(screen.getByRole("button", { name: "Past 11, or another score" })).toHaveClass(
+      "h-11",
+      "rounded-xl",
+      "border-2",
+      "border-dashed",
+      "border-(--em-edge)",
+      "text-[16px]",
+      "font-bold",
+      "text-(--em-act-text)",
+    );
+  });
+
+  describe("in Tray", () => {
+    const trayTeam = (n: 1 | 2) => screen.getByTestId(`tray-team-${n}`);
+
+    it("asks who won in the panel, with the score boxes showing – until the score is in", async () => {
+      render(<EnterPage />);
+      await tap("Layout: Steps. Switch to Tray");
+      await fourIn();
+
+      expect(question()).toBe("Who won? Tap the score");
+      expect(oneTapButtons()).toHaveLength(20);
+      expect(trayTeam(1)).toHaveTextContent("–");
+      expect(trayTeam(2)).toHaveTextContent("–");
+      expect(screen.queryByRole("button", { name: /^Score for / })).not.toBeInTheDocument();
+
+      await tap("Sam and Jordan won 11 to 9");
+      expect(screen.getByTestId("team-1")).toHaveAttribute("data-result", "won");
+      expect(screen.getByTestId("team-2")).toHaveTextContent("9");
+    });
+
+    it("opens today's score pad from 'Past 11', with the score boxes picking the Team", async () => {
+      render(<EnterPage />);
+      await tap("Layout: Steps. Switch to Tray");
+      await fourIn();
+      await tap("Past 11, or another score");
+
+      expect(question()).toBe("Score for Sam & Jordan");
+      await tap("Score for Riley & Casey");
+      expect(question()).toBe("Score for Riley & Casey");
+    });
   });
 });
 
@@ -473,7 +625,7 @@ describe("the finished Match", () => {
     expect(screen.getByTestId("team-2")).toHaveTextContent("Morgan");
 
     await tap("Change the score of Morgan & Casey");
-    expect(question()).toBe("What did Morgan & Casey score?");
+    expect(question()).toBe("Who won? Tap the score");
   });
 });
 
@@ -932,8 +1084,7 @@ describe("the Event", () => {
       fireEvent.change(screen.getByRole("searchbox"), { target: { value: name } });
       fireEvent.click(await within(screen.getByRole("dialog")).findByRole("button", { name: new RegExp(name) }));
     }
-    await tapScore("11");
-    await tapScore("7");
+    await tap("Sam and Jordan won 11 to 7");
     expect(screen.getByRole("button", { name: "Save Match" })).toBeDisabled();
 
     answer(await reply(200, { event: "Fall Classic" }));
@@ -1549,8 +1700,7 @@ describe("Recording for", () => {
     for (const name of ["Avery", "Quinn"]) await tap(name);
     expect(question()).toBe("Who did they play?");
     for (const name of ["Drew", "Taylor"]) await tap(name);
-    await tapScore("11");
-    await tapScore("5");
+    await tap("Avery and Quinn won 11 to 5");
     await tap("Save Match");
     await screen.findByRole("heading", { name: "Saved" });
 
@@ -1631,6 +1781,7 @@ describe("Enter Match's look in Steps and Tray (#145)", () => {
   it("gives the score pad's numbers the edge and the fill", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
     for (const n of ["0", "7", "Other"]) {
       expect(screen.getByRole("button", { name: n })).toHaveClass("border-2", "border-(--em-edge)", "bg-(--em-fill)");
     }
@@ -1662,8 +1813,7 @@ describe("Enter Match's look in Steps and Tray (#145)", () => {
   it("cuts a long name short with \"…\" in the finished Match, not past the block's edge", async () => {
     render(<EnterPage />);
     for (const name of ["Jordan", LONG, "Casey"]) await tap(name);
-    await tapScore("11");
-    await tapScore("7");
+    await tap("Sam and Jordan won 11 to 7");
     // A grid item placed at the start is as wide as its words unless it's held to the column.
     expect(screen.getByRole("button", { name: LONG })).toHaveClass("max-w-full", "truncate");
   });
@@ -1877,6 +2027,7 @@ describe("Steps and Tray", () => {
     render(<EnterPage />);
     await tap("Layout: Steps. Switch to Tray");
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
     expect(question()).toBe("Score for Sam & Jordan");
 
     await tap("Score for Riley & Casey");
@@ -1893,6 +2044,7 @@ describe("Steps and Tray", () => {
     render(<EnterPage />);
     await tap("Layout: Steps. Switch to Tray");
     for (const name of ["Jordan", "Riley", "Casey"]) await tap(name);
+    await tap("Past 11, or another score");
     await tapScore("11");
     expect(question()).toBe("Score for Riley & Casey");
 
@@ -1912,6 +2064,7 @@ describe("Steps and Tray", () => {
     expect(trayTeam(1)).toHaveTextContent("Sam (you)Jordan");
     expect(trayTeam(2)).toHaveTextContent("RileyOpponent");
     await tap("Casey");
+    await tap("Past 11, or another score");
     await tapScore("11");
 
     await tap("Layout: Tray. Switch to Steps");

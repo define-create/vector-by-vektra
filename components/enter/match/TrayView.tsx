@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { isFixed, nextSlot, slotLabel, teamNames, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
+import OneTapScore from "./OneTapScore";
 import ScorePad from "./ScorePad";
 import { NameTile, RosterLink, SearchTile, filled } from "./ui";
 
@@ -13,12 +14,16 @@ interface PoolPlayer {
 /**
  * The Tray layout (spec #15): the Match card on top, one row per Team with its
  * names and a score box, and a panel at the bottom with the name grid until
- * four Players are in, then the score pad for `scoreTeam`.
+ * four Players are in, then the score in one tap (#148), or after "Past 11"
+ * the score pad for `scoreTeam`.
  */
 export default function TrayView({
   draft,
   pool,
   scoreTeam,
+  oneTap,
+  onOneTapScore,
+  onPad,
   onPick,
   onSearch,
   nameField,
@@ -31,6 +36,11 @@ export default function TrayView({
   /** The name grid, in order, without anyone already in the Match. */
   pool: PoolPlayer[];
   scoreTeam: Team | null;
+  /** The score in one tap is up: the score boxes show – until it's in. */
+  oneTap: boolean;
+  onOneTapScore: (scores: [number, number]) => void;
+  /** "Past 11, or another score": today's score pad. */
+  onPad: () => void;
   onPick: (player: DraftPlayer) => void;
   onSearch: () => void;
   /** Shown in place of the name grid when the Club has nobody to pick (#100). */
@@ -66,7 +76,7 @@ export default function TrayView({
 
   const scoreBox = (team: Team) => {
     const box = "grid h-[60px] w-[72px] flex-none place-content-center rounded-[14px] border-2 border-(--em-edge) text-3xl font-extrabold";
-    if (!namesIn) {
+    if (!namesIn || oneTap) {
       return (
         <span className={`${box} text-(--em-sub)`} aria-hidden="true">
           –
@@ -132,6 +142,11 @@ export default function TrayView({
                 <SearchTile onClick={onSearch} />
               </div>
             )}
+          </>
+        ) : oneTap ? (
+          <>
+            <h2 className="text-[17px] font-bold">Who won? Tap the score</h2>
+            <OneTapScore draft={draft} onScore={onOneTapScore} onOther={onPad} />
           </>
         ) : (
           scoreTeam !== null && (
