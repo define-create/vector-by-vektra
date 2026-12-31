@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { isFixed, nextSlot, slotLabel, teamNames, type Draft, type DraftPlayer, type Team } from "@/lib/enter/draft";
 import ScorePad from "./ScorePad";
-import { NameTile, RosterLink, SearchTile } from "./ui";
+import { NameTile, RosterLink, SearchTile, filled } from "./ui";
 
 interface PoolPlayer {
   id: string;
@@ -108,7 +108,7 @@ export default function TrayView({
 
   return (
     <>
-      <div data-testid="tray-card" className="flex-none overflow-hidden rounded-2xl border-2 border-(--em-edge) bg-(--em-fill)">
+      <div data-testid="tray-card" className={`flex-none overflow-hidden rounded-2xl border-2 ${filled}`}>
         {teamRow(0)}
         {teamRow(1)}
       </div>

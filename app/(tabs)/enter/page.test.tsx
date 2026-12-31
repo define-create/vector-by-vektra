@@ -446,7 +446,7 @@ describe("the finished Match", () => {
     expect(screen.getByRole("button", { name: "Save Match" })).toBeEnabled();
   });
 
-  it("leaves a tie neutral and disables Submit", async () => {
+  it("leaves a tie neutral and disables Save Match", async () => {
     render(<EnterPage />);
     await recordMatch("10", "10");
 

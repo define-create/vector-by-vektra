@@ -91,7 +91,7 @@ export type Problem =
   /** Probably recorded before, or twice in this batch: Keep or Drop. */
   | { kind: "duplicate"; text: string };
 
-export type SubmitState =
+export type SaveState =
   | { kind: "ready"; label: string }
   /** Something to fix (amber), or only blank cards to fill in (grey). */
   | { kind: "fix"; label: string }
@@ -379,7 +379,7 @@ export function firstProblemCard(review: Review): number | null {
   return liveCards(review).find((c) => problemsOf(review, c).length > 0)?.id ?? null;
 }
 
-export function submitState(review: Review): SubmitState {
+export function saveState(review: Review): SaveState {
   const live = liveCards(review);
   if (live.length === 0) return { kind: "none", label: "No Matches to save" };
 

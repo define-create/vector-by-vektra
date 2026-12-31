@@ -29,7 +29,7 @@ import {
   setDropped,
   setEvent,
   startReview,
-  submitState,
+  saveState,
   takenIn,
 } from "@/lib/enter/review";
 import { problemText, type BatchProblem, type NewPlayer } from "@/lib/services/match-batch";
@@ -126,7 +126,7 @@ export default function ReviewView({
   useDuplicateCheck(review, (found) => setReview((r) => noteEarlier(r, found)));
 
   const live = liveCards(review);
-  const state = submitState(review);
+  const state = saveState(review);
   const cardOf = (id: number) => review.cards.find((c) => c.id === id)!;
   const pool = [...choices.roster, ...newNames(review), ...choices.recent];
 

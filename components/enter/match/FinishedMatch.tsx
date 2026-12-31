@@ -1,6 +1,7 @@
 "use client";
 
 import { isFixed, teamNames, winner, type Draft, type Team } from "@/lib/enter/draft";
+import { filled } from "./ui";
 
 /**
  * The finished Match: a filled block per Team with its names and score (#145).
@@ -26,7 +27,7 @@ export default function FinishedMatch({
       <div
         data-testid={`team-${team + 1}`}
         data-result={result ?? "none"}
-        className="flex flex-none gap-3 rounded-2xl border-2 border-(--em-edge) bg-(--em-fill) p-3"
+        className={`flex flex-none gap-3 rounded-2xl border-2 ${filled} p-3`}
       >
         <div className="grid min-w-0 flex-1 content-center gap-1.5 text-[22px] font-bold">
           {[team * 2, team * 2 + 1].map((slot) => {

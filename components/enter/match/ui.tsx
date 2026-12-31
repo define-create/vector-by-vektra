@@ -7,13 +7,16 @@ import { SearchIcon } from "@/components/VectorIcons";
 
 export const focus = "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-(--em-act)";
 
-/** Shape shared by every grid button; each kind below adds its own size and colours. */
+/** Shape shared by the sheets' and the score pad's grid buttons; each kind below adds its own size and colours. */
 const tileBase = [
   "block w-full rounded-xl border-2 text-center active:scale-[.97] transition-transform",
   focus,
 ].join(" ");
 
 const plain = "border-(--em-line) bg-(--em-bg) truncate";
+
+/** The edge and the fill of a tile, row or card (#145). */
+export const filled = "border-(--em-edge) bg-(--em-fill)";
 
 /** Name buttons in a sheet's or a review card's three columns. */
 export const tile = `${tileBase} ${plain} min-h-12 px-1 py-3 text-[17px] font-semibold`;
@@ -25,13 +28,13 @@ export const smallSearchTile = `${tileBase} ${dashed} min-h-12 px-1 py-3`;
 
 /** The 52px name tiles of Steps and Tray, two a row (#145). */
 const nameTileBase = [
-  "flex min-h-[52px] w-full min-w-0 items-center rounded-[14px] border-2 border-(--em-edge) active:scale-[.97] transition-transform",
+  "flex min-h-[52px] w-full min-w-0 items-center rounded-[14px] border-2 active:scale-[.97] transition-transform",
   focus,
 ].join(" ");
 
 /** A name to pick, filled, the name alone and cut short with "…". */
 export const NameTile = ({ name, onClick }: { name: string; onClick: () => void }) => (
-  <button type="button" className={`${nameTileBase} bg-(--em-fill) px-3.5 text-left text-[17px] font-semibold`} onClick={onClick}>
+  <button type="button" className={`${nameTileBase} ${filled} px-3.5 text-left text-[17px] font-semibold`} onClick={onClick}>
     <span className="truncate">{name}</span>
   </button>
 );
@@ -40,7 +43,7 @@ export const NameTile = ({ name, onClick }: { name: string; onClick: () => void 
 export const SearchTile = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
-    className={`${nameTileBase} justify-center gap-1.5 border-dashed px-2 text-[16px] font-bold text-(--em-act-text)`}
+    className={`${nameTileBase} justify-center gap-1.5 border-dashed border-(--em-edge) px-2 text-[16px] font-bold text-(--em-act-text)`}
     onClick={onClick}
   >
     <SearchIcon size={18} />
@@ -49,7 +52,7 @@ export const SearchTile = ({ onClick }: { onClick: () => void }) => (
 );
 
 /** 0–14 and Other on the score pad, and the number pad's keys: the edge and the fill (#145). */
-export const numberTile = `${tileBase} truncate border-(--em-edge) bg-(--em-fill) min-h-12 py-2.5 text-xl font-semibold`;
+export const numberTile = `${tileBase} ${filled} truncate min-h-12 py-2.5 text-xl font-semibold`;
 
 /** 11, 15 and 21 on the score pad, and OK on the number pad. */
 export const quickTile = `${tileBase} min-h-12 truncate border-(--em-act) bg-(--em-act) py-2.5 text-[21px] font-extrabold text-(--em-act-ink)`;
@@ -61,7 +64,7 @@ export const primaryButton = [
 ].join(" ");
 
 export const ghostButton = [
-  "block w-full rounded-2xl border-2 border-(--em-line) py-4 text-center text-[19px] font-bold text-(--em-ink)",
+  "block min-h-14 w-full rounded-2xl border-2 border-(--em-line) py-3 text-center leading-tight text-[19px] font-bold text-(--em-ink)",
   focus,
 ].join(" ");
 
@@ -76,7 +79,7 @@ export const offButton =
 
 /** The same size, for a problem to go and fix, or something to discard. */
 export const amberButton = [
-  "block w-full rounded-2xl bg-(--em-warn) py-4 text-center text-[19px] font-bold text-(--em-warn-ink)",
+  "block min-h-14 w-full rounded-2xl bg-(--em-warn) py-3 text-center leading-tight text-[19px] font-bold text-(--em-warn-ink)",
   focus,
 ].join(" ");
 

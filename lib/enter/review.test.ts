@@ -20,7 +20,7 @@ import {
   setDropped,
   setEvent,
   startReview,
-  submitState,
+  saveState,
   swapPlayers,
   type ReadMatch,
   type ReadName,
@@ -129,7 +129,7 @@ describe("choosing a Player", () => {
   it("gives a confirmed new name to every card with that name", () => {
     const r = choosePlayer(twoSams(), 1, 1, isNew("Sam"));
     expect(card(r, 2).names[2].player).toEqual(isNew("Sam"));
-    expect(submitState(r).label).toBe("Save 2 Matches");
+    expect(saveState(r).label).toBe("Save 2 Matches");
     expect(newNames(r)).toEqual([isNew("Sam")]);
   });
 
@@ -178,13 +178,13 @@ describe("dropping", () => {
   it("leaves the numbers alone, and Undo brings the card back as it was", () => {
     const start = review([match(ok("Avery"), unknown("sam"), ok("Casey"), ok("Devon")), clean()]);
     const r = setDropped(start, 1, true);
-    expect(submitState(r)).toEqual({ kind: "ready", label: "Save 1 Match" });
+    expect(saveState(r)).toEqual({ kind: "ready", label: "Save 1 Match" });
     expect(firstProblemCard(r)).toBeNull();
     expect(setDropped(r, 1, false)).toEqual(start);
   });
 
-  it("has nothing to submit once every card is dropped", () => {
-    expect(submitState(setDropped(review([clean()]), 1, true))).toEqual({ kind: "none", label: "No Matches to save" });
+  it("has nothing to save once every card is dropped", () => {
+    expect(saveState(setDropped(review([clean()]), 1, true))).toEqual({ kind: "none", label: "No Matches to save" });
   });
 });
 
@@ -196,24 +196,24 @@ describe("+ Add a Match", () => {
 
   it("is blank, not wrong, while it's being filled in, in order", () => {
     let r = addMatch(review([clean()]));
-    expect(submitState(r)).toEqual({ kind: "fill", label: "Fill in the Match to save" });
-    expect(submitState(addMatch(r)).label).toBe("Fill in 2 Matches to save");
+    expect(saveState(r)).toEqual({ kind: "fill", label: "Fill in the Match to save" });
+    expect(saveState(addMatch(r)).label).toBe("Fill in 2 Matches to save");
 
     for (const name of ["Emery", "Finley", "Harper", "Jordan"]) r = fillNextSlot(r, 2, p(name));
     expect(card(r, 2).names.map((n) => n.player?.name)).toEqual(["Emery", "Finley", "Harper", "Jordan"]);
     r = setCardScore(r, 2, 0, 11);
     expect(isBlank(card(r, 2), problemsOf(r, card(r, 2)))).toBe(true);
-    expect(submitState(setCardScore(r, 2, 1, 11))).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
-    expect(submitState(setCardScore(r, 2, 1, 4))).toEqual({ kind: "ready", label: "Save 2 Matches" });
+    expect(saveState(setCardScore(r, 2, 1, 11))).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
+    expect(saveState(setCardScore(r, 2, 1, 4))).toEqual({ kind: "ready", label: "Save 2 Matches" });
   });
 });
 
-describe("the submit button", () => {
+describe("the Save button", () => {
   it("counts the Matches to fix, and leads to the first one", () => {
     const r = addMatch(
       review([clean(), match(ok("Avery"), unknown("sam"), ok("Casey"), ok("Devon")), match(ok("Avery"), ok("Blake"), ok("Casey"), ok("Devon"), 9, 9)]),
     );
-    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 3 Matches to save" });
+    expect(saveState(r)).toEqual({ kind: "fix", label: "Fix 3 Matches to save" });
     expect(firstProblemCard(r)).toBe(2);
     expect(firstProblemCard(setDropped(r, 2, true))).toBe(3);
   });
@@ -226,7 +226,7 @@ describe("what the server refused", () => {
     const r = refuse(sent(), [{ index: 1, text: "Not found" }]);
     expect(lines(r, 2)).toEqual([]);
     expect(lines(r, 3)).toEqual(["Not found"]);
-    expect(submitState(r).label).toBe("Fix 1 Match to save");
+    expect(saveState(r).label).toBe("Fix 1 Match to save");
   });
 
   it("goes when the card changes", () => {
@@ -259,18 +259,18 @@ describe("probable duplicates", () => {
   };
   const kept = (r: Review, id = 1) => isKept(r, card(r, id));
 
-  it("names who recorded the earlier Match and when, and stops the submit until it's decided", () => {
+  it("names who recorded the earlier Match and when, and stops the save until it's decided", () => {
     const r = found(review([clean(), scored(11, 3)]));
     expect(lines(r)).toEqual([expect.stringMatching(/^Gray already recorded this Match today at /)]);
-    expect(submitState(r)).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
+    expect(saveState(r)).toEqual({ kind: "fix", label: "Fix 1 Match to save" });
     expect(firstProblemCard(r)).toBe(1);
 
-    expect(submitState(setDropped(r, 1, true)).label).toBe("Save 1 Match");
-    expect(submitState(keep(r, 1)).label).toBe("Save 2 Matches");
+    expect(saveState(setDropped(r, 1, true)).label).toBe("Save 1 Match");
+    expect(saveState(keep(r, 1)).label).toBe("Save 2 Matches");
     expect([kept(r), kept(keep(r, 1)), kept(keep(r, 1), 2)]).toEqual([false, true, false]);
   });
 
-  it("shows on the card the server refused when submitting", () => {
+  it("shows on the card the server refused when saving", () => {
     const r = refuse(setDropped(review([clean(), scored(11, 3), scored(11, 9)]), 1, true), [{ index: 1, existing: earlier() }]);
     expect([lines(r, 2).length, lines(r, 3).length]).toEqual([0, 1]);
   });

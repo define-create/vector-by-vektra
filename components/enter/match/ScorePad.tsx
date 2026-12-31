@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Sheet from "./Sheet";
-import { numberTile, quickTile } from "./ui";
+import { filled, numberTile, quickTile } from "./ui";
 
 /**
  * One tap per score: 11, 15 and 21 large, then 0–14. "Other" opens an
@@ -67,7 +67,7 @@ export function NumberPad({ title, onCancel, onOk }: { title: string; onCancel: 
       <div
         role="status"
         aria-label="Score"
-        className="rounded-xl border-2 border-(--em-edge) bg-(--em-fill) p-1.5 text-center text-5xl font-extrabold"
+        className={`rounded-xl border-2 ${filled} p-1.5 text-center text-5xl font-extrabold`}
       >
         {digits || "–"}
       </div>

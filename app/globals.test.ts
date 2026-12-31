@@ -17,17 +17,21 @@ beforeAll(async () => {
 
 const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 
+/** "a: 1; b: 2" as { a: "1", b: "2" }, comments left out. */
+function parseDeclarations(body: string, into: Record<string, string> = {}): Record<string, string> {
+  for (const d of body.replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
+    const i = d.indexOf(":");
+    if (i > 0) into[d.slice(0, i).trim()] = d.slice(i + 1).trim();
+  }
+  return into;
+}
+
 /** The declarations Tailwind writes for one class, merged across its rules. */
 function declarationsOf(cls: string): Record<string, string> {
   const css = build([cls]);
   const selector = "." + cls.replace(/\//g, "\\/");
   const found: Record<string, string> = {};
-  for (const m of css.matchAll(new RegExp(`${escapeRegExp(selector)}\\s*\\{([^{}]*)\\}`, "g"))) {
-    for (const d of m[1].split(";")) {
-      const i = d.indexOf(":");
-      if (i > 0) found[d.slice(0, i).trim()] = d.slice(i + 1).trim();
-    }
-  }
+  for (const m of css.matchAll(new RegExp(`${escapeRegExp(selector)}\\s*\\{([^{}]*)\\}`, "g"))) parseDeclarations(m[1], found);
   if (Object.keys(found).length === 0) throw new Error(`No CSS for ${selector}`);
   return found;
 }
@@ -220,12 +224,7 @@ describe("Enter Match's two colour sets (#145)", () => {
     const css = readFileSync(path.join(__dirname, "globals.css"), "utf8");
     const m = new RegExp(`(?:^|\\n)${escapeRegExp(selector)}\\s*\\{([^{}]*)\\}`).exec(css);
     if (!m) throw new Error(`No rule for ${selector}`);
-    const found: Record<string, string> = {};
-    for (const d of m[1].replace(/\/\*[\s\S]*?\*\//g, "").split(";")) {
-      const i = d.indexOf(":");
-      if (i > 0) found[d.slice(0, i).trim()] = d.slice(i + 1).trim();
-    }
-    return found;
+    return parseDeclarations(m[1]);
   }
 
   // The guide's table, in Tailwind's colours: zinc-400 #a1a1aa, zinc-600 #52525b, zinc-900 #18181b,

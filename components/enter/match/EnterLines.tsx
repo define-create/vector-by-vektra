@@ -3,7 +3,7 @@
 
 import { isFixed, type Draft, type RecordingFor } from "@/lib/enter/draft";
 import type { Layout, Scheme } from "@/lib/enter/device-prefs";
-import { CameraIcon, MoonIcon, PencilIcon, PinIcon, StepsIcon, SunIcon, TrayIcon } from "@/components/enter/match/ui";
+import { CameraIcon, MoonIcon, PencilIcon, PinIcon, StepsIcon, SunIcon, TrayIcon, filled } from "@/components/enter/match/ui";
 
 
 /** One row that never wraps: the Event, the Steps/Tray pill, Type-or-photo, and light/dark. */
@@ -105,7 +105,7 @@ export function SummaryLine({ draft, onClear }: { draft: Draft; onClear: (slot: 
   return (
     <div
       data-testid="match-summary"
-      className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-[18px] border-2 border-(--em-edge) bg-(--em-fill) px-3 py-1.5 text-[15px] font-semibold"
+      className={`flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 rounded-[18px] border-2 ${filled} px-3 py-1.5 text-[15px] font-semibold`}
     >
       {name(0)}&amp;{name(1)}
       <span className="font-medium text-(--em-sub)">vs</span>
