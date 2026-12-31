@@ -1776,6 +1776,23 @@ describe("Enter Match's top line (#146)", () => {
     expect(screen.queryByRole("dialog", { name: "Today" })).not.toBeInTheDocument();
   });
 
+  it("doesn't say there are none while they're still loading", async () => {
+    let answer!: () => void;
+    const inner = global.fetch;
+    global.fetch = jest.fn((url: string, init?: RequestInit) =>
+      url.startsWith("/api/matches/today")
+        ? new Promise<Response>((resolve) => (answer = () => resolve(reply(200, { matches: [] }))))
+        : inner(url, init),
+    ) as jest.Mock;
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    fireEvent.click(todayButton());
+
+    expect(within(todaySheet()).queryByText("No Matches yet today.")).not.toBeInTheDocument();
+    answer();
+    expect(await within(todaySheet()).findByText("No Matches yet today.")).toBeInTheDocument();
+  });
+
   it("opens Type a round from its button", async () => {
     render(<EnterPage />);
     await tap("Type a round");

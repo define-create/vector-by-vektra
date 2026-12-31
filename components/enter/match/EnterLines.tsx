@@ -34,7 +34,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
 /** One row that never wraps: the Event, then Today's Matches, Layout, Type a round, and light or dark (#146). */
 export function TopLine({
   event,
-  today,
+  todayCount,
   scheme,
   layout,
   onEvent,
@@ -46,7 +46,7 @@ export function TopLine({
   /** Null for No Event, undefined while the default is loading. */
   event: string | null | undefined;
   /** How many Matches you recorded today under the Event: null until known. */
-  today: number | null;
+  todayCount: number | null;
   scheme: Scheme;
   layout: Layout;
   onEvent: () => void;
@@ -68,11 +68,11 @@ export function TopLine({
         <span className="truncate">{eventText}</span>
         <ChevronDownIcon size={16} className="flex-none" />
       </button>
-      <RoundButton label={today ? `${matchesText(today)} today. See them` : "Today's Matches"} onClick={onToday}>
+      <RoundButton label={todayCount ? `${matchesText(todayCount)} today. See them` : "Today's Matches"} onClick={onToday}>
         <HistoryIcon />
-        {!!today && (
+        {!!todayCount && (
           <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-(--em-bg) bg-emerald-500 px-1 text-[12px] leading-none font-extrabold text-zinc-950">
-            {today}
+            {todayCount}
           </span>
         )}
       </RoundButton>

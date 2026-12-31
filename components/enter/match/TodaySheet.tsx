@@ -27,7 +27,8 @@ export default function TodaySheet({
 }: {
   /** The Event in the top line, or null for No Event. */
   event: string | null;
-  matches: TodaysMatch[];
+  /** Null while they're loading. */
+  matches: TodaysMatch[] | null;
   /** The open Club's, for the times. */
   timeZone?: string;
   onClose: () => void;
@@ -35,7 +36,7 @@ export default function TodaySheet({
   const now = new Date();
   return (
     <Sheet title="Today" onClose={onClose}>
-      {matches.length === 0 ? (
+      {matches === null ? null : matches.length === 0 ? (
         <p className="text-[15px] text-(--em-sub)">No Matches yet today.</p>
       ) : (
         <>

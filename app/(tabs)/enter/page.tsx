@@ -149,7 +149,7 @@ export default function EnterPage() {
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
   const { loadedRoster, replaceRoster, yourToday, fetchForEvent } = useEventLists();
   /** Today's Matches under the Event in use (#146): null until they're loaded. */
-  const todaysMatches = yourToday && yourToday.event === event ? yourToday.matches : null;
+  const todayList = yourToday && yourToday.event === event ? yourToday.matches : null;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
 
@@ -528,7 +528,7 @@ export default function EnterPage() {
         {firstMatch && <h1 className="text-2xl font-semibold">Record your first Match</h1>}
         <TopLine
           event={event}
-          today={todaysMatches?.length ?? null}
+          todayCount={todayList?.length ?? null}
           scheme={scheme}
           layout={layout}
           onEvent={() => setSheet("event")}
@@ -694,7 +694,7 @@ export default function EnterPage() {
           suggestions={(canRecordForOthers ? recent?.othersPlayers : recent?.players) ?? []}
           startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
-          yourMatchesToday={todaysMatches?.length ?? 0}
+          yourMatchesToday={todayList?.length ?? 0}
           onSwitch={keepEvent}
           onMoved={(to) => {
             keepEvent(to);
@@ -708,7 +708,7 @@ export default function EnterPage() {
         />
       )}
       {sheet === "today" && event !== undefined && (
-        <TodaySheet event={event} matches={todaysMatches ?? []} timeZone={clubTimeZone} onClose={() => setSheet(null)} />
+        <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onClose={() => setSheet(null)} />
       )}
       {sheet === "search" && (
         <PlayerSearchSheet

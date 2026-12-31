@@ -130,16 +130,16 @@ export function clubMonthLabel(instant: Date): string {
   return clubMonth.format(instant);
 }
 
-const clubTime = new Intl.DateTimeFormat("en-US", {
-  timeZone: CLUB_TIME_ZONE,
-  hour: "numeric",
-  minute: "2-digit",
-});
+/** A clock for each time zone asked for, made once. */
+const clubTimes = new Map<string, Intl.DateTimeFormat>();
 
 /** The club's time at `instant`, as "2:37 PM": the Founders Club's unless another `timeZone` is given. */
 export function clubTimeLabel(instant: Date, timeZone = CLUB_TIME_ZONE): string {
-  const format =
-    timeZone === CLUB_TIME_ZONE ? clubTime : new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+  let format = clubTimes.get(timeZone);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
+    clubTimes.set(timeZone, format);
+  }
   // Newer ICU puts a narrow no-break space before AM/PM.
   return format.format(instant).replace(/\u202f/g, " ");
 }

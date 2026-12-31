@@ -131,6 +131,7 @@ Each is one piece: the `card` class, the list, its rows, and the choose-one list
   - Each segment is 36px tall, with 10px corners and 14px semibold words.
   - The chosen segment is zinc-700 with zinc-50 words. The others have zinc-400 words.
   - Screen readers hear tabs, with the chosen one marked. The arrow keys move between them, and each segment is still a 44px tap.
+  - **As a choice** of how a screen works, not tabs, such as Enter Match's Recording for, it's a named group of buttons, with the chosen one pressed. Each button is reached with Tab. Its segments are as wide as their words, with 14px either side.
 - **Picker** (choose one of many): it looks like a field, with a chevron at its end.
 - **Switch** (on or off): 48 × 28. It is emerald-500 when on and zinc-700 when off, with a white knob. Every on/off setting is a switch, never a checkbox.
 - **Phones.** An input's words are at least 16px on phones, so iOS doesn't zoom in. A smaller size is lifted to 16px; a larger one, such as a code's digits, stays.
@@ -350,7 +351,7 @@ One row that never wraps:
 
 - **The Event:** a map-pin, the Event's name (15px semibold, cut short with "…") and a chevron. It takes the room the buttons leave.
 - **Four round buttons**, each 40px with a 2px edge, the fill and a 20px icon. They are icons only, each named for screen readers:
-  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in Undo instead. Under the rows, a line (15px) gives the Event and how many today, then "Open one to see it, Edit it or Dispute it."
+  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words and a 2px ring in the background colour. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in Undo instead. Under the rows, a line (15px) gives the Event and how many today, then "Open one to see it, Edit it or Dispute it."
   - **Layout** (layout-bottombar). It opens the layout picker.
   - **Type a round** (keyboard).
   - **Light or dark** (a sun in dark, a moon in light).

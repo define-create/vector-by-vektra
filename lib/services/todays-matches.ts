@@ -38,10 +38,11 @@ export async function listTodaysMatches(
   ]);
   return rows.map((row) => {
     // The Recorder first in their Team, and their Team first; the winners first if they didn't play.
-    const byYou = [...row.participants].sort((a, b) => Number(b.playerId === player?.id) - Number(a.playerId === player?.id));
+    const isYou = (p: { playerId: string }) => p.playerId === player?.id;
+    const byYou = [...row.participants].sort((a, b) => Number(isYou(b)) - Number(isYou(a)));
     const team = (n: number) => byYou.filter((p) => p.team === n).map((p) => p.player.displayName);
     const games = [...row.games].sort((a, b) => a.gameOrder - b.gameOrder);
-    const yours = row.participants.find((p) => p.playerId === player?.id)?.team;
+    const yours = row.participants.find(isYou)?.team;
     const result = yours === 1 || yours === 2 ? resultTextFrom(yours, team(1), team(2), games) : resultText(team(1), team(2), games);
     return { id: row.id, result, recordedAt: row.createdAt.toISOString() };
   });

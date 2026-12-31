@@ -130,15 +130,15 @@ export function resultText(team1: string[], team2: string[], games: Games): stri
 }
 
 /**
- * The result from one Team's side: that Team first, "beat", "lost to" or "vs.", and every Game's
- * score from its side, as in "Riley & Kit lost to Max & Ash 9–11".
+ * The result as one Team played it: that Team first, "beat", "lost to" or "vs.", and every Game's
+ * score with its points first, as in "Riley & Kit lost to Max & Ash 9–11".
  */
-export function resultTextFrom(side: 1 | 2, team1: string[], team2: string[], games: Games): string {
-  const ours = (g: Games[number]) => (side === 1 ? g.team1Score : g.team2Score);
-  const theirs = (g: Games[number]) => (side === 1 ? g.team2Score : g.team1Score);
+export function resultTextFrom(team: 1 | 2, team1: string[], team2: string[], games: Games): string {
+  const ours = (g: Games[number]) => (team === 1 ? g.team1Score : g.team2Score);
+  const theirs = (g: Games[number]) => (team === 1 ? g.team2Score : g.team1Score);
   const won = games.filter((g) => ours(g) > theirs(g)).length;
   const lost = games.filter((g) => ours(g) < theirs(g)).length;
-  const [us, them] = side === 1 ? [team1, team2] : [team2, team1];
+  const [us, them] = team === 1 ? [team1, team2] : [team2, team1];
   const verb = won > lost ? "beat" : won < lost ? "lost to" : "vs.";
   return `${us.join(" & ")} ${verb} ${them.join(" & ")} ${games.map((g) => `${ours(g)}–${theirs(g)}`).join(", ")}`;
 }
