@@ -67,6 +67,7 @@ import type { Choices } from "@/components/enter/match/PlayerPicker";
 import TrayView from "@/components/enter/match/TrayView";
 import CourtView from "@/components/enter/match/CourtView";
 import BaselineView from "@/components/enter/match/BaselineView";
+import CourtsView from "@/components/enter/match/CourtsView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
@@ -188,9 +189,18 @@ export default function EnterPage() {
    * else (#151); null until the recent Players say which.
    */
   const layout: Layout | null = keptLayout ?? (recent ? (recent.newPlayer ? "court" : "steps") : null);
-  /** Court and Baseline work the same way, on a court drawn from above or from your baseline (#152). */
-  const onCourt = layout === "court" || layout === "baseline";
-  const CourtDrawing = layout === "baseline" ? BaselineView : CourtView;
+  /**
+   * Court, Baseline and Courts work the same way, on a court drawn from above, from your baseline
+   * (#152) or across the phone (#153).
+   */
+  const onCourt = layout === "court" || layout === "baseline" || layout === "courts";
+  const CourtDrawing = layout === "baseline" ? BaselineView : layout === "courts" ? CourtsView : CourtView;
+  /**
+   * Courts' court is small enough to stay on screen after a save, above the next Match (#153), but
+   * not with the Recording for line or an Invite in the Saved note too: then it waits, as on Court.
+   */
+  const noteHasInvite = justSaved !== null && !isGuest && justSaved.newPlayers.length > 0;
+  const courtStays = layout === "courts" && !canRecordForOthers && !noteHasInvite;
 
   // ---------------------------------------------------------------------------
   // Loading
@@ -508,6 +518,12 @@ export default function EnterPage() {
     setSpotFocus(null);
   }
 
+  /** On Courts after a save, an empty spot was tapped: a new Match starts, that spot filled first (#153). */
+  function startAtSpot(slot: number) {
+    startNext(blankDraft(recordingFor, myName));
+    setSpotFocus(slot);
+  }
+
   function recordAnother() {
     setSaved(null);
     setOfferEmail(false);
@@ -736,12 +752,21 @@ export default function EnterPage() {
         )}
 
         {onCourt ? (
-          // After a save, the empty court waits for the next Match, so the note, the picks and the button fit.
-          (nextMatch ?? (
-            <CourtDrawing draft={draft} filling={slot} onSpot={setSpotFocus} onClearSlot={clearName} onChangeScore={changeTheScore}>
-              {!finished && askNext(true)}
+          // After a save, the empty court waits for the next Match, so the note, the picks and the button
+          // fit; Courts' court stays, nothing glowing, and a tapped empty spot starts the next Match there.
+          nextMatch && !courtStays ? (
+            nextMatch
+          ) : (
+            <CourtDrawing
+              draft={draft}
+              filling={nextMatch ? -1 : slot}
+              onSpot={nextMatch ? startAtSpot : setSpotFocus}
+              onClearSlot={clearName}
+              onChangeScore={changeTheScore}
+            >
+              {nextMatch || (!finished && askNext(true))}
             </CourtDrawing>
-          ))
+          )
         ) : finished ? (
           <FinishedMatch
             draft={draft}

@@ -6,8 +6,9 @@ import { PlusIcon } from "@/components/VectorIcons";
 import { focus } from "./ui";
 
 /**
- * What the court layouts share (#151, #152): Court draws the court from above and Baseline from
- * your baseline, but their spots, their score and the result line under the court work the same.
+ * What the court layouts share (#151, #152, #153): Court draws the court from above, Baseline from
+ * your baseline and Courts across the phone, but their spots, their score and the result line under
+ * the court work the same.
  */
 
 /** Where a Match stands on a court. */
@@ -22,7 +23,7 @@ export function courtState(draft: Draft) {
   return { fourIn, scored, won };
 }
 
-/** What a court drawing gets from the page: Court and Baseline take the same props, so either can be drawn. */
+/** What a court drawing gets from the page: Court, Baseline and Courts take the same props, so any can be drawn. */
 export interface CourtDrawingProps {
   draft: Draft;
   /** The spot being filled: -1 when all four are in. */
@@ -36,9 +37,15 @@ export interface CourtDrawingProps {
   children?: ReactNode;
 }
 
-/** A spot's size: Court's, or Baseline's near or far (beyond the net) spots. */
-type SpotSize = "court" | "near" | "far";
-const NAME_SIZE: Record<SpotSize, string> = { court: "text-[19px]", near: "text-[20px]", far: "text-[16px]" };
+/** A spot's size: Court's, Baseline's near or far (beyond the net) spots, or Courts' small court. */
+type SpotSize = "court" | "near" | "far" | "courts";
+/** Each size's name, its empty pill and the pill's plus. */
+const SIZES: Record<SpotSize, { name: string; pill: string; plus: number }> = {
+  court: { name: "text-[19px]", pill: "h-10 px-3.5 text-[15px]", plus: 16 },
+  near: { name: "text-[20px]", pill: "h-10 px-3.5 text-[15px]", plus: 16 },
+  far: { name: "text-[16px]", pill: "h-9 px-2.5 text-[14px]", plus: 15 },
+  courts: { name: "text-[16px]", pill: "h-[30px] px-2.5 text-[13px]", plus: 13 },
+};
 
 /** The Team a court spot belongs to: slots 0 and 1 are yours, 2 and 3 theirs. */
 export const teamOf = (slot: number): Team => (slot < 2 ? 0 : 1);
@@ -46,7 +53,8 @@ export const teamOf = (slot: number): Team => (slot < 2 ? 0 : 1);
 /**
  * A spot on a court: a Player's name, which clears it when tapped, or an empty dashed pill, which
  * makes it the spot being filled. The spot being filled glows. Each is a tap target at least 44px
- * each way, the pill inside it. Baseline's far spots are smaller: 16px names and 36px pills.
+ * each way, the pill inside it. Baseline's far spots are smaller, 16px names and 36px pills, and
+ * Courts' smaller still, 16px names and 30px pills.
  */
 export function CourtSpot({
   draft,
@@ -66,7 +74,7 @@ export function CourtSpot({
   onSpot: (slot: number) => void;
   onClearSlot: (slot: number) => void;
 }) {
-  const far = size === "far";
+  const sized = SIZES[size];
   const p = draft.slots[slot];
   if (!p) {
     const label = spotLabel(draft, slot);
@@ -81,13 +89,13 @@ export function CourtSpot({
         <span
           className={[
             "inline-flex max-w-full items-center gap-1 rounded-full border-2 bg-(--em-court) font-bold",
-            far ? "h-9 px-2.5 text-[14px]" : "h-10 px-3.5 text-[15px]",
+            sized.pill,
             on
               ? "border-solid border-(--em-act-text) text-(--em-act-text) shadow-[0_0_0_5px_var(--em-glow)]"
               : "border-dashed border-(--em-court-line) opacity-90",
           ].join(" ")}
         >
-          <PlusIcon size={far ? 15 : 16} />
+          <PlusIcon size={sized.plus} />
           <span className="truncate">{label}</span>
         </span>
       </button>
@@ -96,7 +104,7 @@ export function CourtSpot({
   const fade = faded ? "opacity-50" : "";
   const name = (
     <>
-      <span className={`block truncate ${NAME_SIZE[size]} font-extrabold`}>{p.name}</span>
+      <span className={`block truncate ${sized.name} font-extrabold`}>{p.name}</span>
       {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
     </>
   );
