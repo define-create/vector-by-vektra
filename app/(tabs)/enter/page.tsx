@@ -60,6 +60,7 @@ import TrayView from "@/components/enter/match/TrayView";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
+import TodaySheet from "@/components/enter/match/TodaySheet";
 import { Question, RecordingForLine, SummaryLine, TopLine } from "@/components/enter/match/EnterLines";
 import { useEventLists, useRecentPlayers, type RecentPlayer } from "@/components/enter/match/use-enter-lists";
 import {
@@ -132,7 +133,7 @@ export default function EnterPage() {
   /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
   const [typedText, setTypedText] = useState("");
   const [reading, setReading] = useState<Reading | null>(null);
-  const [sheet, setSheet] = useState<"event" | "roster" | "search" | null>(null);
+  const [sheet, setSheet] = useState<"event" | "roster" | "search" | "today" | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -147,6 +148,8 @@ export default function EnterPage() {
 
   const event = chosenEvent !== undefined ? chosenEvent : defaultEvent;
   const { loadedRoster, replaceRoster, yourToday, fetchForEvent } = useEventLists();
+  /** Today's Matches under the Event in use (#146): null until they're loaded. */
+  const todaysMatches = yourToday && yourToday.event === event ? yourToday.matches : null;
   const roster = event && loadedRoster?.event === event ? loadedRoster.players : null;
   const recordingFor = draft.recordingFor;
 
@@ -525,9 +528,11 @@ export default function EnterPage() {
         {firstMatch && <h1 className="text-2xl font-semibold">Record your first Match</h1>}
         <TopLine
           event={event}
+          today={todaysMatches?.length ?? null}
           scheme={scheme}
           layout={layout}
           onEvent={() => setSheet("event")}
+          onToday={() => setSheet("today")}
           onLayout={flipLayout}
           onType={() => setView("type")}
           onScheme={flipScheme}
@@ -689,7 +694,7 @@ export default function EnterPage() {
           suggestions={(canRecordForOthers ? recent?.othersPlayers : recent?.players) ?? []}
           startAtRoster={sheet === "roster"}
           onPick={chooseEvent}
-          yourMatchesToday={yourToday && yourToday.event === event ? yourToday.count : 0}
+          yourMatchesToday={todaysMatches?.length ?? 0}
           onSwitch={keepEvent}
           onMoved={(to) => {
             keepEvent(to);
@@ -701,6 +706,9 @@ export default function EnterPage() {
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}
         />
+      )}
+      {sheet === "today" && event !== undefined && (
+        <TodaySheet event={event} matches={todaysMatches ?? []} timeZone={clubTimeZone} onClose={() => setSheet(null)} />
       )}
       {sheet === "search" && (
         <PlayerSearchSheet

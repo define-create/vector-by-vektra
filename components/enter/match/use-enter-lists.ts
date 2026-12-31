@@ -1,8 +1,9 @@
 // What Enter Match loads for its pickers: the recent Players, and the Event's
-// Roster and how many of your Matches it has today. The latest request wins.
+// Roster and your Matches in it today. The latest request wins.
 
 import { useCallback, useRef, useState } from "react";
 import type { RosterPlayer } from "@/lib/services/roster";
+import type { TodaysMatch } from "@/lib/services/todays-matches";
 
 export interface RecentPlayer {
   id: string;
@@ -39,10 +40,10 @@ export function useRecentPlayers() {
   return { recent, fetchRecentPlayers };
 }
 
-/** The Event's Roster, and your Matches in it today, for the Event in use. */
+/** The Event's Roster, and your Matches in it today (Today's Matches, #146), for the Event in use. */
 export function useEventLists() {
   const [loadedRoster, setLoadedRoster] = useState<{ event: string; players: RosterPlayer[] } | null>(null);
-  const [yourToday, setYourToday] = useState<{ event: string | null; count: number } | null>(null);
+  const [yourToday, setYourToday] = useState<{ event: string | null; matches: TodaysMatch[] } | null>(null);
 
   const rosterGen = useRef(0);
   const fetchRoster = useCallback((forEvent: string) => {
@@ -63,12 +64,12 @@ export function useEventLists() {
   const yourTodayGen = useRef(0);
   const fetchYourToday = useCallback((forEvent: string | null) => {
     const gen = ++yourTodayGen.current;
-    fetch(`/api/events/move${forEvent === null ? "" : `?from=${encodeURIComponent(forEvent)}`}`)
+    fetch(`/api/matches/today${forEvent === null ? "" : `?event=${encodeURIComponent(forEvent)}`}`)
       .then((r) => r.json())
-      .then((data: { count?: number }) => {
-        if (gen === yourTodayGen.current) setYourToday({ event: forEvent, count: data.count ?? 0 });
+      .then((data: { matches?: TodaysMatch[] }) => {
+        if (gen === yourTodayGen.current) setYourToday({ event: forEvent, matches: data.matches ?? [] });
       })
-      .catch(() => {}); // then nothing is offered
+      .catch(() => {}); // then nothing is offered or counted
   }, []);
 
   /** Reads what belongs to the Event in use: on choosing it, and once Matches are saved or moved to it. */

@@ -8,7 +8,7 @@
 import "@testing-library/jest-dom";
 import React, { useState } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { Segmented } from "./Segmented";
+import { Segmented, SegmentedChoice } from "./Segmented";
 
 const classesOf = (el: Element) => el.className.split(/\s+/);
 
@@ -144,5 +144,71 @@ describe("the keyboard", () => {
     fireEvent.keyDown(tab("Third"), { key: "Home" });
     expect(tab("First")).toHaveFocus();
     expect(tab("First")).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("as a choice, in Enter Match (#146)", () => {
+  const CHOICES = [
+    { value: "me", label: "Me" },
+    { value: "others", label: "Others" },
+  ] as const;
+  type Choice = (typeof CHOICES)[number]["value"];
+
+  /** Recording for, as Enter Match shows it. */
+  function Choosing({ onChange }: { onChange?: (v: Choice) => void }) {
+    const [value, setValue] = useState<Choice>("me");
+    return (
+      <SegmentedChoice
+        label="Recording for"
+        options={CHOICES}
+        value={value}
+        onChange={(v) => {
+          setValue(v);
+          onChange?.(v);
+        }}
+      />
+    );
+  }
+
+  it("is a named group of buttons, with the chosen one pressed", () => {
+    render(<Choosing />);
+
+    expect(screen.getByRole("group", { name: "Recording for" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Me" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Others" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("picks one when tapped, and does nothing when the chosen one is tapped again", () => {
+    const changed = jest.fn();
+    render(<Choosing onChange={changed} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Me" }));
+    expect(changed).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Others" }));
+    expect(changed).toHaveBeenCalledWith("others");
+    expect(screen.getByRole("button", { name: "Others" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("has a 2px edge around it, and the chosen segment in Enter Match's chosen colour, the others in its secondary words", () => {
+    render(<Choosing />);
+
+    expect(classesOf(screen.getByRole("group"))).toEqual(
+      expect.arrayContaining(["border-2", "border-(--em-edge)", "rounded-[13px]", "p-0.5", "flex-none"]),
+    );
+    expect(classesOf(screen.getByRole("button", { name: "Me" }))).toEqual(expect.arrayContaining(["bg-(--em-chosen)", "text-(--em-ink)"]));
+    const other = classesOf(screen.getByRole("button", { name: "Others" }));
+    expect(other).toContain("text-(--em-sub)");
+    expect(other).not.toContain("bg-(--em-chosen)");
+  });
+
+  it("has the segments' shape: 36px tall, 10px corners, 14px semibold words, a 44px tap", () => {
+    render(<Choosing />);
+
+    for (const segment of screen.getAllByRole("button")) {
+      expect(classesOf(segment)).toEqual(
+        expect.arrayContaining(["h-9", "rounded-[10px]", "text-small", "font-semibold", "after:-inset-y-1"]),
+      );
+    }
   });
 });

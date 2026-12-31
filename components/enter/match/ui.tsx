@@ -134,47 +134,6 @@ export const PinIcon = () => (
   </svg>
 );
 
-export const PencilIcon = () => (
-  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-    <path d="M2 14l1-4 8-8 3 3-8 8z" />
-  </svg>
-);
-
-export const CameraIcon = () => (
-  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
-    <path d="M1.5 5h3l1.5-2h4l1.5 2h3v8.5h-13z" />
-    <circle cx="8" cy="9" r="2.3" />
-  </svg>
-);
-
-/** The Steps layout: one question at a time. */
-export const StepsIcon = () => (
-  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-    <rect x="2" y="2" width="12" height="12" rx="2" />
-  </svg>
-);
-
-/** The Tray layout: the card on top, a panel at the bottom. */
-export const TrayIcon = () => (
-  <svg {...svg} viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
-    <rect x="2" y="2" width="12" height="12" rx="2" />
-    <path d="M2 9h12" />
-  </svg>
-);
-
-export const SunIcon = () => (
-  <svg {...svg} viewBox="0 0 20 20" className="h-[19px] w-[19px]" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-    <circle cx="10" cy="10" r="3.5" />
-    <path d="M10 1.5v2M10 16.5v2M1.5 10h2M16.5 10h2M4 4l1.4 1.4M14.6 14.6L16 16M4 16l1.4-1.4M14.6 5.4L16 4" />
-  </svg>
-);
-
-export const MoonIcon = () => (
-  <svg {...svg} viewBox="0 0 20 20" className="h-[19px] w-[19px]" fill="currentColor">
-    <path d="M16.5 12.8A7 7 0 0 1 7.2 3.5a7 7 0 1 0 9.3 9.3z" />
-  </svg>
-);
-
 export const CheckIcon = () => (
   <svg {...svg} viewBox="0 0 24 24" className="h-[52px] w-[52px]" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
     <path d="M5 12.5l4.5 4.5L19 7.5" />

@@ -153,3 +153,45 @@ export const CopyIcon = iconFrom([
 export const FlagIcon = iconFrom(["M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9", "M5 21v-7"]);
 
 export const BoltIcon = iconFrom(["M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11"]);
+
+// Enter Match's icons (#146)
+
+export const HistoryIcon = iconFrom(["M12 7v5l3 3", "M13 20.94a9 9 0 1 0 -4.087 -.49", "M4 21h5v-5"]);
+
+export const LayoutBottombarIcon = iconFrom([
+  "M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12",
+  "M4 15l16 0",
+]);
+
+export const KeyboardIcon = iconFrom([
+  "M2 8a2 2 0 0 1 2 -2h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2l0 -8",
+  "M6 10l0 .01",
+  "M10 10l0 .01",
+  "M14 10l0 .01",
+  "M18 10l0 .01",
+  "M6 14l0 .01",
+  "M18 14l0 .01",
+  "M10 14l4 .01",
+]);
+
+export const SunIcon = iconFrom([
+  "M8 12a4 4 0 1 0 8 0a4 4 0 1 0 -8 0",
+  "M3 12h1m8 -9v1m8 8h1m-9 8v1m-6.4 -15.4l.7 .7m12.1 -.7l-.7 .7m0 11.4l.7 .7m-12.1 -.7l-.7 .7",
+]);
+
+export const MoonIcon = iconFrom(["M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454l0 .008"]);
+
+export const MapPinIcon = iconFrom([
+  "M9 11a3 3 0 1 0 6 0a3 3 0 0 0 -6 0",
+  "M17.657 16.657l-4.243 4.243a2 2 0 0 1 -2.827 0l-4.244 -4.243a8 8 0 1 1 11.314 0",
+]);
+
+export const MinusIcon = iconFrom(["M5 12l14 0"]);
+
+export const CircleCheckIcon = iconFrom(["M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M9 12l2 2l4 -4"]);
+
+export const UserPlusIcon = iconFrom(["M8 7a4 4 0 1 0 8 0a4 4 0 0 0 -8 0", "M16 19h6", "M19 16v6", "M6 21v-2a4 4 0 0 1 4 -4h4"]);
+
+export const RepeatIcon = iconFrom(["M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3", "M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"]);
+
+export const ArrowsExchangeIcon = iconFrom(["M7 10h14l-4 -4", "M17 14h-14l4 4"]);

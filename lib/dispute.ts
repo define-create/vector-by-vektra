@@ -126,10 +126,19 @@ export function proposalAsShown(
 export function resultText(team1: string[], team2: string[], games: Games): string {
   const won = games.filter((g) => g.team1Score > g.team2Score).length;
   const lost = games.filter((g) => g.team1Score < g.team2Score).length;
-  const turned = lost > won;
-  const score = games
-    .map((g) => (turned ? `${g.team2Score}–${g.team1Score}` : `${g.team1Score}–${g.team2Score}`))
-    .join(", ");
-  const [first, second] = turned ? [team2, team1] : [team1, team2];
-  return `${first.join(" & ")} ${won === lost ? "vs." : "beat"} ${second.join(" & ")} ${score}`;
+  return lost > won ? resultTextFrom(2, team1, team2, games) : resultTextFrom(1, team1, team2, games);
+}
+
+/**
+ * The result from one Team's side: that Team first, "beat", "lost to" or "vs.", and every Game's
+ * score from its side, as in "Riley & Kit lost to Max & Ash 9–11".
+ */
+export function resultTextFrom(side: 1 | 2, team1: string[], team2: string[], games: Games): string {
+  const ours = (g: Games[number]) => (side === 1 ? g.team1Score : g.team2Score);
+  const theirs = (g: Games[number]) => (side === 1 ? g.team2Score : g.team1Score);
+  const won = games.filter((g) => ours(g) > theirs(g)).length;
+  const lost = games.filter((g) => ours(g) < theirs(g)).length;
+  const [us, them] = side === 1 ? [team1, team2] : [team2, team1];
+  const verb = won > lost ? "beat" : won < lost ? "lost to" : "vs.";
+  return `${us.join(" & ")} ${verb} ${them.join(" & ")} ${games.map((g) => `${ours(g)}–${theirs(g)}`).join(", ")}`;
 }

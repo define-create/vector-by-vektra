@@ -1,26 +1,56 @@
 // The lines of Enter Match above the question: the top line, Recording for,
 // the Match so far, and the question itself.
 
+import type { ReactNode } from "react";
 import { isFixed, type Draft, type RecordingFor } from "@/lib/enter/draft";
 import type { Layout, Scheme } from "@/lib/enter/device-prefs";
-import { CameraIcon, MoonIcon, PencilIcon, PinIcon, StepsIcon, SunIcon, TrayIcon, filled } from "@/components/enter/match/ui";
+import { matchesText } from "@/lib/enter/review";
+import { filled } from "@/components/enter/match/ui";
+import { SegmentedChoice } from "@/components/Segmented";
+import {
+  ChevronDownIcon,
+  HistoryIcon,
+  KeyboardIcon,
+  LayoutBottombarIcon,
+  MapPinIcon,
+  MoonIcon,
+  SunIcon,
+} from "@/components/VectorIcons";
 
+/** A round button of the top line: 40px, the edge and the fill, an icon only, named for screen readers. */
+function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className={`relative grid h-10 w-10 flex-none place-items-center rounded-full border-2 ${filled}`}
+    >
+      {children}
+    </button>
+  );
+}
 
-/** One row that never wraps: the Event, the Steps/Tray pill, Type-or-photo, and light/dark. */
+/** One row that never wraps: the Event, then Today's Matches, Layout, Type a round, and light or dark (#146). */
 export function TopLine({
   event,
+  today,
   scheme,
   layout,
   onEvent,
+  onToday,
   onLayout,
   onType,
   onScheme,
 }: {
   /** Null for No Event, undefined while the default is loading. */
   event: string | null | undefined;
+  /** How many Matches you recorded today under the Event: null until known. */
+  today: number | null;
   scheme: Scheme;
   layout: Layout;
   onEvent: () => void;
+  onToday: () => void;
   onLayout: () => void;
   onType: () => void;
   onScheme: () => void;
@@ -34,58 +64,42 @@ export function TopLine({
         aria-label={`Event: ${eventText}. Change Event`}
         className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-[15px] font-semibold whitespace-nowrap"
       >
-        <PinIcon />
+        <MapPinIcon size={18} className="flex-none" />
         <span className="truncate">{eventText}</span>
-        <span aria-hidden="true">▾</span>
+        <ChevronDownIcon size={16} className="flex-none" />
       </button>
-      <button
-        type="button"
-        onClick={onLayout}
-        aria-label={layout === "steps" ? "Layout: Steps. Switch to Tray" : "Layout: Tray. Switch to Steps"}
-        className="inline-flex flex-none items-center gap-[5px] rounded-full border-2 border-(--em-line) px-2.5 py-1.5 text-[13px] font-semibold whitespace-nowrap"
-      >
-        {layout === "steps" ? <StepsIcon /> : <TrayIcon />}
-        {layout === "steps" ? "Steps" : "Tray"}
-      </button>
-      <button
-        type="button"
-        onClick={onType}
-        aria-label="Type or photo a round"
-        className="inline-flex flex-none items-center gap-1.5 rounded-full border-2 border-(--em-line) px-2.5 py-1.5"
-      >
-        <PencilIcon />
-        <CameraIcon />
-      </button>
-      <button
-        type="button"
-        onClick={onScheme}
-        aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"}
-        className="grid h-[38px] w-[38px] flex-none place-items-center rounded-full border-2 border-(--em-line)"
-      >
+      <RoundButton label={today ? `${matchesText(today)} today. See them` : "Today's Matches"} onClick={onToday}>
+        <HistoryIcon />
+        {!!today && (
+          <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-(--em-bg) bg-emerald-500 px-1 text-[12px] leading-none font-extrabold text-zinc-950">
+            {today}
+          </span>
+        )}
+      </RoundButton>
+      <RoundButton label={layout === "steps" ? "Layout: Steps. Switch to Tray" : "Layout: Tray. Switch to Steps"} onClick={onLayout}>
+        <LayoutBottombarIcon />
+      </RoundButton>
+      <RoundButton label="Type a round" onClick={onType}>
+        <KeyboardIcon />
+      </RoundButton>
+      <RoundButton label={scheme === "dark" ? "Switch to light" : "Switch to dark"} onClick={onScheme}>
         {scheme === "dark" ? <SunIcon /> : <MoonIcon />}
-      </button>
+      </RoundButton>
     </div>
   );
 }
 
+const RECORDING_FOR = [
+  { value: "me", label: "Me" },
+  { value: "others", label: "Others" },
+] as const satisfies readonly { value: RecordingFor; label: string }[];
+
+/** For a Club's Scorekeepers and Admins, under the top line: Me or Others, as the segmented control. */
 export function RecordingForLine({ value, onChange }: { value: RecordingFor; onChange: (v: RecordingFor) => void }) {
-  const option = (v: RecordingFor, label: string) => (
-    <button
-      type="button"
-      aria-pressed={value === v}
-      onClick={() => value !== v && onChange(v)}
-      className={["px-4 py-1.5 font-bold", value === v ? "bg-(--em-ink) text-(--em-bg)" : ""].join(" ")}
-    >
-      {label}
-    </button>
-  );
   return (
-    <div className="flex items-center justify-between gap-2 text-[15px] font-semibold">
-      <span>Recording for</span>
-      <div role="group" aria-label="Recording for" className="inline-flex overflow-hidden rounded-xl border-2 border-(--em-line)">
-        {option("me", "Me")}
-        {option("others", "Others")}
-      </div>
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-[15px] font-semibold">Recording for</span>
+      <SegmentedChoice label="Recording for" options={RECORDING_FOR} value={value} onChange={onChange} />
     </div>
   );
 }

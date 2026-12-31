@@ -2,6 +2,10 @@
 
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 
+/** The track's shape, and each segment's: 36px tall, 10px corners, 14px semibold, reaching 4px further above and below for a 44px tap. */
+const trackShape = "flex gap-0.5 rounded-[13px]";
+const segmentShape = "relative h-9 rounded-[10px] text-small font-semibold transition-colors after:absolute after:inset-x-0 after:-inset-y-1";
+
 /**
  * The segmented control (docs/design.md): how a page shows tabs inside itself, such as the Stats
  * tabs. The track is zinc-900, with 3px inside and 13px corners. Each segment is 36px tall, with
@@ -54,7 +58,7 @@ export function Segmented<T extends string>({
 
   return (
     <>
-      <div role="tablist" aria-label={label} className={["flex gap-0.5 rounded-[13px] bg-card p-[3px]", className].filter(Boolean).join(" ")}>
+      <div role="tablist" aria-label={label} className={[trackShape, "bg-card p-[3px]", className].filter(Boolean).join(" ")}>
         {options.map((option, index) => {
           const chosen = option.value === value;
           return (
@@ -72,11 +76,7 @@ export function Segmented<T extends string>({
               tabIndex={chosen ? 0 : -1}
               onClick={() => onChange(option.value)}
               onKeyDown={(e) => moveFrom(index, e)}
-              className={[
-                "relative h-9 flex-1 rounded-[10px] text-small font-semibold transition-colors",
-                "after:absolute after:inset-x-0 after:-inset-y-1",
-                chosen ? "bg-pressed text-ink" : "text-meta",
-              ].join(" ")}
+              className={[segmentShape, "flex-1", chosen ? "bg-pressed text-ink" : "text-meta"].join(" ")}
             >
               {option.label}
             </button>
@@ -87,5 +87,42 @@ export function Segmented<T extends string>({
         {children}
       </div>
     </>
+  );
+}
+
+/**
+ * The segmented control as a choice of how the screen works, not tabs: Enter Match's Recording
+ * for, Me or Others (#146). It has Enter Match's colours: a 2px edge around it, the chosen segment
+ * zinc-700 (zinc-200 in light) and the others in Enter Match's secondary words. Screen readers
+ * hear a named group of buttons, with the chosen one pressed.
+ */
+export function SegmentedChoice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: readonly { value: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`${trackShape} flex-none border-2 border-(--em-edge) p-0.5`}>
+      {options.map((option) => {
+        const chosen = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={chosen}
+            onClick={() => !chosen && onChange(option.value)}
+            className={[segmentShape, "px-3.5", chosen ? "bg-(--em-chosen) text-(--em-ink)" : "text-(--em-sub)"].join(" ")}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }

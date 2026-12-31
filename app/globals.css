@@ -168,6 +168,7 @@ body {
   --em-kitchen: #064e3b;    /* emerald-900 */
   --em-court-line: #e4e4e7; /* zinc-200: court lines and the net */
   --em-glow: rgb(52 211 153 / 0.28); /* emerald-400 at 28% */
+  --em-chosen: #3f3f46;     /* zinc-700: the chosen segment of a segmented control */
 }
 .enter-screen[data-scheme="light"] {
   --em-bg: #ffffff;
@@ -193,6 +194,7 @@ body {
   --em-kitchen: #d1fae5;    /* emerald-100 */
   --em-court-line: #09090b; /* zinc-950 */
   --em-glow: rgb(4 120 87 / 0.22); /* emerald-700 at 22% */
+  --em-chosen: #e4e4e7;     /* zinc-200 */
   color-scheme: light;
 }
 

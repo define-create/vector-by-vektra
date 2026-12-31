@@ -328,6 +328,7 @@ Enter Match keeps its own two sets of colours, the `--em-*` variables in globals
 | The kitchen | emerald-900 | emerald-100 |
 | Court lines and the net | zinc-200 | zinc-950 |
 | The glow around the spot being filled, and on the half that won | emerald-400 at 28% | emerald-700 at 22% |
+| The chosen segment of a segmented control | zinc-700 | zinc-200 |
 
 The edge keeps 7.7:1 against the dark background and 7.8:1 against the light one, so tiles stand out in the sun without a hard white outline.
 

@@ -1,5 +1,5 @@
 /**
- * The Vector icons (#112): the 21 Tabler icons, drawn in the current colour on a 24px grid
+ * The Vector icons (#112, and Enter Match's eleven from #146): the 32 Tabler icons, drawn in the current colour on a 24px grid
  * with a 1.75 line, and hidden from screen readers unless given a name.
  * @jest-environment jsdom
  */
@@ -13,11 +13,14 @@ const NAMES = [
   "HomeIcon", "CirclePlusIcon", "PlusIcon", "ChartBarIcon", "UserIcon", "SettingsIcon", "MessageIcon",
   "InfoCircleIcon", "Share2Icon", "ChevronDownIcon", "ChevronRightIcon", "XIcon", "CheckIcon",
   "AlertTriangleIcon", "SearchIcon", "TrophyIcon", "CalendarIcon", "UsersIcon", "CopyIcon", "FlagIcon", "BoltIcon",
+  // Enter Match's (#146)
+  "HistoryIcon", "LayoutBottombarIcon", "KeyboardIcon", "SunIcon", "MoonIcon", "MapPinIcon", "MinusIcon",
+  "CircleCheckIcon", "UserPlusIcon", "RepeatIcon", "ArrowsExchangeIcon",
 ] as const;
 
 const svgOf = (container: HTMLElement) => container.querySelector("svg")!;
 
-it("has the 21 icons, and no others", () => {
+it("has the 32 icons, and no others", () => {
   expect(Object.keys(Icons).filter((k) => k.endsWith("Icon")).sort()).toEqual([...NAMES].sort());
 });
 

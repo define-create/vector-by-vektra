@@ -57,6 +57,11 @@ let deleteReply: (name: string) => Promise<Response>;
 
 /** How many Matches you recorded today under each Event ("" for No Event), and the answer to moving them. */
 let yourMatches: Record<string, number>;
+/** Today's Matches under each Event ("" for No Event), newest first (app/api/matches/today/route.test.ts); made up from yourMatches if not given. */
+let todays: Record<string, { id: string; result: string; recordedAt: string }[]>;
+const todaysUnder = (event: string) =>
+  todays[event] ??
+  Array.from({ length: yourMatches[event] ?? 0 }, (_, i) => ({ id: `today-${i}`, result: `Sam & Jordan beat Riley & Casey 11–${i}`, recordedAt: new Date().toISOString() }));
 let moveReply: (body: { from: string; to: string | null }) => Promise<Response>;
 
 /** Each Event's Roster, as the server keeps it. */
@@ -141,6 +146,7 @@ beforeEach(() => {
   deleteReply = () => reply(200, { ok: true });
   rosters = {};
   yourMatches = {};
+  todays = {};
   moveReply = ({ to }) => reply(200, { event: to, moved: 2 });
   checkReply = () => reply(200, { duplicates: [] });
   inviteReply = ({ playerId }) => reply(200, { token: `tok-${playerId}` });
@@ -150,9 +156,9 @@ beforeEach(() => {
     if (url.startsWith("/api/events/roster")) return rosterReply(url, init);
     if (url === "/api/events/default") return defaultReply();
     if (url === "/api/events/recent") return recentEventsReply();
-    if (url.startsWith("/api/events/move")) {
-      if (init?.method === "POST") return moveReply(JSON.parse(init.body as string));
-      return reply(200, { count: yourMatches[new URL(url, "http://localhost").searchParams.get("from") ?? ""] ?? 0 });
+    if (url === "/api/events/move" && init?.method === "POST") return moveReply(JSON.parse(init.body as string));
+    if (url.startsWith("/api/matches/today")) {
+      return reply(200, { matches: todaysUnder(new URL(url, "http://localhost").searchParams.get("event") ?? "") });
     }
     if (url.startsWith("/api/events/search")) {
       const q = decodeURIComponent(url.split("q=")[1] ?? "").toLowerCase();
@@ -1663,6 +1669,131 @@ describe("Enter Match's look in Steps and Tray (#145)", () => {
   });
 });
 
+describe("Enter Match's top line (#146)", () => {
+  const ROUND = ["Today's Matches", "Layout: Steps. Switch to Tray", "Type a round", "Switch to light"];
+  const todayButton = () => screen.getByRole("button", { name: /Matches? today|Today's Matches/ });
+  const todaySheet = () => screen.getByRole("dialog", { name: "Today" });
+  const row = (id: string, result: string, recordedAt: string) => ({ id, result, recordedAt });
+
+  it("is one row: the Event, then four round buttons, icons only, each with a name for screen readers", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+
+    const line = eventButton().parentElement!;
+    expect(line).toHaveClass("flex", "items-center");
+    expect(line).not.toHaveClass("flex-wrap");
+    expect(within(line).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      `Event: ${autoEvent()}. Change Event`,
+      ...ROUND,
+    ]);
+    for (const name of ROUND) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toHaveTextContent(/^$/); // no words under it, and no count with no Matches today
+      expect(button).toHaveClass("h-10", "w-10", "flex-none", "rounded-full", "border-2", "border-(--em-edge)", "bg-(--em-fill)");
+      expect(button.querySelector("svg")).toHaveAttribute("width", "20");
+    }
+    expect(screen.queryByRole("button", { name: "Type or photo a round" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Event with a map-pin and a chevron, in 15px semibold, cut short with … when long", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+
+    expect(eventButton()).toHaveClass("min-w-0", "flex-1", "text-[15px]", "font-semibold", "whitespace-nowrap");
+    expect(eventButton().querySelectorAll("svg")).toHaveLength(2);
+    expect(within(eventButton()).getByText(autoEvent())).toHaveClass("truncate");
+  });
+
+  it("counts Today's Matches on the button's corner, in a green pill", async () => {
+    yourMatches[autoEvent()] = 2;
+    render(<EnterPage />);
+
+    const button = await screen.findByRole("button", { name: "2 Matches today. See them" });
+    const count = within(button).getByText("2");
+    expect(count).toHaveClass("absolute", "h-5", "min-w-5", "rounded-full", "bg-emerald-500", "text-[12px]", "font-extrabold");
+  });
+
+  it("asks for the Event in the top line, and counts again when the Event changes", async () => {
+    todays["Sat Social"] = [row("m1", "Sam & Jordan beat Riley & Casey 11–7", new Date().toISOString())];
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    expect(todayButton()).toHaveAccessibleName("Today's Matches");
+
+    await openEvents();
+    await tap(/^Sat Social/);
+    expect(await screen.findByRole("button", { name: "1 Match today. See them" })).toBeInTheDocument();
+    expect((global.fetch as jest.Mock).mock.calls.map(([url]) => url)).toContain("/api/matches/today?event=Sat%20Social");
+  });
+
+  it("counts one more as soon as a Match is saved", async () => {
+    render(<EnterPage />);
+    await recordMatch();
+    todays[autoEvent()] = [row("m1", "Sam & Jordan beat Riley & Casey 11–7", new Date().toISOString())];
+    await tap("Save Match");
+    await tap("Record another");
+
+    expect(await screen.findByRole("button", { name: "1 Match today. See them" })).toBeInTheDocument();
+  });
+
+  it("opens the Today sheet: a row for each, newest first, each opening its Match's page", async () => {
+    todays[autoEvent()] = [
+      row("m3", "Sam & Jordan beat Riley & Casey 11–7", new Date(Date.now() - 20_000).toISOString()),
+      row("m2", "Sam & Avery lost to Quinn & Drew 9–11", "2026-12-18T15:42:00.000Z"),
+      row("m1", "Sam & Jordan beat Morgan & Taylor 11–4", "2026-12-18T15:15:00.000Z"),
+    ];
+    render(<EnterPage />);
+    await tap("3 Matches today. See them");
+
+    const rows = within(todaySheet()).getAllByRole("link");
+    expect(rows.map((r) => [r.textContent, r.getAttribute("href")])).toEqual([
+      ["Sam & Jordan beat Riley & Casey 11–7Just now", "/match/m3"],
+      ["Sam & Avery lost to Quinn & Drew 9–1110:42 AM", "/match/m2"],
+      ["Sam & Jordan beat Morgan & Taylor 11–410:15 AM", "/match/m1"],
+    ]);
+    expect(within(todaySheet()).getByText(`${autoEvent()} · 3 today. Open one to see it, Edit it or Dispute it.`)).toHaveClass("text-[15px]");
+  });
+
+  it("draws each row at least 60px tall, with 14px corners and the edge, the result in 17px bold, when in 14px, and a chevron", async () => {
+    todays[autoEvent()] = [row("m1", "Sam & Jordan beat Riley & Casey 11–7", "2026-12-18T15:42:00.000Z")];
+    render(<EnterPage />);
+    await tap("1 Match today. See them");
+
+    const link = within(todaySheet()).getByRole("link");
+    expect(link).toHaveClass("min-h-[60px]", "rounded-[14px]", "border-2", "border-(--em-edge)");
+    expect(within(link).getByText("Sam & Jordan beat Riley & Casey 11–7")).toHaveClass("text-[17px]", "font-bold");
+    expect(within(link).getByText("10:42 AM")).toHaveClass("text-[14px]");
+    expect(link.querySelector("svg")).toBeInTheDocument();
+  });
+
+  it("says there are none yet today, and closes", async () => {
+    render(<EnterPage />);
+    await screen.findByRole("button", { name: "Jordan" });
+    fireEvent.click(todayButton());
+
+    expect(within(todaySheet()).getByText("No Matches yet today.")).toBeInTheDocument();
+    expect(within(todaySheet()).queryByRole("link")).not.toBeInTheDocument();
+    fireEvent.click(within(todaySheet()).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog", { name: "Today" })).not.toBeInTheDocument();
+  });
+
+  it("opens Type a round from its button", async () => {
+    render(<EnterPage />);
+    await tap("Type a round");
+    expect(await screen.findByRole("textbox")).toBeInTheDocument();
+  });
+
+  it("shows Recording for as the segmented control, in Enter Match's colours", async () => {
+    recentReply.canRecordForOthers = true;
+    render(<EnterPage />);
+
+    const group = await screen.findByRole("group", { name: "Recording for" });
+    expect(group).toHaveClass("border-2", "border-(--em-edge)", "rounded-[13px]");
+    expect(within(group).getByRole("button", { name: "Me" })).toHaveClass("bg-(--em-chosen)");
+    expect(within(group).getByRole("button", { name: "Others" })).toHaveClass("text-(--em-sub)");
+    expect(screen.getByText("Recording for", { selector: "span" })).toHaveClass("text-[15px]", "font-semibold");
+  });
+});
+
 describe("light and dark", () => {
   it("is dark by default, flipped by the sun/moon button, and kept on the device", async () => {
     const { unmount } = render(<EnterPage />);
@@ -1818,7 +1949,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
 
   async function type(text = TEXT) {
     render(<EnterPage />);
-    await tap("Type or photo a round");
+    await tap("Type a round");
     fireEvent.change(textbox(), { target: { value: text } });
     await tap("Read Matches");
   }
@@ -1918,7 +2049,7 @@ describe("Type: a whole round, reviewed and submitted together", () => {
 
   it("says how to type a Match and that nothing is recorded yet, and hints at the rest of the line", async () => {
     render(<EnterPage />);
-    await tap("Type or photo a round");
+    await tap("Type a round");
     expect(textbox()).toHaveAccessibleDescription(/One Match per line.*Nothing is recorded until you check it and save/);
     expect(screen.getByText("me & Partner defeated Player3 & Player4 11-7")).toBeInTheDocument();
     fireEvent.change(textbox(), { target: { value: "me & Jordan beat" } });

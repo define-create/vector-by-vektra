@@ -136,10 +136,12 @@ const clubTime = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
 });
 
-/** The club's time at `instant`, as "2:37 PM". */
-export function clubTimeLabel(instant: Date): string {
+/** The club's time at `instant`, as "2:37 PM": the Founders Club's unless another `timeZone` is given. */
+export function clubTimeLabel(instant: Date, timeZone = CLUB_TIME_ZONE): string {
+  const format =
+    timeZone === CLUB_TIME_ZONE ? clubTime : new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
   // Newer ICU puts a narrow no-break space before AM/PM.
-  return clubTime.format(instant).replace(/\u202f/g, " ");
+  return format.format(instant).replace(/\u202f/g, " ");
 }
 
 /** "today at 2:37 PM", "yesterday at 2:37 PM" or "on Sat, Dec 12 at 2:37 PM". */
