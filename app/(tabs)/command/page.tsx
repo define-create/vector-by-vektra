@@ -15,10 +15,11 @@ import { ClubMergeNotices } from "@/components/command/ClubMergeNotices";
 import { unseenMergeNotices } from "@/lib/services/club-merge";
 import { askedWhenJoining } from "@/lib/services/joining";
 import { JoinAskedNotice } from "@/components/command/JoinAskedNotice";
+import { DisputeNotices } from "@/components/command/DisputeNotices";
+import { getDisputeNotices } from "@/lib/services/dispute-notices";
 import RatingCard from "./RatingCard";
 import DriversGrid from "./DriversGrid";
 import MatchHistorySection from "./MatchHistorySection";
-import DisputesSection from "./DisputesSection";
 import {
   RatingCardSkeleton,
   DriversGridSkeleton,
@@ -47,7 +48,11 @@ export default async function CommandPage({
 
   return (
     <div className="flex flex-col">
+      {/* What needs them, as notices (#141). */}
       {asked && <JoinAskedNotice clubName={asked.clubName} name={asked.name} />}
+      <Suspense fallback={null}>
+        <DisputeNoticesLoader userId={userId} />
+      </Suspense>
       <Suspense fallback={null}>
         <ClubMergeNoticesLoader userId={userId} />
       </Suspense>
@@ -74,11 +79,6 @@ export default async function CommandPage({
         </>
       )}
 
-      {/* No skeleton: this card is there only when there's something in it. */}
-      <Suspense fallback={null}>
-        <DisputesSection userId={userId} />
-      </Suspense>
-
       {/* Today's Matches and Recorded for you are marked here now (#140). */}
       {hasMatches && (
         <Suspense fallback={<MatchHistorySectionSkeleton />}>
@@ -96,6 +96,11 @@ async function newPlayerLastEvent(userId: string, newPlayer: NewPlayerState) {
   // No Club yet: the first Match starts it (#83).
   if (clubId === NO_CLUB) return null;
   return getLastEvent(databaseSourceFor(clubId), newPlayer.playerId);
+}
+
+/** Disputes its Recorder can still accept, and settled ones not seen yet, read fresh (#141). */
+async function DisputeNoticesLoader({ userId }: { userId: string }) {
+  return <DisputeNotices {...await getDisputeNotices(userId)} />;
 }
 
 /** "<B> is now part of <A>", once, for someone who was in a Club that was merged (#86). */

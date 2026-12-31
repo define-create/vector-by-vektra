@@ -1,4 +1,4 @@
-/** Sending the settlement of a Dispute, from the Open Disputes page (#48) and the Disputes card (#49). */
+/** Sending the settlement of a Dispute, from the Open Disputes page (#48), Home (#141) and a Match's page (#136). */
 
 import { duplicateWarningText, type EarlierMatchSummary } from "@/lib/duplicate-warning";
 

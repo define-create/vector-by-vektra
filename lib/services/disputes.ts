@@ -128,7 +128,7 @@ export interface DisputeOnMatch extends OpenDispute {
   teams: [ProposedTeam, ProposedTeam];
 }
 
-const DISPUTE_ON_MATCH_SELECT = {
+export const DISPUTE_ON_MATCH_SELECT = {
   ...DISPUTE_SELECT,
   raisedByUserId: true,
   players: { select: { team: true, playerId: true, newName: true, player: { select: { displayName: true } } } },
@@ -137,7 +137,11 @@ const DISPUTE_ON_MATCH_SELECT = {
 /** The open Dispute on a Match, if there is one, read fresh. */
 export async function getOpenDispute(matchId: string): Promise<DisputeOnMatch | null> {
   const row = await prisma.dispute.findFirst({ where: { matchId, status: "open" }, select: DISPUTE_ON_MATCH_SELECT });
-  if (!row) return null;
+  return row && toDisputeOnMatch(row);
+}
+
+/** A Dispute read with DISPUTE_ON_MATCH_SELECT, with its two proposed Teams. */
+export function toDisputeOnMatch(row: Prisma.DisputeGetPayload<{ select: typeof DISPUTE_ON_MATCH_SELECT }>): DisputeOnMatch {
   const proposedTeam = (team: number, points: number): ProposedTeam => ({
     points,
     players: row.players

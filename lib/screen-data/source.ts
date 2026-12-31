@@ -9,8 +9,7 @@
 // screen onto the source changes nothing it shows.
 //
 // Left out on purpose: what only an Account's own screens read, which the
-// demo never shows: the new-Player examples, the Disputes card and "Recorded
-// for you". The demo has no Disputes and no Claims (#74), so its
+// demo never shows: the new-Player examples and Home's Dispute notices. The demo has no Disputes and no Claims (#74), so its
 // disputedMatchIds is always empty.
 
 import type { ShownBadge } from "@/lib/services/honours";

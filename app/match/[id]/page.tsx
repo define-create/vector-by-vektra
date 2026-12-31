@@ -5,7 +5,7 @@ import { prisma } from "@/lib/db";
 import { actsAsAdminOf, seesClub } from "@/lib/services/open-club";
 import { DisputeNotice } from "@/components/match/DisputeNotice";
 import { BARRING_DISPUTES, getOpenDispute } from "@/lib/services/disputes";
-import { disputeBar, lastDayToDispute, proposalAsShown } from "@/lib/dispute";
+import { disputeBar, disputeSays, lastDayToDispute, shownFirst } from "@/lib/dispute";
 import { isCorrectionWindowOpen } from "@/lib/correction-window";
 import { TabPage } from "@/components/nav/TabPage";
 import { fromTab } from "@/components/nav/from-tab";
@@ -107,18 +107,14 @@ export default async function MatchPage({
   // ---------------------------------------------------------------------------
   // Derived display values
   // ---------------------------------------------------------------------------
-  // The winners are the Team that won more Games; a Match split evenly goes to the most points.
+  // The winners go first: the Team that won more Games; a Match split evenly goes to the most points.
   const points = {
     1: match.games.map((g) => g.team1Score),
     2: match.games.map((g) => g.team2Score),
   };
-  const gamesWon = (team: 1 | 2) => points[team].filter((p, g) => p > points[team === 1 ? 2 : 1][g]).length;
-  const total = (team: 1 | 2) => points[team].reduce((a, b) => a + b, 0);
-  /** Team 1's lead over Team 2: in Games won, or in points when the Games are split evenly. */
-  const team1Lead = gamesWon(1) - gamesWon(2) || total(1) - total(2);
-  const winners: 1 | 2 = team1Lead >= 0 ? 1 : 2;
+  const { team: winners, lead } = shownFirst(match.games);
   const scoreboardTeam = (team: 1 | 2): ScoreboardTeam => ({
-    won: team === winners && team1Lead !== 0,
+    won: team === winners && lead !== 0,
     players: match.participants
       .filter((p) => p.team === team)
       .map((p) => ({
@@ -169,9 +165,8 @@ export default async function MatchPage({
   // An open Dispute's score goes in the scoreboard's order, beside the one recorded when only the
   // score changes. Its Recorder accepts it on the day; after that an Admin settles it.
   const disputeNotice = dispute && (() => {
-    const proposal = proposalAsShown([teams[0].players.map((p) => p.id), teams[1].players.map((p) => p.id)], dispute.teams);
-    const recordedScore = teams[0].points.map((p, g) => `${p}–${teams[1].points[g]}`).join(", ");
     const raisedByYou = dispute.raisedByUserId === session.user.id;
+    const { said, score } = disputeSays(match, dispute.teams, raisedByYou);
     const settles = !recorderCanFix
       ? "An Admin settles it."
       : youCanAccept
@@ -180,12 +175,12 @@ export default async function MatchPage({
     return (
       <DisputeNotice
         title={raisedByYou ? "You dispute the score" : `${dispute.raisedBy} disputes the score`}
-        said={`${raisedByYou ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recordedScore}` : ""}.`}
+        said={said}
         note={dispute.note}
         settles={`${settles} Until then the Match counts as recorded.`}
         accept={
           youCanAccept
-            ? { disputeId: dispute.id, label: `Accept ${proposal.score}`, query: from === undefined ? "" : `?from=${tab}` }
+            ? { disputeId: dispute.id, label: `Accept ${score}`, query: from === undefined ? "" : `?from=${tab}` }
             : undefined
         }
       />

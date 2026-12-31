@@ -34,7 +34,7 @@ export function AdminEmailAsk({
   return (
     <Notice
       kind="info"
-      title="Keep the Club if you lose this phone"
+      title="Add your email"
       className={className}
       actions={[
         <Button
@@ -61,8 +61,7 @@ export function AdminEmailAsk({
         </Button>,
       ]}
     >
-      Add your email so {clubName} doesn&apos;t depend on this phone. If you lose it, you keep your Account and the
-      Club.
+      So {clubName} doesn&apos;t depend on this phone. If you lose it, you keep your Account and the Club.
     </Notice>
   );
 }

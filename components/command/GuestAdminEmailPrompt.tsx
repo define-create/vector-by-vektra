@@ -29,7 +29,6 @@ export function GuestAdminEmailPrompt({ clubId, clubName }: { clubId: string; cl
         clubName={clubName}
         onAnswer={() => setStep("answering")}
         onDone={() => setStep("done")}
-        className="bg-zinc-900"
       />
     </div>
   );

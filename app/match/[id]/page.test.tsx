@@ -510,7 +510,7 @@ describe("an open Dispute, under the Event's name (#136)", () => {
       expect(classesOf(accept)).toEqual(expect.arrayContaining(["bg-action", "min-h-9"]));
     });
 
-    it("accepts it as the Disputes card does, then opens the corrected Match", async () => {
+    it("accepts it as Home does, then opens the corrected Match", async () => {
       global.fetch = reply(200, { ok: true, outcome: "accepted", correctionId: "m-2" }) as unknown as typeof fetch;
       await open(disputed(), { as: "u-jo", from: "home" });
       fireEvent.click(screen.getByRole("button", { name: "Accept 7–11" }));

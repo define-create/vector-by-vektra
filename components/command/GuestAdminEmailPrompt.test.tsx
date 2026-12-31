@@ -16,9 +16,14 @@ const ASK = /doesn't depend on this phone/i;
 
 beforeEach(() => window.localStorage.clear());
 
-it("asks, and opens the code flow", () => {
+it("asks in an Information notice, and opens the code flow", () => {
   render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
-  expect(screen.getByText(ASK)).toHaveTextContent("Harbour Paddlers");
+  expect(screen.getByLabelText("Information")).toBeInTheDocument();
+  // The notice's title is the action it asks for (#141).
+  expect(screen.getByText("Add your email", { selector: "p" })).toBeInTheDocument();
+  expect(screen.getByText(ASK)).toHaveTextContent(
+    "So Harbour Paddlers doesn't depend on this phone. If you lose it, you keep your Account and the Club.",
+  );
   fireEvent.click(screen.getByRole("button", { name: "Add your email" }));
   expect(screen.getByRole("dialog", { name: "Add your email" })).toBeInTheDocument();
 });

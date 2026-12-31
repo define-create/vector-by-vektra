@@ -18,7 +18,7 @@ export interface AcceptDispute {
 }
 
 /**
- * A Recorder accepting a Dispute on their Match (#49): from the Disputes card and the Match's page.
+ * A Recorder accepting a Dispute on their Match (#49): from Home's notices and the Match's page.
  * When the result seems recorded already, the next accept keeps it anyway. `onSettled` runs in a
  * transition, so the button stays busy while what it does (a refresh, a new page) arrives.
  */

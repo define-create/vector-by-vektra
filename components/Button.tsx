@@ -121,7 +121,7 @@ export function CloseButton({ onClick, label = "Close", tone = "app" }: {
 
 /** A link that looks like a button, for an action that opens another page. */
 export function ButtonLink({
-  kind, small, full, className, ...rest
-}: Omit<Look, "muted"> & Omit<ComponentProps<typeof Link>, "className">) {
-  return <Link {...rest} className={buttonClass({ kind, small, full, className })} />;
+  kind, small, full, muted, className, ...rest
+}: Look & Omit<ComponentProps<typeof Link>, "className">) {
+  return <Link {...rest} className={buttonClass({ kind, small, full, muted, className })} />;
 }

@@ -2,9 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { Notice } from "@/components/Notice";
-import { Button } from "@/components/Button";
-import { useAcceptDispute } from "@/components/disputes/useAcceptDispute";
-import { AcceptProblems } from "@/components/disputes/AcceptProblems";
+import { AcceptNotice } from "@/components/disputes/AcceptNotice";
 
 /** Accept on the notice, for the Recorder who can still accept it. `query`: what the corrected Match's page opens with. */
 export interface AcceptOffer {
@@ -66,24 +64,15 @@ function AcceptableNotice({
   children: React.ReactNode;
 }) {
   const router = useRouter();
-  // Accepting Voids this Match for a corrected one, so the page moves to it.
-  const { accept, busy, duplicate, ...problems } = useAcceptDispute(disputeId, ({ correctionId }) =>
-    correctionId ? router.replace(`/match/${correctionId}${query}`) : router.refresh(),
-  );
   return (
-    <>
-      <Notice
-        kind="warning"
-        title={title}
-        actions={[
-          <Button key="accept" kind="main" small disabled={busy} onClick={() => void accept()}>
-            {busy ? "Accepting…" : duplicate ? "Accept anyway" : label}
-          </Button>,
-        ]}
-      >
-        {children}
-      </Notice>
-      <AcceptProblems duplicate={duplicate} {...problems} />
-    </>
+    <AcceptNotice
+      title={title}
+      disputeId={disputeId}
+      label={label}
+      // Accepting Voids this Match for a corrected one, so the page moves to it.
+      onSettled={({ correctionId }) => (correctionId ? router.replace(`/match/${correctionId}${query}`) : router.refresh())}
+    >
+      {children}
+    </AcceptNotice>
   );
 }

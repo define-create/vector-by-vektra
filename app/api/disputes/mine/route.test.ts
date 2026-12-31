@@ -1,16 +1,16 @@
 /**
  * @jest-environment node
  *
- * POST /api/disputes/mine — opening and clearing the Disputes card (#52).
+ * POST /api/disputes/mine: Home's settled-Dispute notices were seen (#141).
  */
 
 jest.mock("next-auth", () => ({ getServerSession: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ authOptions: {} }));
-jest.mock("@/lib/services/my-disputes", () => ({ markDisputesSeen: jest.fn(), clearDisputes: jest.fn() }));
+jest.mock("@/lib/services/dispute-notices", () => ({ markDisputesSeen: jest.fn() }));
 
 import { NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
-import { clearDisputes, markDisputesSeen } from "@/lib/services/my-disputes";
+import { markDisputesSeen } from "@/lib/services/dispute-notices";
 import { POST } from "./route";
 
 const post = (body?: unknown) =>
@@ -28,37 +28,27 @@ beforeEach(() => {
 
 it("is only for someone signed in", async () => {
   jest.mocked(getServerSession).mockResolvedValue(null as never);
-  expect((await post({ action: "open" })).status).toBe(401);
+  expect((await post({ action: "seen", asOf: "2026-12-18T21:00:00.000Z" })).status).toBe(401);
   expect(markDisputesSeen).not.toHaveBeenCalled();
 });
 
-it("marks the card seen when it's opened", async () => {
-  const before = Date.now();
-  expect((await post({ action: "open" })).status).toBe(200);
-  const [user, at] = jest.mocked(markDisputesSeen).mock.calls[0]!;
-  expect(user).toBe("user-me");
-  expect(at.getTime()).toBeGreaterThanOrEqual(before);
-  expect(clearDisputes).not.toHaveBeenCalled();
+it("marks what was settled by the time Home read its notices as seen", async () => {
+  expect((await post({ action: "seen", asOf: "2026-12-18T21:00:00.000Z" })).status).toBe(200);
+  expect(markDisputesSeen).toHaveBeenCalledWith("user-me", new Date("2026-12-18T21:00:00.000Z"));
 });
 
-it("clears it as it was read", async () => {
-  expect((await post({ action: "clear", asOf: "2026-12-18T21:00:00.000Z" })).status).toBe(200);
-  expect(clearDisputes).toHaveBeenCalledWith("user-me", new Date("2026-12-18T21:00:00.000Z"));
-});
-
-it("never clears past now", async () => {
+it("never marks past now", async () => {
   const before = Date.now();
-  await post({ action: "clear", asOf: "2999-01-01T00:00:00.000Z" });
-  const at = jest.mocked(clearDisputes).mock.calls[0]![1];
+  await post({ action: "seen", asOf: "2999-01-01T00:00:00.000Z" });
+  const at = jest.mocked(markDisputesSeen).mock.calls[0]![1];
   expect(at.getTime()).toBeGreaterThanOrEqual(before);
   expect(at.getTime()).toBeLessThanOrEqual(Date.now());
 });
 
-it.each([[undefined], [{}], [{ action: "delete" }], [{ action: "clear" }], [{ action: "clear", asOf: "soon" }]])(
+it.each([[undefined], [{}], [{ action: "open" }], [{ action: "clear", asOf: "2026-12-18T21:00:00.000Z" }], [{ action: "seen" }], [{ action: "seen", asOf: "soon" }]])(
   "refuses %j",
   async (body) => {
     expect((await post(body)).status).toBe(400);
-    expect(clearDisputes).not.toHaveBeenCalled();
     expect(markDisputesSeen).not.toHaveBeenCalled();
   },
 );

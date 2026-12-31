@@ -238,8 +238,8 @@ An Account with no Player yet sees this, with the header with no Club yet and th
 Home shows what needs the Player, then their Rating, then their Matches. With a Rating, it fills about one phone screen.
 
 - **What needs them** comes first, as notices:
-  - a Dispute on a Match they recorded: a Warning notice with Accept (a Small button) and "See the Match";
-  - a settled Dispute: a Done notice, shown once, with a close button;
+  - a Dispute on a Match they recorded, while they can still accept it (until midnight on the day they recorded it): a Warning notice, "<Nickname> disputes a score", with the score they say is right, then Accept and that score (a Small button) and "See the Match" (a quiet action in zinc-300). Accepting stays on Home and says so in a Done notice;
+  - a settled Dispute, to the Player who disputed and the Recorder unless they settled it: a Done notice, "<Nickname>'s Dispute is settled" ("Your Dispute is settled" to the Player who disputed), saying how it ended, shown once, with a close button;
   - the Club merge notice, with a close button;
   - for a Guest Admin, the email ask, with "Add your email" and "Not now";
   - after joining a Club and asking its Admins to add the Matches recorded for them, "You're in <Club>": a Done notice with a close button.
@@ -498,7 +498,7 @@ These styles are new or changed from before:
   - **New:** the big W or L, the scoreboard, and the top bar's title in place of the wordmark.
 - **Disputing, editing and accepting from a Match's page:**
   - before: Dispute in the Recorded-for-you card, Edit in Today's Matches, and Accept in the Disputes card; a Match's page showed a Dispute as "<Nickname> says the right result is: …" with when it was raised;
-  - now: the page ends with "Dispute the score" or "Edit the score" when the Player can do that, and its Dispute notice says "<Nickname> disputes the score", with Accept for the Recorder. The Home cards keep theirs until Home's marks and notices replace them.
+  - now: the page ends with "Dispute the score" or "Edit the score" when the Player can do that, and its Dispute notice says "<Nickname> disputes the score", with Accept for the Recorder. Home's marks and notices replaced the Home cards.
 - **Home's Recent Matches:**
   - before: a filter button ("All Matches", which opened a sheet of dates and Events), then up to 20 Matches, each a line of the date, WIN or LOSS, "Rating Δ" and the score, over "with … · vs. …" in small grey words;
   - now: the label "Recent Matches" and the 5 newest Matches as Match rows in a list. The filter is gone. A Disputed Match keeps its mark on a third line until the status tag replaces it.
@@ -514,3 +514,7 @@ These styles are new or changed from before:
   - before: Today's Matches, a card at the foot of Home listing the Matches you recorded today, each opening the Edit screen, under a countdown to midnight; Recorded for you, a card that opened to list the Matches others recorded for you, with Dispute; the Disputed mark a small amber pill with a border;
   - now: both cards are gone. A Match you recorded today has "Edit · until midnight" under its row in Recent Matches and Your Matches, and a Match with an open Dispute has the Disputed status tag; a row has one at most, Disputed when both apply. A marked Match older than the 5 newest goes at the top of Recent Matches while its mark lasts. Disputing starts from the Match's page. Every Disputed mark is now the Warning status tag. A Match you recorded but didn't play in has no row on your Home; you edit it from its page.
   - **New:** the Edit mark's line, and the Warning status tag in use.
+- **What needs the Player, on Home:**
+  - before: the Disputes card, which opened to three lists (on Matches you recorded, raised by you, settled in the last 7 days) with a "new" badge and Clear; the Guest Admin's email ask titled "Keep the Club if you lose this phone";
+  - now: notices at the top of Home: a Warning notice for each Dispute the Recorder can still accept, with Accept and "See the Match", and a Done notice once for each settled Dispute. The email ask's title is "Add your email", everywhere it shows. A Dispute you raised shows as the Disputed mark on its Match row until it's settled.
+  - **New:** "See the Match", a quiet action in zinc-300 beside Accept.

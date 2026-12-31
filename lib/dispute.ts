@@ -49,6 +49,43 @@ export function lastDayToDispute(matchDate: Date): Date {
 
 type Games = { team1Score: number; team2Score: number }[];
 
+/** A recorded Match: its Players' Teams, and its Games. */
+export interface RecordedMatch {
+  participants: { team: number; playerId: string }[];
+  games: Games;
+}
+
+/**
+ * Which Team a Match's page shows first (#135): the one that won more Games, or with the Games
+ * split evenly, the one with more points. `lead` is that Team's lead, 0 for a tie.
+ */
+export function shownFirst(games: Games): { team: 1 | 2; lead: number } {
+  const won = (team: 1 | 2) => games.filter((g) => (team === 1 ? g.team1Score > g.team2Score : g.team2Score > g.team1Score)).length;
+  const total = (team: 1 | 2) => games.reduce((sum, g) => sum + (team === 1 ? g.team1Score : g.team2Score), 0);
+  const team1Lead = won(1) - won(2) || total(1) - total(2);
+  return team1Lead >= 0 ? { team: 1, lead: team1Lead } : { team: 2, lead: -team1Lead };
+}
+
+/**
+ * What an open Dispute says, in the order the Match's page shows its Teams (#136, #141): "They say
+ * Riley & Jo 7–11 Lee & Kit, not 11–7.", with the recorded score beside it only when the Players
+ * stay where they were; and the score proposed alone, "7–11", for its Accept button.
+ */
+export function disputeSays(
+  match: RecordedMatch,
+  teams: [ProposedTeam, ProposedTeam],
+  raisedByYou: boolean,
+): { said: string; score: string } {
+  const first = shownFirst(match.games).team;
+  const ids = (team: number) => match.participants.filter((p) => p.team === team).map((p) => p.playerId);
+  const proposal = proposalAsShown([ids(first), ids(first === 1 ? 2 : 1)], teams);
+  const recorded = match.games
+    .map((g) => (first === 1 ? `${g.team1Score}–${g.team2Score}` : `${g.team2Score}–${g.team1Score}`))
+    .join(", ");
+  const said = `${raisedByYou ? "You say" : "They say"} ${proposal.text}${proposal.samePlayers ? `, not ${recorded}` : ""}.`;
+  return { said, score: proposal.score };
+}
+
 /** A Team of a proposed result: its Players (an existing one's id, or null for a new name) and points. */
 export interface ProposedTeam {
   players: { playerId: string | null; name: string }[];

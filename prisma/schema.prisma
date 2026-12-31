@@ -123,8 +123,8 @@ model User {
   // When "Recorded for you" on the home screen was last opened; null = never.
   recordedForYouSeenAt DateTime?
 
-  // The Disputes card on the home screen: when it was last opened (for its
-  // "new" badge), and up to when it was cleared; null = never.
+  // Home's settled-Dispute notices: up to when they were seen (#141); null =
+  // never. Cleared is from the Disputes card Home had before, no longer read.
   disputesSeenAt    DateTime?
   disputesClearedAt DateTime?
 

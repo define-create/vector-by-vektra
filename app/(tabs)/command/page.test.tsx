@@ -29,7 +29,7 @@ const card = (name: string) => {
 jest.mock("./RatingCard", () => card("Rating"));
 jest.mock("./DriversGrid", () => card("Drivers"));
 jest.mock("./MatchHistorySection", () => card("Match history"));
-jest.mock("./DisputesSection", () => card("Disputes"));
+jest.mock("@/lib/services/dispute-notices", () => ({ getDisputeNotices: jest.fn() }));
 
 import { getServerSession } from "next-auth";
 import { getNewPlayerState } from "@/lib/services/preview-mode";
@@ -108,6 +108,8 @@ it("with 5 or more Matches: Home as before, with no New Player parts", async () 
   }
   // Today's Matches and Recorded for you are gone: their Matches are marked in Recent Matches (#140).
   expect(screen.queryByText("Editable Matches card")).not.toBeInTheDocument();
+  // Disputes are notices at the top now (#141).
+  expect(screen.queryByText("Disputes card")).not.toBeInTheDocument();
   expect(screen.queryByText("Recorded for you card")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Your Rating" })).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "What you'll get" })).not.toBeInTheDocument();
