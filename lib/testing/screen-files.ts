@@ -1,6 +1,6 @@
 // For tests only: what the "every screen" scans read. Each screen file under app/ and components/
-// (tests and generated code left out), and each JSX element in it with the classes it is drawn
-// with.
+// (tests and generated code left out), each JSX element in it with the classes it is drawn with,
+// each class written in it, and each letter size written outside classes.
 //
 //   const found = screenFiles().flatMap((file) => elementsIn(file).filter(...).map((el) => el.where));
 
@@ -103,18 +103,38 @@ export function elementsIn(file: string): ScreenElement[] {
 /** A letter size written outside classes: as written ("fontSize: 10", "Wordmark size={12}"), in px, and its "file:line". */
 export type WrittenSize = { written: string; px: number; where: string };
 
-/** Every letter size written as a number outside classes: an inline fontSize, or the Wordmark's size. */
+/** A size's px, when it is a number, "11px" or "0.7rem" (16px to the rem). */
+function pxOf(value: ts.Expression | undefined): number | undefined {
+  if (!value) return undefined;
+  if (ts.isNumericLiteral(value)) return Number(value.text);
+  if (!ts.isStringLiteral(value)) return undefined;
+  const size = /^(\d*\.?\d+)(px|rem)$/.exec(value.text);
+  return size ? Number(size[1]) * (size[2] === "rem" ? 16 : 1) : undefined;
+}
+
+/** An attribute's value: the string, or the code inside the braces. */
+const valueOf = (attr: ts.JsxAttribute | undefined) =>
+  attr?.initializer && (ts.isJsxExpression(attr.initializer) ? attr.initializer.expression : attr.initializer);
+
+/**
+ * Every letter size written outside classes, when it is a number or a px or rem size: a fontSize
+ * in a style or a chart's settings, a fontSize on an SVG element, and the Wordmark's size.
+ */
 export function sizesWritten(file: string): WrittenSize[] {
   const { source, whereOf } = parse(file);
   const found: WrittenSize[] = [];
+  const add = (written: string, value: ts.Expression | undefined, node: ts.Node) => {
+    const px = pxOf(value);
+    if (px !== undefined) found.push({ written, px, where: whereOf(node) });
+  };
   const visit = (node: ts.Node) => {
-    if (ts.isPropertyAssignment(node) && node.name.getText() === "fontSize" && ts.isNumericLiteral(node.initializer)) {
-      found.push({ written: `fontSize: ${node.initializer.text}`, px: Number(node.initializer.text), where: whereOf(node) });
-    }
-    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === "Wordmark") {
-      const size = node.attributes.properties.filter(ts.isJsxAttribute).find((a) => a.name.getText() === "size")?.initializer;
-      const value = size && ts.isJsxExpression(size) && size.expression && ts.isNumericLiteral(size.expression) ? size.expression.text : undefined;
-      if (value) found.push({ written: `Wordmark size={${value}}`, px: Number(value), where: whereOf(node) });
+    if (ts.isPropertyAssignment(node) && node.name.getText() === "fontSize") add(`fontSize: ${node.initializer.getText()}`, node.initializer, node);
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const named = (name: string) => node.attributes.properties.filter(ts.isJsxAttribute).find((a) => a.name.getText() === name);
+      const fontSize = named("fontSize");
+      if (fontSize?.initializer) add(`fontSize=${fontSize.initializer.getText()}`, valueOf(fontSize), node);
+      const size = node.tagName.getText() === "Wordmark" ? named("size") : undefined;
+      if (size?.initializer) add(`Wordmark size=${size.initializer.getText()}`, valueOf(size), node);
     }
     node.forEachChild(visit);
   };

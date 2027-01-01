@@ -1,20 +1,30 @@
-// For tests only: the readable-words rule (docs/design.md), as a check on one file. Words are
-// never smaller than 13px, and 12px is for section labels, written text-label. Words are zinc-400
-// or brighter, placeholders too; zinc-600 stays only on a disabled control.
+// For tests only: the readable-words rule (docs/design.md), as a check on one file (#125). Words
+// are never smaller than 13px, and 12px is for section labels, written text-label. Words are
+// zinc-400 or brighter, placeholders too. zinc-600 stays only on a disabled control.
 
 import { classesWritten, sizesWritten } from "@/lib/testing/screen-files";
 
 /** A place that breaks the rule: its "file:line", and what it writes there. */
 export type Unreadable = { where: string; written: string };
 
-/** text-xs, or a 9 to 12px size written as a class. */
-const tooSmall = (cls: string) => cls === "text-xs" || /^text-\[(9|10|11|12)px\]$/.test(cls);
+/** A size class's px: text-xs is 12px, and text-[11px] or text-[0.7rem] say theirs. A line height after "/" doesn't count. */
+function classPx(cls: string): number | undefined {
+  const size = cls.split("/")[0];
+  if (size === "text-xs") return 12;
+  const written = /^text-\[(\d*\.?\d+)(px|rem)\]$/.exec(size);
+  return written ? Number(written[1]) * (written[2] === "rem" ? 16 : 1) : undefined;
+}
 
-/** zinc-500 or zinc-600 words or placeholders, at any opacity, except zinc-600 on a disabled control. */
-const tooFaint = (cls: string, written: string) =>
-  /^(text|placeholder)-zinc-(500|600)(\/\d+)?$/.test(cls) && !(/^text-zinc-600/.test(cls) && written.startsWith("disabled:"));
+const tooSmall = (cls: string) => (classPx(cls) ?? 13) < 13;
 
-/** Each place in a file that breaks the rule, in the order written: classes, then sizes written as numbers (an inline fontSize, the Wordmark's size) under 13px. */
+/** zinc-500 and zinc-600: as a word or placeholder class at any opacity, the disabled token, or their hex in an SVG or style. */
+const FAINT = /^((text|placeholder)-zinc-(500|600)(\/\d+)?|text-disabled|#(71717a|52525b))$/i;
+/** A disabled control may keep zinc-600. */
+const DISABLED_ALLOWED = /^text-(zinc-600|disabled)/;
+
+const tooFaint = (cls: string, written: string) => FAINT.test(cls) && !(DISABLED_ALLOWED.test(cls) && written.startsWith("disabled:"));
+
+/** Each place in a file that breaks the rule. Classes come first, then sizes written outside classes. */
 export function unreadableIn(file: string): Unreadable[] {
   const classes = classesWritten(file).filter(({ cls, written }) => tooSmall(cls) || tooFaint(cls, written));
   const sizes = sizesWritten(file).filter(({ px }) => px < 13);
