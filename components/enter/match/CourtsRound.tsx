@@ -4,6 +4,7 @@ import { roundQuestion, type Round, type Spot } from "@/lib/enter/round";
 import type { DraftPlayer } from "@/lib/enter/draft";
 import { MinusIcon, PlusIcon } from "@/components/VectorIcons";
 import { CourtAcross } from "./CourtsView";
+import { Question } from "./EnterLines";
 import type { RecentPlayer } from "./use-enter-lists";
 import { filled, focus, textLink } from "./ui";
 
@@ -47,35 +48,30 @@ export default function CourtsRound({
   const count = round.courts.length;
   return (
     <>
-      <div className="flex min-h-8 flex-none items-center justify-between gap-2">
-        <h2 className="text-[21px] leading-[1.15] font-extrabold">
-          {roundQuestion(round)}
-        </h2>
-        {glowing && (
-          <div className="flex flex-none items-center gap-2">
-            <button
-              type="button"
-              aria-label="One court fewer"
-              disabled={count <= 1}
-              onClick={() => onCourts(count - 1)}
-              className={countButton}
-            >
-              <MinusIcon size={18} />
-            </button>
-            <span className="text-[15px] font-bold whitespace-nowrap">
-              {count === 1 ? "1 court" : `${count} courts`}
-            </span>
-            <button
-              type="button"
-              aria-label="One court more"
-              onClick={() => onCourts(count + 1)}
-              className={countButton}
-            >
-              <PlusIcon size={18} />
-            </button>
-          </div>
-        )}
-      </div>
+      <Question
+        text={roundQuestion(round)}
+        hint={null}
+        onCourt
+        action={
+          glowing && (
+            <div className="flex flex-none items-center gap-2 self-center">
+              <button
+                type="button"
+                aria-label="One court fewer"
+                disabled={count <= 1}
+                onClick={() => onCourts(count - 1)}
+                className={countButton}
+              >
+                <MinusIcon size={18} />
+              </button>
+              <span className="text-[15px] font-bold whitespace-nowrap">{count === 1 ? "1 court" : `${count} courts`}</span>
+              <button type="button" aria-label="One court more" onClick={() => onCourts(count + 1)} className={countButton}>
+                <PlusIcon size={18} />
+              </button>
+            </div>
+          )
+        }
+      />
 
       <div className="grid flex-none gap-2.5">
         {round.courts.map((court, i) => (
@@ -88,8 +84,8 @@ export default function CourtsRound({
             glowing={scoring === i}
             onSpot={(slot) => onSpot({ court: i, slot })}
             onClearSlot={(slot) => onClearSpot({ court: i, slot })}
-            onScore={() => onScore(i)}
-            onChangeScore={() => onScore(i)}
+            ofRound
+            onScoreTap={() => onScore(i)}
           />
         ))}
       </div>

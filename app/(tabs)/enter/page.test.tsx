@@ -3154,7 +3154,9 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
 
     expect(heading()).toBe("Round 1 · all scored");
     expect(screen.queryByText(/courts scored$/)).not.toBeInTheDocument();
+    rosters[autoEvent()] = [...rosters[autoEvent()]!, ...["Drew", "Emery", "Finley", "Harper", "Jules"].map((n) => onRoster(n))];
     await tap("Save Round 1 · 2 Matches");
+    await waitFor(() => expect(jest.mocked(global.fetch).mock.calls.filter(([url]) => String(url).startsWith("/api/events/roster")).length).toBeGreaterThan(1));
 
     expect(await screen.findByTestId("saved-note")).toHaveTextContent("Round 1 saved · 2 Matches");
     expect(sentBatches()).toHaveLength(1);
@@ -3163,6 +3165,7 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
       { team1: [{ playerId: "id-Morgan" }, { playerId: "id-Taylor" }], team2: [{ playerId: "id-Avery" }, { playerId: "id-Quinn" }], score: { team1: 9, team2: 11 }, keep: false },
     ]);
     expect(heading()).toBe("Round 2");
+    // The Roster grew during Round 1, but the next Round keeps its number of courts.
     expect(screen.getAllByTestId(/^round-court-/)).toHaveLength(2);
     expect(spotOn(2, 0)).not.toHaveTextContent("Morgan");
     expect(screen.queryByRole("button", { name: "Other Players" })).not.toBeInTheDocument();
@@ -3173,6 +3176,7 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
       reply(409, {
         error: "duplicate_match",
         duplicates: [
+          { index: 0, existing: { id: "m9", matchDate: new Date().toISOString(), event: "Tuesday Ladder", recordedBy: "Emery", recordedByYou: false } },
           { index: 1, existing: { id: "m0", matchDate: new Date().toISOString(), event: "Tuesday Ladder", recordedBy: "Emery", recordedByYou: false } },
         ],
       });
@@ -3181,8 +3185,10 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
     await scoreCourt(2, "Avery and Quinn", 9);
     await tap("Save Round 1 · 2 Matches");
 
-    expect(await screen.findByText(/^Court 2 · Emery already recorded this Match today at .+, under Tuesday Ladder\.$/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "View existing match" })).toHaveAttribute("href", "/match/m0");
+    // Every court that looks like a duplicate is named, as Save anyway keeps them all.
+    expect(await screen.findByText(/^Court 1 · Emery already recorded this Match today at .+, under Tuesday Ladder\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Court 2 · Emery already recorded this Match today/)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "View existing match" }).map((a) => a.getAttribute("href"))).toEqual(["/match/m9", "/match/m0"]);
     await tap("Save anyway");
     await waitFor(() => expect(sentBatches()).toHaveLength(2));
     expect(sentBatches()[1].matches.map((m: { keep: boolean }) => m.keep)).toEqual([true, true]);
@@ -3202,7 +3208,7 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
     await scoreCourt(1, "Sam and Jordan", 7);
     await scoreCourt(2, "Avery and Quinn", 9);
     await tap("Save Round 1 · 2 Matches");
-    await tap("Undo Round 1 saved · 2 Matches");
+    await tap("Undo Round 1");
 
     await waitFor(() => expect(screen.queryByTestId("saved-note")).not.toBeInTheDocument());
     const undone = jest.mocked(global.fetch).mock.calls.filter(([url]) => url === "/api/matches/undo");
@@ -3228,6 +3234,24 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
     await waitFor(() => expect(spotOn(1, 1)).toHaveTextContent("Jordan"));
     expect(within(court(1)).getByRole("button", { name: /^Change the score/ })).toHaveTextContent("11 – 7");
     expect(screen.getAllByTestId(/^round-court-/)).toHaveLength(2);
+  });
+
+  it("after a Round is saved, Undo on Today's newest row puts its Match back under that Round's number", async () => {
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m1" }, { id: "m2" }] });
+    todays[autoEvent()] = [{ id: "m2", result: "Avery & Quinn beat Morgan & Taylor 11–9", recordedAt: new Date().toISOString() }];
+    const who = (name: string) => ({ playerId: `id-${name}`, name, you: false });
+    undoReply = () =>
+      reply(200, { matches: [{ id: "m2", team1: [who("Morgan"), who("Taylor")], team2: [who("Avery"), who("Quinn")], score: { team1: 9, team2: 11 } }] });
+    await fillBoth();
+    await scoreCourt(1, "Sam and Jordan", 7);
+    await scoreCourt(2, "Avery and Quinn", 9);
+    await tap("Save Round 1 · 2 Matches");
+    await screen.findByRole("heading", { level: 2, name: "Round 2" });
+    await tap(/^1 match(es)? today\. See them$/i);
+    await tap("Undo Avery & Quinn beat Morgan & Taylor 11–9");
+
+    await waitFor(() => expect(spotOn(1, 0)).toHaveTextContent("Morgan"));
+    expect(heading()).toMatch(/^Round 1/);
   });
 
   it("with Others, puts you on no court", async () => {

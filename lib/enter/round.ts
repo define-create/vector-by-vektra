@@ -31,7 +31,7 @@ export interface Spot {
 }
 
 export interface Round {
-  /** Round 1, Round 2, …: the Matches saved so far today on this phone, a Round at a time. */
+  /** Round 1, Round 2, …: counted up with each Round saved on this screen, back to 1 on a reload (#155 keeps it). */
   number: number;
   courts: Draft[];
 }
@@ -85,7 +85,7 @@ export function glowingSpot(round: Round, chosen: Spot | null): Spot | null {
 
 /** Whether a Player (by id) is on any of the Round's courts. */
 export function isOnRound(round: Round, playerId: string): boolean {
-  return round.courts.some((d) => isInMatch(d, { id: playerId, name: "" }));
+  return round.courts.some((d) => d.slots.some((p) => p?.kind === "player" && p.id === playerId));
 }
 
 /** Puts a Player in an empty spot; someone already on any court isn't put on a second one. */

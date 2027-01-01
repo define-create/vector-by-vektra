@@ -145,17 +145,19 @@ const COURT_DRAWINGS: Partial<Record<Layout, ComponentType<CourtDrawingProps>>> 
 };
 
 /** A Match, or a Round, just saved: for the Saved note, and after a Match, Next Match? (#150, #154). */
-interface JustSaved {
+type JustSaved = {
   /** The Saved note's words. */
   words: string;
+  /** What its Undo button names: the result, or the Round. */
+  undoName: string;
   /** For Undo; empty when the save didn't say which. */
   matchIds: string[];
   newPlayers: NewPlayer[];
-  /** Next Match?'s quick picks; none after a Round, as the next Round is on the screen. */
-  picks: NextPick[];
-  /** After a Round, its number, to put it back on Undo; null after a Match. */
-  round: number | null;
-}
+} & (
+  | { kind: "match"; picks: NextPick[] }
+  /** The next Round is on the screen instead of Next Match?; `round` is put back on Undo. */
+  | { kind: "round"; round: number }
+);
 
 /** What POST /api/matches answers (app/api/matches/route.ts). */
 interface BatchAnswer {
@@ -228,7 +230,8 @@ export default function EnterPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   /** The Guest limit refused the Match (#62). */
   const [limitHit, setLimitHit] = useState(false);
-  const [duplicate, setDuplicate] = useState<{ id: string; text: string } | null>(null);
+  /** The probable duplicates a save found, each with its words; null when there are none. */
+  const [duplicate, setDuplicate] = useState<{ id: string; text: string }[] | null>(null);
   const [saved, setSaved] = useState<Saved | null>(null);
   /** The Saved note and Next Match? are up, until the next Match starts (#150). */
   const [justSaved, setJustSaved] = useState<JustSaved | null>(null);
@@ -285,11 +288,14 @@ export default function EnterPage() {
   }, [recent === null, canRecordForOthers]);
 
   // A Round starts once the Roster says how many courts: Players ÷ 4, or the number kept for the
-  // Event. While nobody is on its courts, it follows the Event and its Roster.
+  // Event. While nobody is on Round 1's courts, it follows the Event and its Roster; a later Round
+  // keeps the number of courts of the one before.
   useEffect(() => {
     if (!roundMode || event === undefined || rosterSize === undefined) return;
     const count = loadCourtCount(event) ?? startingCourts(rosterSize);
-    setRound((r) => (!r ? blankRound(1, count, recordingFor, myName) : isUntouched(r) ? withCourtCount(r, count) : r));
+    setRound((r) =>
+      !r ? blankRound(1, count, recordingFor, myName) : r.number === 1 && isUntouched(r) ? withCourtCount(r, count) : r,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roundMode, event, rosterSize]);
 
@@ -438,8 +444,12 @@ export default function EnterPage() {
     const undone = await postUndo([matchId], "This Match couldn't be undone. It's still saved.");
     if (typeof undone === "string") return undone;
     if (activeRound) {
-      // On a Round, it comes back on Court 1, with as many courts as before.
-      changeRound((r) => withCourtCount(roundFromUndone(r.number, [matchId], undone, myName) ?? r, r.courts.length));
+      // On a Round, it comes back on Court 1, with as many courts as before, under the Round it was
+      // saved in: the newest Match is from the Round before the one on the screen.
+      changeRound((r) => {
+        const back = roundFromUndone(Math.max(1, r.number - 1), [matchId], undone, myName);
+        return back ? withCourtCount(back, r.courts.length) : r;
+      });
       setRoundSpot(null);
     } else {
       startNext(draftFromSaved(undone.find((m) => m.id === matchId)!, myName));
@@ -488,9 +498,10 @@ export default function EnterPage() {
 
   /** − or +: the phone keeps the number of courts for the Event (#154). */
   function setCourts(count: number) {
-    const n = Math.max(1, count);
-    if (event !== undefined) saveCourtCount(event, n);
-    changeRound((r) => withCourtCount(r, n));
+    if (!activeRound) return;
+    const next = withCourtCount(activeRound, count);
+    if (event !== undefined) saveCourtCount(event, next.courts.length);
+    changeRound(() => next);
   }
 
   /** A name on a Round's court was tapped: its spot clears, and glows. */
@@ -543,7 +554,7 @@ export default function EnterPage() {
 
   /**
    * Sends a batch to POST /api/matches. Answers what the save said, or null when it was refused: a
-   * probable duplicate shows in the warning box, named for its court on a Round (`whereIs`), and
+   * probable duplicate shows in the warning box, each named for its court on a Round (`whereIs`), and
    * anything else as an error.
    */
   async function postBatch(matches: ReturnType<typeof toBatchMatch>[], whereIs: (index: number) => string) {
@@ -553,9 +564,12 @@ export default function EnterPage() {
       body: JSON.stringify({ event, timeZone: deviceTimeZone(), matches }),
     });
     const data = (await res.json()) as BatchAnswer;
-    const found = data.duplicates?.[0];
-    if (res.status === 409 && found?.existing) {
-      setDuplicate({ id: found.existing.id, text: whereIs(found.index) + duplicateWarningText(found.existing) });
+    // Every one is named, as Save anyway keeps them all.
+    const found = (data.duplicates ?? []).flatMap((d) =>
+      d.existing ? [{ id: d.existing.id, text: whereIs(d.index) + duplicateWarningText(d.existing) }] : [],
+    );
+    if (res.status === 409 && found.length > 0) {
+      setDuplicate(found);
       return null;
     }
     if (!res.ok) {
@@ -592,12 +606,14 @@ export default function EnterPage() {
         return;
       }
       startNext(blankDraft(recordingFor, myName));
+      const line = savedLine(draft) ?? "";
       setJustSaved({
-        words: `Saved · ${savedLine(draft) ?? ""}`,
+        kind: "match",
+        words: `Saved · ${line}`,
+        undoName: line,
         matchIds: (data.matches ?? []).slice(0, 1).map((m) => m.id),
         newPlayers: next.newPlayers,
         picks: nextPicks(draft, next.newPlayers),
-        round: null,
       });
       afterSaving(next.event);
     });
@@ -618,7 +634,14 @@ export default function EnterPage() {
         showSaved(next);
         return;
       }
-      setJustSaved({ words, matchIds: (data.matches ?? []).map((m) => m.id), newPlayers: next.newPlayers, picks: [], round: saved.number });
+      setJustSaved({
+        kind: "round",
+        words,
+        undoName: `Round ${saved.number}`,
+        matchIds: (data.matches ?? []).map((m) => m.id),
+        newPlayers: next.newPlayers,
+        round: saved.number,
+      });
       afterSaving(next.event);
     });
   }
@@ -687,9 +710,13 @@ export default function EnterPage() {
 
   /** The Saved note's Undo: the Match, or the whole Round; none when the save didn't say which. */
   function undoFor(saved: JustSaved): (() => Promise<string | null>) | null {
-    if (saved.matchIds.length === 0) return null;
-    const { round: number, matchIds } = saved;
-    return number !== null ? () => undoRound(number, matchIds) : () => undoMatch(matchIds[0]!);
+    const { matchIds } = saved;
+    if (matchIds.length === 0) return null;
+    if (saved.kind === "round") {
+      const { round: number } = saved;
+      return () => undoRound(number, matchIds);
+    }
+    return () => undoMatch(matchIds[0]!);
   }
 
   function recordAnother() {
@@ -748,7 +775,9 @@ export default function EnterPage() {
   const oneTap = !padOpen && draft.scores[0] === null && draft.scores[1] === null;
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
-  const nextMatch = justSaved && justSaved.round === null && <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} />;
+  /** Next Match? after a Match is saved; null otherwise, as Steps shows its names in its place. */
+  const nextMatch =
+    justSaved?.kind === "match" ? <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} /> : null;
 
   /**
    * What's asked next, under Steps' summary line or under the court: a name, the score in one
@@ -912,6 +941,7 @@ export default function EnterPage() {
         {justSaved && (
           <SavedNote
             words={justSaved.words}
+            undoName={justSaved.undoName}
             newPlayers={justSaved.newPlayers}
             invites={!isGuest}
             onUndo={undoFor(justSaved)}
@@ -1015,10 +1045,14 @@ export default function EnterPage() {
         <div className="grid gap-3 px-3.5 pt-2 pb-3">
           {duplicate ? (
             <div className={`${warnBox} grid gap-3`}>
-              <p>{duplicate.text}</p>
-              <Link href={`/match/${duplicate.id}`} className="underline">
-                View existing match
-              </Link>
+              {duplicate.map((d) => (
+                <div key={d.id} className="grid gap-3">
+                  <p>{d.text}</p>
+                  <Link href={`/match/${d.id}`} className="underline">
+                    View existing match
+                  </Link>
+                </div>
+              ))}
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"

@@ -5,6 +5,7 @@ import { teamNames, type Draft, type Team } from "@/lib/enter/draft";
 import OneTapScore from "./OneTapScore";
 import ScorePad, { NumberPad } from "./ScorePad";
 import Sheet from "./Sheet";
+import { Question } from "./EnterLines";
 
 /**
  * A Round's court being scored (#154): "Court 3 · who won?", with the score in one tap for that
@@ -40,7 +41,7 @@ export default function CourtScoreSheet({
     <Sheet title={title} onClose={onClose}>
       {pad ? (
         <>
-          <p className="text-[17px] font-bold">What did {teamNames(court, team)} score?</p>
+          <Question text={`What did ${teamNames(court, team)} score?`} hint={null} onCourt />
           <ScorePad team={teamNames(court, team)} onScore={points} onOther={() => setOther(true)} />
         </>
       ) : (

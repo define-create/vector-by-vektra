@@ -21,12 +21,15 @@ export const noteGivesInvites = (newPlayers: NewPlayer[], invites: boolean) => i
  */
 export function SavedNote({
   words,
+  undoName,
   newPlayers,
   invites,
   onUndo,
 }: {
   /** What was saved: "Saved · " and the result from the Recorder's side (savedLine), or the Round. */
   words: string;
+  /** What Undo takes back, for screen readers: "Undo beat Lee & Sam 11–7", "Undo Round 1". */
+  undoName: string;
   newPlayers: NewPlayer[];
   invites: boolean;
   /** Takes back what was saved; null when the save didn't say which Matches. */
@@ -42,7 +45,7 @@ export function SavedNote({
           {onUndo && (
             <button
               type="button"
-              aria-label={`Undo ${words.replace(/^Saved · /, "")}`}
+              aria-label={`Undo ${undoName}`}
               disabled={undoing}
               onClick={() => undo()}
               className={`${textLink} -my-2 flex-none px-1 py-2 text-[16px] disabled:opacity-60`}

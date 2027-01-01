@@ -24,8 +24,8 @@ export default function CourtsView({ draft, filling, onSpot, onClearSlot, onChan
         glowing={fourIn && !scored}
         onSpot={onSpot}
         onClearSlot={onClearSlot}
-        onScore={null}
-        onChangeScore={onChangeScore}
+        ofRound={false}
+        onScoreTap={onChangeScore}
       />
       {scored && <ResultBelow draft={draft} />}
       {children}
@@ -40,10 +40,9 @@ const pillGlowing = "border-(--em-act-text) text-(--em-act-text) shadow-[0_0_0_5
 
 /**
  * One court lying across the phone, under "Court N": a Player's one court, 150px tall, or one of a
- * Round's courts, 80px (#154). The court glows while it's being scored. On a Round's court
- * (`onScore`), a dashed Score pill opens the court's sheet once its four are in, and so does its
- * score; on the one court, the pill glows while the score in one tap is under the court, and the
- * score brings it back.
+ * Round's courts, 80px (#154). The court glows while it's being scored. On a Round's court, a dashed
+ * Score pill opens the court's sheet once its four are in, and so does its score; on the one court,
+ * the pill glows while the score in one tap is under the court, and the score brings it back.
  */
 export function CourtAcross({
   draft,
@@ -53,8 +52,8 @@ export function CourtAcross({
   glowing,
   onSpot,
   onClearSlot,
-  onScore,
-  onChangeScore,
+  ofRound,
+  onScoreTap,
 }: {
   draft: Draft;
   number: number;
@@ -65,9 +64,10 @@ export function CourtAcross({
   glowing: boolean;
   onSpot: (slot: number) => void;
   onClearSlot: (slot: number) => void;
-  /** A Round's court: opens its sheet. Null for the one court. */
-  onScore: (() => void) | null;
-  onChangeScore: () => void;
+  /** One of a Round's courts, rather than a Player's one court. */
+  ofRound: boolean;
+  /** The Score pill of a Round's court, or any court's score, was tapped. */
+  onScoreTap: () => void;
 }) {
   const { fourIn, scored, won } = courtState(draft);
   const label = `Court ${number}`;
@@ -128,11 +128,11 @@ export function CourtAcross({
   const scorePill =
     fourIn &&
     !scored &&
-    (onScore ? (
+    (ofRound ? (
       <button
         type="button"
         aria-label={`Score ${label}`}
-        onClick={onScore}
+        onClick={onScoreTap}
         className={`${centred} inline-flex min-h-11 min-w-11 items-center justify-center rounded-full ${focus}`}
       >
         <span
@@ -153,7 +153,7 @@ export function CourtAcross({
       <p className="text-label text-(--em-sub)">{label}</p>
       <div
         data-testid="courts-court"
-        className={`relative flex ${onScore ? "h-20" : "h-[150px]"} overflow-hidden rounded-[14px] border-2 border-(--em-court-line) bg-(--em-court) ${
+        className={`relative flex ${ofRound ? "h-20" : "h-[150px]"} overflow-hidden rounded-[14px] border-2 border-(--em-court-line) bg-(--em-court) ${
           glowing ? "shadow-[0_0_0_4px_var(--em-glow)]" : ""
         }`}
       >
@@ -173,7 +173,7 @@ export function CourtAcross({
           <button
             type="button"
             aria-label={scoreLabel(draft)}
-            onClick={onScore ?? onChangeScore}
+            onClick={onScoreTap}
             className={`${centred} inline-flex min-h-11 min-w-11 items-center justify-center rounded-full ${focus}`}
           >
             <span className={`${pillShape} border-(--em-court-line) px-3 text-[18px] font-extrabold whitespace-nowrap`}>
