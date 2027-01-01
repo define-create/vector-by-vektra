@@ -3,6 +3,7 @@
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
  * - light or dark, and the layout picked (#147), until changed;
+ * - a Round's number of courts on Courts (#154), for each Event, for the Club Day;
  * - whether this phone's Guest was offered to add an email (#63), and, as a
  *   Club's Admin, asked on sharing its link and on Home (#84).
  *
@@ -22,6 +23,7 @@ const EVENT_KEY = "vector.enter.event";
 const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
+const COURTS_KEY = "vector.enter.courts";
 const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
 const SLIDES_SEEN_KEY = "vector.enter.slidesSeen";
 const ADMIN_EMAIL_ASKED_KEY = { home: "vector.home.adminEmailAsked.", share: "vector.joinLink.adminEmailAsked." };
@@ -106,6 +108,21 @@ export function loadLayout(): Layout | null {
 
 export function saveLayout(layout: Layout) {
   write(LAYOUT_KEY, layout);
+}
+
+/** Each Event's number of courts, keyed by its name ("" for No Event). */
+type CourtCounts = Record<string, number>;
+const isCourtCounts = (v: unknown): v is CourtCounts =>
+  typeof v === "object" && v !== null && Object.values(v).every((n) => Number.isInteger(n) && n >= 1);
+const courtsKey = (event: string | null) => event ?? "";
+
+/** The number of courts chosen today for a Round under this Event, or undefined when none was (#154). */
+export function loadCourtCount(event: string | null, now = new Date()): number | undefined {
+  return readForToday(COURTS_KEY, now, isCourtCounts)?.[courtsKey(event)];
+}
+
+export function saveCourtCount(event: string | null, count: number, now = new Date()) {
+  writeForToday(COURTS_KEY, { ...readForToday(COURTS_KEY, now, isCourtCounts), [courtsKey(event)]: count }, now);
 }
 
 /** Whether a Guest on this phone was already offered to add an email, after its first Match (#63). */

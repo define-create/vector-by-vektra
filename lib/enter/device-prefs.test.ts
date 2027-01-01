@@ -3,10 +3,12 @@
  */
 
 import {
+  loadCourtCount,
   loadEvent,
   loadLayout,
   loadRecordingFor,
   loadScheme,
+  saveCourtCount,
   saveEvent,
   saveLayout,
   saveRecordingFor,
@@ -77,5 +79,24 @@ describe("the layout", () => {
   it("reads a layout it doesn't know as no pick", () => {
     window.localStorage.setItem("vector.enter.layout", "sideways");
     expect(loadLayout()).toBeNull();
+  });
+});
+
+describe("a Round's number of courts (#154)", () => {
+  it("is kept for its Event for the rest of the Club Day, each Event its own", () => {
+    saveCourtCount("Sat Social", 3, MORNING);
+    saveCourtCount("Tuesday Ladder", 2, MORNING);
+    saveCourtCount(null, 1, MORNING);
+    expect(loadCourtCount("Sat Social", LATE)).toBe(3);
+    expect(loadCourtCount("Tuesday Ladder", LATE)).toBe(2);
+    expect(loadCourtCount(null, LATE)).toBe(1);
+  });
+
+  it("is undefined for an Event with none kept, on the next Club Day, or when what's stored can't be read", () => {
+    saveCourtCount("Sat Social", 3, MORNING);
+    expect(loadCourtCount("Spring Open", LATE)).toBeUndefined();
+    expect(loadCourtCount("Sat Social", NEXT_DAY)).toBeUndefined();
+    window.localStorage.setItem("vector.enter.courts", "{not json");
+    expect(loadCourtCount("Sat Social", LATE)).toBeUndefined();
   });
 });

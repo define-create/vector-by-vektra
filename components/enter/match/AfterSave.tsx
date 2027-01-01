@@ -7,44 +7,44 @@ import { ArrowsExchangeIcon, CircleCheckIcon, RepeatIcon, UserPlusIcon, type Vec
 import { useUndo } from "./useUndo";
 import { errorBox, filled, focus, textLink } from "./ui";
 
-// After a save in Steps or Tray (#150) there's no Saved screen: the entry screen stays, with the
-// Saved note and Next Match? at its top, and Other Players as its main button.
+// After a save (#150) there's no Saved screen: the entry screen stays, with the Saved note and Next
+// Match? at its top, and Other Players as its main button; after a Round (#154), the note and the
+// next Round.
 
 /** Whether the Saved note gives Invites: a line for each new Player, unless a Guest saved it. */
 export const noteGivesInvites = (newPlayers: NewPlayer[], invites: boolean) => invites && newPlayers.length > 0;
 
 /**
- * "Saved · beat Lee & Sam 11–7" with Undo. A line for each Player new to Vector offers their Invite,
- * unless `invites` is off (a Guest can't make one). Screen readers hear it from SavedStatus.
+ * "Saved · beat Lee & Sam 11–7", or after a Round "Round 1 saved · 3 Matches" (#154), with Undo. A
+ * line for each Player new to Vector offers their Invite, unless `invites` is off (a Guest can't make
+ * one). Screen readers hear it from SavedStatus.
  */
 export function SavedNote({
-  matchId,
-  line,
+  words,
   newPlayers,
   invites,
   onUndo,
 }: {
-  /** The saved Match, for Undo; null when the save didn't say which. */
-  matchId: string | null;
-  /** The result, from the Recorder's side (savedLine). */
-  line: string;
+  /** What was saved: "Saved · " and the result from the Recorder's side (savedLine), or the Round. */
+  words: string;
   newPlayers: NewPlayer[];
   invites: boolean;
-  onUndo: (matchId: string) => Promise<string | null>;
+  /** Takes back what was saved; null when the save didn't say which Matches. */
+  onUndo: (() => Promise<string | null>) | null;
 }) {
-  const { undoing, undoError, undo } = useUndo(onUndo);
+  const { undoing, undoError, undo } = useUndo<void>(async () => (onUndo ? onUndo() : null));
   return (
     <>
       <div data-testid="saved-note" className="flex-none rounded-2xl border-2 border-(--em-act) px-3 py-2.5">
         <div className="flex items-center gap-2.5">
           <CircleCheckIcon size={22} className="flex-none text-(--em-act-text)" />
-          <span className="min-w-0 flex-1 truncate text-[16px] font-bold">Saved · {line}</span>
-          {matchId && (
+          <span className="min-w-0 flex-1 truncate text-[16px] font-bold">{words}</span>
+          {onUndo && (
             <button
               type="button"
-              aria-label={`Undo ${line}`}
+              aria-label={`Undo ${words.replace(/^Saved · /, "")}`}
               disabled={undoing}
-              onClick={() => undo(matchId)}
+              onClick={() => undo()}
               className={`${textLink} -my-2 flex-none px-1 py-2 text-[16px] disabled:opacity-60`}
             >
               Undo
@@ -81,10 +81,10 @@ export function SavedNote({
  * What screen readers hear as the Saved note appears: a status line that is there before the save,
  * since one added with its words already in it isn't always read out.
  */
-export function SavedStatus({ line }: { line: string | null }) {
+export function SavedStatus({ words }: { words: string | null }) {
   return (
     <p role="status" className="sr-only">
-      {line === null ? "" : `Saved · ${line}`}
+      {words ?? ""}
     </p>
   );
 }

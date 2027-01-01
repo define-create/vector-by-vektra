@@ -33,7 +33,29 @@ import {
   type Team,
 } from "@/lib/enter/draft";
 import {
+  allScored,
+  blankRound,
+  clearSpot,
+  fillSpot,
+  glowingSpot,
+  isOnRound,
+  isUntouched,
+  nextRound,
+  roundFromUndone,
+  roundSavedLine,
+  saveRoundLabel,
+  scoreCourt,
+  scoredCount,
+  startingCourts,
+  switchRoundRecordingFor,
+  toRoundBatch,
+  withCourtCount,
+  type Round,
+  type Spot,
+} from "@/lib/enter/round";
+import {
   forgetEvent,
+  loadCourtCount,
   loadEvent,
   noteAddEmailOffered,
   noteSlidesSeen,
@@ -42,6 +64,7 @@ import {
   loadLayout,
   loadRecordingFor,
   loadScheme,
+  saveCourtCount,
   saveEvent,
   saveLayout,
   saveRecordingFor,
@@ -68,6 +91,8 @@ import TrayView from "@/components/enter/match/TrayView";
 import CourtView from "@/components/enter/match/CourtView";
 import BaselineView from "@/components/enter/match/BaselineView";
 import CourtsView from "@/components/enter/match/CourtsView";
+import CourtsRound from "@/components/enter/match/CourtsRound";
+import CourtScoreSheet from "@/components/enter/match/CourtScoreSheet";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
 import FirstSlides, { slidesTitleFor } from "@/components/enter/match/FirstSlides";
@@ -96,10 +121,12 @@ import {
 // Steps, one question per screen under a summary line that builds the Match;
 // Tray, the Match card on top with names and scores in a bottom panel; or
 // Court, the Match on a court from above (#151); or Baseline, the same court
-// seen from your baseline (#152). Then the finished Match as two large blocks,
-// or in Court and Baseline, on the court. It saves through POST /api/matches
-// as a batch of one, and the screen stays, with the Saved note and the next
-// Match in one tap at its top (#150); a few cases still show Saved.
+// seen from your baseline (#152); or Courts, lying across the phone (#153).
+// Then the finished Match as two large blocks, or in the court layouts, on the
+// court. It saves through POST /api/matches as a batch of one, and the screen
+// stays, with the Saved note and the next Match in one tap at its top (#150); a
+// few cases still show Saved. On Courts, a Scorekeeper or Admin gets every
+// court of a Round instead, saved together as one batch (#154).
 //
 // Or Type (#41): a whole round typed, one Match per line, read into Match cards
 // that are checked and submitted together.
@@ -110,7 +137,6 @@ interface Saved extends SavedBatch {
   typed: boolean;
 }
 
-/** A Match just saved in Steps or Tray, for the Saved note and Next Match? (#150). */
 /** Court, Baseline and Courts: the same steps on a court drawn from above, from your baseline or across the phone. */
 const COURT_DRAWINGS: Partial<Record<Layout, ComponentType<CourtDrawingProps>>> = {
   court: CourtView,
@@ -118,12 +144,31 @@ const COURT_DRAWINGS: Partial<Record<Layout, ComponentType<CourtDrawingProps>>> 
   courts: CourtsView,
 };
 
+/** A Match, or a Round, just saved: for the Saved note, and after a Match, Next Match? (#150, #154). */
 interface JustSaved {
-  /** For Undo; null when the save didn't say which. */
-  matchId: string | null;
-  line: string;
+  /** The Saved note's words. */
+  words: string;
+  /** For Undo; empty when the save didn't say which. */
+  matchIds: string[];
   newPlayers: NewPlayer[];
+  /** Next Match?'s quick picks; none after a Round, as the next Round is on the screen. */
   picks: NextPick[];
+  /** After a Round, its number, to put it back on Undo; null after a Match. */
+  round: number | null;
+}
+
+/** What POST /api/matches answers (app/api/matches/route.ts). */
+interface BatchAnswer {
+  error?: string;
+  message?: string;
+  duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
+  event?: string | null;
+  eventMatchesToday?: number | null;
+  newPlayers?: NewPlayer[];
+  clubStarted?: StartedClub | null;
+  matchesToRating?: number;
+  recorderFirstMatch?: boolean;
+  matches?: { id: string }[];
 }
 
 export default function EnterPage() {
@@ -166,6 +211,12 @@ export default function EnterPage() {
   const [padOpen, setPadOpen] = useState(false);
   /** The Court's empty spot tapped last, or the name cleared last, until it's filled (#151). */
   const [spotFocus, setSpotFocus] = useState<number | null>(null);
+  /** A Scorekeeper's or Admin's Round on Courts (#154): null until the Roster says how many courts. */
+  const [round, setRound] = useState<Round | null>(null);
+  /** The Round's empty spot tapped last, or the name cleared last, until it's filled. */
+  const [roundSpot, setRoundSpot] = useState<Spot | null>(null);
+  /** The Round's court whose score sheet is open. */
+  const [scoringCourt, setScoringCourt] = useState<number | null>(null);
 
   const [view, setView] = useState<"entry" | "type" | "review" | "saved">("entry");
   /** The round as typed: kept until it's submitted, so a bad reading can be tried again. */
@@ -201,10 +252,17 @@ export default function EnterPage() {
   const CourtDrawing = layout ? COURT_DRAWINGS[layout] : undefined;
   const onCourt = CourtDrawing !== undefined;
   /**
-   * Courts' court is small enough to stay on screen after a save, above the next Match (#153), but
-   * not with the Recording for line or an Invite in the Saved note too: then it waits, as on Court.
+   * Courts' one court is small enough to stay on screen after a save, above the next Match (#153),
+   * but not with an Invite in the Saved note too: then it waits, as on Court. A Scorekeeper or Admin,
+   * who has the Recording for line, gets every court of a Round instead (#154).
    */
-  const courtStays = layout === "courts" && !canRecordForOthers && !(justSaved && noteGivesInvites(justSaved.newPlayers, !isGuest));
+  const courtStays = layout === "courts" && !(justSaved && noteGivesInvites(justSaved.newPlayers, !isGuest));
+  /** On Courts, a Club's Scorekeepers and Admins get every court of a Round (#154). */
+  const roundMode = layout === "courts" && canRecordForOthers;
+  const activeRound = roundMode ? round : null;
+  const roundGlow = activeRound ? glowingSpot(activeRound, roundSpot) : null;
+  /** The Players on the Event's Roster: undefined until known, null with No Event. */
+  const rosterSize = event === undefined ? undefined : event === null ? null : roster?.length;
 
   // ---------------------------------------------------------------------------
   // Loading
@@ -225,6 +283,20 @@ export default function EnterPage() {
     if (kept) setDraft((d) => switchRecordingFor(d, kept, myName));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recent === null, canRecordForOthers]);
+
+  // A Round starts once the Roster says how many courts: Players ÷ 4, or the number kept for the
+  // Event. While nobody is on its courts, it follows the Event and its Roster.
+  useEffect(() => {
+    if (!roundMode || event === undefined || rosterSize === undefined) return;
+    const count = loadCourtCount(event) ?? startingCourts(rosterSize);
+    setRound((r) => (!r ? blankRound(1, count, recordingFor, myName) : isUntouched(r) ? withCourtCount(r, count) : r));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roundMode, event, rosterSize]);
+
+  // With Me you're on Court 1 of the Round, with Others on no court; your name arrives with the session.
+  useEffect(() => {
+    setRound((r) => r && switchRoundRecordingFor(r, recordingFor, myName));
+  }, [recordingFor, myName]);
 
   // The Recorder's name arrives with the session.
   useEffect(() => {
@@ -312,6 +384,7 @@ export default function EnterPage() {
     change((d) => switchRecordingFor(d, next, myName));
     setJustSaved(null); // the next Match starts, for the new setting
     setSpotFocus(null);
+    setRoundSpot(null);
   }
 
   function flipScheme() {
@@ -362,108 +435,192 @@ export default function EnterPage() {
    * Answers why it couldn't be undone, for the sheet to say.
    */
   async function undoMatch(matchId: string): Promise<string | null> {
-    const FAILED = "This Match couldn't be undone. It's still saved.";
+    const undone = await postUndo([matchId], "This Match couldn't be undone. It's still saved.");
+    if (typeof undone === "string") return undone;
+    if (activeRound) {
+      // On a Round, it comes back on Court 1, with as many courts as before.
+      changeRound((r) => withCourtCount(roundFromUndone(r.number, [matchId], undone, myName) ?? r, r.courts.length));
+      setRoundSpot(null);
+    } else {
+      startNext(draftFromSaved(undone.find((m) => m.id === matchId)!, myName));
+    }
+    setSheet(null);
+    return null;
+  }
+
+  /** Undo in the Saved note after a Round (#154): every Match in it at once, and the Round back on the screen. */
+  async function undoRound(number: number, matchIds: string[]): Promise<string | null> {
+    const undone = await postUndo(matchIds, "This Round couldn't be undone. It's still saved.");
+    if (typeof undone === "string") return undone;
+    changeRound((r) => roundFromUndone(number, matchIds, undone, myName) ?? r);
+    setRoundSpot(null);
+    setScoringCourt(null);
+    return null;
+  }
+
+  /** Undo (#149): the Matches made Void and off Today's list, or why they couldn't be (`failed` and the reason). */
+  async function postUndo(matchIds: string[], failed: string): Promise<UndoneMatch[] | string> {
     try {
       const res = await fetch("/api/matches/undo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ matchIds: [matchId] }),
+        body: JSON.stringify({ matchIds }),
       });
       const data = (await res.json().catch(() => ({}))) as { matches?: UndoneMatch[]; message?: string };
-      const undone = data.matches?.find((m) => m.id === matchId);
-      if (!res.ok || !undone) return data.message ? `${FAILED} ${data.message}` : FAILED;
-      dropFromToday([matchId]);
-      startNext(draftFromSaved(undone, myName));
-      setSheet(null);
-      return null;
+      const undone = data.matches ?? [];
+      if (!res.ok || !matchIds.every((id) => undone.some((m) => m.id === id))) {
+        return data.message ? `${failed} ${data.message}` : failed;
+      }
+      dropFromToday(matchIds);
+      return undone;
     } catch {
-      return FAILED;
+      return failed;
     }
   }
 
-  /** A name picked: on a court into the glowing spot, otherwise into the first empty slot. */
+  /** Any change to the Round drops a duplicate warning or error about it, and the Saved note. */
+  function changeRound(next: (r: Round) => Round) {
+    setRound((r) => r && next(r));
+    setDuplicate(null);
+    setSubmitError(null);
+    setJustSaved(null);
+  }
+
+  /** − or +: the phone keeps the number of courts for the Event (#154). */
+  function setCourts(count: number) {
+    const n = Math.max(1, count);
+    if (event !== undefined) saveCourtCount(event, n);
+    changeRound((r) => withCourtCount(r, n));
+  }
+
+  /** A name on a Round's court was tapped: its spot clears, and glows. */
+  function clearRoundSpot(spot: Spot) {
+    changeRound((r) => clearSpot(r, spot));
+    setRoundSpot(spot);
+  }
+
+  function scoreRoundCourt(scores: [number, number]) {
+    if (scoringCourt === null) return;
+    const court = scoringCourt;
+    changeRound((r) => scoreCourt(r, court, scores));
+    setScoringCourt(null);
+  }
+
+  /** A name picked: on a court into the glowing spot, on a Round into its glowing spot, otherwise into the first empty slot. */
   function pick(player: DraftPlayer) {
-    change((d) => (onCourt ? fillSlot(d, targetSlot(d, spotFocus), player) : fillNext(d, player)));
-    setSpotFocus(null);
+    if (activeRound) {
+      if (roundGlow) changeRound((r) => fillSpot(r, roundGlow, player));
+      setRoundSpot(null);
+    } else {
+      change((d) => (onCourt ? fillSlot(d, targetSlot(d, spotFocus), player) : fillNext(d, player)));
+      setSpotFocus(null);
+    }
     setSheet(null);
   }
 
   const isTaken = useCallback(
-    (id: string) => draft.slots.some((p) => p?.kind === "player" && p.id === id),
-    [draft],
+    (id: string) => (activeRound ? isOnRound(activeRound, id) : draft.slots.some((p) => p?.kind === "player" && p.id === id)),
+    [draft, activeRound],
   );
 
   // ---------------------------------------------------------------------------
   // Submit
   // ---------------------------------------------------------------------------
 
-  async function submit(keep = false) {
-    if (submitting || event === undefined || !isFinished(draft) || winner(draft) === "tie") return;
+  /** Saving: the button is off, and a dropped connection says so. */
+  async function saving(work: () => Promise<void>) {
     setSubmitting(true);
     setSubmitError(null);
     setDuplicate(null);
-
     try {
-      const res = await fetch("/api/matches", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ event, timeZone: deviceTimeZone(), matches: [toBatchMatch(draft, keep)] }),
-      });
-      const data = (await res.json()) as {
-        error?: string;
-        message?: string;
-        duplicates?: { index: number; existing?: EarlierMatchSummary & { id: string } }[];
-        event?: string | null;
-        eventMatchesToday?: number | null;
-        newPlayers?: NewPlayer[];
-        clubStarted?: StartedClub | null;
-        matchesToRating?: number;
-        recorderFirstMatch?: boolean;
-        matches?: { id: string }[];
-      };
+      await work();
+    } catch {
+      setSubmitError("Network error — please try again");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
-      const existing = data.duplicates?.[0]?.existing;
-      if (res.status === 409 && existing) {
-        setDuplicate({ id: existing.id, text: duplicateWarningText(existing) });
-        return;
-      }
-      if (!res.ok) {
-        setSubmitError(data.message ?? data.error ?? "Something went wrong");
-        setLimitHit(data.error === "guest_limit");
-        return;
-      }
+  /**
+   * Sends a batch to POST /api/matches. Answers what the save said, or null when it was refused: a
+   * probable duplicate shows in the warning box, named for its court on a Round (`whereIs`), and
+   * anything else as an error.
+   */
+  async function postBatch(matches: ReturnType<typeof toBatchMatch>[], whereIs: (index: number) => string) {
+    const res = await fetch("/api/matches", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event, timeZone: deviceTimeZone(), matches }),
+    });
+    const data = (await res.json()) as BatchAnswer;
+    const found = data.duplicates?.[0];
+    if (res.status === 409 && found?.existing) {
+      setDuplicate({ id: found.existing.id, text: whereIs(found.index) + duplicateWarningText(found.existing) });
+      return null;
+    }
+    if (!res.ok) {
+      setSubmitError(data.message ?? data.error ?? "Something went wrong");
+      setLimitHit(data.error === "guest_limit");
+      return null;
+    }
+    return data;
+  }
 
-      // The server answers with an existing Event's own spelling.
-      const savedEvent = data.event === undefined ? event : data.event;
-      const newPlayers = data.newPlayers ?? [];
-      const next: Saved = {
-        line: resultLine(draft) ?? "",
-        event: savedEvent,
-        matchesToday: data.eventMatchesToday ?? null,
-        newPlayers,
-        clubStarted: data.clubStarted ?? null,
-        others: othersIn([draft]),
-        matchesToRating: data.matchesToRating ?? 0,
-        slidesTitle: slidesTitleFor(1, data.recorderFirstMatch === true),
-        typed: false,
-      };
+  /** What Saved shows, from the save's answer; the server answers with an existing Event's own spelling. */
+  function savedFrom(data: BatchAnswer, line: string, drafts: Draft[]): Saved {
+    return {
+      line,
+      event: data.event === undefined ? (event ?? null) : data.event,
+      matchesToday: data.eventMatchesToday ?? null,
+      newPlayers: data.newPlayers ?? [],
+      clubStarted: data.clubStarted ?? null,
+      others: othersIn(drafts),
+      matchesToRating: data.matchesToRating ?? 0,
+      slidesTitle: slidesTitleFor(drafts.length, data.recorderFirstMatch === true),
+      typed: false,
+    };
+  }
+
+  async function submit(keep = false) {
+    if (submitting || event === undefined || !isFinished(draft) || winner(draft) === "tie") return;
+    await saving(async () => {
+      const data = await postBatch([toBatchMatch(draft, keep)], () => "");
+      if (!data) return;
+      const next = savedFrom(data, resultLine(draft) ?? "", [draft]);
       if (keepsSavedScreen(next)) {
         showSaved(next);
         return;
       }
       startNext(blankDraft(recordingFor, myName));
       setJustSaved({
-        matchId: data.matches?.[0]?.id ?? null,
-        line: savedLine(draft) ?? "",
-        newPlayers,
-        picks: nextPicks(draft, newPlayers),
+        words: `Saved · ${savedLine(draft) ?? ""}`,
+        matchIds: (data.matches ?? []).slice(0, 1).map((m) => m.id),
+        newPlayers: next.newPlayers,
+        picks: nextPicks(draft, next.newPlayers),
+        round: null,
       });
-      afterSaving(savedEvent);
-    } catch {
-      setSubmitError("Network error — please try again");
-    } finally {
-      setSubmitting(false);
-    }
+      afterSaving(next.event);
+    });
+  }
+
+  /** Save Round 1 · 3 Matches (#154): every court's Match together, then the next Round, empty. */
+  async function submitRound(keep = false) {
+    const saved = activeRound;
+    if (submitting || event === undefined || !saved || !allScored(saved)) return;
+    await saving(async () => {
+      const data = await postBatch(toRoundBatch(saved, keep), (index) => `Court ${index + 1} · `);
+      if (!data) return;
+      const words = roundSavedLine(saved);
+      const next = savedFrom(data, words, saved.courts);
+      setRound(nextRound(saved, recordingFor, myName));
+      setRoundSpot(null);
+      if (keepsSavedScreen(next)) {
+        showSaved(next);
+        return;
+      }
+      setJustSaved({ words, matchIds: (data.matches ?? []).map((m) => m.id), newPlayers: next.newPlayers, picks: [], round: saved.number });
+      afterSaving(next.event);
+    });
   }
 
   /**
@@ -528,6 +685,13 @@ export default function EnterPage() {
     setSpotFocus(slot);
   }
 
+  /** The Saved note's Undo: the Match, or the whole Round; none when the save didn't say which. */
+  function undoFor(saved: JustSaved): (() => Promise<string | null>) | null {
+    if (saved.matchIds.length === 0) return null;
+    const { round: number, matchIds } = saved;
+    return number !== null ? () => undoRound(number, matchIds) : () => undoMatch(matchIds[0]!);
+  }
+
   function recordAnother() {
     setSaved(null);
     setOfferEmail(false);
@@ -584,7 +748,7 @@ export default function EnterPage() {
   const oneTap = !padOpen && draft.scores[0] === null && draft.scores[1] === null;
   const finished = isFinished(draft);
   const tie = winner(draft) === "tie";
-  const nextMatch = justSaved && <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} />;
+  const nextMatch = justSaved && justSaved.round === null && <NextMatch picks={justSaved.picks} onPick={(p) => startNext(p.draft)} />;
 
   /**
    * What's asked next, under Steps' summary line or under the court: a name, the score in one
@@ -744,18 +908,32 @@ export default function EnterPage() {
           onScheme={flipScheme}
         />
         {canRecordForOthers && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
-        <SavedStatus line={justSaved?.line ?? null} />
+        <SavedStatus words={justSaved?.words ?? null} />
         {justSaved && (
           <SavedNote
-            matchId={justSaved.matchId}
-            line={justSaved.line}
+            words={justSaved.words}
             newPlayers={justSaved.newPlayers}
             invites={!isGuest}
-            onUndo={undoMatch}
+            onUndo={undoFor(justSaved)}
           />
         )}
 
-        {CourtDrawing ? (
+        {roundMode ? (
+          activeRound && (
+            <CourtsRound
+              round={activeRound}
+              glowing={roundGlow}
+              scoring={scoringCourt}
+              pool={pool}
+              onCourts={setCourts}
+              onSpot={setRoundSpot}
+              onClearSpot={clearRoundSpot}
+              onScore={setScoringCourt}
+              onPick={pick}
+              onFind={() => setSheet("search")}
+            />
+          )
+        ) : CourtDrawing ? (
           // After a save, the empty court waits for the next Match, so the note, the picks and the button
           // fit; Courts' court stays, nothing glowing, and a tapped empty spot starts the next Match there.
           nextMatch && !courtStays ? (
@@ -809,7 +987,12 @@ export default function EnterPage() {
     );
   }
 
-  const showFooter = prefsLoaded && view === "entry" && (finished || firstMatch || justSaved !== null);
+  /** The Round's footer: once every spot is filled or a court is scored, how many are scored, then Save. */
+  const roundScored = activeRound ? scoredCount(activeRound) : 0;
+  const roundReady = activeRound !== null && (roundGlow === null || roundScored > 0);
+  const showFooter =
+    prefsLoaded && view === "entry" && (activeRound ? roundReady : finished || firstMatch || justSaved !== null);
+  const save = activeRound ? submitRound : submit;
 
   return (
     <div className="enter-screen flex h-full flex-col bg-(--em-bg) pb-tab-rise text-(--em-ink)" data-scheme={scheme}>
@@ -847,7 +1030,7 @@ export default function EnterPage() {
                 <button
                   type="button"
                   className="rounded-xl bg-(--em-warn-ink) py-2.5 font-bold text-(--em-warn)"
-                  onClick={() => submit(true)}
+                  onClick={() => save(true)}
                 >
                   Save anyway
                 </button>
@@ -865,7 +1048,26 @@ export default function EnterPage() {
               )}
             </>
           ) : null}
-          {justSaved ? (
+          {activeRound ? (
+            allScored(activeRound) ? (
+              <>
+                <p className="text-center text-[15px] text-(--em-sub)">Tap a court to change its score or its Players.</p>
+                {duplicate || submitting || event === undefined ? (
+                  <button type="button" className={offButton} disabled>
+                    {submitting ? "Saving…" : saveRoundLabel(activeRound)}
+                  </button>
+                ) : (
+                  <button type="button" className={primaryButton} onClick={() => submitRound()}>
+                    {saveRoundLabel(activeRound)}
+                  </button>
+                )}
+              </>
+            ) : (
+              <p className="text-center text-[15px] font-semibold text-(--em-sub)">
+                {roundScored} of {activeRound.courts.length} courts scored
+              </p>
+            )
+          ) : justSaved ? (
             <button type="button" className={primaryButton} onClick={() => startNext(blankDraft(recordingFor, myName))}>
               Other Players
             </button>
@@ -911,6 +1113,15 @@ export default function EnterPage() {
         <TodaySheet event={event} matches={todayList} timeZone={clubTimeZone} onUndo={undoMatch} onClose={() => setSheet(null)} />
       )}
       {sheet === "layout" && layout && <LayoutSheet layout={layout} onPick={chooseLayout} onClose={() => setSheet(null)} />}
+      {activeRound && scoringCourt !== null && activeRound.courts[scoringCourt] && (
+        <CourtScoreSheet
+          key={scoringCourt}
+          court={activeRound.courts[scoringCourt]}
+          number={scoringCourt + 1}
+          onScore={scoreRoundCourt}
+          onClose={() => setScoringCourt(null)}
+        />
+      )}
       {sheet === "search" && (
         <PlayerSearchSheet
           isTaken={isTaken}
