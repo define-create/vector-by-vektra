@@ -100,6 +100,28 @@ export function elementsIn(file: string): ScreenElement[] {
   return found;
 }
 
+/** A letter size written outside classes: as written ("fontSize: 10", "Wordmark size={12}"), in px, and its "file:line". */
+export type WrittenSize = { written: string; px: number; where: string };
+
+/** Every letter size written as a number outside classes: an inline fontSize, or the Wordmark's size. */
+export function sizesWritten(file: string): WrittenSize[] {
+  const { source, whereOf } = parse(file);
+  const found: WrittenSize[] = [];
+  const visit = (node: ts.Node) => {
+    if (ts.isPropertyAssignment(node) && node.name.getText() === "fontSize" && ts.isNumericLiteral(node.initializer)) {
+      found.push({ written: `fontSize: ${node.initializer.text}`, px: Number(node.initializer.text), where: whereOf(node) });
+    }
+    if ((ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === "Wordmark") {
+      const size = node.attributes.properties.filter(ts.isJsxAttribute).find((a) => a.name.getText() === "size")?.initializer;
+      const value = size && ts.isJsxExpression(size) && size.expression && ts.isNumericLiteral(size.expression) ? size.expression.text : undefined;
+      if (value) found.push({ written: `Wordmark size={${value}}`, px: Number(value), where: whereOf(node) });
+    }
+    node.forEachChild(visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** A class written in a file: without its variants (sm:, disabled:), as written, and its "file:line". */
 export type WrittenClass = { cls: string; written: string; where: string };
 
