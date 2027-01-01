@@ -505,6 +505,8 @@ These styles are new or changed from before:
   - the Rating chart's dates and Ratings: 11px zinc-500 before, 13px zinc-400 now; the grid and the line stay, as they're marks;
   - the Example tag on a New Player's Match Statistics: a 10px amber capitals pill before, a Warning status tag now;
   - Enter Match's "new" after a name, the W or L on a Match card, the amber tag on a row and the count on Today's Matches: 12px before, 13px now, in the same weights and colours;
+  - a Player who opted out of projections, in Matchup's Player search: the row at 40% opacity before; all zinc-400 now, dimmer than a Player who can be picked but readable, with "Opted out of projections" under the name;
+  - the score boxes' "0" on Edit a Match: zinc-600 before, zinc-400 now, as in every field;
   - section headings on Stats › Events, Matchup, Edit a Match and Set up: 14px spaced capitals in zinc-500, or 12px, before; the Label style now. Dates, ranks, scores and hints in those screens go from zinc-500 to zinc-400.
 - **A Match's page:**
   - before: a "← Back" link, the date and Event in Caption, a card for each Team (the winners with an emerald edge and "Win"), a Scores card with a line a Game, and "Entered by", with no tab bar;

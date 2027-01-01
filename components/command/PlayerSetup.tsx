@@ -40,7 +40,6 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 const card = "card flex flex-col gap-3";
-const label = "text-label text-meta";
 const body = "text-sm text-zinc-400 leading-relaxed";
 
 // ---------------------------------------------------------------------------
@@ -61,7 +60,7 @@ function UnverifiedState({ userEmail }: { userEmail?: string }) {
       </div>
 
       <div className={card}>
-        <p className={label}>Verify Your Email</p>
+        <p className="text-label text-meta">Verify Your Email</p>
         {userEmail ? (
           <>
             <p className={body}>

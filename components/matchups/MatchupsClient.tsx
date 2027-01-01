@@ -185,7 +185,7 @@ export default function MatchupsClient({
           <h1 className="text-3xl font-bold text-zinc-50">Matchup Projection</h1>
           <MetricInfoSheet metric={TERM_INFO.projection} />
         </div>
-        <p className="text-sm text-meta">Pick four players to see the win probability and fair-line favorite.</p>
+        <p className="text-small text-meta">Pick four players to see the win probability and fair-line favorite.</p>
       </div>
 
       {/* "Analyze any four players": for everyone since #88 */}

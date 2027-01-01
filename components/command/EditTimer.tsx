@@ -42,11 +42,11 @@ export default function EditTimer({ expiresAt }: EditTimerProps) {
 
   if (label === "Locked") {
     return (
-      <span className="text-sm font-medium text-meta">Locked</span>
+      <span className="text-small font-medium text-meta">Locked</span>
     );
   }
 
   return (
-    <span className="text-sm font-medium text-amber-400">{label}</span>
+    <span className="text-small font-medium text-amber-400">{label}</span>
   );
 }

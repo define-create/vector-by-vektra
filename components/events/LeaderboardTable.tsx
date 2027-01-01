@@ -19,7 +19,7 @@ export function LeaderboardTable({ players, hideLabel = false }: LeaderboardTabl
           {players.map((player) => (
             <ListRow key={player.id}>
               {/* Rank — "T2" when tied */}
-              <span className="text-sm tabular-nums text-meta w-8 shrink-0 text-right">
+              <span className="text-small tabular-nums text-meta w-8 shrink-0 text-right">
                 {player.tied ? `T${player.rank}` : player.rank}
               </span>
 

@@ -271,12 +271,13 @@ export default function PlayerSelector({
               results.map((p) =>
                 p.optOutPredictions ? (
                   <li key={p.id}>
-                    <div className="flex w-full items-center justify-between px-4 py-2 opacity-40 cursor-not-allowed">
+                    {/* Can't be picked: all zinc-400, dimmer than a pickable row, yet readable (#123). */}
+                    <div className="flex w-full items-center justify-between px-4 py-2 cursor-not-allowed">
                       <span className="flex flex-col">
-                        <span className="text-base text-zinc-400">{p.displayName}</span>
+                        <span className="text-base text-meta">{p.displayName}</span>
                         <span className="text-caption text-meta">Opted out of projections</span>
                       </span>
-                      <span className="text-sm text-meta">{Math.round(p.rating)}</span>
+                      <span className="text-small text-meta">{Math.round(p.rating)}</span>
                     </div>
                   </li>
                 ) : (
@@ -292,7 +293,7 @@ export default function PlayerSelector({
                           {p.matchCount > 0 ? `${p.matchCount} matches` : "No matches yet"}
                         </span>
                       </span>
-                      <span className="text-sm text-meta">{Math.round(p.rating)}</span>
+                      <span className="text-small text-meta">{Math.round(p.rating)}</span>
                     </button>
                   </li>
                 )
@@ -330,7 +331,7 @@ export default function PlayerSelector({
           <button
             type="button"
             onClick={handleConfirmNew}
-            className="self-start text-caption text-zinc-400 underline underline-offset-2 hover:text-zinc-200"
+            className="self-start text-caption text-meta underline underline-offset-2 hover:text-zinc-200"
           >
             No, this is a new player
           </button>

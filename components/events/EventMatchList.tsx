@@ -21,7 +21,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
           {matches.map((m) => (
             <ListRow key={m.id}>
               {/* Date */}
-              <span className="text-sm text-meta tabular-nums shrink-0">
+              <span className="text-small text-meta tabular-nums shrink-0">
                 {formatDate(m.matchDate)}
               </span>
 
@@ -48,7 +48,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
               </span>
 
               {/* Score */}
-              <span className="text-sm text-meta tabular-nums shrink-0">{m.score}</span>
+              <span className="text-small text-meta tabular-nums shrink-0">{m.score}</span>
             </ListRow>
           ))}
         </List>

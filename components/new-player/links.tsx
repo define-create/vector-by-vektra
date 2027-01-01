@@ -23,7 +23,7 @@ export function RecordMatchButton({ children = "Record a Match", full = true, pl
 /** For an Account with no Player: claim the Player you already are (#70, #104). */
 export function GetYourHistoryLink() {
   return (
-    <Link href="/setup" className="text-center text-sm text-meta hover:text-sub">
+    <Link href="/setup" className="text-center text-small text-meta hover:text-sub">
       Already played here? Get your history
     </Link>
   );

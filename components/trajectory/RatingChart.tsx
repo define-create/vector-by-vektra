@@ -20,8 +20,8 @@ interface RatingChartProps {
   ratingSeries: RatingPoint[];
 }
 
-/** The axis dates and Ratings are words: Caption size in zinc-400, the meta colour (#123). */
-const AXIS_WORDS = { fill: "#a1a1aa", fontSize: 13 };
+/** The axis dates and Ratings are words: Caption size, in the meta colour (#123). */
+const AXIS_WORDS = { fill: "var(--color-meta)", fontSize: 13 };
 
 function formatDate(iso: string): string {
   const d = new Date(iso);
@@ -81,8 +81,8 @@ export default function RatingChart({ ratingSeries }: RatingChartProps) {
     <div className="flex flex-col gap-3">
       {/* Info row — updates on hover/touch; defaults to latest point */}
       <div className="flex items-baseline gap-2 px-2">
-        <span className="text-sm text-meta">{displayPoint.date}</span>
-        <span className="text-sm text-meta">Rating</span>
+        <span className="text-small text-meta">{displayPoint.date}</span>
+        <span className="text-small text-meta">Rating</span>
         <span className="text-xl font-bold tabular-nums text-zinc-50">
           {displayPoint.rating}
         </span>

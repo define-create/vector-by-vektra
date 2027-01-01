@@ -79,19 +79,17 @@ export default function EditMatchClient({
     }
   }
 
-  const label = "text-label text-meta";
-
   return (
     <div className="flex flex-col gap-6 pb-10">
       {/* Header */}
       <div>
         <h2 className="text-lg font-semibold text-zinc-100">Edit Match</h2>
-        <p className="text-sm text-meta mt-0.5">Scores and event tag can be corrected.</p>
+        <p className="text-small text-meta mt-0.5">Scores and event tag can be corrected.</p>
       </div>
 
       {/* Players — read-only */}
       <div className="card flex flex-col gap-3">
-        <p className={label}>Players</p>
+        <p className="text-label text-meta">Players</p>
         <div className="flex items-center gap-3">
           <div className="flex-1">
             <p className="text-caption text-meta mb-1">Your team</p>
@@ -101,7 +99,7 @@ export default function EditMatchClient({
               ))}
             </div>
           </div>
-          <span className="text-meta text-sm select-none">vs</span>
+          <span className="text-small text-meta select-none">vs</span>
           <div className="flex-1 text-right">
             <p className="text-caption text-meta mb-1">Opponents</p>
             <div className="flex flex-col gap-1">

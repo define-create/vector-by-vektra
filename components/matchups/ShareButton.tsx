@@ -221,7 +221,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
                 {/* Dual progress bars */}
                 <div className="flex flex-col gap-2 relative z-10">
                   <div className="flex flex-col gap-1">
-                    <div className="flex justify-between font-mono text-caption text-zinc-400">
+                    <div className="flex justify-between font-mono text-caption text-meta">
                       <span>{teamA}</span><span>{pct}%</span>
                     </div>
                     <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
@@ -229,7 +229,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <div className="flex justify-between font-mono text-caption text-zinc-400">
+                    <div className="flex justify-between font-mono text-caption text-meta">
                       <span>{teamB}</span><span>{oppPct}%</span>
                     </div>
                     <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
