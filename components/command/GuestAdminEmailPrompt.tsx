@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AdminEmailAsk } from "@/components/auth/AdminEmailAsk";
 import { noteAdminEmailAsked, wasAdminEmailAsked } from "@/lib/enter/device-prefs";
 
@@ -11,14 +11,16 @@ const noChanges = () => () => {};
  * a later Club Day than the one their Club was made on (#84; the server
  * decides when). This phone asks once per Club.
  */
-export function GuestAdminEmailPrompt({ clubId, clubName }: { clubId: string; clubName: string }) {
-  // Read once a visit for each Club: the note below mustn't hide the ask when
-  // Home is drawn again, as after Accept or dev's double first draw (#157).
-  const [askedOnArrival] = useState(() => new Map<string, boolean>());
-  const readAsked = useCallback(() => {
-    if (!askedOnArrival.has(clubId)) askedOnArrival.set(clubId, wasAdminEmailAsked("home", clubId));
-    return askedOnArrival.get(clubId)!;
-  }, [askedOnArrival, clubId]);
+export function GuestAdminEmailPrompt(props: { clubId: string; clubName: string }) {
+  // Each Club gets its own ask: switching Club on Home starts afresh.
+  return <ClubEmailAsk key={props.clubId} {...props} />;
+}
+
+function ClubEmailAsk({ clubId, clubName }: { clubId: string; clubName: string }) {
+  // Read once a visit: the note below mustn't hide the ask when Home is drawn
+  // again, as after Accept or dev's double first draw (#157).
+  const askedOnArrival = useRef<boolean | null>(null);
+  const readAsked = useCallback(() => (askedOnArrival.current ??= wasAdminEmailAsked("home", clubId)), [clubId]);
   // Storage isn't there on the server, so nothing is shown until it's read.
   const asked = useSyncExternalStore(noChanges, readAsked, () => true);
   /** Once tapped it stays up, so the code flow it opened isn't taken away, until it's done. */

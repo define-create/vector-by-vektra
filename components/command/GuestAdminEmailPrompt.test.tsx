@@ -59,6 +59,14 @@ it("stays up when Home is drawn again on the same visit, as after Accept (#157)"
   expect(screen.queryByText(ASK)).not.toBeInTheDocument();
 });
 
+it("asks for a never-asked Club opened on the same visit, after putting another's away", () => {
+  const { rerender } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+  // The Club switcher refreshes Home with the other Club open.
+  rerender(<GuestAdminEmailPrompt clubId="club-blake" clubName="Dune Rally" />);
+  expect(screen.getByText(ASK)).toHaveTextContent("Dune Rally");
+});
+
 it("isn't asked again on this phone once put away", () => {
   const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
   fireEvent.click(screen.getByRole("button", { name: "Not now" }));
