@@ -122,7 +122,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
     return true;
   }
 
-  // Derive outcome from scores for WIN badge display
+  // Derive outcome from scores for the Win badge
   function deriveOutcome(): "win" | "loss" | null {
     const completed = games.filter((g) => g.team1Score !== "" && g.team2Score !== "");
     if (completed.length === 0) return null;
@@ -189,7 +189,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
   const badgeClass = (side: "win" | "loss") => {
     if (outcome === side) return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
     if (outcome !== null) return "bg-rose-500/20 text-rose-400 border-rose-500/30";
-    return "bg-zinc-700/50 text-meta border-zinc-600/50";
+    return "bg-pressed/50 text-meta border-zinc-600/50";
   };
 
   return (
@@ -209,7 +209,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="text-meta hover:text-zinc-300 transition-colors disabled:opacity-40"
+            className="text-meta hover:text-sub transition-colors disabled:opacity-40"
             aria-label="Close"
           >
             ✕
@@ -236,8 +236,8 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
           <div className={`rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors ${teamBorderClass("win")}`}>
             <div className="flex items-center justify-between">
               <p className="text-label text-meta">Team 1</p>
-              <span className={`rounded-full px-3 py-1 text-caption font-bold border ${badgeClass("win")}`}>
-                {outcome === "win" ? "WIN" : outcome === "loss" ? "LOSS" : "WIN?"}
+              <span className={`rounded-full px-3 py-1 text-caption font-semibold border ${badgeClass("win")}`}>
+                {outcome === "win" ? "Win" : outcome === "loss" ? "Loss" : "Win?"}
               </span>
             </div>
             <PlayerSelector
@@ -269,8 +269,8 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
           <div className={`rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors ${teamBorderClass("loss")}`}>
             <div className="flex items-center justify-between">
               <p className="text-label text-meta">Team 2</p>
-              <span className={`rounded-full px-3 py-1 text-caption font-bold border ${badgeClass("loss")}`}>
-                {outcome === "loss" ? "WIN" : outcome === "win" ? "LOSS" : "WIN?"}
+              <span className={`rounded-full px-3 py-1 text-caption font-semibold border ${badgeClass("loss")}`}>
+                {outcome === "loss" ? "Win" : outcome === "win" ? "Loss" : "Win?"}
               </span>
             </div>
             <PlayerSelector

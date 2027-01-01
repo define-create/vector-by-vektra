@@ -156,7 +156,7 @@ Each is one piece: the field, the box for longer words, the search field and the
   - **Good:** emerald-500 at 14%, with emerald-400 words ("+23 Above Club average").
   - **Warning:** amber at 14%, with amber-400 words ("Disputed").
   - **Plain:** zinc-800, with zinc-300 words ("−12 Below Club average", "Level with Club average", "Unclaimed"). The Pro label, "Pro, free during early access", is a Plain status tag.
-  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). Every Disputed mark is the Warning tag: in a Match row, in an Event's Matches and in a Head-to-Head's history.
+  - It is one piece, in [components/StatusTag.tsx](../components/StatusTag.tsx). Admin's pills share its shape in their own colours, because Admin needs red ones: emerald for Active and succeeded, amber for running, rose for Flagged and failed, and solid rose-600 with white words for "<N> flagged". A plain fact in Admin, such as Voided or an Audit action, is the Plain tag. Every Disputed mark is the Warning tag: in a Match row, in an Event's Matches and in a Head-to-Head's history.
 - **Empty screen.** It shows a card with:
   - a round 52px icon;
   - a Headline saying what will appear here;
@@ -510,10 +510,10 @@ These styles are new or changed from before:
   - section headings on Stats › Events, Matchup, Edit a Match and Set up: 14px spaced capitals in zinc-500, or 12px, before; the Label style now. Dates, ranks, scores and hints in those screens go from zinc-500 to zinc-400.
 - **Readable words in Admin:**
   - the column names of the Matches, Recompute and Audit tables: 12px zinc-500 before; now Caption zinc-400 in medium weight, in their own capitals, as column names aren't section labels. The Event cell and the Audit IDs and details are 13px too;
-  - Admin's pills (Active, Voided, Flagged, a Recompute's status, an Audit action and "<N> flagged"): 12px before; now the status tag's 22px height and 13px semibold words, each in its own colour, with Voided in zinc-300 as on a Plain tag. Flagged and failed stay red: Admin needs a red pill, which the status tag doesn't have;
-  - Edit a Match: "Match Date", "Event", "Team 1" and "Team 2" were 12px spaced capitals in zinc-500 or zinc-400; now the Label style. "VS" in 12px zinc-600 is "vs" in Caption, as on Matchup's card. The Win and Loss pills are 13px, and the line under the title and "What happens on Save" are Caption zinc-400;
+  - Admin's pills (Active, Voided, Flagged, a Recompute's status, an Audit action and "<N> flagged"): 12px before; now the status tag's shape, each in its own colour. Voided and an Audit action are Plain tags. Flagged and failed stay red: Admin needs a red pill, which the status tag doesn't have;
+  - Edit a Match: "Match Date", "Event", "Team 1" and "Team 2" were 12px spaced capitals in zinc-500 or zinc-400; now the Label style. "VS" in 12px zinc-600 is "vs" in Caption, as on Matchup's card. The Win and Loss pills are 13px semibold, in their own capitals ("Win", not "WIN"), and the line under the title and "What happens on Save" are Caption zinc-400;
   - section headings on Club, Roles, Honours, Tags and Club merge: 14px spaced capitals in zinc-300 before; the Label style now. "Vector Admin" in the top bar stays;
-  - notes, dates, counts, "Loading…", field labels and the search boxes' placeholders: zinc-500 before, zinc-400 now, and 12px before, Caption now. The ✕ that clears a choice is zinc-400.
+  - notes, dates, counts, "Loading…" and the search boxes' placeholders: zinc-500 before, zinc-400 now, and 12px before, Caption now. The Tags page's From and To are field labels, and its placeholders say "Current name" and "New name", which fit a 390px phone. The column names stay on one line; the tables scroll sideways. The ✕ that clears a choice is zinc-400.
 - **A Match's page:**
   - before: a "← Back" link, the date and Event in Caption, a card for each Team (the winners with an emerald edge and "Win"), a Scores card with a line a Game, and "Entered by", with no tab bar;
   - now: the top bar titled "Match" with the tab bar under the page, the Event and date, the scoreboard, "Recorded by", and See the Matchup.

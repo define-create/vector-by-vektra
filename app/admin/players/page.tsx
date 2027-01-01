@@ -586,7 +586,7 @@ function IdentityEditPanel() {
                     <button
                       type="button"
                       onClick={() => { setSelectedUser(null); setLinkConfirming(false); setLinkError(null); }}
-                      className="text-meta hover:text-zinc-300 ml-2"
+                      className="text-meta hover:text-sub ml-2"
                     >
                       ✕
                     </button>
@@ -718,7 +718,7 @@ function PlayerPickField({
           <button
             type="button"
             onClick={onClear}
-            className="text-meta hover:text-zinc-300 ml-2"
+            className="text-meta hover:text-sub ml-2"
           >
             ✕
           </button>

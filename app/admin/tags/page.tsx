@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Button } from "@/components/Button";
+import { FIELD_LABEL } from "@/components/Field";
 
 interface TagRow {
   tag: string;
@@ -85,7 +86,7 @@ export default function AdminTagsPage() {
         </h2>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="rename-from" className="text-caption text-meta">From</label>
+            <label htmlFor="rename-from" className={FIELD_LABEL}>From</label>
             <input
               id="rename-from"
               type="text"
@@ -97,7 +98,7 @@ export default function AdminTagsPage() {
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="rename-to" className="text-caption text-meta">To</label>
+            <label htmlFor="rename-to" className={FIELD_LABEL}>To</label>
             <input
               id="rename-to"
               ref={toInput}
@@ -165,7 +166,7 @@ export default function AdminTagsPage() {
                   <button
                     type="button"
                     onClick={() => startRename(row.tag)}
-                    className="whitespace-nowrap text-caption text-meta hover:text-zinc-300 transition-colors"
+                    className="whitespace-nowrap text-caption text-meta hover:text-sub transition-colors"
                   >
                     Rename →
                   </button>

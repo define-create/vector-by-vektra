@@ -9,6 +9,9 @@ const TONE: Record<StatusTone, string> = {
   plain: "bg-raised text-sub",
 };
 
+/** The status tag's shape, which Admin's pills share (#124). */
+export const STATUS_TAG_SHAPE = "inline-flex h-5.5 shrink-0 items-center rounded-full px-2 text-caption font-semibold";
+
 /**
  * A status tag (docs/design.md): a 22px pill beside words, for a state, with 13px semibold words
  * and 8px at each side. Good is emerald ("Above Club average"), Warning amber ("Disputed"), and
@@ -16,7 +19,7 @@ const TONE: Record<StatusTone, string> = {
  */
 export function StatusTag({ tone = "plain", children }: { tone?: StatusTone; children: ReactNode }) {
   return (
-    <span className={`inline-flex h-5.5 shrink-0 items-center rounded-full px-2 text-caption font-semibold ${TONE[tone]}`}>
+    <span className={`${STATUS_TAG_SHAPE} ${TONE[tone]}`}>
       {children}
     </span>
   );

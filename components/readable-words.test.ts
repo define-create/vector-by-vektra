@@ -76,6 +76,7 @@ describe("readable words: the batches so far", () => {
       "app/admin/tags/page.tsx", "app/admin/tournament/page.tsx", "app/admin/roles/page.tsx", "app/admin/honours/page.tsx",
       "app/admin/disputes/page.tsx", "app/admin/recorded-twice/page.tsx", "app/admin/merge-requests/page.tsx", "app/admin/recompute/page.tsx",
       "app/admin/join-link/page.tsx", "app/admin/audit/page.tsx", "components/admin/EditMatchModal.tsx", "components/admin/RecomputeModal.tsx",
+      "components/admin/ClubMergeSection.tsx", "app/admin/disputes/AdjustDispute.tsx", "components/admin/AdminPill.tsx",
     ]) {
       expect(covered).toContain(screen);
     }

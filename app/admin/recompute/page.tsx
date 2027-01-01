@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import RecomputeModal from "@/components/admin/RecomputeModal";
 import { Button } from "@/components/Button";
-import { AdminPill } from "@/components/admin/AdminPill";
+import { AdminPill, type AdminPillTone } from "@/components/admin/AdminPill";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -29,13 +29,9 @@ interface LastRunsData {
 // ---------------------------------------------------------------------------
 
 function StatusBadge({ status }: { status: RatingRun["status"] }) {
-  const styles = {
-    running: "bg-amber-900/30 text-amber-400",
-    succeeded: "bg-emerald-900/30 text-emerald-400",
-    failed: "bg-rose-900/30 text-rose-400",
-  };
+  const tones: Record<RatingRun["status"], AdminPillTone> = { running: "warning", succeeded: "good", failed: "bad" };
   return (
-    <AdminPill colours={styles[status]}>{status}</AdminPill>
+    <AdminPill tone={tones[status]}>{status}</AdminPill>
   );
 }
 

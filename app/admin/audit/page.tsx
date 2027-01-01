@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/Button";
-import { AdminPill } from "@/components/admin/AdminPill";
+import { StatusTag } from "@/components/StatusTag";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -110,7 +110,7 @@ export default function AdminAuditPage() {
                     {formatDate(e.createdAt)}
                   </td>
                   <td className="px-4 py-3">
-                    <AdminPill colours="bg-raised text-sub">{e.actionType}</AdminPill>
+                    <StatusTag>{e.actionType}</StatusTag>
                   </td>
                   <td className="px-4 py-3 text-zinc-400">{e.entityType}</td>
                   <td className="px-4 py-3 font-mono text-caption text-meta">

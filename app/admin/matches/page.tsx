@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import EditMatchModal from "@/components/admin/EditMatchModal";
 import { Button } from "@/components/Button";
 import { AdminPill } from "@/components/admin/AdminPill";
+import { StatusTag } from "@/components/StatusTag";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -135,7 +136,7 @@ export default function AdminMatchesPage() {
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-bold text-zinc-50">Void / Edit Matches</h1>
         {flaggedCount > 0 && (
-          <AdminPill colours="bg-rose-600 text-white">{flaggedCount} flagged</AdminPill>
+          <AdminPill tone="alarm">{flaggedCount} flagged</AdminPill>
         )}
       </div>
 
@@ -212,12 +213,12 @@ export default function AdminMatchesPage() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {m.voidedAt ? (
-                        <AdminPill colours="bg-raised text-sub">Voided</AdminPill>
+                        <StatusTag>Voided</StatusTag>
                       ) : (
-                        <AdminPill colours="bg-emerald-900/30 text-emerald-400">Active</AdminPill>
+                        <AdminPill tone="good">Active</AdminPill>
                       )}
                       {m.flaggedAt && !m.voidedAt && (
-                        <AdminPill colours="bg-rose-900/40 text-rose-400" title={m.flagReason ?? "flagged"}>
+                        <AdminPill tone="bad" title={m.flagReason ?? "flagged"}>
                           Flagged
                         </AdminPill>
                       )}
