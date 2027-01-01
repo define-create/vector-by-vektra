@@ -20,6 +20,9 @@ interface RatingChartProps {
   ratingSeries: RatingPoint[];
 }
 
+/** The axis dates and Ratings are words: Caption size in zinc-400, the meta colour (#123). */
+const AXIS_WORDS = { fill: "#a1a1aa", fontSize: 13 };
+
 function formatDate(iso: string): string {
   const d = new Date(iso);
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -78,8 +81,8 @@ export default function RatingChart({ ratingSeries }: RatingChartProps) {
     <div className="flex flex-col gap-3">
       {/* Info row — updates on hover/touch; defaults to latest point */}
       <div className="flex items-baseline gap-2 px-2">
-        <span className="text-sm text-zinc-500">{displayPoint.date}</span>
-        <span className="text-sm text-zinc-500">Rating</span>
+        <span className="text-sm text-meta">{displayPoint.date}</span>
+        <span className="text-sm text-meta">Rating</span>
         <span className="text-xl font-bold tabular-nums text-zinc-50">
           {displayPoint.rating}
         </span>
@@ -99,14 +102,16 @@ export default function RatingChart({ ratingSeries }: RatingChartProps) {
             <CartesianGrid strokeDasharray="3 3" stroke="#3f3f46" vertical={false} />
             <XAxis
               dataKey="date"
-              tick={{ fill: "#71717a", fontSize: 11 }}
+              tick={AXIS_WORDS}
               tickLine={false}
               axisLine={false}
               interval="preserveStartEnd"
+              // At 13px, fewer dates between the first and last, so they never crowd.
+              minTickGap={20}
             />
             <YAxis
               domain={[yMin, yMax]}
-              tick={{ fill: "#71717a", fontSize: 11 }}
+              tick={AXIS_WORDS}
               tickLine={false}
               axisLine={false}
               width={40}

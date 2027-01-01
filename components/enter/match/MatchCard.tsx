@@ -57,7 +57,7 @@ export default function MatchCard({
       return (
         <button type="button" className="py-1 text-left break-words" aria-label={`Change ${label}`} onClick={() => onName(slot)}>
           {label}
-          {player.kind === "new" && <small className="ml-1 text-xs font-bold">new</small>}
+          {player.kind === "new" && <small className="ml-1 text-[13px] font-bold">new</small>}
         </button>
       );
     }
@@ -114,7 +114,7 @@ export default function MatchCard({
         {result && (
           <b
             className={[
-              "flex-none rounded-lg px-[7px] py-0.5 text-xs font-extrabold tracking-wide",
+              "flex-none rounded-lg px-[7px] py-0.5 text-[13px] font-extrabold tracking-wide",
               result === "won" ? "bg-(--em-won-ink) text-(--em-won)" : "bg-(--em-lost) text-(--em-lost-ink)",
             ].join(" ")}
           >

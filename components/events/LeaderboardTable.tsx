@@ -11,7 +11,7 @@ interface LeaderboardTableProps {
 export function LeaderboardTable({ players, hideLabel = false }: LeaderboardTableProps) {
   return (
     <div>
-      {!hideLabel && <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Leaderboard</p>}
+      {!hideLabel && <p className="text-label text-meta mb-2">Leaderboard</p>}
       {players.length === 0 ? (
         <p className="card text-small text-meta">Players appear here once a Match is recorded.</p>
       ) : (
@@ -19,7 +19,7 @@ export function LeaderboardTable({ players, hideLabel = false }: LeaderboardTabl
           {players.map((player) => (
             <ListRow key={player.id}>
               {/* Rank — "T2" when tied */}
-              <span className="text-sm tabular-nums text-zinc-500 w-8 shrink-0 text-right">
+              <span className="text-sm tabular-nums text-meta w-8 shrink-0 text-right">
                 {player.tied ? `T${player.rank}` : player.rank}
               </span>
 

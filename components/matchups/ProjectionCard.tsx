@@ -99,10 +99,9 @@ interface MetricChipProps {
 function MetricChip({ label, value, info, dimmed }: MetricChipProps) {
   return (
     <div className="card p-3 flex-1 flex flex-col gap-1.5 min-w-0">
-      <div className="flex items-center gap-1">
-        <span className="text-[10px] font-medium uppercase tracking-wide text-meta leading-none truncate">
-          {label}
-        </span>
+      {/* Caption words wrap beside the ⓘ rather than being cut short (#123). */}
+      <div className="flex items-start gap-1">
+        <span className="text-caption text-meta">{label}</span>
         <MetricInfoSheet metric={info} />
       </div>
       <span
@@ -162,7 +161,7 @@ export default function ProjectionCard({
 
           {/* VS label */}
           <div className="px-3 pt-2 flex-shrink-0">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-meta">vs</span>
+            <span className="text-caption text-meta">vs</span>
           </div>
 
           {/* Opponent team (right) */}
@@ -184,7 +183,7 @@ export default function ProjectionCard({
               style={{ width: `${pct}%` }}
             />
           </div>
-          <span className="text-[10px] uppercase tracking-wide text-meta">Win probability</span>
+          <span className="text-caption text-meta">Win probability</span>
         </div>
 
         {/* Moneyline pill */}
@@ -192,7 +191,7 @@ export default function ProjectionCard({
           <span className="bg-zinc-800 rounded-full px-3 py-1 text-sm font-bold text-zinc-400 tabular-nums">
             {formatMoneyline(moneyline)}
           </span>
-          <span className="text-[10px] uppercase tracking-wide text-meta">Model Line</span>
+          <span className="text-caption text-meta">Model Line</span>
         </div>
 
         {/* Divider */}
@@ -214,7 +213,7 @@ export default function ProjectionCard({
         </div>
 
         {lowConfidence && (
-          <p className="text-xs text-meta">Low confidence — fewer than ~10 matches on record</p>
+          <p className="text-caption text-meta">Low confidence — fewer than ~10 matches on record</p>
         )}
       </div>
 

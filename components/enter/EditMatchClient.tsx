@@ -79,14 +79,14 @@ export default function EditMatchClient({
     }
   }
 
-  const label = "text-xs font-medium uppercase tracking-widest text-zinc-500";
+  const label = "text-label text-meta";
 
   return (
     <div className="flex flex-col gap-6 pb-10">
       {/* Header */}
       <div>
         <h2 className="text-lg font-semibold text-zinc-100">Edit Match</h2>
-        <p className="text-sm text-zinc-500 mt-0.5">Scores and event tag can be corrected.</p>
+        <p className="text-sm text-meta mt-0.5">Scores and event tag can be corrected.</p>
       </div>
 
       {/* Players — read-only */}
@@ -94,16 +94,16 @@ export default function EditMatchClient({
         <p className={label}>Players</p>
         <div className="flex items-center gap-3">
           <div className="flex-1">
-            <p className="text-xs text-zinc-500 mb-1">Your team</p>
+            <p className="text-caption text-meta mb-1">Your team</p>
             <div className="flex flex-col gap-1">
               {team1.map((name) => (
                 <span key={name} className="text-sm font-medium text-zinc-200">{name}</span>
               ))}
             </div>
           </div>
-          <span className="text-zinc-600 text-sm select-none">vs</span>
+          <span className="text-meta text-sm select-none">vs</span>
           <div className="flex-1 text-right">
-            <p className="text-xs text-zinc-500 mb-1">Opponents</p>
+            <p className="text-caption text-meta mb-1">Opponents</p>
             <div className="flex flex-col gap-1">
               {team2.map((name) => (
                 <span key={name} className="text-sm font-medium text-zinc-200">{name}</span>

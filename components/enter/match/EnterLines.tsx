@@ -72,7 +72,7 @@ export function TopLine({
       <RoundButton label={todayCount ? `${matchesText(todayCount)} today. See them` : "Today's Matches"} onClick={onToday}>
         <HistoryIcon />
         {!!todayCount && (
-          <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-(--em-bg) bg-emerald-500 px-1 text-[12px] leading-none font-extrabold text-zinc-950">
+          <span className="absolute -top-1.5 -right-1.5 grid h-5 min-w-5 place-items-center rounded-full border-2 border-(--em-bg) bg-emerald-500 px-1 text-[13px] leading-none font-extrabold text-zinc-950">
             {todayCount}
           </span>
         )}

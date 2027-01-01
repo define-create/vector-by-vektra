@@ -351,7 +351,7 @@ One row that never wraps:
 
 - **The Event:** a map-pin, the Event's name (15px semibold, cut short with "…") and a chevron. It takes the room the buttons leave.
 - **Four round buttons**, each 40px with a 2px edge, the fill and a 20px icon. They are icons only, each named for screen readers:
-  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 12px extrabold words and a 2px ring in the background colour. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in **Undo** (16px bold emerald) instead: it makes the Match Void, takes it off the sheet and out of the count, closes the sheet, and puts the Match back on the screen as it was before Save. If Undo fails, an alert under the rows says "This Match couldn't be undone. It's still saved." and why. Under the rows, a line (15px) gives the Event and how many today, then "Open one to see it, Edit it or Dispute it."
+  - **Today's Matches** (history). A green count sits on its corner: a 20px emerald-500 pill with 13px extrabold words and a 2px ring in the background colour. With no Matches today, there's no count. It opens the **Today** sheet: a row for each Match you recorded today, newest first. Each row is at least 60px, with 14px corners and the edge. It has the result (17px bold) and when (14px), and ends in a chevron that opens the Match's page. The newest row ends in **Undo** (16px bold emerald) instead: it makes the Match Void, takes it off the sheet and out of the count, closes the sheet, and puts the Match back on the screen as it was before Save. If Undo fails, an alert under the rows says "This Match couldn't be undone. It's still saved." and why. Under the rows, a line (15px) gives the Event and how many today, then "Open one to see it, Edit it or Dispute it."
   - **Layout** (layout-bottombar). It opens the layout picker.
   - **Type a round** (keyboard).
   - **Light or dark** (a sun in dark, a moon in light).
@@ -500,6 +500,12 @@ These styles are new or changed from before:
   - the test-site strip: 12px before, 13px now;
   - the ✎ that edits the Nickname on Profile: zinc-500 before, zinc-400 now;
   - a Badge's "given for" line, the Badge count on Profile, Send Feedback's reply line and the Invite sheet's line: 12px zinc-500 before (the Invite one in mono type), Caption zinc-400 now.
+- **Readable words in Match, Stats and Demo:**
+  - Matchup's card: its metric tiles, "vs", "Win probability" and "Model Line" were 10px capitals before; now they're Caption zinc-400, in the words' own capitals, and a long tile label wraps beside its ⓘ rather than being cut short;
+  - the Rating chart's dates and Ratings: 11px zinc-500 before, 13px zinc-400 now; the grid and the line stay, as they're marks;
+  - the Example tag on a New Player's Match Statistics: a 10px amber capitals pill before, a Warning status tag now;
+  - Enter Match's "new" after a name, the W or L on a Match card, the amber tag on a row and the count on Today's Matches: 12px before, 13px now, in the same weights and colours;
+  - section headings on Stats › Events, Matchup, Edit a Match and Set up: 14px spaced capitals in zinc-500, or 12px, before; the Label style now. Dates, ranks, scores and hints in those screens go from zinc-500 to zinc-400.
 - **A Match's page:**
   - before: a "← Back" link, the date and Event in Caption, a card for each Team (the winners with an emerald edge and "Win"), a Scores card with a line a Game, and "Entered by", with no tab bar;
   - now: the top bar titled "Match" with the tab bar under the page, the Event and date, the scoreboard, "Recorded by", and See the Matchup.

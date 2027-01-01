@@ -185,7 +185,7 @@ export default function MatchupsClient({
           <h1 className="text-3xl font-bold text-zinc-50">Matchup Projection</h1>
           <MetricInfoSheet metric={TERM_INFO.projection} />
         </div>
-        <p className="text-sm text-zinc-500">Pick four players to see the win probability and fair-line favorite.</p>
+        <p className="text-sm text-meta">Pick four players to see the win probability and fair-line favorite.</p>
       </div>
 
       {/* "Analyze any four players": for everyone since #88 */}
@@ -203,7 +203,7 @@ export default function MatchupsClient({
           className="w-full flex items-center justify-between px-5 py-4"
         >
           <div className="flex flex-col items-start gap-0.5">
-            <span className="text-sm font-medium uppercase tracking-widest text-zinc-500">
+            <span className="text-label text-meta">
               Select Players
             </span>
             {isCollapsed && (
@@ -296,14 +296,14 @@ export default function MatchupsClient({
             if (!canInvite || unclaimed.length === 0) return null;
             return (
               <div className="card flex flex-col gap-4">
-                <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">
+                <p className="text-label text-meta">
                   Not on Vector yet
                 </p>
                 {unclaimed.map((p) => (
                   <div key={p.id} className="flex items-center gap-3">
                     <div className="flex-1 min-w-0">
                       <p className="text-sm text-zinc-300 truncate">{p.name}</p>
-                      <p className="text-xs text-zinc-600">hasn&apos;t claimed their Player yet</p>
+                      <p className="text-caption text-meta">hasn&apos;t claimed their Player yet</p>
                     </div>
                     <div className="w-32 flex-shrink-0 flex">
                       <InviteButton

@@ -13,7 +13,7 @@ function formatDate(iso: string): string {
 export function EventMatchList({ matches }: EventMatchListProps) {
   return (
     <div>
-      <p className="text-sm uppercase tracking-widest text-zinc-500 mb-2">Matches</p>
+      <p className="text-label text-meta mb-2">Matches</p>
       {matches.length === 0 ? (
         <p className="card text-small text-meta">Matches recorded under this Event appear here.</p>
       ) : (
@@ -21,7 +21,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
           {matches.map((m) => (
             <ListRow key={m.id}>
               {/* Date */}
-              <span className="text-sm text-zinc-500 tabular-nums shrink-0">
+              <span className="text-sm text-meta tabular-nums shrink-0">
                 {formatDate(m.matchDate)}
               </span>
 
@@ -37,7 +37,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
               {/* Teams — flex-1 middle */}
               <span className="text-sm text-zinc-300 flex-1 min-w-0">
                 <span className="text-zinc-200">{m.team1Names.join(" & ")}</span>
-                <span className="text-zinc-500"> vs </span>
+                <span className="text-meta"> vs </span>
                 <span className="text-zinc-400">{m.team2Names.join(" & ")}</span>
                 {m.disputed && (
                   <>
@@ -48,7 +48,7 @@ export function EventMatchList({ matches }: EventMatchListProps) {
               </span>
 
               {/* Score */}
-              <span className="text-sm text-zinc-500 tabular-nums shrink-0">{m.score}</span>
+              <span className="text-sm text-meta tabular-nums shrink-0">{m.score}</span>
             </ListRow>
           ))}
         </List>

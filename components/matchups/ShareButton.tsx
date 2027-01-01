@@ -184,7 +184,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
           <span className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
           <span>{loading ? "Generating…" : "Share this Projection"}</span>
         </span>
-        <span className="text-zinc-500 text-lg leading-none">›</span>
+        <span className="text-meta text-lg leading-none">›</span>
       </button>
 
       {error && !sheetOpen && (
@@ -210,18 +210,18 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
                     <span className={`font-mono text-[56px] font-medium leading-none tracking-tighter ${lowConfidence ? "text-zinc-400" : "text-zinc-50"}`}>
                       {pctDisplay}
                     </span>
-                    <span className="font-mono text-xs text-zinc-500">{formatMoneyline(snap.moneyline)}</span>
+                    <span className="font-mono text-caption text-meta">{formatMoneyline(snap.moneyline)}</span>
                   </div>
                   <div className="flex flex-col gap-1 items-end max-w-[55%]">
                     <span className="text-sm font-semibold text-zinc-50 truncate">{teamA}</span>
-                    <span className="font-mono text-xs text-emerald-400 tracking-wider">win probability</span>
+                    <span className="font-mono text-caption text-emerald-400 tracking-wider">win probability</span>
                   </div>
                 </div>
 
                 {/* Dual progress bars */}
                 <div className="flex flex-col gap-2 relative z-10">
                   <div className="flex flex-col gap-1">
-                    <div className="flex justify-between font-mono text-xs text-zinc-400">
+                    <div className="flex justify-between font-mono text-caption text-zinc-400">
                       <span>{teamA}</span><span>{pct}%</span>
                     </div>
                     <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">
@@ -229,7 +229,7 @@ export default function ShareButton({ player1Id, player2Id, player3Id, player4Id
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <div className="flex justify-between font-mono text-xs text-zinc-400">
+                    <div className="flex justify-between font-mono text-caption text-zinc-400">
                       <span>{teamB}</span><span>{oppPct}%</span>
                     </div>
                     <div className="h-1 rounded-full bg-zinc-800 overflow-hidden">

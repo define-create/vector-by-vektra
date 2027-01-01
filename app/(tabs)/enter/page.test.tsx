@@ -1867,7 +1867,7 @@ describe("Enter Match's top line (#146)", () => {
 
     const button = await screen.findByRole("button", { name: "2 Matches today. See them" });
     const count = within(button).getByText("2");
-    expect(count).toHaveClass("absolute", "h-5", "min-w-5", "rounded-full", "bg-emerald-500", "text-[12px]", "font-extrabold");
+    expect(count).toHaveClass("absolute", "h-5", "min-w-5", "rounded-full", "bg-emerald-500", "text-[13px]", "font-extrabold");
   });
 
   it("asks for the Event in the top line, and counts again when the Event changes", async () => {

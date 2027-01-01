@@ -2,8 +2,8 @@
 // 12px, and words are zinc-400 or brighter. zinc-600 stays only on a disabled control.
 //
 // The batches so far cover Start, signing in, Invite and Join, and the pages a link opens (#122),
-// and Profile, Badges, invites and the parts every screen shares (#121), with the pieces they are
-// built from. The other batches widen the list until it is the whole app.
+// Profile, Badges, invites and the parts every screen shares (#121), and Match, Stats and Demo
+// (#123), with the pieces they are built from. Admin (#124) widens the list to the whole app.
 
 import { classesWritten, fromRoot, screenFiles } from "@/lib/testing/screen-files";
 
@@ -35,6 +35,14 @@ const IN_THIS_BATCH = [
   // #135: a Match's page and its scoreboard. #136: its Dispute notice, and accepting a Dispute.
   /^components\/match\//,
   /^components\/disputes\/(useAcceptDispute\.ts|AcceptProblems\.tsx)$/,
+  // #123: Match (Enter Match and its sheets, editing a Match, opening a Dispute), Stats (Match
+  // Stats, Matchup and its projection, Events, the Podium and Leaderboards) and Demo. Also Set up,
+  // the New Player home's links and the Edit timer, which no other batch covers.
+  /^app\/\(tabs\)\/(enter|stats|matchups|trajectory|setup)\//,
+  /^app\/demo\//,
+  /^components\/(enter|disputes|events|stats|matchups|trajectory|demo)\//,
+  /^components\/command\/(EditTimer|ExampleTag|PlayerSetup)\.tsx$/,
+  /^components\/new-player\/links\.tsx$/,
 ];
 
 const files = screenFiles().filter((file) => IN_THIS_BATCH.some((pattern) => pattern.test(fromRoot(file))));
@@ -56,6 +64,9 @@ describe("readable words: the batches so far", () => {
       "app/(tabs)/profile/page.tsx", "components/players/BadgesHeld.tsx", "components/players/PlayerBadges.tsx", "components/players/InviteButton.tsx",
       "components/BottomSheet.tsx", "components/nav/BottomNav.tsx", "components/nav/HeaderBar.tsx", "components/ProLabel.tsx", "components/TestSiteStrip.tsx",
       "components/match/Scoreboard.tsx", "components/nav/TabPage.tsx", "components/match/DisputeNotice.tsx",
+      "app/(tabs)/enter/page.tsx", "components/enter/match/MatchCard.tsx", "components/enter/EditMatchClient.tsx", "app/(tabs)/enter/dispute/[id]/page.tsx",
+      "components/stats/StatsTabView.tsx", "components/matchups/ProjectionCard.tsx", "components/trajectory/RatingChart.tsx", "components/events/LeaderboardTable.tsx",
+      "components/demo/DemoHome.tsx", "app/demo/page.tsx", "components/command/PlayerSetup.tsx", "components/new-player/links.tsx",
     ]) {
       expect(covered).toContain(screen);
     }

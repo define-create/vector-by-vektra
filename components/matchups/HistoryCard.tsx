@@ -38,7 +38,7 @@ export default function HistoryCard({ history, record, avgMargin }: HistoryCardP
   return (
     <div>
       {/* Section label — matches "Recent Matches" style */}
-      <p className="text-sm uppercase tracking-widest text-meta mb-1">
+      <p className="text-label text-meta mb-1">
         Head-to-Head History
       </p>
       <p className="text-sm text-meta mb-2">

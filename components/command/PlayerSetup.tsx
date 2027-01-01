@@ -40,7 +40,7 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 const card = "card flex flex-col gap-3";
-const label = "text-xs font-medium uppercase tracking-widest text-zinc-500";
+const label = "text-label text-meta";
 const body = "text-sm text-zinc-400 leading-relaxed";
 
 // ---------------------------------------------------------------------------

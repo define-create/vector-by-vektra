@@ -31,7 +31,7 @@ const HORIZONS: { value: Horizon; label: string }[] = [
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
     <div className="card flex flex-col items-center gap-1">
-      <span className="text-sm text-zinc-500">{label}</span>
+      <span className="text-sm text-meta">{label}</span>
       <span className="text-xl font-bold tabular-nums text-zinc-100">{value}</span>
     </div>
   );
@@ -94,7 +94,7 @@ export function TrajectorySection({
           {/* The Demo says "Demo" once, in its header (#132). */}
           {!demo && previewOverride && <ExampleTag />}
         </div>
-        <p className="text-sm text-zinc-500 mt-0.5">Select a time range to see how your results have changed across recent matches.</p>
+        <p className="text-sm text-meta mt-0.5">Select a time range to see how your results have changed across recent matches.</p>
       </div>
 
       {/* Segmented control */}

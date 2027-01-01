@@ -71,7 +71,7 @@ export default function EventsTab({ initialTags, lastEvent, hasPlayer, myPlayerI
       {/* Tag selector — uses server-provided tags, no fetch */}
       <div>
         <div className="mb-2 flex items-center gap-1.5">
-          <span className="text-xs font-medium uppercase tracking-widest text-zinc-500">Event</span>
+          <span className="text-label text-meta">Event</span>
           <MetricInfoSheet metric={TERM_INFO.event} />
         </div>
         <TagSelector value={selectedTag} onChange={loadTag} tags={initialTags} hideLabel />

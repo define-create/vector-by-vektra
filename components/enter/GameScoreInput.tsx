@@ -82,11 +82,11 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-medium uppercase tracking-widest text-zinc-500">Game Scores</label>
+        <label className="text-label text-meta">Game Scores</label>
         <button
           type="button"
           onClick={addGame}
-          className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+          className="text-caption text-meta hover:text-sub transition-colors"
         >
           + add game
         </button>
@@ -129,7 +129,7 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
               ].join(" ")}
             />
 
-            <span className="text-zinc-600 text-sm select-none">—</span>
+            <span className="text-meta text-sm select-none">—</span>
 
             <input
               ref={(el) => { inputRefs.current[gi * 2 + 1] = el; }}
@@ -171,7 +171,7 @@ function GameScoreInput({ games, onChange, outcome }, ref) {
               type="button"
               onClick={() => removeGame(gi)}
               aria-label={`Remove game ${gi + 1}`}
-              className="w-6 text-xs text-zinc-600 hover:text-rose-400 transition-colors"
+              className="w-6 text-caption text-meta hover:text-rose-400 transition-colors"
             >
               ✕
             </button>
