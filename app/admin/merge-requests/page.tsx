@@ -61,10 +61,10 @@ export default function AdminMergeRequestsPage() {
 
       <ul aria-label="Merge review requests" className="flex flex-col gap-3">
         {requests === null && !error && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">Loading…</li>
         )}
         {requests?.length === 0 && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">
             No merge review requests waiting.
           </li>
         )}
@@ -120,7 +120,7 @@ function RequestRow({ request, onDecided }: { request: MergeRequestRow; onDecide
     <li aria-label={`Merge ${merge.name} into ${keep.name}`} className="flex flex-col gap-3 rounded-xl border border-zinc-800 p-4">
       <div>
         <p className="text-sm text-zinc-200">{request.reason}</p>
-        <p className="text-xs text-zinc-500">Asked {clubMomentLabel(new Date(request.createdAt), now)}</p>
+        <p className="text-caption text-meta">Asked {clubMomentLabel(new Date(request.createdAt), now)}</p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -168,21 +168,21 @@ function PlayerSide({ label, side, now }: { label: string; side: Side; now: Date
   ];
   return (
     <section role="group" aria-label={label} className="flex flex-col gap-2 rounded-lg bg-zinc-900 p-3">
-      <p className="text-xs font-medium text-zinc-400">{label}</p>
+      <p className="text-caption font-medium text-meta">{label}</p>
       <h3 className="font-semibold text-zinc-50">{side.name}</h3>
-      <p className="text-xs text-zinc-400">{facts.join(" · ")}</p>
+      <p className="text-caption text-meta">{facts.join(" · ")}</p>
       {side.matches.length > 0 && (
         <ul className="flex flex-col gap-1">
           {side.matches.map((m) => (
             <li key={m.id} className="flex justify-between gap-2 text-sm">
               <span className="text-zinc-200">{m.result}</span>
-              <span className="shrink-0 text-zinc-500">{clubDateLabel(new Date(m.date), now)}</span>
+              <span className="shrink-0 text-meta">{clubDateLabel(new Date(m.date), now)}</span>
             </li>
           ))}
         </ul>
       )}
       {side.matchCount > side.matches.length && (
-        <p className="text-xs text-zinc-500">Showing the newest {side.matches.length}</p>
+        <p className="text-caption text-meta">Showing the newest {side.matches.length}</p>
       )}
     </section>
   );

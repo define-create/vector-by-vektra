@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import RecomputeModal from "@/components/admin/RecomputeModal";
 import { Button } from "@/components/Button";
+import { AdminPill } from "@/components/admin/AdminPill";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -34,9 +35,7 @@ function StatusBadge({ status }: { status: RatingRun["status"] }) {
     failed: "bg-rose-900/30 text-rose-400",
   };
   return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles[status]}`}>
-      {status}
-    </span>
+    <AdminPill colours={styles[status]}>{status}</AdminPill>
   );
 }
 
@@ -123,7 +122,7 @@ export default function AdminRecomputePage() {
           <thead className="border-b border-zinc-800 bg-zinc-900">
             <tr>
               {["Started", "Type", "Scope", "Status", "Duration", "From Match", "Notes"].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-zinc-500">
+                <th key={h} className="whitespace-nowrap px-4 py-3 text-left text-caption font-medium text-meta">
                   {h}
                 </th>
               ))}
@@ -132,13 +131,13 @@ export default function AdminRecomputePage() {
           <tbody>
             {loading && runs.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-meta">
                   Loading…
                 </td>
               </tr>
             ) : runs.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-meta">
                   No runs yet
                 </td>
               </tr>
@@ -156,7 +155,7 @@ export default function AdminRecomputePage() {
                   <td className="px-4 py-3 text-zinc-400">
                     {duration(run.startedAt, run.finishedAt)}
                   </td>
-                  <td className="px-4 py-3 text-zinc-400 font-mono text-xs">
+                  <td className="px-4 py-3 font-mono text-caption text-meta">
                     {run.fromMatchId ? (
                       <a
                         href={`/admin/matches/${run.fromMatchId}`}

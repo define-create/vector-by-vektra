@@ -18,7 +18,7 @@ interface Member {
 const FAILED = "That didn’t work. Please try again.";
 
 const field =
-  "w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none";
+  "w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none";
 
 export default function AdminHonoursPage() {
   const [members, setMembers] = useState<Member[]>([]);
@@ -146,7 +146,7 @@ export default function AdminHonoursPage() {
             autoComplete="off"
             className={field}
           />
-          <span className="text-xs text-zinc-500">Only they and this Club&apos;s Admins see it.</span>
+          <span className="text-caption text-meta">Only they and this Club&apos;s Admins see it.</span>
         </label>
         <Button kind="secondary" small disabled={busy || !playerId || !badgeId} onClick={() => void give()} className="self-start">
           Give Honour
@@ -154,11 +154,11 @@ export default function AdminHonoursPage() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Honours given</h2>
+        <h2 className="text-label text-meta">Honours given</h2>
         <ul aria-label="Honours given" className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
-          {honours === null && !error && <li className="px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>}
+          {honours === null && !error && <li className="px-4 py-6 text-center text-small text-meta">Loading…</li>}
           {honours?.length === 0 && (
-            <li className="px-4 py-6 text-center text-sm text-zinc-500">No Honours given in this Club yet.</li>
+            <li className="px-4 py-6 text-center text-small text-meta">No Honours given in this Club yet.</li>
           )}
           {honours?.map((h) => (
             <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -168,8 +168,8 @@ export default function AdminHonoursPage() {
                   <span className="truncate">{h.name}</span>
                 </p>
                 <p className="truncate text-sm text-zinc-400">{h.playerName}</p>
-                {h.note && <p className="text-sm text-zinc-500">{h.note}</p>}
-                <p className="text-xs text-zinc-500">{clubDateLabel(new Date(h.givenAt), now)}</p>
+                {h.note && <p className="text-small text-meta">{h.note}</p>}
+                <p className="text-caption text-meta">{clubDateLabel(new Date(h.givenAt), now)}</p>
               </div>
               <Button
                 kind="secondary"

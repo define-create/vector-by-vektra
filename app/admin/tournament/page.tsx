@@ -56,7 +56,7 @@ export default function TournamentPage() {
     <div className="flex flex-col gap-8">
       <div>
         <h1 className="text-2xl font-bold text-zinc-50 mb-1">Events</h1>
-        <p className="text-sm text-zinc-500">
+        <p className="text-small text-meta">
           Select a tag to view its leaderboard, podium and matches.
         </p>
       </div>
@@ -66,7 +66,7 @@ export default function TournamentPage() {
 
       {/* Empty state */}
       {!selectedTag && (
-        <p className="text-sm text-zinc-500 italic">
+        <p className="text-small text-meta italic">
           Select an event to view results.
         </p>
       )}

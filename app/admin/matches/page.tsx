@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import EditMatchModal from "@/components/admin/EditMatchModal";
 import { Button } from "@/components/Button";
+import { AdminPill } from "@/components/admin/AdminPill";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -134,9 +135,7 @@ export default function AdminMatchesPage() {
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-bold text-zinc-50">Void / Edit Matches</h1>
         {flaggedCount > 0 && (
-          <span className="rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-semibold text-white">
-            {flaggedCount} flagged
-          </span>
+          <AdminPill colours="bg-rose-600 text-white">{flaggedCount} flagged</AdminPill>
         )}
       </div>
 
@@ -147,7 +146,7 @@ export default function AdminMatchesPage() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by player name…"
-          className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+          className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
         />
         <button
           type="button"
@@ -172,7 +171,7 @@ export default function AdminMatchesPage() {
           <thead className="border-b border-zinc-800 bg-zinc-900">
             <tr>
               {["Date", "Team 1", "Team 2", "Score", "Event", "Recorder", "Status", ""].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-zinc-500">
+                <th key={h} className="whitespace-nowrap px-4 py-3 text-left text-caption font-medium text-meta">
                   {h}
                 </th>
               ))}
@@ -181,13 +180,13 @@ export default function AdminMatchesPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-meta">
                   Loading…
                 </td>
               </tr>
             ) : matches.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={8} className="px-4 py-8 text-center text-meta">
                   No matches found
                 </td>
               </tr>
@@ -204,7 +203,7 @@ export default function AdminMatchesPage() {
                   <td className="px-4 py-3 font-mono text-zinc-400">{gameScore(m.games)}</td>
                   <td className="px-4 py-3 text-zinc-400">
                     {m.tag ? (
-                      <span className="block max-w-[120px] truncate text-xs" title={m.tag}>
+                      <span className="block max-w-[120px] truncate text-caption" title={m.tag}>
                         {m.tag}
                       </span>
                     ) : null}
@@ -213,21 +212,14 @@ export default function AdminMatchesPage() {
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap gap-1">
                       {m.voidedAt ? (
-                        <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs text-zinc-500">
-                          Voided
-                        </span>
+                        <AdminPill colours="bg-raised text-sub">Voided</AdminPill>
                       ) : (
-                        <span className="rounded-full bg-emerald-900/30 px-2 py-0.5 text-xs text-emerald-400">
-                          Active
-                        </span>
+                        <AdminPill colours="bg-emerald-900/30 text-emerald-400">Active</AdminPill>
                       )}
                       {m.flaggedAt && !m.voidedAt && (
-                        <span
-                          className="rounded-full bg-rose-900/40 px-2 py-0.5 text-xs text-rose-400"
-                          title={m.flagReason ?? "flagged"}
-                        >
+                        <AdminPill colours="bg-rose-900/40 text-rose-400" title={m.flagReason ?? "flagged"}>
                           Flagged
-                        </span>
+                        </AdminPill>
                       )}
                     </div>
                   </td>
@@ -256,7 +248,7 @@ export default function AdminMatchesPage() {
           <Button kind="secondary" small disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
             Prev
           </Button>
-          <span className="text-sm text-zinc-500">
+          <span className="text-small text-meta">
             Page {page} of {totalPages}
           </span>
           <Button kind="secondary" small disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>

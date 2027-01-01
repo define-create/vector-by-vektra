@@ -137,7 +137,7 @@ export default function AdminRolesPage() {
       )}
 
       <div className="flex flex-col gap-3 rounded-xl border border-zinc-800 p-5">
-        <label htmlFor="account-search" className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">
+        <label htmlFor="account-search" className="text-label text-meta">
           Add an Admin or Scorekeeper
         </label>
         <input
@@ -147,12 +147,12 @@ export default function AdminRolesPage() {
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search by name, handle or email…"
           autoComplete="off"
-          className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+          className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
         />
         {q && found?.q === q && (
           <ul className="divide-y divide-zinc-800">
             {found.accounts.length === 0 && (
-              <li className="py-3 text-sm text-zinc-500">No Account found. They need to have signed up first.</li>
+              <li className="py-3 text-small text-meta">No Account found. They need to have signed up first.</li>
             )}
             {found.accounts.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3 py-3">
@@ -240,10 +240,10 @@ function RoleList({
 }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">{title}</h2>
+      <h2 className="text-label text-meta">{title}</h2>
       <ul aria-label={title} className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
-        {holders === null && !failed && <li className="px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>}
-        {holders?.length === 0 && <li className="px-4 py-6 text-center text-sm text-zinc-500">{empty}</li>}
+        {holders === null && !failed && <li className="px-4 py-6 text-center text-small text-meta">Loading…</li>}
+        {holders?.length === 0 && <li className="px-4 py-6 text-center text-small text-meta">{empty}</li>}
         {holders?.map((h) => (
           <li key={h.id} className="flex items-center justify-between gap-3 px-4 py-3">
             <div className="min-w-0">

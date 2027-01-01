@@ -57,10 +57,10 @@ export default function AdminDisputesPage() {
 
       <ul aria-label="Open Disputes" className="flex flex-col gap-3">
         {disputes === null && !error && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">Loading…</li>
         )}
         {disputes?.length === 0 && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">
             No open Disputes.
           </li>
         )}
@@ -108,7 +108,7 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
       </p>
       <dl className="flex flex-col gap-3">
         <div>
-          <dt className="text-xs font-medium text-zinc-400">Recorded</dt>
+          <dt className="text-caption font-medium text-meta">Recorded</dt>
           <dd className="text-zinc-100">{match.result}</dd>
           <dd className="text-sm text-zinc-400">
             By {match.recordedBy} {moment(match.recordedAt)}
@@ -116,12 +116,12 @@ function DisputeRow({ dispute, onSettled }: { dispute: Dispute; onSettled: (mess
           </dd>
         </div>
         <div>
-          <dt className="text-xs font-medium text-zinc-400">Should be</dt>
+          <dt className="text-caption font-medium text-meta">Should be</dt>
           <dd className="font-semibold text-zinc-50">{dispute.proposed}</dd>
         </div>
         {dispute.note && (
           <div>
-            <dt className="text-xs font-medium text-zinc-400">Note</dt>
+            <dt className="text-caption font-medium text-meta">Note</dt>
             <dd className="text-sm break-words whitespace-pre-wrap text-zinc-200">{dispute.note}</dd>
           </div>
         )}

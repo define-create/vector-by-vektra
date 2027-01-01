@@ -3,7 +3,8 @@
 //
 // The batches so far cover Start, signing in, Invite and Join, and the pages a link opens (#122),
 // Profile, Badges, invites and the parts every screen shares (#121), and Match, Stats and Demo
-// (#123), with the pieces they are built from. Admin (#124) widens the list to the whole app.
+// (#123), with the pieces they are built from, and Admin (#124). The check that keeps words
+// readable (#125) widens the list to the whole app.
 
 import { classesWritten, fromRoot, screenFiles } from "@/lib/testing/screen-files";
 
@@ -43,6 +44,9 @@ const IN_THIS_BATCH = [
   /^components\/(enter|disputes|events|stats|matchups|trajectory|demo)\//,
   /^components\/command\/(EditTimer|ExampleTag|PlayerSetup)\.tsx$/,
   /^components\/new-player\/links\.tsx$/,
+  // #124: every Admin page, and the Edit a Match, Recompute and Club merge pieces they open.
+  /^app\/admin\//,
+  /^components\/admin\//,
 ];
 
 const files = screenFiles().filter((file) => IN_THIS_BATCH.some((pattern) => pattern.test(fromRoot(file))));
@@ -53,8 +57,9 @@ const placesThat = (breaks: (cls: string, written: string) => boolean) =>
 
 /** 12px is for section labels only, and they are written text-label. */
 const tooSmall = (cls: string) => cls === "text-xs" || /^text-\[(9|10|11|12)px\]$/.test(cls);
-/** zinc-500 or zinc-600 words, at any opacity; zinc-600 may stay on a disabled control. */
-const tooFaint = (cls: string, written: string) => /^text-zinc-(500|600)(\/\d+)?$/.test(cls) && !(/^text-zinc-600/.test(cls) && written.startsWith("disabled:"));
+/** zinc-500 or zinc-600 words, at any opacity, placeholders too; zinc-600 may stay on a disabled control. */
+const tooFaint = (cls: string, written: string) =>
+  /^(text|placeholder)-zinc-(500|600)(\/\d+)?$/.test(cls) && !(/^text-zinc-600/.test(cls) && written.startsWith("disabled:"));
 
 describe("readable words: the batches so far", () => {
   it("covers every screen in the batches", () => {
@@ -67,6 +72,10 @@ describe("readable words: the batches so far", () => {
       "app/(tabs)/enter/page.tsx", "components/enter/match/MatchCard.tsx", "components/enter/EditMatchClient.tsx", "app/(tabs)/enter/dispute/[id]/page.tsx",
       "components/stats/StatsTabView.tsx", "components/matchups/ProjectionCard.tsx", "components/trajectory/RatingChart.tsx", "components/events/LeaderboardTable.tsx",
       "components/demo/DemoHome.tsx", "app/demo/page.tsx", "components/command/PlayerSetup.tsx", "components/new-player/links.tsx",
+      "app/admin/layout.tsx", "app/admin/page.tsx", "app/admin/club/page.tsx", "app/admin/players/page.tsx", "app/admin/matches/page.tsx",
+      "app/admin/tags/page.tsx", "app/admin/tournament/page.tsx", "app/admin/roles/page.tsx", "app/admin/honours/page.tsx",
+      "app/admin/disputes/page.tsx", "app/admin/recorded-twice/page.tsx", "app/admin/merge-requests/page.tsx", "app/admin/recompute/page.tsx",
+      "app/admin/join-link/page.tsx", "app/admin/audit/page.tsx", "components/admin/EditMatchModal.tsx", "components/admin/RecomputeModal.tsx",
     ]) {
       expect(covered).toContain(screen);
     }
@@ -76,7 +85,7 @@ describe("readable words: the batches so far", () => {
     expect(placesThat(tooSmall)).toEqual([]);
   });
 
-  it("writes no words in zinc-500 or zinc-600, except zinc-600 on a disabled control", () => {
+  it("writes no words or placeholders in zinc-500 or zinc-600, except zinc-600 on a disabled control", () => {
     expect(placesThat(tooFaint)).toEqual([]);
   });
 });

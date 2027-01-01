@@ -116,7 +116,7 @@ export default function AdminClubPage() {
       )}
 
       <section className="flex flex-col gap-2">
-        <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">
+        <h2 className="text-label text-meta">
           Members{members ? ` (${members.length})` : ""}
         </h2>
         <p className="text-sm text-zinc-400">
@@ -134,12 +134,12 @@ export default function AdminClubPage() {
           placeholder="Find a Member…"
           aria-label="Find a Member"
           autoComplete="off"
-          className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+          className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
         />
         <ul aria-label="Members" className="divide-y divide-zinc-800 rounded-xl border border-zinc-800">
-          {members === null && !error && <li className="px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>}
+          {members === null && !error && <li className="px-4 py-6 text-center text-small text-meta">Loading…</li>}
           {members !== null && shown.length === 0 && (
-            <li className="px-4 py-6 text-center text-sm text-zinc-500">No Members found.</li>
+            <li className="px-4 py-6 text-center text-small text-meta">No Members found.</li>
           )}
           {shown.map((m) => (
             <li key={m.playerId} className="flex flex-col gap-2 px-4 py-3">
@@ -177,7 +177,7 @@ export default function AdminClubPage() {
 
       {club && !club.closed && club.mayClose && (
         <section className="flex flex-col gap-2 rounded-xl border border-zinc-800 p-5">
-          <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Close the Club</h2>
+          <h2 className="text-label text-meta">Close the Club</h2>
           <p className="text-sm text-zinc-400">
             For a group that has stopped playing. Its history stays, but nothing new can be recorded, and its Events,
             Rosters and roles can&apos;t change. This can&apos;t be undone here.
@@ -201,7 +201,7 @@ export default function AdminClubPage() {
 
       {club?.mayDelete && (
         <section className="flex flex-col gap-2 rounded-xl border border-zinc-800 p-5">
-          <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Delete the Club</h2>
+          <h2 className="text-label text-meta">Delete the Club</h2>
           <p className="text-sm text-zinc-400">
             {club.matches === 0
               ? "It has no Matches, so it can go. It leaves everyone’s list of Clubs."
@@ -224,7 +224,7 @@ export default function AdminClubPage() {
         </section>
       )}
       {club && !club.mayDelete && club.matches > 0 && (
-        <p className="text-sm text-zinc-500">A Club with Matches can&apos;t be deleted. Close it instead: its history stays.</p>
+        <p className="text-small text-meta">A Club with Matches can&apos;t be deleted. Close it instead: its history stays.</p>
       )}
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Button } from "@/components/Button";
+import { AdminPill } from "@/components/admin/AdminPill";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,7 +76,7 @@ export default function AdminAuditPage() {
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-zinc-50">Audit Log</h1>
-        <p className="text-sm text-zinc-500">{total} events total</p>
+        <p className="text-small text-meta">{total} events total</p>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-zinc-800">
@@ -83,7 +84,7 @@ export default function AdminAuditPage() {
           <thead className="border-b border-zinc-800 bg-zinc-900">
             <tr>
               {["Timestamp", "Action", "Entity", "Entity ID", "Admin", "Metadata"].map((h) => (
-                <th key={h} className="px-4 py-3 text-left text-xs font-medium text-zinc-500">
+                <th key={h} className="whitespace-nowrap px-4 py-3 text-left text-caption font-medium text-meta">
                   {h}
                 </th>
               ))}
@@ -92,13 +93,13 @@ export default function AdminAuditPage() {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-meta">
                   Loading…
                 </td>
               </tr>
             ) : events.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-zinc-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-meta">
                   No audit events yet
                 </td>
               </tr>
@@ -109,18 +110,16 @@ export default function AdminAuditPage() {
                     {formatDate(e.createdAt)}
                   </td>
                   <td className="px-4 py-3">
-                    <span className="rounded-full bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-300">
-                      {e.actionType}
-                    </span>
+                    <AdminPill colours="bg-raised text-sub">{e.actionType}</AdminPill>
                   </td>
                   <td className="px-4 py-3 text-zinc-400">{e.entityType}</td>
-                  <td className="px-4 py-3 font-mono text-xs text-zinc-500">
+                  <td className="px-4 py-3 font-mono text-caption text-meta">
                     {e.entityId.slice(0, 8)}…
                   </td>
                   <td className="px-4 py-3 text-zinc-400">
                     {e.admin?.handle ?? "—"}
                   </td>
-                  <td className="px-4 py-3 font-mono text-xs text-zinc-500 max-w-[200px] truncate">
+                  <td className="px-4 py-3 font-mono text-caption text-meta max-w-[200px] truncate">
                     {metadataPreview(e.metadata)}
                   </td>
                 </tr>
@@ -141,7 +140,7 @@ export default function AdminAuditPage() {
           >
             Prev
           </Button>
-          <span className="text-sm text-zinc-500">
+          <span className="text-small text-meta">
             Page {page} of {totalPages}
           </span>
           <Button

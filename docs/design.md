@@ -508,6 +508,12 @@ These styles are new or changed from before:
   - a Player who opted out of projections, in Matchup's Player search: the row at 40% opacity before; all zinc-400 now, dimmer than a Player who can be picked but readable, with "Opted out of projections" under the name;
   - the score boxes' "0" on Edit a Match: zinc-600 before, zinc-400 now, as in every field;
   - section headings on Stats › Events, Matchup, Edit a Match and Set up: 14px spaced capitals in zinc-500, or 12px, before; the Label style now. Dates, ranks, scores and hints in those screens go from zinc-500 to zinc-400.
+- **Readable words in Admin:**
+  - the column names of the Matches, Recompute and Audit tables: 12px zinc-500 before; now Caption zinc-400 in medium weight, in their own capitals, as column names aren't section labels. The Event cell and the Audit IDs and details are 13px too;
+  - Admin's pills (Active, Voided, Flagged, a Recompute's status, an Audit action and "<N> flagged"): 12px before; now the status tag's 22px height and 13px semibold words, each in its own colour, with Voided in zinc-300 as on a Plain tag. Flagged and failed stay red: Admin needs a red pill, which the status tag doesn't have;
+  - Edit a Match: "Match Date", "Event", "Team 1" and "Team 2" were 12px spaced capitals in zinc-500 or zinc-400; now the Label style. "VS" in 12px zinc-600 is "vs" in Caption, as on Matchup's card. The Win and Loss pills are 13px, and the line under the title and "What happens on Save" are Caption zinc-400;
+  - section headings on Club, Roles, Honours, Tags and Club merge: 14px spaced capitals in zinc-300 before; the Label style now. "Vector Admin" in the top bar stays;
+  - notes, dates, counts, "Loading…", field labels and the search boxes' placeholders: zinc-500 before, zinc-400 now, and 12px before, Caption now. The ✕ that clears a choice is zinc-400.
 - **A Match's page:**
   - before: a "← Back" link, the date and Event in Caption, a card for each Team (the winners with an emerald edge and "Win"), a Scores card with a line a Game, and "Entered by", with no tab bar;
   - now: the top bar titled "Match" with the tab bar under the page, the Event and date, the scoreboard, "Recorded by", and See the Matchup.

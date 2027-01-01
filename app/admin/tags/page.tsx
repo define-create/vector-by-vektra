@@ -80,33 +80,33 @@ export default function AdminTagsPage() {
 
       {/* Rename / merge form */}
       <div className="rounded-xl border border-zinc-800 p-5 flex flex-col gap-4">
-        <h2 className="text-sm font-semibold text-zinc-300 uppercase tracking-widest">
+        <h2 className="text-label text-meta">
           Rename / Merge
         </h2>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
-            <label htmlFor="rename-from" className="text-xs text-zinc-500">From</label>
+            <label htmlFor="rename-from" className="text-caption text-meta">From</label>
             <input
               id="rename-from"
               type="text"
               value={fromTag}
               onChange={(e) => { setFromTag(e.target.value); setRenameResult(null); setRenameError(null); }}
-              placeholder="Existing tag name"
+              placeholder="Current name"
               list="tag-list"
-              className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
+              className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
             />
           </div>
           <div className="flex flex-col gap-1">
-            <label htmlFor="rename-to" className="text-xs text-zinc-500">To</label>
+            <label htmlFor="rename-to" className="text-caption text-meta">To</label>
             <input
               id="rename-to"
               ref={toInput}
               type="text"
               value={toTag}
               onChange={(e) => { setToTag(e.target.value); setRenameResult(null); setRenameError(null); }}
-              placeholder="New tag name"
+              placeholder="New name"
               list="tag-list"
-              className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-600 focus:border-zinc-400 focus:outline-none"
+              className="rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
             />
           </div>
         </div>
@@ -145,14 +145,14 @@ export default function AdminTagsPage() {
           <tbody>
             {loading && (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={3} className="px-4 py-6 text-center text-meta">
                   Loading…
                 </td>
               </tr>
             )}
             {!loading && tags.length === 0 && (
               <tr>
-                <td colSpan={3} className="px-4 py-6 text-center text-zinc-500">
+                <td colSpan={3} className="px-4 py-6 text-center text-meta">
                   No tags yet. Tags are added when players enter matches.
                 </td>
               </tr>
@@ -165,7 +165,7 @@ export default function AdminTagsPage() {
                   <button
                     type="button"
                     onClick={() => startRename(row.tag)}
-                    className="text-xs text-zinc-500 hover:text-zinc-300 transition-colors"
+                    className="whitespace-nowrap text-caption text-meta hover:text-zinc-300 transition-colors"
                   >
                     Rename →
                   </button>

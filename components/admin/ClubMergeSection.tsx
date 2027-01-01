@@ -149,7 +149,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
 
   return (
     <section aria-label="Club merge" className="flex flex-col gap-3 rounded-xl border border-zinc-800 p-5">
-      <h2 className="text-sm font-semibold tracking-widest text-zinc-300 uppercase">Club merge</h2>
+      <h2 className="text-label text-meta">Club merge</h2>
 
       {error && (
         <p role="alert" className="rounded-lg bg-rose-900/30 px-4 py-3 text-rose-400">
@@ -275,7 +275,7 @@ export function ClubMergeSection({ clubName, onChanged }: { clubName: string; on
               placeholder="The other Club’s join link"
               aria-label="The other Club’s join link"
               autoComplete="off"
-              className="min-w-0 flex-1 rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+              className="min-w-0 flex-1 rounded-lg border border-zinc-600 bg-zinc-900 px-3 py-2 text-sm text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
             />
             <Button kind="secondary" small type="submit" disabled={busy || !link.trim()} className="flex-none">
               Continue

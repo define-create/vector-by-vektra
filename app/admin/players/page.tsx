@@ -145,7 +145,7 @@ function OrphanedShadowsPanel() {
           {players.map((p) => (
             <li key={p.id} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-800/40 px-4 py-2 text-sm">
               <span className="text-zinc-200">{p.displayName}</span>
-              <span className="text-zinc-500">
+              <span className="text-meta">
                 Created {new Date(p.createdAt as unknown as string).toLocaleDateString()}
               </span>
             </li>
@@ -581,12 +581,12 @@ function IdentityEditPanel() {
                   <div className="flex items-center justify-between rounded-lg border border-zinc-600 bg-zinc-800 px-4 py-2 max-w-sm">
                     <div>
                       <p className="text-sm text-zinc-200">{selectedUser.email ?? "Guest"}</p>
-                      <p className="text-xs text-zinc-500">@{selectedUser.handle}</p>
+                      <p className="text-caption text-meta">@{selectedUser.handle}</p>
                     </div>
                     <button
                       type="button"
                       onClick={() => { setSelectedUser(null); setLinkConfirming(false); setLinkError(null); }}
-                      className="text-zinc-500 hover:text-zinc-300 ml-2"
+                      className="text-meta hover:text-zinc-300 ml-2"
                     >
                       ✕
                     </button>
@@ -639,11 +639,11 @@ function IdentityEditPanel() {
                     value={userQuery}
                     onChange={(e) => setUserQuery(e.target.value)}
                     placeholder="Search user by email…"
-                    className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+                    className="w-full max-w-sm rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
                   />
-                  {userSearchLoading && <p className="text-xs text-zinc-500">Searching…</p>}
+                  {userSearchLoading && <p className="text-caption text-meta">Searching…</p>}
                   {!userSearchLoading && userQuery.trim() && userResults.length === 0 && (
-                    <p className="text-xs text-zinc-500">No users found.</p>
+                    <p className="text-caption text-meta">No users found.</p>
                   )}
                   {userResults.length > 0 && (
                     <ul className="flex flex-col gap-1 max-w-sm">
@@ -657,10 +657,10 @@ function IdentityEditPanel() {
                           >
                             <div>
                               <p className="text-sm text-zinc-200">{u.email ?? "Guest"}</p>
-                              <p className="text-xs text-zinc-500">@{u.handle}</p>
+                              <p className="text-caption text-meta">@{u.handle}</p>
                             </div>
                             {u.hasActivePlayer && (
-                              <span className="text-xs text-zinc-500 ml-2 shrink-0">(has a Player)</span>
+                              <span className="text-caption text-meta ml-2 shrink-0">(has a Player)</span>
                             )}
                           </button>
                         </li>
@@ -718,7 +718,7 @@ function PlayerPickField({
           <button
             type="button"
             onClick={onClear}
-            className="text-zinc-500 hover:text-zinc-300 ml-2"
+            className="text-meta hover:text-zinc-300 ml-2"
           >
             ✕
           </button>
@@ -730,7 +730,7 @@ function PlayerPickField({
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
             placeholder="Search player…"
-            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none"
+            className="w-full rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-2 text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none"
           />
           {filtered.length > 0 && (
             <ul className="absolute top-full left-0 right-0 z-10 mt-1 rounded-lg border border-zinc-700 bg-zinc-800 py-1 shadow-lg">
@@ -742,7 +742,7 @@ function PlayerPickField({
                     className="flex w-full items-center justify-between px-4 py-2 text-sm text-zinc-200 hover:bg-zinc-700"
                   >
                     <span>{p.displayName}</span>
-                    <span className="text-xs text-zinc-500">{Math.round(p.rating)}</span>
+                    <span className="text-caption text-meta">{Math.round(p.rating)}</span>
                   </button>
                 </li>
               ))}

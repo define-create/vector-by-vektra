@@ -69,10 +69,10 @@ export default function AdminRecordedTwicePage() {
 
       <ul aria-label="Recorded twice?" className="flex flex-col gap-3">
         {pairs === null && !error && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">Loading…</li>
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">Loading…</li>
         )}
         {pairs?.length === 0 && (
-          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-sm text-zinc-500">
+          <li className="rounded-xl border border-zinc-800 px-4 py-6 text-center text-small text-meta">
             No Matches look recorded twice.
           </li>
         )}
@@ -118,7 +118,7 @@ function PairRow({ pair, onDone }: { pair: RecordedTwiceRow; onDone: (message: s
         {pair.copies.map((c, i) => (
           <section key={c.id} role="group" aria-label={`Copy ${i + 1}`} className="flex flex-col gap-2 rounded-lg bg-zinc-900 p-3">
             <p className="text-zinc-100">{c.result}</p>
-            <p className="text-xs text-zinc-400">
+            <p className="text-caption text-meta">
               Played {clubDateLabel(new Date(c.matchDate), now)} · Recorded by {c.recordedBy || "someone"}{" "}
               {clubMomentLabel(new Date(c.recordedAt), now)}
             </p>

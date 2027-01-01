@@ -189,7 +189,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
   const badgeClass = (side: "win" | "loss") => {
     if (outcome === side) return "bg-emerald-500/20 text-emerald-400 border-emerald-500/30";
     if (outcome !== null) return "bg-rose-500/20 text-rose-400 border-rose-500/30";
-    return "bg-zinc-700/50 text-zinc-500 border-zinc-600/50";
+    return "bg-zinc-700/50 text-meta border-zinc-600/50";
   };
 
   return (
@@ -203,13 +203,13 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
         <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
           <div>
             <h2 className="text-base font-bold text-zinc-50">Edit Match</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">Original match will be voided and replaced</p>
+            <p className="text-caption text-meta mt-0.5">Original match will be voided and replaced</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={saving}
-            className="text-zinc-500 hover:text-zinc-300 transition-colors disabled:opacity-40"
+            className="text-meta hover:text-zinc-300 transition-colors disabled:opacity-40"
             aria-label="Close"
           >
             ✕
@@ -221,7 +221,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
 
           {/* Match Date */}
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium uppercase tracking-widest text-zinc-500">
+            <label className="text-label text-meta">
               Match Date
             </label>
             <input
@@ -235,8 +235,8 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
           {/* Team 1 card */}
           <div className={`rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors ${teamBorderClass("win")}`}>
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">Team 1</p>
-              <span className={`rounded-full px-3 py-1 text-xs font-bold border ${badgeClass("win")}`}>
+              <p className="text-label text-meta">Team 1</p>
+              <span className={`rounded-full px-3 py-1 text-caption font-bold border ${badgeClass("win")}`}>
                 {outcome === "win" ? "WIN" : outcome === "loss" ? "LOSS" : "WIN?"}
               </span>
             </div>
@@ -261,15 +261,15 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
           {/* VS divider */}
           <div className="flex items-center gap-3">
             <div className="flex-1 border-t border-zinc-700/60" />
-            <span className="text-xs font-bold tracking-widest text-zinc-600">VS</span>
+            <span className="text-caption text-meta">vs</span>
             <div className="flex-1 border-t border-zinc-700/60" />
           </div>
 
           {/* Team 2 card */}
           <div className={`rounded-2xl border bg-zinc-800/40 px-4 py-3 flex flex-col gap-2 transition-colors ${teamBorderClass("loss")}`}>
             <div className="flex items-center justify-between">
-              <p className="text-xs font-bold uppercase tracking-widest text-zinc-400">Team 2</p>
-              <span className={`rounded-full px-3 py-1 text-xs font-bold border ${badgeClass("loss")}`}>
+              <p className="text-label text-meta">Team 2</p>
+              <span className={`rounded-full px-3 py-1 text-caption font-bold border ${badgeClass("loss")}`}>
                 {outcome === "loss" ? "WIN" : outcome === "win" ? "LOSS" : "WIN?"}
               </span>
             </div>
@@ -296,14 +296,14 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
 
           {/* Event tag */}
           <div className="flex flex-col gap-2">
-            <p className="text-xs font-medium uppercase tracking-widest text-zinc-500">Event</p>
+            <p className="text-label text-meta">Event</p>
             <div className="relative">
               <input
                 type="text"
                 value={tag}
                 onChange={(e) => setTag(e.target.value)}
                 placeholder="e.g. Winter League, Club Night…"
-                className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-2.5 text-zinc-50 placeholder-zinc-500 focus:border-zinc-400 focus:outline-none text-sm pr-8"
+                className="w-full rounded-lg border border-zinc-600 bg-zinc-900 px-4 py-2.5 text-zinc-50 placeholder:text-meta focus:border-zinc-400 focus:outline-none text-sm pr-8"
               />
               {tag && (
                 <button
@@ -323,7 +323,7 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
                     key={t}
                     type="button"
                     onClick={() => setTag(t)}
-                    className="flex-shrink-0 rounded-full border border-zinc-600 px-3 py-1 text-xs text-zinc-400 hover:border-zinc-400 hover:text-zinc-200 transition-colors"
+                    className="flex-shrink-0 rounded-full border border-zinc-600 px-3 py-1 text-caption text-meta hover:border-zinc-400 hover:text-zinc-200 transition-colors"
                   >
                     {t}
                   </button>
@@ -333,8 +333,8 @@ export default function EditMatchModal({ match, onClose, onSaved }: EditMatchMod
           </div>
 
           {/* Audit note */}
-          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-xs text-zinc-500 space-y-0.5">
-            <p className="font-medium text-zinc-400">What happens on Save:</p>
+          <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2.5 text-caption text-meta space-y-0.5">
+            <p className="font-medium">What happens on Save:</p>
             <p>· Original match is voided (history preserved)</p>
             <p>· A new match record is created with your changes</p>
             <p>· All player ratings are recomputed forward from this date</p>
