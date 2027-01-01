@@ -47,6 +47,18 @@ it("asks only the first time, even when it wasn't answered", () => {
   expect(screen.queryByText(ASK)).not.toBeInTheDocument();
 });
 
+it("stays up when Home is drawn again on the same visit, as after Accept (#157)", () => {
+  const { rerender, unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  rerender(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  rerender(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.getByText(ASK)).toBeInTheDocument();
+  unmount();
+
+  // Noted when it first showed: the next visit doesn't ask.
+  render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
+  expect(screen.queryByText(ASK)).not.toBeInTheDocument();
+});
+
 it("isn't asked again on this phone once put away", () => {
   const { unmount } = render(<GuestAdminEmailPrompt clubId="club-alex" clubName="Harbour Paddlers" />);
   fireEvent.click(screen.getByRole("button", { name: "Not now" }));
