@@ -42,6 +42,7 @@ import {
   isUntouched,
   moveToSpot,
   movesOnTap,
+  playerAt,
   nextRound,
   refillRound,
   roundFromUndone,
@@ -52,6 +53,7 @@ import {
   startingCourts,
   switchRoundRecordingFor,
   toRoundBatch,
+  undoneIntoRound,
   whoIsPlaying,
   withCourtCount,
   type FillWay,
@@ -100,6 +102,7 @@ import BaselineView from "@/components/enter/match/BaselineView";
 import CourtsView from "@/components/enter/match/CourtsView";
 import CourtsRound, { type Moved } from "@/components/enter/match/CourtsRound";
 import type { RosterPlayer } from "@/lib/services/roster";
+import { nameKey } from "@/lib/name-key";
 import CourtScoreSheet from "@/components/enter/match/CourtScoreSheet";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
@@ -166,6 +169,10 @@ type JustSaved = {
   /** The next Round is on the screen instead of Next Match?; `round`, as it was saved, is put back on Undo. */
   | { kind: "round"; round: Round }
 );
+
+/** The same Event however it's spelled, or both No Event; undefined is none yet. */
+const sameEvent = (a: string | null | undefined, b: string | null | undefined) =>
+  a === b || (typeof a === "string" && typeof b === "string" && nameKey(a) === nameKey(b));
 
 /** What POST /api/matches answers (app/api/matches/route.ts). */
 interface BatchAnswer {
@@ -306,12 +313,15 @@ export default function EnterPage() {
     if (!roundMode || event === undefined || rosterSize === undefined) return;
     const count = loadCourtCount(event) ?? startingCourts(rosterSize);
     const follow = (r: Round) => (r.number === 1 && isUntouched(r) ? withCourtCount(r, count) : r);
-    if (roundEvent !== event) {
+    if (!sameEvent(roundEvent, event)) {
+      // A kept Round is as it was saved, Recording for and all: the setting may not be in yet.
       const kept = loadRound(event);
-      setRound(kept ? follow(switchRoundRecordingFor(kept, recordingFor, myName)) : blankRound(1, count, recordingFor, myName));
+      setRound(kept ? follow(kept) : blankRound(1, count, recordingFor, myName));
       setRoundEvent(event);
       setRoundSpot(null);
       setMoved(null);
+      // Another Event's Round saved: its Saved note and Undo go with it.
+      if (roundEvent !== undefined) setJustSaved((j) => (j?.kind === "round" ? null : j));
       return;
     }
     setRound((r) => r && follow(r));
@@ -472,7 +482,7 @@ export default function EnterPage() {
       // saved in: the newest Match is from the Round before the one on the screen.
       changeRound((r) => {
         const back = roundFromUndone(Math.max(1, r.number - 1), [matchId], undone, myName);
-        return back ? withCourtCount(back, r.courts.length) : r;
+        return back ? undoneIntoRound(r, back) : r;
       });
       setRoundSpot(null);
     } else {
@@ -539,9 +549,9 @@ export default function EnterPage() {
    */
   function tapRoundName(spot: Spot) {
     if (!activeRound) return;
-    const p = activeRound.courts[spot.court]?.slots[spot.slot];
-    if (p && movesOnTap(activeRound, roundGlow, spot)) {
-      const to = roundGlow;
+    const p = playerAt(activeRound, spot);
+    if (p && movesOnTap(activeRound, roundSpot, spot)) {
+      const to = roundSpot;
       changeRound((r) => moveToSpot(r, to, spot));
       setMoved({ name: p.name, to: to.court + 1 });
     } else {
@@ -1013,6 +1023,7 @@ export default function EnterPage() {
             <CourtsRound
               round={activeRound}
               glowing={roundGlow}
+              chosen={roundSpot}
               scoring={scoringCourt}
               pool={pool}
               sittingOut={roundSittingOut}

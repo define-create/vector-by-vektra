@@ -124,6 +124,8 @@ describe("a Round on Courts (#155)", () => {
     saveRound(null, { ...ROUND_TWO, number: 5 }, MORNING);
     expect(loadRound("Sat Social", LATE)).toEqual(ROUND_TWO);
     expect(loadRound(null, LATE)?.number).toBe(5);
+    // However the server spells the Event after a save.
+    expect(loadRound("sat social", LATE)).toEqual(ROUND_TWO);
   });
 
   it("starts again on a new Club Day, and isn't there for another Event or when what's stored can't be read", () => {

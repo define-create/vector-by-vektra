@@ -92,9 +92,12 @@ export const amberChip = [
 /** A text link in the action colour. */
 export const textLink = `font-bold text-(--em-act-text) ${focus}`;
 
+/** A 15px text link beside a heading, its tap target taller than its words. */
+export const headingLink = `${textLink} -my-2 flex-none py-2 text-[15px]`;
+
 /** Beside the heading over the name buttons: opens the Event's Roster. */
 export const RosterLink = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className={`${textLink} -my-2 flex-none py-2 text-[15px]`} onClick={onClick}>
+  <button type="button" className={headingLink} onClick={onClick}>
     Roster
   </button>
 );

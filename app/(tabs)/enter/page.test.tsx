@@ -11,6 +11,7 @@ import React from "react";
 import { cleanup, render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { autoEventName } from "@/lib/auto-event-name";
 import { clubDayKey } from "@/lib/time/club-day";
+import { nameKey } from "@/lib/name-key";
 import EnterPage from "./page";
 
 const mockRefresh = jest.fn();
@@ -3380,6 +3381,34 @@ describe("Courts: the next Round fills itself (#155)", () => {
     expect(await screen.findByRole("heading", { level: 2, name: "Round 2 · who plays here?" })).toBeInTheDocument();
     expect(onCourt(2)).toEqual(["Riley", "Drew", "Casey", "Emery"]);
     expect(sittingOut()).toEqual(["Jordan", "Morgan", "Taylor"]);
+  });
+
+  it("keeps a Round recorded for Others as it was when the screen opens again", async () => {
+    const p = (name: string) => ({ kind: "player", id: `id-${name}`, name });
+    const court = (names: string[]) => ({ recordingFor: "others", slots: names.map(p), scores: [null, null] });
+    const day = clubDayKey(new Date());
+    window.localStorage.setItem("vector.enter.recordingFor", JSON.stringify({ day, value: "others" }));
+    window.localStorage.setItem("vector.enter.layout", "courts");
+    const round = {
+      number: 2,
+      courts: [court(["Jordan", "Riley", "Casey", "Morgan"]), court(["Taylor", "Avery", "Quinn", "Drew"])],
+      fill: { way: "winners", sittingOut: [p("Emery")], before: [court(["Jordan", "Casey", "Riley", "Morgan"]), court(["Taylor", "Quinn", "Avery", "Drew"])], satOutBefore: [], satOut: {} },
+    };
+    window.localStorage.setItem("vector.enter.round", JSON.stringify({ day, value: { [nameKey(autoEvent())]: round } }));
+    render(<EnterPage />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Round 2" })).toBeInTheDocument();
+    await waitFor(() => expect(onCourt(1)).toEqual(["Jordan", "Riley", "Casey", "Morgan"]));
+    expect(sittingOut()).toEqual(["Emery"]);
+  });
+
+  it("drops the Round's Saved note when the Event changes, each Event having its own Round", async () => {
+    await saveRoundOne();
+    expect(screen.getByTestId("saved-note")).toBeInTheDocument();
+    await openEvents();
+    await tap("No Event");
+    await waitFor(() => expect(heading()).toBe("Round 1"));
+    expect(screen.queryByTestId("saved-note")).not.toBeInTheDocument();
   });
 
   it("counts who sat out, so Round 3 sits out those who sat out least", async () => {

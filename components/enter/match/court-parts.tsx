@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { isFixed, nextSlot, resultLine, spotLabel, teamNames, winner, type Draft, type Team } from "@/lib/enter/draft";
+import { nextSlot, resultLine, spotLabel, teamNames, winner, type Draft, type Team } from "@/lib/enter/draft";
 import { PlusIcon } from "@/components/VectorIcons";
 import { focus } from "./ui";
 
@@ -112,7 +112,7 @@ export function CourtSpot({
       {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
     </>
   );
-  return isFixed(draft, slot) || p.kind === "me" ? (
+  return p.kind === "me" ? (
     <span className={`block max-w-full text-center ${fade}`}>{name}</span>
   ) : (
     <button

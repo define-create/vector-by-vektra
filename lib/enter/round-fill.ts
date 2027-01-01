@@ -72,11 +72,13 @@ function ladder({ before, satOutBefore, playing }: FillFrom): DraftPlayer[] {
   });
 }
 
+const playsFirst = (from: FillFrom) => new Set(from.satOutBefore.map(playerKey));
+
 /** Who sits out: as many as there are Players past the spots, in turn, from the bottom of the ladder up. */
 function sitters(order: DraftPlayer[], from: FillFrom): Set<string> {
   const spare = order.length - 4 * from.courts;
   if (spare <= 0) return new Set();
-  const first = new Set(from.satOutBefore.map(playerKey));
+  const first = playsFirst(from);
   const candidates = order
     .map((p, at) => ({ key: playerKey(p), at, playsFirst: first.has(playerKey(p)) }))
     .filter((c) => c.key !== "me")
@@ -94,8 +96,8 @@ function layOut(players: DraftPlayer[], courts: number): Draft[] {
 
 /** Partners who were a Team in the Round before, counted across the courts. */
 function keptPartners(courts: Draft[], before: Draft[]): number {
-  const pair = (x: DraftPlayer | null, y: DraftPlayer | null) => (x && y ? [playerKey(x), playerKey(y)].sort().join("+") : "");
-  const teams = (d: Draft) => [pair(d.slots[0], d.slots[1]), pair(d.slots[2], d.slots[3])].filter(Boolean);
+  const teamKey = (x: DraftPlayer | null, y: DraftPlayer | null) => (x && y ? [playerKey(x), playerKey(y)].sort().join("+") : "");
+  const teams = (d: Draft) => [teamKey(d.slots[0], d.slots[1]), teamKey(d.slots[2], d.slots[3])].filter(Boolean);
   const was = new Set(before.flatMap(teams));
   return courts.flatMap(teams).filter((t) => was.has(t)).length;
 }
@@ -123,13 +125,13 @@ export function fillCourts(way: FillWay, from: FillFrom): Filled {
     });
     const placed = new Set(courts.flatMap((d) => d.slots.filter(present).map(playerKey)));
     const waiting = order.filter((p) => !placed.has(playerKey(p)));
-    const first = new Set(from.satOutBefore.map(playerKey));
+    const first = playsFirst(from);
     return { courts, sittingOut: [...waiting.filter((p) => first.has(playerKey(p))), ...waiting.filter((p) => !first.has(playerKey(p)))] };
   }
 
-  const out = sitters(order, from);
-  const sittingOut = order.filter((p) => out.has(playerKey(p)));
-  const playingNow = order.filter((p) => !out.has(playerKey(p)));
+  const sitOut = sitters(order, from);
+  const sittingOut = order.filter((p) => sitOut.has(playerKey(p)));
+  const playingNow = order.filter((p) => !sitOut.has(playerKey(p)));
   if (way === "winners") return { courts: layOut(playingNow, from.courts), sittingOut };
 
   let best = layOut(shuffled(playingNow, from.random), from.courts);

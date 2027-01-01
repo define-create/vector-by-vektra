@@ -4,6 +4,7 @@
  */
 
 import type { Draft, DraftPlayer } from "./draft";
+import { playerKey } from "./round-fill";
 import {
   allScored,
   blankRound,
@@ -13,6 +14,7 @@ import {
   isOnRound,
   isUntouched,
   moveToSpot,
+  movesOnTap,
   nextRound,
   refillRound,
   roundFromUndone,
@@ -24,6 +26,7 @@ import {
   startingCourts,
   switchRoundRecordingFor,
   toRoundBatch,
+  undoneIntoRound,
   whoIsPlaying,
   withCourtCount,
   type Round,
@@ -202,6 +205,19 @@ describe("saving the Round", () => {
 // ---------------------------------------------------------------------------
 
 const names = (d: Draft) => d.slots.map((p) => p?.name ?? null);
+/** A Match as Undo gives it back. */
+const undoneMatch = (id: string, n: [string, string, string, string], score: [number, number], you = false) => ({
+  id,
+  team1: [
+    { playerId: `id-${n[0]}`, name: n[0], you },
+    { playerId: `id-${n[1]}`, name: n[1], you: false },
+  ],
+  team2: [
+    { playerId: `id-${n[2]}`, name: n[2], you: false },
+    { playerId: `id-${n[3]}`, name: n[3], you: false },
+  ],
+  score: { team1: score[0], team2: score[1] },
+});
 const courtNames = (r: Round) => r.courts.map(names);
 const sittingOutNames = (r: Round) => (r.fill?.sittingOut ?? []).map((p) => p.name);
 const GIL = player("Gil Hart");
@@ -263,6 +279,9 @@ describe("the next Round, filled by Winners up (#155)", () => {
     expect(courtNames(refilled).flat().filter(Boolean)).toHaveLength(8);
     expect(sittingOutNames(refilled)).toEqual([]);
     expect(glowingSpot(refilled, null)).toEqual({ court: 2, slot: 0 });
+    // That spot glows by itself: a name tapped on another court clears, rather than moving there.
+    expect(movesOnTap(refilled, null, { court: 0, slot: 1 })).toBe(false);
+    expect(movesOnTap(refilled, { court: 2, slot: 0 }, { court: 0, slot: 1 })).toBe(true);
   });
 
   it("makes a new name the Player its save made", () => {
@@ -347,6 +366,20 @@ describe("changing the courts after the fill (#155)", () => {
     expect(moved.courts[1]!.slots[0]).toBeNull();
     expect(glowingSpot(moved, lee)).toEqual(lee);
     expect(sittingOutNames(moved)).toEqual(["Jo Park", "Eli Fox", "Fay Moon"]);
+  });
+
+  it("after Today's Undo on Round 3, brings back Round 2 still filled, who sat out it sitting out again", () => {
+    const two = scoreCourt(scoreCourt(scoreCourt(roundTwo(), 0, [11, 7]), 1, [7, 11]), 2, [5, 11]);
+    const three = nextRound(two, { sittingOut: two.fill!.sittingOut, playing: [], random: seeded(1) });
+    const back = roundFromUndone(2, ["m1"], [undoneMatch("m1", ["Riley", "Ash Dunn", "Jo Park", "Bo Chen"], [11, 7], true)], "Riley")!;
+    const undone = undoneIntoRound(three, back);
+    expect(undone.number).toBe(2);
+    expect(undone.courts).toHaveLength(3);
+    expect(sittingOutNames(undone)).toEqual(["Eli Fox", "Fay Moon"]);
+    // Their turn comes off the counts until Round 2 is saved again; Gil's and Hal's from Round 1 stay.
+    expect(undone.fill!.satOut).toEqual({ [playerKey(GIL)]: 1, [playerKey(HAL)]: 1, [playerKey(player("Eli Fox"))]: 0, [playerKey(player("Fay Moon"))]: 0 });
+    // Back to Round 1, it's Round 1 again.
+    expect(undoneIntoRound(roundTwo(), { ...back, number: 1 }).fill).toBeNull();
   });
 
   it("never clears you, wherever the fill put you", () => {

@@ -12,6 +12,7 @@
  * default and writes are dropped.
  */
 
+import { nameKey } from "@/lib/name-key";
 import { clubDayKey } from "@/lib/time/club-day";
 import type { RecordingFor } from "@/lib/enter/draft";
 import { isRound, type Round } from "@/lib/enter/round";
@@ -113,11 +114,11 @@ export function saveLayout(layout: Layout) {
   write(LAYOUT_KEY, layout);
 }
 
-/** Each Event's number of courts, keyed by its name ("" for No Event). */
+/** Each Event's number of courts, keyed by its name however it's spelled ("" for No Event). */
 type CourtCounts = Record<string, number>;
 const isCourtCounts = (v: unknown): v is CourtCounts =>
   typeof v === "object" && v !== null && Object.values(v).every((n) => Number.isInteger(n) && n >= 1);
-const courtsKey = (event: string | null) => event ?? "";
+const courtsKey = (event: string | null) => (event === null ? "" : nameKey(event));
 
 /** The number of courts chosen today for a Round under this Event, or undefined when none was (#154). */
 export function loadCourtCount(event: string | null, now = new Date()): number | undefined {

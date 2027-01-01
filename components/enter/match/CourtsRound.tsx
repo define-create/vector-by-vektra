@@ -8,10 +8,9 @@ import { MinusIcon, PlusIcon } from "@/components/VectorIcons";
 import { CourtAcross } from "./CourtsView";
 import { Question } from "./EnterLines";
 import type { RecentPlayer } from "./use-enter-lists";
-import { filled, focus, textLink } from "./ui";
+import { filled, focus, headingLink, textLink } from "./ui";
 
 const countButton = `grid h-[34px] w-[34px] flex-none place-items-center rounded-full border-2 ${filled} disabled:opacity-40 ${focus}`;
-const headingLink = `${textLink} -my-2 flex-none py-2 text-[15px]`;
 const pill = `h-9 flex-none rounded-full border-2 px-3.5 text-[15px] font-bold whitespace-nowrap ${filled}`;
 
 const WAYS = [
@@ -43,6 +42,7 @@ export interface Moved {
 export default function CourtsRound({
   round,
   glowing,
+  chosen,
   scoring,
   pool,
   sittingOut,
@@ -59,6 +59,8 @@ export default function CourtsRound({
   round: Round;
   /** The spot the next Player goes into; null once every court is full. */
   glowing: Spot | null;
+  /** The empty spot tapped or cleared last: from Round 2 names on other courts move there. */
+  chosen: Spot | null;
   /** The court whose sheet is open (0 for Court 1), or null. */
   scoring: number | null;
   /** Everyone known who isn't on a court, for Round 1's tiles. */
@@ -81,7 +83,7 @@ export default function CourtsRound({
   onFind: () => void;
 }) {
   const count = round.courts.length;
-  const filledRound = round.fill !== null;
+  const isFilled = round.fill !== null;
   const findOrAdd = (
     <button type="button" onClick={onFind} className={headingLink}>
       Find or add
@@ -110,7 +112,7 @@ export default function CourtsRound({
     </button>
   );
 
-  const line = !filledRound
+  const line = !isFilled
     ? null
     : glowing
       ? moved
@@ -118,8 +120,8 @@ export default function CourtsRound({
         : "Tap a name for the glowing spot. Someone from another court moves here, and their old spot glows next."
       : [sittingOutLine(round), "Tap a name to change it."].filter(Boolean).join(" ");
   // Round 1 shows its tiles while a spot glows, and Sitting out once every court is full.
-  const showSittingOut = sittingOut.length > 0 && (filledRound || !glowing);
-  const picking = filledRound && glowing !== null;
+  const showSittingOut = sittingOut.length > 0 && (isFilled || !glowing);
+  const picking = isFilled && glowing !== null;
 
   return (
     <>
@@ -127,7 +129,7 @@ export default function CourtsRound({
         text={roundQuestion(round, glowing)}
         hint={null}
         onCourt
-        action={filledRound ? (glowing ? findOrAdd : whoIsPlaying) : courtCount}
+        action={isFilled ? (glowing ? findOrAdd : whoIsPlaying) : courtCount}
       />
 
       {round.fill && <SegmentedChoice label="Fill the courts" options={WAYS} value={round.fill.way} onChange={onWay} wide />}
@@ -143,7 +145,7 @@ export default function CourtsRound({
             glowing={scoring === i}
             onSpot={(slot) => onSpot({ court: i, slot })}
             onClearSlot={(slot) => onNameTap({ court: i, slot })}
-            moveTo={movesOnTap(round, glowing, { court: i, slot: 0 }) ? glowing.court + 1 : undefined}
+            moveTo={movesOnTap(round, chosen, { court: i, slot: 0 }) ? chosen.court + 1 : undefined}
             ofRound
             onScoreTap={() => onScore(i)}
           />
@@ -174,7 +176,7 @@ export default function CourtsRound({
       )}
       {line && <p className="flex-none text-[14px] leading-[1.4] text-(--em-sub)">{line}</p>}
 
-      {glowing && !filledRound && (
+      {glowing && !isFilled && (
         <div data-testid="round-tiles" className="grid flex-none gap-1.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[14px] font-bold text-(--em-sub)">

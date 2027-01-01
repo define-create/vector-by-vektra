@@ -124,7 +124,7 @@ export function fillSpot(round: Round, spot: Spot, player: DraftPlayer): Round {
 
 /** A tapped name's spot is cleared, and from Round 2 on that Player sits out, first; you stay in yours. */
 export function clearSpot(round: Round, spot: Spot): Round {
-  const p = round.courts[spot.court]?.slots[spot.slot];
+  const p = playerAt(round, spot);
   if (!p || p.kind === "me") return round;
   const cleared = onCourt(round, spot.court, (d) => clearSlot(d, spot.slot));
   return withSittingOut(cleared, (out) => [p, ...out]);
@@ -132,21 +132,35 @@ export function clearSpot(round: Round, spot: Spot): Round {
 
 /** A Player tapped on another court moves into the glowing spot (#155); their old spot is left empty, to glow next. */
 export function moveToSpot(round: Round, to: Spot, from: Spot): Round {
-  const p = round.courts[from.court]?.slots[from.slot];
+  const p = playerAt(round, from);
   if (!p || !isEmpty(round, to)) return round;
-  const lifted = onCourt(round, from.court, (d) => ({ ...d, slots: d.slots.map((q, i) => (i === from.slot ? null : q)) as Draft["slots"] }));
-  return onCourt(lifted, to.court, (d) => ({ ...d, slots: d.slots.map((q, i) => (i === to.slot ? p : q)) as Draft["slots"] }));
+  const lifted = onCourt(round, from.court, (d) => mapSlots(d, (q, i) => (i === from.slot ? null : q)));
+  return onCourt(lifted, to.court, (d) => mapSlots(d, (q, i) => (i === to.slot ? p : q)));
 }
 
-/** From Round 2 on, while a spot glows, a name tapped on another court moves there rather than clearing (#155). */
-export function movesOnTap(round: Round, glowing: Spot | null, tapped: Spot): glowing is Spot {
-  return round.fill !== null && glowing !== null && glowing.court !== tapped.court;
+/**
+ * From Round 2 on, while a spot tapped or cleared glows, a name tapped on another court moves there
+ * rather than clearing (#155). A spot left empty by the fill, glowing by itself, doesn't draw names.
+ */
+export function movesOnTap(round: Round, chosen: Spot | null, tapped: Spot): chosen is Spot {
+  return round.fill !== null && chosen !== null && isEmpty(round, chosen) && chosen.court !== tapped.court;
 }
 
 /** From Round 2 on, the Round with its Sitting out changed; Round 1 keeps none. */
 function withSittingOut(round: Round, change: (out: DraftPlayer[]) => DraftPlayer[]): Round {
   return round.fill ? { ...round, fill: { ...round.fill, sittingOut: change(round.fill.sittingOut) } } : round;
 }
+
+/** Whoever is in a spot, or null. */
+export const playerAt = (round: Round, { court, slot }: Spot): DraftPlayer | null => round.courts[court]?.slots[slot] ?? null;
+
+/** A court with each spot changed. */
+const mapSlots = (d: Draft, change: (p: DraftPlayer | null, slot: number) => DraftPlayer | null): Draft => ({
+  ...d,
+  slots: d.slots.map(change) as Draft["slots"],
+});
+
+const present = (p: DraftPlayer | null): p is DraftPlayer => p !== null;
 
 /** The Round with one court changed. */
 function onCourt(round: Round, court: number, change: (d: Draft) => Draft): Round {
@@ -196,12 +210,9 @@ export function switchRoundRecordingFor(round: Round, recordingFor: RecordingFor
   const me: DraftPlayer = { kind: "me", name: myName };
   const onCourts = round.courts.some((d) => d.slots.some((p) => p?.kind === "me"));
   if (recordingFor === "me" && onCourts) {
-    return { ...round, courts: round.courts.map((d) => ({ ...d, slots: d.slots.map((p) => (p?.kind === "me" ? me : p)) as Draft["slots"] })) };
+    return { ...round, courts: round.courts.map((d) => mapSlots(d, (p) => (p?.kind === "me" ? me : p))) };
   }
-  const courts = round.courts.map((d) => ({
-    ...d,
-    slots: d.slots.map((p) => (p?.kind === "me" ? null : p)) as Draft["slots"],
-  }));
+  const courts = round.courts.map((d) => mapSlots(d, (p) => (p?.kind === "me" ? null : p)));
   if (recordingFor === "others") return { ...round, courts };
   const displaced = courts[0]!.slots[0];
   courts[0]!.slots[0] = me;
@@ -215,7 +226,7 @@ export function toRoundBatch(round: Round, keep: boolean) {
 
 /** Everyone in the Round: on a court, then sitting out. */
 export function whoIsPlaying(round: Round): DraftPlayer[] {
-  return [...round.courts.flatMap((d) => d.slots.filter((p): p is DraftPlayer => p !== null)), ...(round.fill?.sittingOut ?? [])];
+  return [...round.courts.flatMap((d) => d.slots.filter(present)), ...(round.fill?.sittingOut ?? [])];
 }
 
 /** After a save, the next Round (#155): the same number of courts, filled by Winners up. */
@@ -241,11 +252,11 @@ export function nextRound(
     const player = made.find((n) => nameKey(n.displayName) === nameKey(p.name));
     return player ? { kind: "player", id: player.id, name: player.displayName } : p;
   };
-  const before = saved.courts.map((d) => ({ ...d, slots: d.slots.map((p) => p && asSaved(p)) as Draft["slots"] }));
+  const before = saved.courts.map((d) => mapSlots(d, (p) => p && asSaved(p)));
   const satOutBefore = sittingOut.map(asSaved);
   const satOut = { ...saved.fill?.satOut };
   for (const p of satOutBefore) satOut[playerKey(p)] = (satOut[playerKey(p)] ?? 0) + 1;
-  const everyone = [...before.flatMap((d) => d.slots.filter((p): p is DraftPlayer => p !== null)), ...satOutBefore, ...playing.map(asSaved)];
+  const everyone = [...before.flatMap((d) => d.slots.filter(present)), ...satOutBefore, ...playing.map(asSaved)];
   const next: Round = {
     number: saved.number + 1,
     courts: saved.courts,
@@ -276,6 +287,20 @@ export function sittingOutLine(round: Round): string | null {
   if (out.length === 0) return null;
   const who = out.length === 1 ? out[0] : `${out.slice(0, -1).join(", ")} and ${out[out.length - 1]}`;
   return `${who} play${out.length === 1 ? "s" : ""} first in Round ${round.number + 1}.`;
+}
+
+/**
+ * Today's Undo with a Round on the screen: the Match back (`back`, Court 1 of the Round before) with
+ * as many courts as now. From Round 2 on it's still a filled Round: whoever sat out it sits out again,
+ * their turn taken off the counts until it's saved again. Round 1 is Round 1 again.
+ */
+export function undoneIntoRound(current: Round, back: Round): Round {
+  const round = { ...withCourtCount(back, current.courts.length), fill: null };
+  if (back.number === 1 || !current.fill) return round;
+  const { way, satOutBefore, satOut } = current.fill;
+  const counts = { ...satOut };
+  for (const p of satOutBefore) counts[playerKey(p)] = Math.max(0, (counts[playerKey(p)] ?? 0) - 1);
+  return { ...round, fill: { way, sittingOut: satOutBefore, before: [], satOutBefore: [], satOut: counts } };
 }
 
 /** A Match as Undo gives it back (lib/services/undo.ts). */
