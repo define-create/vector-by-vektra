@@ -94,18 +94,21 @@ export function Segmented<T extends string>({
  * The segmented control as a choice of how the screen works, not tabs: Enter Match's Recording
  * for, Me or Others (#146). It has Enter Match's colours: a 2px edge around it, the chosen segment
  * zinc-700 (zinc-200 in light) and the others in Enter Match's secondary words. Screen readers
- * hear a named group of buttons, with the chosen one pressed.
+ * hear a named group of buttons, with the chosen one pressed. Wide, it spans the screen, its
+ * segments sharing it, as Courts' Winners up / Shuffle / Same (#155).
  */
 export function SegmentedChoice<T extends string>({
   label,
   options,
   value,
   onChange,
+  wide = false,
 }: {
   label: string;
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  wide?: boolean;
 }) {
   return (
     <div role="group" aria-label={label} className={`${trackShape} flex-none border-2 border-(--em-edge) p-0.5`}>
@@ -117,7 +120,7 @@ export function SegmentedChoice<T extends string>({
             type="button"
             aria-pressed={chosen}
             onClick={() => !chosen && onChange(option.value)}
-            className={[segmentShape, "px-3.5", chosen ? "bg-(--em-chosen) text-(--em-ink)" : "text-(--em-sub)"].join(" ")}
+            className={[segmentShape, "px-3.5", wide ? "flex-1" : "", chosen ? "bg-(--em-chosen) text-(--em-ink)" : "text-(--em-sub)"].join(" ")}
           >
             {option.label}
           </button>

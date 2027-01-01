@@ -8,7 +8,7 @@
 
 import "@testing-library/jest-dom";
 import React from "react";
-import { render, screen, fireEvent, within, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, within, waitFor } from "@testing-library/react";
 import { autoEventName } from "@/lib/auto-event-name";
 import { clubDayKey } from "@/lib/time/club-day";
 import EnterPage from "./page";
@@ -3146,7 +3146,7 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
     expect(within(court(1)).getByRole("button", { name: /^Change the score/ })).toHaveTextContent("15 – 13");
   });
 
-  it("saves every court's Match together once every court is scored, then starts Round 2 empty", async () => {
+  it("saves every court's Match together once every court is scored, then fills Round 2", async () => {
     matchesReply = () => reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m1" }, { id: "m2" }] });
     await fillBoth();
     await scoreCourt(1, "Sam and Jordan", 7);
@@ -3165,9 +3165,9 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
       { team1: [{ playerId: "id-Morgan" }, { playerId: "id-Taylor" }], team2: [{ playerId: "id-Avery" }, { playerId: "id-Quinn" }], score: { team1: 9, team2: 11 }, keep: false },
     ]);
     expect(heading()).toBe("Round 2");
-    // The Roster grew during Round 1, but the next Round keeps its number of courts.
+    // The Roster grew during Round 1, but the next Round keeps its number of courts; Court 1's losers move down.
     expect(screen.getAllByTestId(/^round-court-/)).toHaveLength(2);
-    expect(spotOn(2, 0)).not.toHaveTextContent("Morgan");
+    expect(spotOn(2, 0)).toHaveTextContent("Riley");
     expect(screen.queryByRole("button", { name: "Other Players" })).not.toBeInTheDocument();
   });
 
@@ -3260,6 +3260,138 @@ describe("Courts for a Scorekeeper or Admin: every court of a Round (#154)", () 
     await tap("Others");
     expect(screen.queryByText("you")).not.toBeInTheDocument();
     expect(within(spotOn(1, 0)).getByRole("button", { name: "Player, being filled" })).toBeInTheDocument();
+  });
+});
+
+describe("Courts: the next Round fills itself (#155)", () => {
+  /** A Roster of ten, you among them: two courts, and two sit out Round 1. */
+  const ROSTER = ["Jordan", "Riley", "Casey", "Morgan", "Taylor", "Avery", "Quinn", "Drew", "Emery"];
+  const court = (n: number) => screen.getByTestId(`round-court-${n}`);
+  const onCourt = (n: number) => within(court(n)).getAllByTestId(/^court-spot-/).map((s) => s.textContent);
+  const scoreSheet = () => screen.queryByRole("dialog", { name: /· who won\?$/ });
+  const heading = () => screen.getByRole("heading", { level: 2 }).textContent;
+  const sittingOut = () => within(screen.getByTestId("sitting-out")).queryAllByTestId("sitting-out-player").map((p) => p.textContent);
+  const way = () => within(screen.getByRole("group", { name: "Fill the courts" })).getByRole("button", { pressed: true }).textContent;
+
+  beforeEach(() => {
+    recentReply.canRecordForOthers = true;
+    rosters[autoEvent()] = [onRoster("Sam", { you: true }), ...ROSTER.map((n) => onRoster(n))];
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m1" }, { id: "m2" }] });
+  });
+
+  async function scoreCourt(n: number, winners: string, losers: number) {
+    fireEvent.click(within(court(n)).getByRole("button", { name: /^Score Court \d$|^Change the score/ }));
+    fireEvent.click(within(scoreSheet()!).getByRole("button", { name: `${winners} won 11 to ${losers}` }));
+  }
+
+  /** Round 1: Sam & Jordan beat Riley & Casey, Avery & Quinn beat Morgan & Taylor, Drew and Emery sitting out; saved. */
+  async function saveRoundOne() {
+    render(<EnterPage />);
+    await pickLayout("Courts");
+    for (const name of ROSTER.slice(0, 7)) fireEvent.click(await within(await screen.findByTestId("round-tiles")).findByRole("button", { name }));
+    expect(sittingOut()).toEqual(["Drew", "Emery"]);
+    await scoreCourt(1, "Sam and Jordan", 7);
+    await scoreCourt(2, "Avery and Quinn", 9);
+    await tap("Save Round 1 · 2 Matches");
+    await screen.findByRole("heading", { level: 2, name: "Round 2" });
+  }
+
+  it("fills Round 2 by Winners up: winners up a court, losers down, partners split, who sat out in, the last court's losers out", async () => {
+    await saveRoundOne();
+    expect(screen.getByRole("heading", { level: 2, name: "Round 2" })).toHaveClass("text-[21px]", "font-extrabold");
+    expect(screen.getByRole("button", { name: "Who's playing" })).toBeInTheDocument();
+    expect(way()).toBe("Winners up");
+    expect(onCourt(1)).toEqual(["Samyou", "Avery", "Jordan", "Quinn"]);
+    expect(onCourt(2)).toEqual(["Riley", "Drew", "Casey", "Emery"]);
+    expect(screen.getByText("Sitting out")).toHaveClass("text-[14px]", "font-bold");
+    expect(sittingOut()).toEqual(["Morgan", "Taylor"]);
+    expect(within(screen.getByTestId("sitting-out")).getAllByTestId("sitting-out-player")[0]).toHaveClass("h-9", "rounded-full", "border-2", "text-[15px]", "font-bold");
+    expect(screen.getByText("Morgan and Taylor play first in Round 3. Tap a name to change it.")).toHaveClass("text-[14px]");
+    // No − or + after Round 1: the number of courts stays.
+    expect(screen.queryByRole("button", { name: "One court more" })).not.toBeInTheDocument();
+    // Recording for is settled in Round 1, and the count waits for a score, so three courts fit.
+    expect(screen.queryByRole("group", { name: "Recording for" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/courts scored$/)).not.toBeInTheDocument();
+    await scoreCourt(1, "Sam and Avery", 5);
+    expect(screen.getByText("1 of 2 courts scored")).toBeInTheDocument();
+  });
+
+  it("fills the courts again with Same or Shuffle, and back with Winners up", async () => {
+    await saveRoundOne();
+    await tap("Same");
+    expect(way()).toBe("Same");
+    expect(onCourt(1)).toEqual(["Samyou", "Jordan", "Riley", "Casey"]);
+    expect(onCourt(2)).toEqual(["Morgan", "Taylor", "Avery", "Quinn"]);
+    expect(sittingOut()).toEqual(["Drew", "Emery"]);
+
+    await tap("Shuffle");
+    expect(way()).toBe("Shuffle");
+    expect([...onCourt(1), ...onCourt(2)].sort()).toEqual(["Avery", "Casey", "Drew", "Emery", "Jordan", "Quinn", "Riley", "Samyou"]);
+    expect(sittingOut()).toEqual(["Morgan", "Taylor"]);
+
+    await tap("Winners up");
+    expect(onCourt(1)).toEqual(["Samyou", "Avery", "Jordan", "Quinn"]);
+  });
+
+  it("sits out a tapped name, and a Player sitting out goes into the glowing spot", async () => {
+    await saveRoundOne();
+    await tap("Clear Jordan");
+
+    expect(heading()).toBe("Round 2 · who plays here?");
+    expect(screen.getByRole("button", { name: "Find or add" })).toBeInTheDocument();
+    expect(sittingOut()).toEqual(["Jordan", "Morgan", "Taylor"]);
+    for (const pill of within(screen.getByTestId("sitting-out")).getAllByRole("button")) expect(pill).toHaveClass("border-dashed");
+    expect(screen.getByText("Tap a name for the glowing spot. Someone from another court moves here, and their old spot glows next.")).toBeInTheDocument();
+    expect(within(within(court(1)).getByTestId("court-spot-2")).getByRole("button", { name: "Player, being filled" })).toBeInTheDocument();
+
+    fireEvent.click(within(screen.getByTestId("sitting-out")).getByRole("button", { name: "Morgan" }));
+    expect(onCourt(1)).toEqual(["Samyou", "Avery", "Morgan", "Quinn"]);
+    expect(sittingOut()).toEqual(["Jordan", "Taylor"]);
+    expect(heading()).toBe("Round 2");
+  });
+
+  it("moves a Player tapped on another court into the glowing spot, and their old spot glows next", async () => {
+    await saveRoundOne();
+    await tap("Clear Jordan");
+    await tap("Move Riley to Court 1");
+
+    expect(onCourt(1)).toEqual(["Samyou", "Avery", "Riley", "Quinn"]);
+    expect(within(within(court(2)).getByTestId("court-spot-0")).getByRole("button", { name: "Player, being filled" })).toBeInTheDocument();
+    expect(screen.getByText("Riley moved to Court 1. Tap a name for Court 2's glowing spot.")).toBeInTheDocument();
+    fireEvent.click(within(screen.getByTestId("sitting-out")).getByRole("button", { name: "Jordan" }));
+    expect(onCourt(2)).toEqual(["Jordan", "Drew", "Casey", "Emery"]);
+  });
+
+  it("opens the Roster from Who's playing, and fills the courts again from who's on it", async () => {
+    await saveRoundOne();
+    await tap("Who's playing");
+    const sheet = await screen.findByRole("dialog", { name: /Roster/ });
+    fireEvent.click(within(sheet).getByRole("button", { name: "Remove Morgan" }));
+    await waitFor(() => expect(sittingOut()).toEqual(["Taylor"]));
+    expect([...onCourt(1), ...onCourt(2)]).not.toContain("Morgan");
+  });
+
+  it("keeps the Round, its courts and who sits out, when the screen opens again", async () => {
+    await saveRoundOne();
+    await tap("Clear Jordan");
+    cleanup();
+
+    render(<EnterPage />);
+    expect(await screen.findByRole("heading", { level: 2, name: "Round 2 · who plays here?" })).toBeInTheDocument();
+    expect(onCourt(2)).toEqual(["Riley", "Drew", "Casey", "Emery"]);
+    expect(sittingOut()).toEqual(["Jordan", "Morgan", "Taylor"]);
+  });
+
+  it("counts who sat out, so Round 3 sits out those who sat out least", async () => {
+    matchesReply = () => reply(201, { ok: true, eventMatchesToday: 2, matches: [{ id: "m3" }, { id: "m4" }] });
+    await saveRoundOne();
+    // Round 2: Sam & Avery beat Jordan & Quinn, Riley & Drew beat Casey & Emery.
+    await scoreCourt(1, "Sam and Avery", 5);
+    await scoreCourt(2, "Riley and Drew", 5);
+    await tap("Save Round 2 · 2 Matches");
+    await screen.findByRole("heading", { level: 2, name: "Round 3" });
+    // Drew and Emery sat out Round 1, Morgan and Taylor Round 2: Casey and Quinn, who never did, sit out.
+    expect(sittingOut()).toEqual(["Quinn", "Casey"]);
   });
 });
 

@@ -54,6 +54,7 @@ export function CourtAcross({
   onClearSlot,
   ofRound,
   onScoreTap,
+  moveTo,
 }: {
   draft: Draft;
   number: number;
@@ -68,6 +69,8 @@ export function CourtAcross({
   ofRound: boolean;
   /** The Score pill of a Round's court, or any court's score, was tapped. */
   onScoreTap: () => void;
+  /** A tapped name moves to this court's glowing spot, numbered from 1, rather than clearing (#155). */
+  moveTo?: number;
 }) {
   const { fourIn, scored, won } = courtState(draft);
   const label = `Court ${number}`;
@@ -91,6 +94,7 @@ export function CourtAcross({
             size="courts"
             onSpot={onSpot}
             onClearSlot={onClearSlot}
+            moveTo={moveTo}
           />
         </div>
       ))}

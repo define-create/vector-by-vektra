@@ -54,7 +54,8 @@ export const teamOf = (slot: number): Team => (slot < 2 ? 0 : 1);
  * A spot on a court: a Player's name, which clears it when tapped, or an empty dashed pill, which
  * makes it the spot being filled. The spot being filled glows. Each is a tap target at least 44px
  * each way, the pill inside it. Baseline's far spots are smaller, 16px names and 36px pills, and
- * Courts' smaller still, 16px names and 30px pills.
+ * Courts' smaller still, 16px names and 30px pills. On a filled Round, while a spot on another court
+ * glows, a name moves there instead (#155). The Recorder's name is never cleared.
  */
 export function CourtSpot({
   draft,
@@ -64,6 +65,7 @@ export function CourtSpot({
   size,
   onSpot,
   onClearSlot,
+  moveTo,
 }: {
   draft: Draft;
   slot: number;
@@ -73,6 +75,8 @@ export function CourtSpot({
   size: SpotSize;
   onSpot: (slot: number) => void;
   onClearSlot: (slot: number) => void;
+  /** The number of the court a tapped name moves to, when it moves rather than clears. */
+  moveTo?: number;
 }) {
   const sized = SIZES[size];
   const p = draft.slots[slot];
@@ -108,12 +112,12 @@ export function CourtSpot({
       {p.kind === "me" && <span className="block text-[13px] font-semibold text-(--em-sub)">you</span>}
     </>
   );
-  return isFixed(draft, slot) ? (
+  return isFixed(draft, slot) || p.kind === "me" ? (
     <span className={`block max-w-full text-center ${fade}`}>{name}</span>
   ) : (
     <button
       type="button"
-      aria-label={`Clear ${p.name}`}
+      aria-label={moveTo ? `Move ${p.name} to Court ${moveTo}` : `Clear ${p.name}`}
       onClick={() => onClearSlot(slot)}
       className={`flex min-h-11 max-w-full min-w-11 flex-col justify-center text-center ${fade} ${focus}`}
     >

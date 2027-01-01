@@ -7,13 +7,16 @@ import {
   loadEvent,
   loadLayout,
   loadRecordingFor,
+  loadRound,
   loadScheme,
   saveCourtCount,
   saveEvent,
   saveLayout,
   saveRecordingFor,
+  saveRound,
   saveScheme,
 } from "./device-prefs";
+import type { Round } from "./round";
 
 // Club Days run midnight to midnight, New York time (EDT in April: UTC-4).
 const MORNING = new Date("2026-04-01T13:00:00.000Z"); // 9:00 AM, Apr 1
@@ -98,5 +101,38 @@ describe("a Round's number of courts (#154)", () => {
     expect(loadCourtCount("Sat Social", NEXT_DAY)).toBeUndefined();
     window.localStorage.setItem("vector.enter.courts", "{not json");
     expect(loadCourtCount("Sat Social", LATE)).toBeUndefined();
+  });
+});
+
+describe("a Round on Courts (#155)", () => {
+  const p = (name: string) => ({ kind: "player" as const, id: `id-${name}`, name });
+  const court = (...names: string[]) => ({ recordingFor: "others" as const, slots: names.map(p) as Round["courts"][0]["slots"], scores: [null, null] as [null, null] });
+  const ROUND_TWO: Round = {
+    number: 2,
+    courts: [court("Jo Park", "Ash Dunn", "Lee Ortiz", "Bo Chen")],
+    fill: {
+      way: "winners",
+      sittingOut: [p("Eli Fox")],
+      before: [{ ...court("Jo Park", "Lee Ortiz", "Ash Dunn", "Bo Chen"), scores: [11, 7] }],
+      satOutBefore: [],
+      satOut: { "id:id-Eli Fox": 1 },
+    },
+  };
+
+  it("is kept as it stands, number, courts and who sat out, for its Event for the rest of the Club Day", () => {
+    saveRound("Sat Social", ROUND_TWO, MORNING);
+    saveRound(null, { ...ROUND_TWO, number: 5 }, MORNING);
+    expect(loadRound("Sat Social", LATE)).toEqual(ROUND_TWO);
+    expect(loadRound(null, LATE)?.number).toBe(5);
+  });
+
+  it("starts again on a new Club Day, and isn't there for another Event or when what's stored can't be read", () => {
+    saveRound("Sat Social", ROUND_TWO, MORNING);
+    expect(loadRound("Spring Open", LATE)).toBeUndefined();
+    expect(loadRound("Sat Social", NEXT_DAY)).toBeUndefined();
+    window.localStorage.setItem("vector.enter.round", JSON.stringify({ day: "2026-04-01", value: { "Sat Social": { number: 2, courts: "?" } } }));
+    expect(loadRound("Sat Social", LATE)).toBeUndefined();
+    window.localStorage.setItem("vector.enter.round", "{not json");
+    expect(loadRound("Sat Social", LATE)).toBeUndefined();
   });
 });

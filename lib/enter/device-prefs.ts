@@ -3,7 +3,8 @@
  * - the Event and Recording for, for the Club Day: on a new Club Day the
  *   defaults apply again;
  * - light or dark, and the layout picked (#147), until changed;
- * - a Round's number of courts on Courts (#154), for each Event, for the Club Day;
+ * - a Round's number of courts on Courts (#154), and the Round as it stands (#155), for each
+ *   Event, for the Club Day: on a new Club Day, Round 1 again;
  * - whether this phone's Guest was offered to add an email (#63), and, as a
  *   Club's Admin, asked on sharing its link and on Home (#84).
  *
@@ -13,6 +14,7 @@
 
 import { clubDayKey } from "@/lib/time/club-day";
 import type { RecordingFor } from "@/lib/enter/draft";
+import { isRound, type Round } from "@/lib/enter/round";
 
 export type Scheme = "dark" | "light";
 /** Enter Match's layouts, in the picker's order: a new layout is a value here and its card in the picker (#147). */
@@ -24,6 +26,7 @@ const RECORDING_FOR_KEY = "vector.enter.recordingFor";
 const SCHEME_KEY = "vector.enter.scheme";
 const LAYOUT_KEY = "vector.enter.layout";
 const COURTS_KEY = "vector.enter.courts";
+const ROUND_KEY = "vector.enter.round";
 const ADD_EMAIL_OFFERED_KEY = "vector.enter.addEmailOffered";
 const SLIDES_SEEN_KEY = "vector.enter.slidesSeen";
 const ADMIN_EMAIL_ASKED_KEY = { home: "vector.home.adminEmailAsked.", share: "vector.joinLink.adminEmailAsked." };
@@ -123,6 +126,18 @@ export function loadCourtCount(event: string | null, now = new Date()): number |
 
 export function saveCourtCount(event: string | null, count: number, now = new Date()) {
   writeForToday(COURTS_KEY, { ...readForToday(COURTS_KEY, now, isCourtCounts), [courtsKey(event)]: count }, now);
+}
+
+type Rounds = Record<string, Round>;
+const isRounds = (v: unknown): v is Rounds => typeof v === "object" && v !== null && Object.values(v).every(isRound);
+
+/** Today's Round on Courts under this Event, as it stood: its number, courts and who sat out (#155). */
+export function loadRound(event: string | null, now = new Date()): Round | undefined {
+  return readForToday(ROUND_KEY, now, isRounds)?.[courtsKey(event)];
+}
+
+export function saveRound(event: string | null, round: Round, now = new Date()) {
+  writeForToday(ROUND_KEY, { ...readForToday(ROUND_KEY, now, isRounds), [courtsKey(event)]: round }, now);
 }
 
 /** Whether a Guest on this phone was already offered to add an email, after its first Match (#63). */

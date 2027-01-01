@@ -40,7 +40,10 @@ import {
   glowingSpot,
   isOnRound,
   isUntouched,
+  moveToSpot,
+  movesOnTap,
   nextRound,
+  refillRound,
   roundFromUndone,
   roundSavedLine,
   saveRoundLabel,
@@ -49,7 +52,9 @@ import {
   startingCourts,
   switchRoundRecordingFor,
   toRoundBatch,
+  whoIsPlaying,
   withCourtCount,
+  type FillWay,
   type Round,
   type Spot,
 } from "@/lib/enter/round";
@@ -57,6 +62,7 @@ import {
   forgetEvent,
   loadCourtCount,
   loadEvent,
+  loadRound,
   noteAddEmailOffered,
   noteSlidesSeen,
   wasAddEmailOffered,
@@ -65,6 +71,7 @@ import {
   loadRecordingFor,
   loadScheme,
   saveCourtCount,
+  saveRound,
   saveEvent,
   saveLayout,
   saveRecordingFor,
@@ -91,7 +98,8 @@ import TrayView from "@/components/enter/match/TrayView";
 import CourtView from "@/components/enter/match/CourtView";
 import BaselineView from "@/components/enter/match/BaselineView";
 import CourtsView from "@/components/enter/match/CourtsView";
-import CourtsRound from "@/components/enter/match/CourtsRound";
+import CourtsRound, { type Moved } from "@/components/enter/match/CourtsRound";
+import type { RosterPlayer } from "@/lib/services/roster";
 import CourtScoreSheet from "@/components/enter/match/CourtScoreSheet";
 import AddEmailSheet from "@/components/enter/match/AddEmailSheet";
 import SavedJoinLink from "@/components/enter/match/SavedJoinLink";
@@ -155,8 +163,8 @@ type JustSaved = {
   newPlayers: NewPlayer[];
 } & (
   | { kind: "match"; picks: NextPick[] }
-  /** The next Round is on the screen instead of Next Match?; `round` is put back on Undo. */
-  | { kind: "round"; round: number }
+  /** The next Round is on the screen instead of Next Match?; `round`, as it was saved, is put back on Undo. */
+  | { kind: "round"; round: Round }
 );
 
 /** What POST /api/matches answers (app/api/matches/route.ts). */
@@ -215,6 +223,10 @@ export default function EnterPage() {
   const [spotFocus, setSpotFocus] = useState<number | null>(null);
   /** A Scorekeeper's or Admin's Round on Courts (#154): null until the Roster says how many courts. */
   const [round, setRound] = useState<Round | null>(null);
+  /** The Event the Round is for: the phone keeps each Event's Round for the Club Day (#155). */
+  const [roundEvent, setRoundEvent] = useState<string | null | undefined>(undefined);
+  /** The Player moved last from another court, for the line under Sitting out, until the next change. */
+  const [moved, setMoved] = useState<Moved | null>(null);
   /** The Round's empty spot tapped last, or the name cleared last, until it's filled. */
   const [roundSpot, setRoundSpot] = useState<Spot | null>(null);
   /** The Round's court whose score sheet is open. */
@@ -288,16 +300,28 @@ export default function EnterPage() {
   }, [recent === null, canRecordForOthers]);
 
   // A Round starts once the Roster says how many courts: Players ÷ 4, or the number kept for the
-  // Event. While nobody is on Round 1's courts, it follows the Event and its Roster; a later Round
-  // keeps the number of courts of the one before.
+  // Event. Each Event has its own, kept on the phone for the Club Day (#155). While nobody is on
+  // Round 1's courts, it follows the Roster; a later Round keeps the number of courts of the one before.
   useEffect(() => {
     if (!roundMode || event === undefined || rosterSize === undefined) return;
     const count = loadCourtCount(event) ?? startingCourts(rosterSize);
-    setRound((r) =>
-      !r ? blankRound(1, count, recordingFor, myName) : r.number === 1 && isUntouched(r) ? withCourtCount(r, count) : r,
-    );
+    const follow = (r: Round) => (r.number === 1 && isUntouched(r) ? withCourtCount(r, count) : r);
+    if (roundEvent !== event) {
+      const kept = loadRound(event);
+      setRound(kept ? follow(switchRoundRecordingFor(kept, recordingFor, myName)) : blankRound(1, count, recordingFor, myName));
+      setRoundEvent(event);
+      setRoundSpot(null);
+      setMoved(null);
+      return;
+    }
+    setRound((r) => r && follow(r));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roundMode, event, rosterSize]);
+
+  // The phone keeps the Round as it stands, for its Event (#155).
+  useEffect(() => {
+    if (round && roundEvent !== undefined) saveRound(roundEvent, round);
+  }, [round, roundEvent]);
 
   // With Me you're on Court 1 of the Round, with Others on no court; your name arrives with the session.
   useEffect(() => {
@@ -458,11 +482,14 @@ export default function EnterPage() {
     return null;
   }
 
-  /** Undo in the Saved note after a Round (#154): every Match in it at once, and the Round back on the screen. */
-  async function undoRound(number: number, matchIds: string[]): Promise<string | null> {
+  /** Undo in the Saved note after a Round (#154): every Match in it at once, and the Round back on the screen, as it was saved. */
+  async function undoRound(saved: Round, matchIds: string[]): Promise<string | null> {
     const undone = await postUndo(matchIds, "This Round couldn't be undone. It's still saved.");
     if (typeof undone === "string") return undone;
-    changeRound((r) => roundFromUndone(number, matchIds, undone, myName) ?? r);
+    changeRound((r) => {
+      const back = roundFromUndone(saved.number, matchIds, undone, myName);
+      return back ? { ...back, fill: saved.fill } : r;
+    });
     setRoundSpot(null);
     setScoringCourt(null);
     return null;
@@ -488,12 +515,13 @@ export default function EnterPage() {
     }
   }
 
-  /** Any change to the Round drops a duplicate warning or error about it, and the Saved note. */
+  /** Any change to the Round drops a duplicate warning or error about it, the Saved note, and the line about a move. */
   function changeRound(next: (r: Round) => Round) {
     setRound((r) => r && next(r));
     setDuplicate(null);
     setSubmitError(null);
     setJustSaved(null);
+    setMoved(null);
   }
 
   /** − or +: the phone keeps the number of courts for the Event (#154). */
@@ -504,10 +532,28 @@ export default function EnterPage() {
     changeRound(() => next);
   }
 
-  /** A name on a Round's court was tapped: its spot clears, and glows. */
-  function clearRoundSpot(spot: Spot) {
-    changeRound((r) => clearSpot(r, spot));
+  /**
+   * A name on a Round's court was tapped: its spot clears, and glows, and from Round 2 that Player
+   * sits out. From Round 2, while a spot on another court glows, the Player moves there instead,
+   * and their old spot glows next (#155).
+   */
+  function tapRoundName(spot: Spot) {
+    if (!activeRound) return;
+    const p = activeRound.courts[spot.court]?.slots[spot.slot];
+    if (p && movesOnTap(activeRound, roundGlow, spot)) {
+      const to = roundGlow;
+      changeRound((r) => moveToSpot(r, to, spot));
+      setMoved({ name: p.name, to: to.court + 1 });
+    } else {
+      changeRound((r) => clearSpot(r, spot));
+    }
     setRoundSpot(spot);
+  }
+
+  /** Winners up, Shuffle or Same: the courts fill again, for everyone in the Round and on the Roster (#155). */
+  function fillRoundBy(way: FillWay) {
+    changeRound((r) => refillRound(r, way, [...whoIsPlaying(r), ...rosterPlayers]));
+    setRoundSpot(null);
   }
 
   function scoreRoundCourt(scores: [number, number]) {
@@ -619,7 +665,7 @@ export default function EnterPage() {
     });
   }
 
-  /** Save Round 1 · 3 Matches (#154): every court's Match together, then the next Round, empty. */
+  /** Save Round 1 · 3 Matches (#154): every court's Match together, then the next Round, filled by Winners up (#155). */
   async function submitRound(keep = false) {
     const saved = activeRound;
     if (submitting || event === undefined || !saved || !allScored(saved)) return;
@@ -628,7 +674,9 @@ export default function EnterPage() {
       if (!data) return;
       const words = roundSavedLine(saved);
       const next = savedFrom(data, words, saved.courts);
-      setRound(nextRound(saved, recordingFor, myName));
+      setRound(
+        nextRound(saved, { sittingOut: roundSittingOut, playing: rosterPlayers, made: next.newPlayers, random: Math.random }),
+      );
       setRoundSpot(null);
       if (keepsSavedScreen(next)) {
         showSaved(next);
@@ -640,7 +688,7 @@ export default function EnterPage() {
         undoName: `Round ${saved.number}`,
         matchIds: (data.matches ?? []).map((m) => m.id),
         newPlayers: next.newPlayers,
-        round: saved.number,
+        round: saved,
       });
       afterSaving(next.event);
     });
@@ -713,8 +761,8 @@ export default function EnterPage() {
     const { matchIds } = saved;
     if (matchIds.length === 0) return null;
     if (saved.kind === "round") {
-      const { round: number } = saved;
-      return () => undoRound(number, matchIds);
+      const { round } = saved;
+      return () => undoRound(round, matchIds);
     }
     return () => undoMatch(matchIds[0]!);
   }
@@ -760,6 +808,17 @@ export default function EnterPage() {
 
   /** Opens the Roster straight from the names; null for No Event, or until it has loaded. */
   const openRoster = roster ? () => setSheet("roster") : null;
+
+  /** Who plays in a Round (#155): the Roster's Players, you among them as yourself with Me. */
+  const asRoundPlayers = (list: RosterPlayer[]): DraftPlayer[] =>
+    list.map((p) => (p.you && recordingFor === "me" ? { kind: "me", name: myName } : { kind: "player", id: p.id, name: p.displayName }));
+  const rosterPlayers = asRoundPlayers(roster ?? []);
+  /** Who sits out: from Round 2 as the fill says; in Round 1 the Roster's Players not on a court. */
+  const roundSittingOut = !activeRound
+    ? []
+    : activeRound.fill
+      ? activeRound.fill.sittingOut
+      : rosterPlayers.filter((p) => p.kind === "player" && !isOnRound(activeRound, p.id));
 
   /** The slot the next name fills: on a court the glowing spot, otherwise the first empty slot. */
   const slot = onCourt ? targetSlot(draft, spotFocus) : nextSlot(draft);
@@ -936,7 +995,8 @@ export default function EnterPage() {
           onType={() => setView("type")}
           onScheme={flipScheme}
         />
-        {canRecordForOthers && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
+        {/* From Round 2 on, Recording for is settled, and the filled courts need the room (#155). */}
+        {canRecordForOthers && !activeRound?.fill && <RecordingForLine value={recordingFor} onChange={chooseRecordingFor} />}
         <SavedStatus words={justSaved?.words ?? null} />
         {justSaved && (
           <SavedNote
@@ -955,9 +1015,13 @@ export default function EnterPage() {
               glowing={roundGlow}
               scoring={scoringCourt}
               pool={pool}
+              sittingOut={roundSittingOut}
+              moved={moved}
               onCourts={setCourts}
+              onWay={fillRoundBy}
+              onRoster={openRoster}
               onSpot={setRoundSpot}
-              onClearSpot={clearRoundSpot}
+              onNameTap={tapRoundName}
               onScore={setScoringCourt}
               onPick={pick}
               onFind={() => setSheet("search")}
@@ -1017,9 +1081,12 @@ export default function EnterPage() {
     );
   }
 
-  /** The Round's footer: once every spot is filled or a court is scored, how many are scored, then Save. */
+  /**
+   * The Round's footer: once every spot is filled or a court is scored, how many are scored, then
+   * Save. From Round 2, filled already, it waits for the first score (#155).
+   */
   const roundScored = activeRound ? scoredCount(activeRound) : 0;
-  const roundReady = activeRound !== null && (roundGlow === null || roundScored > 0);
+  const roundReady = activeRound !== null && (roundScored > 0 || (roundGlow === null && !activeRound.fill));
   const showFooter =
     prefsLoaded && view === "entry" && (activeRound ? roundReady : finished || firstMatch || justSaved !== null);
   const save = activeRound ? submitRound : submit;
@@ -1137,7 +1204,16 @@ export default function EnterPage() {
             fetchForEvent(to); // their Players have joined its Roster
           }}
           onRosterChange={(players) => {
-            if (event) replaceRoster(event, players);
+            if (!event) return;
+            replaceRoster(event, players);
+            // From Round 2, until a court is scored, the courts fill again from who's on it (#155).
+            if (activeRound?.fill && scoredCount(activeRound) === 0) {
+              const onRosterBefore = new Set((roster ?? []).map((p) => p.id));
+              const addedByHand = whoIsPlaying(activeRound).filter((p) => p.kind !== "player" || !onRosterBefore.has(p.id));
+              const way = activeRound.fill.way;
+              changeRound((r) => refillRound(r, way, [...asRoundPlayers(players), ...addedByHand]));
+              setRoundSpot(null);
+            }
           }}
           onCurrentDeleted={dropEvent}
           onClose={() => setSheet(null)}

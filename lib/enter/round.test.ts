@@ -3,7 +3,7 @@
  * is made up.
  */
 
-import type { DraftPlayer } from "./draft";
+import type { Draft, DraftPlayer } from "./draft";
 import {
   allScored,
   blankRound,
@@ -12,15 +12,19 @@ import {
   glowingSpot,
   isOnRound,
   isUntouched,
+  moveToSpot,
   nextRound,
+  refillRound,
   roundFromUndone,
   roundQuestion,
   roundSavedLine,
   scoreCourt,
   scoredCount,
+  sittingOutLine,
   startingCourts,
   switchRoundRecordingFor,
   toRoundBatch,
+  whoIsPlaying,
   withCourtCount,
   type Round,
 } from "./round";
@@ -160,12 +164,6 @@ describe("saving the Round", () => {
     expect(toRoundBatch(round, true).every((m) => m.keep)).toBe(true);
   });
 
-  it("starts the next Round with the same number of courts, empty, you on Court 1", () => {
-    const next = nextRound(threeFull(), "me", "Riley");
-    expect(next.number).toBe(2);
-    expect(next.courts).toHaveLength(3);
-    expect(next.courts.flatMap((d) => d.slots).filter(Boolean)).toEqual([{ kind: "me", name: "Riley" }]);
-  });
 
   it("after Undo, puts the Round back as it was saved, filled in and scored, Court 1 first", () => {
     const saved = (id: string, names: [string, string, string, string], score: [number, number], you = false) => ({
@@ -196,5 +194,178 @@ describe("saving the Round", () => {
 
   it("can't put the Round back when Undo didn't answer with each of its Matches", () => {
     expect(roundFromUndone(1, ["m1", "m2"], [], "Riley")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The next Round fills itself (#155)
+// ---------------------------------------------------------------------------
+
+const names = (d: Draft) => d.slots.map((p) => p?.name ?? null);
+const courtNames = (r: Round) => r.courts.map(names);
+const sittingOutNames = (r: Round) => (r.fill?.sittingOut ?? []).map((p) => p.name);
+const GIL = player("Gil Hart");
+const HAL = player("Hal Ives");
+/** A random source that gives the same numbers each run. */
+const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+/** Round 1 as saved: Riley & Jo beat Lee & Sam, Ash & Bo beat Kit & Max, Cy & Dee beat Eli & Fay. */
+const roundOne = () => scoreCourt(scoreCourt(scoreCourt(threeFull(), 0, [11, 7]), 1, [9, 11]), 2, [11, 5]);
+/** Round 2, with Gil and Hal sitting out Round 1. */
+const roundTwo = () => nextRound(roundOne(), { sittingOut: [GIL, HAL], playing: [], random: seeded(1) });
+
+describe("the next Round, filled by Winners up (#155)", () => {
+  it("moves each court's winners up a court and its losers down, splits partners, and brings in who sat out on the last court", () => {
+    const next = roundTwo();
+    expect(next.number).toBe(2);
+    expect(next.fill?.way).toBe("winners");
+    expect(courtNames(next)).toEqual([
+      ["Riley", "Ash Dunn", "Jo Park", "Bo Chen"],
+      ["Lee Ortiz", "Cy Webb", "Sam Rivera", "Dee Lowe"],
+      ["Kit Moss", "Gil Hart", "Max Hale", "Hal Ives"],
+    ]);
+    expect(next.courts[0]!.slots[0]).toEqual({ kind: "me", name: "Riley" });
+    expect(next.courts.every((d) => d.scores.every((s) => s === null))).toBe(true);
+    // The last court's losers sit out.
+    expect(sittingOutNames(next)).toEqual(["Eli Fox", "Fay Moon"]);
+  });
+
+  it("keeps the last court's losers on it when nobody is waiting", () => {
+    const next = nextRound(roundOne(), { sittingOut: [], playing: [], random: seeded(1) });
+    expect(courtNames(next)[2]).toEqual(["Kit Moss", "Eli Fox", "Max Hale", "Fay Moon"]);
+    expect(sittingOutNames(next)).toEqual([]);
+    expect(sittingOutLine(next)).toBeNull();
+  });
+
+  it("says who plays first in the Round after", () => {
+    expect(sittingOutLine(roundTwo())).toBe("Eli and Fay play first in Round 3.");
+    const three = clearSpot(roundTwo(), { court: 0, slot: 2 });
+    expect(sittingOutLine(three)).toBe("Jo, Eli and Fay play first in Round 3.");
+    // Two with one first name are named in full.
+    const twoJos = fillSpot(clearSpot(roundTwo(), { court: 0, slot: 2 }), { court: 0, slot: 2 }, player("Eli Fox"));
+    const withJoLee = { ...twoJos, fill: { ...twoJos.fill!, sittingOut: [...twoJos.fill!.sittingOut, player("Jo Lee")] } };
+    expect(sittingOutLine(withJoLee)).toBe("Jo Park, Fay Moon and Jo Lee play first in Round 3.");
+  });
+
+  it("brings a Player new to the Roster in on the last court, and leaves out one who's gone", () => {
+    const next = roundTwo();
+    const playing = [...whoIsPlaying(next).filter((p) => p.name !== "Jo Park"), player("Ivy Lane")];
+    const refilled = refillRound(next, "winners", playing, seeded(1));
+    expect(courtNames(refilled).flat()).not.toContain("Jo Park");
+    expect(courtNames(refilled)[2]).toContain("Ivy Lane");
+    expect(sittingOutNames(refilled)).toEqual(["Eli Fox", "Fay Moon"]);
+  });
+
+  it("leaves the last spots empty when there are fewer Players than spots", () => {
+    const next = roundTwo();
+    const playing = whoIsPlaying(next).filter((p) => !["Kit Moss", "Gil Hart", "Max Hale", "Eli Fox", "Fay Moon", "Hal Ives"].includes(p.name));
+    const refilled = refillRound(next, "winners", playing, seeded(1));
+    expect(courtNames(refilled)[2]!.filter(Boolean)).toHaveLength(0);
+    expect(courtNames(refilled).flat().filter(Boolean)).toHaveLength(8);
+    expect(sittingOutNames(refilled)).toEqual([]);
+    expect(glowingSpot(refilled, null)).toEqual({ court: 2, slot: 0 });
+  });
+
+  it("makes a new name the Player its save made", () => {
+    const withNew = fillSpot(clearSpot(threeFull(), { court: 2, slot: 3 }), { court: 2, slot: 3 }, { kind: "new", name: "Ivy Lane" });
+    const saved = scoreCourt(scoreCourt(scoreCourt(withNew, 0, [11, 7]), 1, [9, 11]), 2, [11, 5]);
+    const next = nextRound(saved, { sittingOut: [], playing: [], made: [{ id: "p-ivy", displayName: "Ivy Lane" }], random: seeded(1) });
+    expect(next.courts.flatMap((d) => d.slots)).toContainEqual({ kind: "player", id: "p-ivy", name: "Ivy Lane" });
+  });
+});
+
+describe("sitting out in turn (#155)", () => {
+  it("sits out those who have sat out least, ties going to the last court's losers, and never who sat out the Round before", () => {
+    // Round 2: Riley & Ash beat Jo & Bo, Sam & Dee beat Lee & Cy, Max & Hal beat Kit & Gil.
+    const two = scoreCourt(scoreCourt(scoreCourt(roundTwo(), 0, [11, 7]), 1, [7, 11]), 2, [5, 11]);
+    const three = nextRound(two, { sittingOut: two.fill!.sittingOut, playing: [], random: seeded(1) });
+    // Gil lost on the last court but sat out Round 1: Kit, then Cy off the court above, sit out.
+    expect(sittingOutNames(three)).toEqual(["Cy Webb", "Kit Moss"]);
+    // Eli and Fay, who sat out Round 2, play first.
+    expect(courtNames(three)[2]).toEqual(["Lee Ortiz", "Fay Moon", "Eli Fox", "Gil Hart"]);
+    expect(sittingOutLine(three)).toBe("Cy and Kit play first in Round 4.");
+  });
+
+  it("never sits you out, even off the last court", () => {
+    const one = scoreCourt(fillAll(blankRound(1, 1, "me", "Riley"), "Jo Park", "Lee Ortiz", "Sam Rivera"), 0, [5, 11]);
+    const two = nextRound(one, { sittingOut: [player("Kit Moss"), player("Max Hale")], playing: [], random: seeded(1) });
+    expect(courtNames(two)).toEqual([["Lee Ortiz", "Max Hale", "Kit Moss", "Riley"]]);
+    expect(sittingOutNames(two)).toEqual(["Sam Rivera", "Jo Park"]);
+  });
+});
+
+describe("Shuffle and Same (#155)", () => {
+  const partners = (r: Round | Draft[]) =>
+    ("courts" in r ? r.courts : r).flatMap((d) => [
+      [d.slots[0]?.name, d.slots[1]?.name].sort().join(" & "),
+      [d.slots[2]?.name, d.slots[3]?.name].sort().join(" & "),
+    ]);
+
+  it("Shuffle fills the courts with new partners, at random, and still sits out in turn", () => {
+    const shuffled = refillRound(roundTwo(), "shuffle", undefined, seeded(7));
+    expect(shuffled.fill?.way).toBe("shuffle");
+    expect(courtNames(shuffled).flat().sort()).toEqual(courtNames(roundTwo()).flat().sort());
+    expect(sittingOutNames(shuffled)).toEqual(["Eli Fox", "Fay Moon"]);
+    const before = partners(roundOne());
+    expect(partners(shuffled).filter((p) => before.includes(p))).toEqual([]);
+    expect(courtNames(refillRound(roundTwo(), "shuffle", undefined, seeded(99)))).not.toEqual(courtNames(shuffled));
+  });
+
+  it("Same keeps each court's four as they were, and who sat out still sits out", () => {
+    const same = refillRound(roundTwo(), "same", undefined, seeded(1));
+    expect(courtNames(same)).toEqual(courtNames(roundOne()));
+    expect(same.courts.every((d) => d.scores.every((s) => s === null))).toBe(true);
+    expect(sittingOutNames(same)).toEqual(["Gil Hart", "Hal Ives"]);
+  });
+
+  it("switching back to Winners up fills the courts again", () => {
+    const back = refillRound(refillRound(roundTwo(), "same", undefined, seeded(1)), "winners", undefined, seeded(1));
+    expect(courtNames(back)).toEqual(courtNames(roundTwo()));
+    expect(sittingOutNames(back)).toEqual(["Eli Fox", "Fay Moon"]);
+  });
+});
+
+describe("changing the courts after the fill (#155)", () => {
+  const jo = { court: 0, slot: 2 };
+
+  it("clears a tapped name's spot, and that Player sits out, first", () => {
+    const cleared = clearSpot(roundTwo(), jo);
+    expect(cleared.courts[0]!.slots[2]).toBeNull();
+    expect(sittingOutNames(cleared)).toEqual(["Jo Park", "Eli Fox", "Fay Moon"]);
+    expect(glowingSpot(cleared, jo)).toEqual(jo);
+  });
+
+  it("puts a Player sitting out in the glowing spot, and they no longer sit out", () => {
+    const filled = fillSpot(clearSpot(roundTwo(), jo), jo, player("Eli Fox"));
+    expect(filled.courts[0]!.slots[2]).toEqual(player("Eli Fox"));
+    expect(sittingOutNames(filled)).toEqual(["Jo Park", "Fay Moon"]);
+  });
+
+  it("moves a Player from another court into the glowing spot, their old spot empty to glow next", () => {
+    const lee = { court: 1, slot: 0 };
+    const moved = moveToSpot(clearSpot(roundTwo(), jo), jo, lee);
+    expect(moved.courts[0]!.slots[2]).toEqual(player("Lee Ortiz"));
+    expect(moved.courts[1]!.slots[0]).toBeNull();
+    expect(glowingSpot(moved, lee)).toEqual(lee);
+    expect(sittingOutNames(moved)).toEqual(["Jo Park", "Eli Fox", "Fay Moon"]);
+  });
+
+  it("never clears you, wherever the fill put you", () => {
+    const one = scoreCourt(fillAll(blankRound(1, 1, "me", "Riley"), "Jo Park", "Lee Ortiz", "Sam Rivera"), 0, [5, 11]);
+    const two = nextRound(one, { sittingOut: [], playing: [], random: seeded(1) });
+    const you = { court: 0, slot: two.courts[0]!.slots.findIndex((p) => p?.kind === "me") };
+    expect(you.slot).toBeGreaterThan(0);
+    expect(clearSpot(two, you)).toEqual(two);
+  });
+
+  it("with Recording for switched, takes you off or puts you back in Court 1's first spot, whoever was there sitting out", () => {
+    const others = switchRoundRecordingFor(roundTwo(), "others", "Riley");
+    expect(courtNames(others)[0]).toEqual([null, "Ash Dunn", "Jo Park", "Bo Chen"]);
+    const eliIn = fillSpot(others, { court: 0, slot: 0 }, player("Eli Fox"));
+    const back = switchRoundRecordingFor(eliIn, "me", "Riley");
+    expect(courtNames(back)[0]).toEqual(["Riley", "Ash Dunn", "Jo Park", "Bo Chen"]);
+    expect(sittingOutNames(back)).toEqual(["Eli Fox", "Fay Moon"]);
+    // Your name arriving doesn't move you.
+    const renamed = switchRoundRecordingFor(roundTwo(), "me", "Riley Chen");
+    expect(renamed.courts[0]!.slots[0]).toEqual({ kind: "me", name: "Riley Chen" });
   });
 });
